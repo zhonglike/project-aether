@@ -90,3 +90,9 @@
 - 桥接 #4（复审报告）07:31 发出、07:36 回复，存档 docs/reviews/P2_REVIEW_BRIDGE_004.md。
 - 裁决：R1/R2/R5 PASS WITH ACTIONS，R4 PASS，取消回滚 PASS；R3 BLOCKED——watchdog 持锁不等于业务 Host 的 writeSync 被保护，构造迟到写入反例（A 暂停→watchdog 死→B 接管 ACK→A 迟到追加 epoch1 帧→恢复截断可能连带 B 已 ACK 帧，ACKed-loss 风险）；P2 仍 BLOCKED。
 - 追加整改：WAL append 临界区 flock（临界区内 epoch 检查，僵尸零字节中止）+恢复 excision 防御+LOCK-T17（迟到写入反例）+LOCK-T18（fence#3 后失锁语义）+IT-02 明示回归。已启动。
+
+## 2026-12-04 07:49 所有者桥接口径（长期）
+
+- 所有者指示：「有问题就问 GPT 就行，到 GPT 上下文了就按照他的指示开新聊天」。
+- 落地：技术问题与审查裁决经桥接问 GPT 并按其技术指示执行整改；GPT 对话上下文满时按 GPT 指示开新对话续审（新对话首条带项目状态摘要续接，审查存档仍入 docs/reviews/ 并注明对话链接变更）；P 检查点跨越仍须所有者明确批准，GPT 裁决不替代所有者批准。
+- 当前对话：AI游戏引擎功能规划 (3)（chatgpt.com/c/6b1169c0-fcf0-83ec-a2d4-a0c70574b7b0），桥接已至第 4 条。
