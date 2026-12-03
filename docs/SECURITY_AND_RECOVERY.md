@@ -19,7 +19,7 @@
 
 ## 3. 命令提交原子性与撤销语义
 
-- 命令提交走 WAL 原子协议（校验→写日志→fsync→应用→ack）：未持久化不确认；持久化失败时权威状态不变、场景进写阻塞恢复态（只读+自动恢复验证，失败等人工恢复）。细则与崩溃注入测试见 docs/COMMAND_PIPELINE.md 与 docs/TEST_SPECS_COMMAND_PIPELINE.md。
+- 命令提交走 WAL 原子协议（校验→写日志→fsync→应用→ack）：未持久化不确认；持久化失败时权威状态不变、场景进写阻塞恢复态（只读+自动恢复验证，失败等人工恢复）。权限与提交同序线性化（permissionEpoch）；WAL 损坏三分类（不完整尾可截断、完整帧损坏/链断写阻塞）；单权威 OS 锁+fencing。细则与测试见 docs/COMMAND_PIPELINE.md 与 docs/TEST_SPECS_COMMAND_PIPELINE.md（CP-T01…T64）。
 - 权限撤销语义：排队命令取消、运行中任务在阶段边界停止（进程树清理、半成品隔离）、设备撤销使会话与密钥立即失效；凭据怀疑泄漏即轮换。细则见 docs/HOST_BRIDGE.md §12。
 
 ## 4. 快照与备份

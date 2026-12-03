@@ -6,7 +6,7 @@
 
 | 序 | 模块 | 依赖 | 交付物 | 验收条件 |
 |---|---|---|---|---|
-| 1 | M0 Core Foundation | — | engine-core（ECS/组件注册表/序列化+迁移/Command 管线含 WAL 原子提交/事件）；Core Host（权威状态+命令队列+镜像同步）；backend（FastAPI+SQLite 表与迁移、项目 CRUD API、任务队列骨架、权限中间件、审计）；editor 骨架（连后端、建项目、开场景、实体列表、镜像）；接口预留（Provider/Agent Gateway/快照/文件抽象/插件注册的类型与空实现）；CI 脚本（typecheck+unit 一键+依赖方向检查） | 自动化测试：创建→保存→关闭→重开数据一致；序列化往返+未知字段保留+迁移测试；**命令管线规格 CP-T01…T30 全过**（崩溃注入/过期读/多 actor Undo/幂等/撤销竞态/镜像重同步）；API 集成测试全绿 |
+| 1 | M0 Core Foundation | — | engine-core（ECS/组件注册表/序列化+迁移/Command 管线含 WAL 原子提交/事件）；Core Host（权威状态+命令队列+镜像同步）；backend（FastAPI+SQLite 表与迁移、项目 CRUD API、任务队列骨架、权限中间件、审计）；editor 骨架（连后端、建项目、开场景、实体列表、镜像）；接口预留（Provider/Agent Gateway/快照/文件抽象/插件注册的类型与空实现）；CI 脚本（typecheck+unit 一键+依赖方向检查） | 自动化测试：创建→保存→关闭→重开数据一致；序列化往返+未知字段保留+迁移测试；**命令管线规格 CP-T01…T64 全过**（崩溃注入/过期读/多 actor Undo/幂等/权限线性化/足迹/ WAL 分类/单权威锁/镜像重同步）；API 集成测试全绿 |
 
 ## Phase 1 → P1
 

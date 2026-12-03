@@ -6,7 +6,7 @@
 
 | 检查点 | 状态 | 报告 | 批准 |
 |---|---|---|---|
-| P0 架构就绪 | IN PROGRESS（Round 2 已处理，待最终审查） | docs/P0_FULL_REPORT.md 修订记录 Round 2 | 待用户+ChatGPT |
+| P0 架构就绪 | IN PROGRESS（Round 2.1 已提交，待人工审查） | docs/P0_REVIEW_ROUND_2_1.md | 待用户+ChatGPT |
 | P1 引擎基础 | NOT STARTED | — | — |
 | P2 世界与运行时 | NOT STARTED | — | — |
 | P3 开发环境 | NOT STARTED | — | — |
@@ -80,3 +80,4 @@
 | Round2 提交原子性+冲突+Undo+幂等 | IMPLEMENTED（设计定版+测试规格） | docs/COMMAND_PIPELINE.md + TEST_SPECS |
 | Round2 manifest 精修 | IMPLEMENTED | docs/RUNTIME_BOUNDARY.md §4 |
 | Round2 Host Bridge 威胁场景 | IMPLEMENTED | docs/HOST_BRIDGE.md §11–12 |
+| Round2.1 命令管线硬化 | IMPLEMENTED（设计定版+测试规格 T01–T64） | docs/P0_REVIEW_ROUND_2_1.md |

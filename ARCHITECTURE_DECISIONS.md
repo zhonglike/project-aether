@@ -59,7 +59,7 @@
 - 决策：Engine Core 同一份 TS 实现三处运行——后端 Core Host 进程持**权威场景状态**（唯一可写），编辑器为只读镜像（按修订号应用广播、跳号重同步），Player 运行时状态与编辑体系分离。全部场景变更（人/AI/系统任务）经单一命令队列：baseRevision + writeSet 冲突检查（无交集重定基、有交集拒绝）、单调修订号、事务全有或全无、命令日志先落盘后广播、Undo/Redo 为逆命令经同一队列。细则见 docs/COMMAND_PIPELINE.md。
 - 依据：联合审查 REQUIRED FIX 1——杜绝前端/后端双状态静默分叉；localhost 往返延迟可忽略，无需乐观应用。
 - 影响：M0 必须实现 Core Host+命令队列+镜像同步；M9/M18/M34 共用此管线；前端无写文件路径。
-- Round 2 强化（2026-12-03）：冲突模型扩展 readSet+preconditions+validationRevision（rebase 三条件，过期读拒绝/重验）；安全 Undo（逆记录含原值/新值/前置条件/所有者，条件不成立拒绝、force 需显式确认）；幂等（commandId 去重、事务幂等、服务器提交序、未来 baseRevision 拒绝）；权限执行时复验与撤销传播。提交原子性另见 ADR-012。测试基线 CP-T01…T30。
+- Round 2 强化（2026-12-03）：冲突模型扩展 readSet+preconditions+validationRevision（rebase 三条件，过期读拒绝/重验）；安全 Undo（逆记录含原值/新值/前置条件/所有者，条件不成立拒绝、force 需显式确认）；幂等（commandId 去重、事务幂等、服务器提交序、未来 baseRevision 拒绝）；权限执行时复验与撤销传播。提交原子性另见 ADR-012。测试基线 CP-T01…T64（Round 2.1 扩展）。
 
 ## ADR-011 导出优先级 Windows 第一（2026-12-03 联合审查修复 4，取代 ADR-006）
 
@@ -67,11 +67,17 @@
 - 依据：联合审查推荐序（用户可推翻）；用户主力平台为 Windows PC；规格 12.7。
 - 影响：M8 验收以 Windows 干净环境启动为第一优先、Web 本机验证为基线；M17 平台矩阵按此序推进；export-manifest 记录 platform 与排除清单（docs/RUNTIME_BOUNDARY.md）。
 
-## ADR-012 命令提交原子性与耐久策略（2026-12-03 联合审查 Round 2）
+## ADR-012 命令提交原子性与耐久策略（2026-12-03 联合审查 Round 2；Round 2.1 更新）
 
-- 决策：提交五步——校验预计算 → 写 WAL 记录（长度前缀+CRC32）→ fsync → 应用内存状态 → ack+广播。ack 语义=已持久化且崩溃后必然存在。持久化失败：不应用、返回 PERSISTENCE_FAULT、场景进写阻塞恢复态（只读服务+自动恢复验证，失败等人工恢复），绝不带病写入。部分记录恢复：扫描至首个坏帧截断（其 ack 从未发出，重试由 commandId 去重收敛）。快照检查点：临时写→fsync→原子 rename→目录 fsync→才许轮转日志；快照头 (revision, logOffset, stateHash)。耐久默认每提交 fsync；组提交（≤10ms）为用户显式开启的可选模式，ack 语义不变。
-- 依据：联合审查 Round 2 要求关闭「内存已改、日志未落」崩溃窗口；WAL+fsync 为成熟做法，本地盘成本可接受（M0 实测记录）。
-- 影响：M0 验收含八个崩溃注入点（CP-T01…T08）；Core Host 持久化层按此实现；性能模式开关入项目配置。
+- 决策：提交五步——校验预计算（不可变增量）→ 写 WAL 记录 → fsync → 原子切换状态版本 → ack+广播。ack 语义=「已作为权威修订 R 持久化提交、崩溃后可恢复」，不表示镜像已收到。WAL 记录含 logSeq、prevHash/recordHash 哈希链、CRC32、authorityEpoch、permissionEpoch。损坏三分类：INCOMPLETE_TAIL（尾帧字节不足，安全截断）/ CORRUPTED_RECORD（完整帧校验失败，写阻塞）/ CHAIN_OR_SEQUENCE_BREAK（缺号/重排/链断，写阻塞）；永不自动丢弃已 ack 记录。快照检查点协议：临时写→flush→读回校验→原子发布→元数据落盘→才退役旧 WAL 段，两代保留；平台存储适配（Linux dir fsync / macOS F_FULLFSYNC / Windows FlushFileBuffers+MoveFileEx）分别记录保证。内存应用失败：不 ack、停写、AUTHORITY_RECOVERY_REQUIRED、丢弃内存重构并校验。耐久默认每提交 fsync；组提交（≤10ms）为可选性能模式，ack 语义不变。
+- 依据：联合审查 Round 2/2.1——关闭崩溃窗口且不误截断已损坏的完整记录；WAL+哈希链为成熟做法。
+- 影响：M0 验收含 CP-T01…T64；Core Host 持久化层按此实现；性能模式开关入项目配置。
+
+## ADR-013 权威所有权、权限线性化与进程锁（2026-12-03 联合审查 Round 2.1）
+
+- 决策：① **单权威进程锁**：Core Host 以 OS 排他锁（flock/LockFileEx）持有场景权威；锁文件记 hostInstanceId+fencing epoch+PID+启动时间+boot id；PID 仅诊断不作判据；锁丢失立即停写；Backend 重启重连既有 Core Host 而非另起权威；锁语义不可靠的文件系统上拒绝权威模式并明示。② **权限线性化**：命令与权限变更进入同一排序；permissionEpoch 单调递增并写入每条 WAL 记录；撤销排在提交前则拒绝（PERMISSION_REVOKED），提交排在撤销前则保留（不回滚历史）；队列取消走同一排序。③ **服务端权威足迹**：canonical read/write footprint 由 Core Host 按命令类型+params+状态推导（含存在性/层级/集合/地形/空间/谓词负读）；客户端声明仅作提示，欠声明拒绝、决策永不用声明值。④ **幂等键完整性**：commandId 持久化指纹/actor/payload/终局结果；同 ID 异指纹拒绝 IDEMPOTENCY_KEY_REUSE；并发单飞；终局结果（含拒绝）缓存，新尝试用新 ID。⑤ **force-undo** 为独立高风险能力 scene.force-undo，默认不授予 Agent。
+- 依据：联合审查 Round 2.1 FIX-R21-01/02/04/07/09——双重检查不消除竞态、客户端足迹不可信、单进程队列不防双进程。
+- 影响：M0 实现排序器+epoch、足迹注册表、锁与 fencing、幂等存储；M11 网关与 M29 沙箱的权限撤销复用同一线性化机制；验收 CP-T31…T64。
 
 ## 待决（P0 后按阶段决定）
 

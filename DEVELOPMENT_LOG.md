@@ -17,3 +17,5 @@
 - 处理：新增 COMMAND_PIPELINE（Core Host 单写者权威、writeSet 冲突、修订/事务/日志先行、Undo 逆命令）、RUNTIME_BOUNDARY（六系统边界、真实依赖图证据、export-manifest）；HOST_BRIDGE 安全扩展+威胁模型；导出优先级统一 Windows→Web→Linux→macOS→移动（ADR-011 取代 ADR-006，全文档对账）；M5/M7/M14 职责审计（NL 脚本归 M14、M7 纯编排、AI 翻译可选）；ADR-010/011 定版。依赖证据：pnpm why 实证 three 仅 renderer、react 仅 editor/editor-ui、engine-core 锁文件 importer 为 {}。
 - 20:05 Round 2 审查反馈：FIX2/4/5 原则接受；FIX1 需正确性保证（原子性/readSet/安全 Undo/幂等权限竞态）、FIX3 需威胁场景验证，另 manifest 精修与测试规格要求。
 - 处理：COMMAND_PIPELINE 重写（五步原子提交 WAL+fsync、ack 语义、写阻塞恢复态、readSet+preconditions 三条件 rebase、安全 Undo、commandId 去重与执行时权限复验）；新增 TEST_SPECS_COMMAND_PIPELINE（CP-T01…T30）；RUNTIME_BOUNDARY manifest 精修（runtime/dev 依赖、licenseManifest、兼容/能力/资产图/完整性/签名、包图验证）；HOST_BRIDGE T1–T9 场景+终止/撤销语义；SECURITY/RISK/追溯/映射/验收同步；ADR-010 强化+ADR-012 定版。
+- 20:14 Round 2.1 审查：FIX2/4/5 与 Round 2 原则保持；命令管线十项硬化（权限线性化、服务端足迹、WAL 三分类、单权威锁、应用失败恢复、ack 语义、幂等键、检查点协议、确定性恢复、测试扩展）。
+- 处理：COMMAND_PIPELINE 重写至 Round 2.1 版；TEST_SPECS 扩展 CP-T31…T64（保留 T01–T30）；ADR-012 更新、新增 ADR-013；P0_REVIEW_ROUND_2_1 逐项回应（全部测试标 specified）；追溯/映射/验收/安全文档同步；一致性检索清除旧 ack 语义与旧截断表述。
