@@ -2,7 +2,7 @@
 // quests, NPC assembly, triggers/scene switch, save/load, pause, input.
 // Scenes are built with the real M0/M1/M3 commands (game-demo-builder).
 import { describe, it, expect, beforeAll } from 'vitest';
-import { GameRuntime, MemorySaveStorage, InputSource, InputMap, ScriptedInput, FIXED_DT, type InputFrame } from '../src/index.js';
+import { GameRuntime, MemorySaveStorage, InputSource, InputMap, ScriptedInput, FIXED_DT, parseSave, type InputFrame, type SaveStorage } from '../src/index.js';
 import { buildDemoScene1, buildDemoScene2 } from '../../../tests/game-demo-builder.mts';
 import type { SceneData } from '@aether/engine-core';
 
@@ -333,5 +333,113 @@ describe('M6 game runtime', () => {
     const y2 = (rt.renderScene!.entities['crate']!.components['Transform']!['position'] as { y: number }).y;
     expect(Math.abs(y2 - y1)).toBeLessThan(0.05); // at rest on terrain
     rt.dispose();
+  });
+});
+
+describe('M6 save robustness (P2 review #3 actions)', () => {
+  async function savedRuntime(storage: SaveStorage): Promise<{ rt: GameRuntime; json: string }> {
+    const rt = new GameRuntime();
+    await rt.load(structuredClone(scene1));
+    settle(rt);
+    expect(walkTo(rt, 10, 5)).toBe(true);
+    rt.step(FIXED_DT, frame(['interact'], ['interact']));
+    expect(rt.state.itemCount('crystal')).toBe(1);
+    rt.save(storage);
+    return { rt, json: storage.read('slot1')! };
+  }
+
+  it('RT-T13: corrupt JSON is rejected safely; runtime state untouched', async () => {
+    const storage = new MemorySaveStorage();
+    const { rt } = await savedRuntime(storage);
+    storage.write('slot1', '{not json!!');
+    const before = rt.state.itemCount('crystal');
+    expect(() => rt.loadSave(storage)).toThrow(/invalid save data/);
+    expect(rt.state.itemCount('crystal')).toBe(before);
+    expect(() => parseSave('{"version":1,')).toThrow(/not valid JSON/);
+    rt.dispose();
+  });
+
+  it('RT-T14: unknown version and missing/malformed fields are rejected', async () => {
+    const storage = new MemorySaveStorage();
+    const { rt, json } = await savedRuntime(storage);
+    const good = JSON.parse(json) as Record<string, unknown>;
+    const variants: Record<string, unknown>[] = [
+      { ...good, version: 99 },
+      { ...good, version: '1' },
+      { ...good, inventory: undefined },
+      { ...good, inventory: { crystal: -1 } },
+      { ...good, inventory: { crystal: 'one' } },
+      { ...good, quests: [{ questId: 'crystals', status: 'done', progress: 1 }] },
+      { ...good, quests: 'crystals' },
+      { ...good, flags: { met: 'yes' } },
+      { ...good, consumedInteractables: [42] },
+      { ...good, playTimeSec: -5 },
+      { ...good, player: { position: { x: 'a', y: 0, z: 0 }, yaw: 0, pitch: 0, cameraMode: 'third' } },
+      { ...good, player: { position: { x: 0, y: 0, z: 0 }, yaw: 0, pitch: 0, cameraMode: 'orbit' } },
+      { ...good, sceneId: 7 },
+    ];
+    for (const v of variants) {
+      expect(() => parseSave(JSON.stringify(v))).toThrow(/invalid save data/);
+    }
+    // A valid save still parses.
+    expect(parseSave(json).sceneId).toBe('scene1');
+    rt.dispose();
+  });
+
+  it('RT-T15: interrupted save (storage fault) leaves the previous save readable', async () => {
+    class FlakyStorage extends MemorySaveStorage {
+      failOnWrite = -1;
+      writes = 0;
+      override write(slot: string, data: string): void {
+        this.writes += 1;
+        if (this.writes === this.failOnWrite) throw new Error('injected storage failure');
+        super.write(slot, data);
+      }
+    }
+    const storage = new FlakyStorage();
+    const { rt, json } = await savedRuntime(storage);
+    // Fail the NEXT save's main-slot publish (writes: tmp=1, main=2).
+    storage.writes = 0;
+    storage.failOnWrite = 2;
+    rt.state.addItem('crystal');
+    expect(() => rt.save(storage)).toThrow(/injected storage failure/);
+    // Previous save intact and loadable.
+    expect(storage.read('slot1')).toBe(json);
+    const rt2 = new GameRuntime();
+    await rt2.load(structuredClone(scene1));
+    settle(rt2);
+    const loaded = rt2.loadSave(storage);
+    expect(loaded).not.toBeNull();
+    expect(rt2.state.itemCount('crystal')).toBe(1);
+    // Fail even earlier (temp staging): main slot still intact.
+    storage.writes = 0;
+    storage.failOnWrite = 1;
+    expect(() => rt.save(storage)).toThrow(/injected storage failure/);
+    expect(storage.read('slot1')).toBe(json);
+    rt.dispose();
+    rt2.dispose();
+  });
+
+  it('RT-T16: torn temp slot never shadows a valid main save; first-save interruption falls back to temp', async () => {
+    const storage = new MemorySaveStorage();
+    const { rt, json } = await savedRuntime(storage);
+    // Simulate a crashed second save leaving garbage in the temp slot.
+    storage.write('slot1.tmp', '{"version":1,"sceneId":"scene1","player":');
+    const rt2 = new GameRuntime();
+    await rt2.load(structuredClone(scene1));
+    settle(rt2);
+    expect(rt2.loadSave(storage)).not.toBeNull();
+    expect(rt2.state.itemCount('crystal')).toBe(1);
+    // First-ever save interrupted after staging: main absent, temp valid.
+    const storage2 = new MemorySaveStorage();
+    storage2.write('slot1.tmp', json);
+    const rt3 = new GameRuntime();
+    await rt3.load(structuredClone(scene1));
+    settle(rt3);
+    expect(rt3.loadSave(storage2)).not.toBeNull();
+    expect(rt3.state.itemCount('crystal')).toBe(1);
+    rt.dispose();
+    rt2.dispose();
+    rt3.dispose();
   });
 });

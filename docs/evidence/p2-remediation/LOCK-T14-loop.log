@@ -1,0 +1,36 @@
+LOCK-T14 loop evidence 2026-12-03T23:21:55Z host=Linux htch-runtime 7.0.0-44-generic #1 SMP PREEMPT_DYNAMIC Fri Nov  6 01:23:31 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux
+cpus: 4 loadavg: 0.79 0.73 0.47 2/444 14436
+burner pid 14437
+burner pid 14438
+loadavg under burners: 0.79 0.73 0.47 5/447 14442
+round 1: PASS (8s)
+  loadavg: 1.13 0.80 0.49 4/449 14630
+round 2: PASS (8s)
+  loadavg: 1.28 0.84 0.51 3/446 14816
+round 3: PASS (8s)
+  loadavg: 1.47 0.89 0.53 6/445 15003
+round 4: PASS (8s)
+  loadavg: 1.92 1.01 0.57 5/446 15187
+round 5: PASS (8s)
+  loadavg: 2.01 1.05 0.58 9/450 15380
+round 6: PASS (10s)
+  loadavg: 2.74 1.24 0.65 4/449 15579
+round 7: PASS (8s)
+  loadavg: 2.78 1.30 0.68 4/443 15768
+round 8: PASS (8s)
+  loadavg: 2.72 1.31 0.69 3/444 15950
+round 9: PASS (7s)
+  loadavg: 2.84 1.38 0.72 3/446 16139
+round 10: PASS (8s)
+  loadavg: 2.85 1.41 0.73 3/445 16322
+T14-only rounds: PASS=10 FAIL=0
+full lock-supplement round 1: PASS (53s)
+   ✓ RC-P1-01 L6-L12 supplement > LOCK-T14 (fencing race): lock lost mid-commit never double-ACKs; exactly one commit survives  4395ms
+   ✓ RC-P1-01 L6-L12 supplement > LOCK-T15 (P2-R1 fence #3): watchdog dies after fence #2; old host never ACKs, successor commits exactly once  4563ms
+   ✓ RC-P1-01 L6-L12 supplement > LOCK-T16 (P2-R3 WAL mutual exclusion): zombie and successor race the same commandId; valid prefix, exactly once  6149ms
+      Tests  10 passed (10)
+full lock-supplement round 2: PASS (62s)
+   ✓ RC-P1-01 L6-L12 supplement > LOCK-T14 (fencing race): lock lost mid-commit never double-ACKs; exactly one commit survives  9262ms
+   ✓ RC-P1-01 L6-L12 supplement > LOCK-T15 (P2-R1 fence #3): watchdog dies after fence #2; old host never ACKs, successor commits exactly once  4969ms
+   ✓ RC-P1-01 L6-L12 supplement > LOCK-T16 (P2-R3 WAL mutual exclusion): zombie and successor race the same commandId; valid prefix, exactly once  6092ms
+      Tests  10 passed (10)

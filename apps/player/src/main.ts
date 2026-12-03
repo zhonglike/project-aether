@@ -97,10 +97,13 @@ async function main(): Promise<void> {
   const pauseEl = $('pause');
   const showPause = (show: boolean) => { pauseEl.style.display = show ? 'flex' : 'none'; };
   $('btn-resume').addEventListener('click', () => { runtime.resume(); showPause(false); });
-  $('btn-save').addEventListener('click', () => { runtime.save(storage); toast('进度已保存'); });
+  $('btn-save').addEventListener('click', () => {
+    try { runtime.save(storage); toast('进度已保存'); }
+    catch (err) { toast(`保存失败：${err instanceof Error ? err.message : String(err)}`); }
+  });
   $('btn-load').addEventListener('click', async () => {
     try {
-      const raw = storage.read('slot1');
+      const raw = storage.read('slot1') ?? storage.read('slot1.tmp');
       if (!raw) { toast('没有存档'); return; }
       const sceneId = (JSON.parse(raw) as { sceneId: string }).sceneId;
       if (sceneId !== runtime.sceneId) await loadSceneById(sceneId, false);

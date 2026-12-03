@@ -344,13 +344,28 @@ export class GameRuntime {
       pitch: this.player.pitch,
       cameraMode: this.player.cameraMode,
     });
-    storage.write(slot, JSON.stringify(data));
+    // Two-phase write (P2 M6 action): stage to a temp slot, verify it
+    // round-trips through parseSave, then publish to the main slot. A
+    // failure at any point leaves the previous save readable: storage
+    // writes are single-value atomic (localStorage setItem / Map set),
+    // so the main slot always holds either the old or the new complete
+    // save, never a torn one.
+    const json = JSON.stringify(data);
+    const tmpSlot = `${slot}.tmp`;
+    storage.write(tmpSlot, json);
+    const staged = storage.read(tmpSlot);
+    if (staged === null) throw new Error('save staging failed: temp slot unreadable');
+    parseSave(staged);
+    storage.write(slot, json);
+    storage.remove(tmpSlot);
     return data;
   }
 
   /** Load a save; scene must already be loaded (caller loads data.sceneId first). */
   loadSave(storage: SaveStorage, slot = 'slot1'): SaveData | null {
-    const json = storage.read(slot);
+    // Main slot is canonical; the temp slot is only a fallback for a
+    // save interrupted before its first publish completed.
+    const json = storage.read(slot) ?? storage.read(`${slot}.tmp`);
     if (!json) return null;
     const data = parseSave(json);
     if (data.sceneId !== this.sceneId) {

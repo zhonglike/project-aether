@@ -137,9 +137,39 @@ export class GameState {
 }
 
 export function parseSave(json: string): SaveData {
-  const data = JSON.parse(json) as SaveData;
-  if (data.version !== 1 || typeof data.sceneId !== 'string' || !data.player) {
-    throw new Error('invalid save data');
+  let data: SaveData;
+  try {
+    data = JSON.parse(json) as SaveData;
+  } catch {
+    throw new Error('invalid save data: not valid JSON');
   }
+  const bad = (why: string): Error => new Error(`invalid save data: ${why}`);
+  if (typeof data !== 'object' || data === null) throw bad('not an object');
+  if (data.version !== 1) throw bad(`unsupported version ${String(data.version)}`);
+  if (typeof data.sceneId !== 'string' || data.sceneId.length === 0) throw bad('sceneId missing');
+  const p = data.player;
+  if (!p || typeof p !== 'object') throw bad('player missing');
+  const pos = p.position;
+  if (!pos || ![pos.x, pos.y, pos.z].every((n) => typeof n === 'number' && Number.isFinite(n))) throw bad('player.position invalid');
+  if (![p.yaw, p.pitch].every((n) => typeof n === 'number' && Number.isFinite(n))) throw bad('player yaw/pitch invalid');
+  if (p.cameraMode !== 'first' && p.cameraMode !== 'third') throw bad('player.cameraMode invalid');
+  const isNumRecord = (v: unknown): v is Record<string, number> =>
+    typeof v === 'object' && v !== null && !Array.isArray(v)
+    && Object.values(v).every((n) => typeof n === 'number' && Number.isFinite(n) && n >= 0);
+  if (!isNumRecord(data.inventory)) throw bad('inventory invalid');
+  if (!Array.isArray(data.quests)) throw bad('quests invalid');
+  for (const q of data.quests) {
+    if (!q || typeof q.questId !== 'string' || (q.status !== 'active' && q.status !== 'complete')
+      || typeof q.progress !== 'number' || !Number.isFinite(q.progress) || q.progress < 0) {
+      throw bad('quest entry invalid');
+    }
+  }
+  if (typeof data.flags !== 'object' || data.flags === null || Array.isArray(data.flags)
+    || !Object.values(data.flags).every((v) => typeof v === 'boolean')) throw bad('flags invalid');
+  const isStrArray = (v: unknown): v is string[] => Array.isArray(v) && v.every((s) => typeof s === 'string');
+  if (!isStrArray(data.consumedInteractables)) throw bad('consumedInteractables invalid');
+  if (!isStrArray(data.firedTriggers)) throw bad('firedTriggers invalid');
+  if (typeof data.playTimeSec !== 'number' || !Number.isFinite(data.playTimeSec) || data.playTimeSec < 0) throw bad('playTimeSec invalid');
+  if (typeof data.savedAt !== 'string') throw bad('savedAt invalid');
   return data;
 }
