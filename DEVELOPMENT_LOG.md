@@ -84,3 +84,9 @@
 - R2：LOCK-T14 根因判定测试同步缺陷（固定睡眠+Atomics.wait 阻塞事件循环），钩子改轮询 epoch 接管就绪；负载 13 次干净（docs/evidence/p2-remediation/LOCK-T14_ROOT_CAUSE.md + loop.log）；KI-2026-12-03-D 更新。
 - R4（commit 60807a0）：docs/PLATFORM_SUPPORT.md（Linux 已验证/Windows NOT VERIFIED，P2 范围=Linux，Windows 导出门控）；M3 坡度双阈值规格 docs/WORLD_BUILDER_SPEC.md；M6 存档两阶段写+parseSave 全校验+RT-T13..T16；TD-011..TD-018 入账。
 - R5：全量回归 FAIL=0（engine-core 91、terrain 15、asset-pipeline 19、physics 10、runtime 27、renderer 12、core-host 24、backend 5、tsc 9 包、player build、e2e 五件套、IT-01/03/04），日志 docs/evidence/p2-remediation/R5-regression.log；复审报告 docs/P2_REREVIEW_REPORT.md（桥接 #4 待发）。RC-P1-01 仍待复审裁决，不自称 VERIFIED；Phase 3 未启动。
+
+## 2026-12-04 07:36 P2 桥接审查 #4（复审裁决）
+
+- 桥接 #4（复审报告）07:31 发出、07:36 回复，存档 docs/reviews/P2_REVIEW_BRIDGE_004.md。
+- 裁决：R1/R2/R5 PASS WITH ACTIONS，R4 PASS，取消回滚 PASS；R3 BLOCKED——watchdog 持锁不等于业务 Host 的 writeSync 被保护，构造迟到写入反例（A 暂停→watchdog 死→B 接管 ACK→A 迟到追加 epoch1 帧→恢复截断可能连带 B 已 ACK 帧，ACKed-loss 风险）；P2 仍 BLOCKED。
+- 追加整改：WAL append 临界区 flock（临界区内 epoch 检查，僵尸零字节中止）+恢复 excision 防御+LOCK-T17（迟到写入反例）+LOCK-T18（fence#3 后失锁语义）+IT-02 明示回归。已启动。
