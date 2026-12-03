@@ -6,6 +6,7 @@ import {
 } from '@aether/editor-ui';
 import { useEditor } from './store.js';
 import { apiClient, type AssetInfo } from './api.js';
+import { Viewport } from './Viewport.js';
 import type { EntityData } from '@aether/engine-core';
 
 function AssetCard({ asset, sceneId, onPlace }: { asset: AssetInfo; sceneId: string; onPlace: () => void }) {
@@ -75,7 +76,17 @@ export function App() {
   const [inspectorTab, setInspectorTab] = useState('components');
 
   useEffect(() => {
-    void s.init();
+    void (async () => {
+      await s.init();
+      // Deep link: ?project=<id>&scene=<id> opens directly (dev + sharing).
+      const params = new URLSearchParams(window.location.search);
+      const pid = params.get('project');
+      const sid = params.get('scene');
+      if (pid) {
+        await useEditor.getState().selectProject(pid);
+        if (sid) await useEditor.getState().openScene(sid);
+      }
+    })();
     const timer = setInterval(() => void s.syncMirror(), 1000);
     return () => clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -251,7 +262,16 @@ export function App() {
           ]}
         />
       </div>
-      <SplitPane id="main" left={left} right={right} defaultSize={300} />
+      <SplitPane
+        id="main" left={left} defaultSize={300}
+        right={(
+          <SplitPane
+            id="right" direction="vertical" defaultSize={420}
+            left={<Viewport />}
+            right={right}
+          />
+        )}
+      />
       <StatusBar
         left={<span>{s.sceneId ? `${t('status.revision')} ${s.revision} · ${entityCount} entities` : '—'}</span>}
         right={<span>{s.lastResult}</span>}

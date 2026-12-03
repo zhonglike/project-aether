@@ -1,3 +1,5 @@
-// @aether/renderer — P0 scaffold. Implementation begins at its M module (see docs/MASTER_ROADMAP.md).
-export const PACKAGE_NAME = '@aether/renderer';
-export const PACKAGE_VERSION = '0.1.0';
+// @aether/renderer — M31 render backends + animation.
+export * from './backend.js';
+export * from './materials.js';
+export * from './three-backend.js';
+export * from './animation.js';

@@ -1,0 +1,284 @@
+// Three.js WebGL2 backend. WebGPU/ray-tracing/upscaling are reported honestly
+// as unsupported on this backend (native/WebGPU backends are separate slots).
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import type { EntityData, SceneData } from '@aether/engine-core';
+import type { AssetResolver, BackendCapabilities, IRenderBackend, RenderStats } from './backend.js';
+import { makeMaterial } from './materials.js';
+
+interface Vec3 { x: number; y: number; z: number }
+
+function vec3(v: unknown, fallback: Vec3): Vec3 {
+  if (v && typeof v === 'object') {
+    const o = v as Record<string, unknown>;
+    return {
+      x: typeof o['x'] === 'number' ? o['x'] : fallback.x,
+      y: typeof o['y'] === 'number' ? o['y'] : fallback.y,
+      z: typeof o['z'] === 'number' ? o['z'] : fallback.z,
+    };
+  }
+  return fallback;
+}
+
+export class ThreeBackend implements IRenderBackend {
+  private renderer: THREE.WebGLRenderer | null = null;
+  private scene = new THREE.Scene();
+  private camera: THREE.PerspectiveCamera;
+  private groups = new Map<string, THREE.Group>();
+  private mixers = new Map<string, THREE.AnimationMixer>();
+  private loader = new GLTFLoader();
+  private loadedAssets = new Map<string, THREE.Object3D>();
+  private clock = new THREE.Clock();
+  private lastFrameMs = 0;
+  private fpsEma = 60;
+  private grid: THREE.GridHelper;
+  private raycaster = new THREE.Raycaster();
+  /** Editor camera override (orbit). When null, scene Camera component is used. */
+  editorCamera: THREE.PerspectiveCamera | null = null;
+  showGrid = true;
+
+  constructor() {
+    this.camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.1, 1000);
+    this.camera.position.set(6, 5, 8);
+    this.camera.lookAt(0, 0, 0);
+    this.scene.background = new THREE.Color('#101318');
+    this.scene.fog = new THREE.Fog('#101318', 40, 140);
+    const hemi = new THREE.HemisphereLight('#cfe4ff', '#2a2118', 0.55);
+    this.scene.add(hemi);
+    this.grid = new THREE.GridHelper(40, 40, 0x3a3f4a, 0x23262e);
+    this.scene.add(this.grid);
+  }
+
+  async init(canvas: HTMLCanvasElement): Promise<void> {
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.1;
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    // Image-based lighting so metallic PBR surfaces have something to reflect.
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.scene.environmentIntensity = 0.55;
+    this.resize(canvas.clientWidth || 960, canvas.clientHeight || 540);
+  }
+
+  async syncScene(scene: SceneData, resolveAsset: AssetResolver): Promise<void> {
+    const seen = new Set<string>();
+    // Pass 1: create/update groups + transforms
+    for (const entity of Object.values(scene.entities)) {
+      seen.add(entity.id);
+      let group = this.groups.get(entity.id);
+      if (!group) {
+        group = new THREE.Group();
+        group.userData['entityId'] = entity.id;
+        this.groups.set(entity.id, group);
+      }
+      this.applyTransform(group, entity);
+      group.visible = entity.visible !== false;
+    }
+    // Pass 2: hierarchy
+    for (const entity of Object.values(scene.entities)) {
+      const group = this.groups.get(entity.id)!;
+      const parent = entity.parentId ? this.groups.get(entity.parentId) : undefined;
+      const target = parent ?? this.scene;
+      if (group.parent !== target) target.add(group);
+    }
+    // Pass 3: content (meshes, lights)
+    for (const entity of Object.values(scene.entities)) {
+      await this.syncEntityContent(entity, resolveAsset);
+    }
+    // Remove stale
+    for (const [id, group] of this.groups) {
+      if (!seen.has(id)) {
+        group.parent?.remove(group);
+        this.groups.delete(id);
+        this.mixers.delete(id);
+      }
+    }
+    // Scene camera component (first found) when no editor override
+    const camEntity = Object.values(scene.entities).find((e) => e.components['Camera']);
+    if (camEntity && !this.editorCamera) {
+      const cam = camEntity.components['Camera']!;
+      this.camera.fov = typeof cam['fov'] === 'number' ? cam['fov'] : 60;
+      this.camera.near = typeof cam['near'] === 'number' ? cam['near'] : 0.1;
+      this.camera.far = typeof cam['far'] === 'number' ? cam['far'] : 1000;
+      const t = vec3(camEntity.components['Transform']?.['position'], { x: 6, y: 5, z: 8 });
+      this.camera.position.set(t.x, t.y, t.z);
+      this.camera.lookAt(0, 0, 0);
+      this.camera.updateProjectionMatrix();
+    }
+    this.grid.visible = this.showGrid;
+  }
+
+  private applyTransform(group: THREE.Group, entity: EntityData): void {
+    const t = entity.components['Transform'];
+    const pos = vec3(t?.['position'], { x: 0, y: 0, z: 0 });
+    const rot = vec3(t?.['rotation'], { x: 0, y: 0, z: 0 });
+    const scale = vec3(t?.['scale'], { x: 1, y: 1, z: 1 });
+    group.position.set(pos.x, pos.y, pos.z);
+    group.rotation.set(
+      THREE.MathUtils.degToRad(rot.x),
+      THREE.MathUtils.degToRad(rot.y),
+      THREE.MathUtils.degToRad(rot.z),
+    );
+    group.scale.set(scale.x, scale.y, scale.z);
+  }
+
+  private async syncEntityContent(entity: EntityData, resolveAsset: AssetResolver): Promise<void> {
+    const group = this.groups.get(entity.id)!;
+    const sig = JSON.stringify({ m: entity.components['MeshRenderer'] ?? null, l: entity.components['Light'] ?? null });
+    if (group.userData['contentSig'] === sig) return;
+    group.userData['contentSig'] = sig;
+    // Clear previous content (keep child entity groups)
+    for (const child of [...group.children]) {
+      if (!child.userData['entityId']) group.remove(child);
+    }
+    this.mixers.delete(entity.id);
+
+    const mr = entity.components['MeshRenderer'];
+    if (mr) {
+      const meshRef = mr['mesh'] as { assetId?: string } | undefined;
+      const materialName = typeof mr['material'] === 'string' ? mr['material'] : 'default';
+      const castShadow = mr['castShadow'] !== false;
+      const receiveShadow = mr['receiveShadow'] !== false;
+      let object: THREE.Object3D | null = null;
+      if (meshRef?.assetId) {
+        object = await this.loadAssetObject(meshRef.assetId, resolveAsset, entity.id);
+      }
+      if (!object) {
+        const geo = new THREE.BoxGeometry(1, 1, 1);
+        object = new THREE.Mesh(geo, makeMaterial(materialName));
+      }
+      object.traverse((o) => {
+        if (o instanceof THREE.Mesh) {
+          o.castShadow = castShadow;
+          o.receiveShadow = receiveShadow;
+          o.userData['entityId'] = entity.id;
+          if (!meshRef?.assetId) o.material = makeMaterial(materialName);
+        }
+      });
+      group.add(object);
+    }
+
+    const light = entity.components['Light'];
+    if (light) {
+      const kind = typeof light['kind'] === 'string' ? light['kind'] : 'point';
+      const color = typeof light['color'] === 'string' ? light['color'] : '#ffffff';
+      const intensity = typeof light['intensity'] === 'number' ? light['intensity'] : 1;
+      let l: THREE.Light;
+      if (kind === 'directional') {
+        const d = new THREE.DirectionalLight(color, intensity * 2.2);
+        d.castShadow = true;
+        d.shadow.mapSize.set(2048, 2048);
+        d.shadow.camera.left = -20; d.shadow.camera.right = 20;
+        d.shadow.camera.top = 20; d.shadow.camera.bottom = -20;
+        d.shadow.camera.far = 80;
+        d.shadow.bias = -0.0004;
+        l = d;
+      } else if (kind === 'spot') {
+        const s = new THREE.SpotLight(color, intensity * 30, 40, Math.PI / 5, 0.4);
+        s.castShadow = true;
+        l = s;
+      } else {
+        l = new THREE.PointLight(color, intensity * 20, 30, 1.6);
+      }
+      group.add(l);
+    }
+  }
+
+  private async loadAssetObject(assetId: string, resolveAsset: AssetResolver, entityId: string): Promise<THREE.Object3D | null> {
+    const cached = this.loadedAssets.get(assetId);
+    if (cached) return cached.clone(true);
+    const bytes = await resolveAsset(assetId);
+    if (!bytes) return null;
+    try {
+      const gltf = await this.loader.parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer, '');
+      const obj = gltf.scene;
+      this.loadedAssets.set(assetId, obj);
+      if (gltf.animations.length > 0) {
+        const mixer = new THREE.AnimationMixer(obj);
+        for (const clip of gltf.animations) mixer.clipAction(clip).play();
+        this.mixers.set(entityId, mixer);
+      }
+      return obj.clone(true);
+    } catch {
+      return null;
+    }
+  }
+
+  render(): void {
+    if (!this.renderer) return;
+    const start = performance.now();
+    const dt = this.clock.getDelta();
+    for (const mixer of this.mixers.values()) mixer.update(dt);
+    this.renderer.render(this.scene, this.editorCamera ?? this.camera);
+    this.lastFrameMs = performance.now() - start;
+    if (dt > 0) this.fpsEma = this.fpsEma * 0.92 + (1 / dt) * 0.08;
+  }
+
+  resize(width: number, height: number): void {
+    if (!this.renderer || width === 0 || height === 0) return;
+    this.renderer.setSize(width, height, false);
+    const aspect = width / height;
+    this.camera.aspect = aspect;
+    this.camera.updateProjectionMatrix();
+    if (this.editorCamera) {
+      this.editorCamera.aspect = aspect;
+      this.editorCamera.updateProjectionMatrix();
+    }
+  }
+
+  pick(ndcX: number, ndcY: number): string | null {
+    this.raycaster.setFromCamera(new THREE.Vector2(ndcX, ndcY), this.editorCamera ?? this.camera);
+    const hits = this.raycaster.intersectObjects(this.scene.children, true);
+    for (const hit of hits) {
+      let obj: THREE.Object3D | null = hit.object;
+      while (obj) {
+        const id = obj.userData['entityId'] as string | undefined;
+        if (id) return id;
+        obj = obj.parent;
+      }
+    }
+    return null;
+  }
+
+  screenshot(): string {
+    if (!this.renderer) return '';
+    this.render();
+    return this.renderer.domElement.toDataURL('image/png');
+  }
+
+  stats(): RenderStats {
+    const info = this.renderer?.info;
+    return {
+      fps: Math.round(this.fpsEma),
+      frameMs: Math.round(this.lastFrameMs * 100) / 100,
+      drawCalls: info?.render.calls ?? 0,
+      triangles: info?.render.triangles ?? 0,
+      entities: this.groups.size,
+    };
+  }
+
+  capabilities(): BackendCapabilities {
+    return {
+      backend: 'three-webgl2',
+      api: 'WebGL2',
+      shadows: true,
+      pbr: true,
+      hdrTonemapping: true,
+      rayTracing: 'unsupported',
+      upscaling: 'unsupported',
+      notes: [
+        'WebGL2 baseline: PBR + PCF soft shadows + ACES tone mapping',
+        'Hardware ray tracing and DLSS-class upscaling require native/WebGPU backends (not claimed here)',
+      ],
+    };
+  }
+
+  dispose(): void {
+    this.renderer?.dispose();
+    this.renderer = null;
+  }
+}

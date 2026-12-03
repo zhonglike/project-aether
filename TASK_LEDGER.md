@@ -10,7 +10,8 @@
 | M0 Core Foundation | IMPLEMENTED（CP-T01…T78 全过，基线已测） | docs/M0_ACCEPTANCE_REPORT.md | P1 前不需停 |
 | M30 UI 设计系统 | IMPLEMENTED（tokens/组件/图标/i18n/布局持久化/命令面板，编辑器已迁移） | docs/evidence/m0/editor-m30.png | P1 检查点停 |
 | M2 资产管线 | IMPLEMENTED（格式检测/验证/元数据/去重/缺失依赖/批量/热重载/缩略图 + Host/后端/编辑器全链） | asset-pipeline 19/19 + M2 E2E PASS | P1 检查点停 |
-| M31 渲染/物理/动画/音频/NPC/模板 | IN PROGRESS | Phase 1 | P1 检查点停 |
+| M31 渲染/物理/动画/音频/NPC/模板 | PARTIALLY VERIFIED（WebGL2 渲染+物理+动画状态机+NPC+模板已验证；WebGPU/光追待真机，音频真机播放待浏览器实测） | docs/evidence/m31/ + physics 5/5 + runtime 11/11 + renderer 3/3 | P1 检查点停 |
+| M33 材质系统 | IN PROGRESS | Phase 1 | P1 检查点停 |
 | P1 引擎基础 | NOT STARTED | — | — |
 | P2 世界与运行时 | NOT STARTED | — | — |
 | P3 开发环境 | NOT STARTED | — | — |

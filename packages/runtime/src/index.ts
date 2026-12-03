@@ -1,3 +1,5 @@
-// @aether/runtime — P0 scaffold. Implementation begins at its M module (see docs/MASTER_ROADMAP.md).
-export const PACKAGE_NAME = '@aether/runtime';
-export const PACKAGE_VERSION = '0.1.0';
+// @aether/runtime — M31 game runtime pieces.
+export * from './audio.js';
+export * from './npc.js';
+export * from './templates.js';
+export * from './game-ui.js';
