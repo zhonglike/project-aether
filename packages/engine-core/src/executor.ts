@@ -151,6 +151,8 @@ export interface FaultHooks {
   beforeAppend?: (record: WalRecord) => void;
   afterAppendBeforeApply?: (record: WalRecord) => void;
   duringApply?: () => void;
+  /** After fence #3 passes, before terminal record / ACK (LOCK-T18). */
+  afterFence3BeforeTerminal?: (record: WalRecord) => void;
 }
 
 export interface ExecutorOptions {
@@ -657,6 +659,11 @@ export class CommandExecutor {
       this.enterWriteBlocked('authority lock lost after WAL commit (fence #3)');
       return { status: 'rejected', code: ERR.LOCK_LOST, message: 'authority lock lost after WAL commit; frame durable, retry after recovery returns committed', commandId: record.commandId };
     }
+    // LOCK-T18 injection point: fence #3 has passed; authority may still
+    // be lost before the terminal record / ACK. The commit is already
+    // linearized (durable frame + fence #2), so an ACK issued from here
+    // is truthful and a retry converges via the rebuilt terminal.
+    this.hooks.afterFence3BeforeTerminal?.(record);
     const result: SubmitResult = { status: 'committed', revision: record.revision, commandId: record.commandId, ...(rebased ? { rebased: true } : {}) };
     this.terminal.set(record.commandId, { fingerprint: record.fingerprint, result });
     if (record.undoOf) {
@@ -825,6 +832,7 @@ export class CommandExecutor {
       this.enterWriteBlocked('authority lock lost after WAL commit (fence #3, transaction)');
       return { status: 'rejected', code: ERR.LOCK_LOST, message: 'authority lock lost after WAL commit; frame durable, retry after recovery returns committed', commandId: tx.transactionId };
     }
+    this.hooks.afterFence3BeforeTerminal?.(record);
     const result: SubmitResult = { status: 'committed', revision: record.revision, commandId: tx.transactionId };
     this.txTerminal.set(tx.transactionId, { fingerprint, result });
     for (const c of canonicalCommands) this.terminal.set(c.commandId, { fingerprint: c.fingerprint, result: { status: 'committed', revision: record.revision, commandId: c.commandId } });

@@ -7,7 +7,8 @@ import { stateHash } from './serialize.js';
 import type { SceneData } from './scene.js';
 import { applyDeltaInPlace } from './delta.js';
 import type { CheckpointExecutorState, PersistenceAdapter, WalRecord } from './executor.js';
-import { WalWriter, scanWal, truncateTail, listSegments, segmentName, writeAllSync, type WalHooks, type CorruptionClass } from './wal.js';
+import { WalWriter, scanWal, truncateTail, exciseFrames, listSegments, segmentName, writeAllSync, type WalHooks, type CorruptionClass } from './wal.js';
+import { WalLock } from './wal-lock.js';
 import { CheckpointManager, type CheckpointHooks, type CheckpointManifest } from './checkpoint.js';
 import { AssetRegistry, scanSceneAssetRefs } from './assets.js';
 
@@ -20,6 +21,8 @@ export interface LoadResult {
   corruption?: { class: CorruptionClass; segmentId: number; offset: number; detail: string };
   truncatedTail?: boolean;
   staleEpochTail?: boolean;
+  /** Stale-epoch frames excised during recovery (R3 defense). */
+  excisedStaleFrames?: number;
   missingAssets?: { assetId: string; code: string }[];
   generationFallback?: boolean;
   manifest: CheckpointManifest;
@@ -35,19 +38,34 @@ export class SceneStore implements PersistenceAdapter {
   readonly assets: AssetRegistry;
   private checkpoints: CheckpointManager;
   private wal: WalWriter | null = null;
+  private walLock: WalLock | null = null;
   private hooks: StoreHooks;
   private authorityEpoch: number;
   private fenceCheck: (() => void) | undefined;
   manifest: CheckpointManifest | null = null;
 
-  constructor(sceneDir: string, opts: { hooks?: StoreHooks; authorityEpoch?: number; fenceCheck?: () => void } = {}) {
+  constructor(sceneDir: string, opts: { hooks?: StoreHooks; authorityEpoch?: number; fenceCheck?: () => void; walCriticalSection?: boolean } = {}) {
     this.sceneDir = sceneDir;
     this.hooks = opts.hooks ?? {};
     this.authorityEpoch = opts.authorityEpoch ?? 0;
     this.fenceCheck = opts.fenceCheck;
     fs.mkdirSync(path.join(sceneDir, 'wal'), { recursive: true });
+    // WAL append critical section (review #4 R3): enabled by default in
+    // authority context (a fenceCheck is wired); tests may force it.
+    const useLock = opts.walCriticalSection ?? (opts.fenceCheck !== undefined);
+    if (useLock) this.walLock = WalLock.create(this.walDir());
     this.checkpoints = new CheckpointManager(sceneDir, this.hooks.checkpoint);
     this.assets = new AssetRegistry(sceneDir);
+  }
+
+  /** Critical-section mechanism in force ('none' when disabled). */
+  get walLockMechanism(): string { return this.walLock?.mechanism ?? 'none'; }
+
+  private walGuard(): { lock?: WalLock; epochCheck?: () => void } {
+    return {
+      ...(this.walLock ? { lock: this.walLock } : {}),
+      ...(this.fenceCheck ? { epochCheck: this.fenceCheck } : {}),
+    };
   }
 
   private walDir(): string { return path.join(this.sceneDir, 'wal'); }
@@ -57,8 +75,13 @@ export class SceneStore implements PersistenceAdapter {
     if (this.checkpoints.readManifest()) {
       throw new AetherError(ERR.VALIDATION, 'scene store already initialized');
     }
-    this.manifest = this.checkpoints.publishGenesis(scene);
-    this.wal = new WalWriter(this.walDir(), { segmentId: 1, offset: 0, lastLogSeq: 0, lastHash: this.manifest.hashChainAnchor, epoch: this.authorityEpoch }, this.hooks.wal);
+    this.walLock?.acquire(15000);
+    try {
+      this.manifest = this.checkpoints.publishGenesis(scene);
+      this.wal = new WalWriter(this.walDir(), { segmentId: 1, offset: 0, lastLogSeq: 0, lastHash: this.manifest.hashChainAnchor, epoch: this.authorityEpoch }, this.hooks.wal, undefined, this.walGuard());
+    } finally {
+      this.walLock?.release();
+    }
   }
 
   exists(): boolean {
@@ -67,9 +90,11 @@ export class SceneStore implements PersistenceAdapter {
 
   async append(record: WalRecord): Promise<void> {
     if (!this.wal) throw new AetherError(ERR.PERSISTENCE_FAULT, 'store not opened (call load() or create() first)');
-    // Fencing at the durable layer (RC-P1-01): check before AND after the
-    // append. The pre-check keeps a superseded authority out. The
-    // post-check (fence #2) closes the TOCTOU window: if authority was
+    // Fencing at the durable layer (RC-P1-01): the authoritative epoch
+    // check (fence #1) runs INSIDE the WAL flock critical section via
+    // the WalWriter guard (review #4 R3) — serialized with the write
+    // itself, so a superseded writer aborts with zero bytes. The
+    // post-check (fence #2) closes the remaining window: if authority was
     // lost while the frame was being written, the frame is RETAINED
     // durably and the commit is refused with WAL_EXTERNAL_CHANGE (clean
     // authority restart, exit 4). The frame is never rolled back: a
@@ -78,7 +103,6 @@ export class SceneStore implements PersistenceAdapter {
     // analysis, DEVELOPMENT_LOG 2026-12-04). Recovery replays the frame
     // exactly once via the rebuilt terminal table; a short-written
     // incomplete frame is truncated by recovery as INCOMPLETE_TAIL.
-    this.fenceCheck?.();
     this.wal.append(record);
     try {
       this.fenceCheck?.();
@@ -94,6 +118,18 @@ export class SceneStore implements PersistenceAdapter {
 
   checkpoint(state: SceneData, revision: number, permissionEpoch: number, executorState?: CheckpointExecutorState): CheckpointManifest {
     this.fenceCheck?.();
+    // Checkpoint reads the WAL position and retires segments: run it
+    // inside the wal critical section so a zombie append cannot
+    // interleave with segment retirement (review #4 R3).
+    this.walLock?.acquire(15000);
+    try {
+      return this.checkpointLocked(state, revision, permissionEpoch, executorState);
+    } finally {
+      this.walLock?.release();
+    }
+  }
+
+  private checkpointLocked(state: SceneData, revision: number, permissionEpoch: number, executorState?: CheckpointExecutorState): CheckpointManifest {
     const pos = this.walPosition();
     if (executorState) {
       // Persist idempotency/undo summaries before manifest publication;
@@ -132,6 +168,22 @@ export class SceneStore implements PersistenceAdapter {
   async load(): Promise<LoadResult | null> {
     const primary = this.checkpoints.readManifest();
     if (!primary) return null;
+    // Recovery runs inside the wal critical section (review #4 R3): the
+    // scan, any truncation/excision, and the writer opening are atomic
+    // with respect to zombie appends. A zombie append queued behind
+    // recovery acquires the flock only after the writer is open, then
+    // fails its in-section epoch check with zero bytes written. The
+    // post-scan size/hash-tail recheck below verifies the file state
+    // still matches the recovery result before commands are accepted.
+    this.walLock?.acquire(15000);
+    try {
+      return this.loadLocked(primary);
+    } finally {
+      this.walLock?.release();
+    }
+  }
+
+  private loadLocked(primary: CheckpointManifest): LoadResult | null {
     const prev = this.checkpoints.readPrevManifest();
     const candidates = [primary, ...(prev && prev.snapshotId !== primary.snapshotId ? [prev] : [])];
     let lastError: Error | null = null;
@@ -140,10 +192,24 @@ export class SceneStore implements PersistenceAdapter {
       try {
         const result = this.loadFromGeneration(manifest, i > 0);
         this.manifest = manifest;
+        // Recheck under the lock: the segment's physical size and the
+        // hash-chain tail must still match the recovery result (physical
+        // size may exceed the valid-prefix offset when write-blocked
+        // corruption frames remain untruncated).
+        const endSegPath = path.join(this.walDir(), segmentName(result.walEnd.segmentId));
+        const sizeNow = fs.existsSync(endSegPath) ? fs.statSync(endSegPath).size : 0;
+        const rescan = scanWal(this.walDir(), {
+          segmentId: manifest.walSegmentId, offset: manifest.segmentOffset,
+          nextLogSeq: manifest.logSeq + 1, prevHash: manifest.hashChainAnchor,
+          epochFloor: manifest.authorityEpoch,
+        });
+        if (sizeNow !== result.walEnd.physicalSize || rescan.lastHash !== result.walEnd.lastHash || rescan.endOffset !== result.walEnd.offset) {
+          throw new AetherError(ERR.WAL_EXTERNAL_CHANGE, `WAL changed during recovery (size ${sizeNow} != scanned ${result.walEnd.physicalSize}, tail ${rescan.lastHash} != ${result.walEnd.lastHash})`);
+        }
         // Open writer at the recovered WAL end position.
         const pos = result.walEnd;
         this.wal?.close();
-        this.wal = new WalWriter(this.walDir(), { segmentId: pos.segmentId, offset: pos.offset, lastLogSeq: pos.lastLogSeq, lastHash: pos.lastHash, epoch: this.authorityEpoch }, this.hooks.wal);
+        this.wal = new WalWriter(this.walDir(), { segmentId: pos.segmentId, offset: pos.offset, lastLogSeq: pos.lastLogSeq, lastHash: pos.lastHash, epoch: this.authorityEpoch }, this.hooks.wal, undefined, this.walGuard());
         return result.load;
       } catch (e) {
         lastError = e as Error;
@@ -154,15 +220,24 @@ export class SceneStore implements PersistenceAdapter {
     throw lastError ?? new AetherError(ERR.CORRUPTION, 'no recoverable checkpoint generation');
   }
 
-  private loadFromGeneration(manifest: CheckpointManifest, isFallback: boolean): { load: LoadResult; walEnd: { segmentId: number; offset: number; lastLogSeq: number; lastHash: string } } {
+  private loadFromGeneration(manifest: CheckpointManifest, isFallback: boolean): { load: LoadResult; walEnd: { segmentId: number; offset: number; lastLogSeq: number; lastHash: string; physicalSize: number } } {
     const snapshot = this.checkpoints.loadSnapshot(manifest); // throws CORRUPTION on hash mismatch
-    const scan = scanWal(this.walDir(), {
+    const anchor = {
       segmentId: manifest.walSegmentId,
       offset: manifest.segmentOffset,
       nextLogSeq: manifest.logSeq + 1,
       prevHash: manifest.hashChainAnchor,
       epochFloor: manifest.authorityEpoch,
-    });
+    };
+    let scan = scanWal(this.walDir(), anchor);
+    // Excision defense (review #4 R3): physically remove bypassed
+    // stale-epoch frames, then rescan so offsets/hash tail are exact.
+    let excisedStaleFrames = 0;
+    for (let round = 0; round < 3 && scan.excisions && scan.excisions.length > 0; round++) {
+      excisedStaleFrames += scan.excisions.length;
+      exciseFrames(this.walDir(), scan.excisions);
+      scan = scanWal(this.walDir(), anchor);
+    }
     let truncatedTail = false;
     let staleEpochTail = false;
     if (scan.corruption?.class === 'INCOMPLETE_TAIL' || scan.corruption?.class === 'STALE_EPOCH_TAIL') {
@@ -213,15 +288,21 @@ export class SceneStore implements PersistenceAdapter {
         ...(corruption ? { corruption } : {}),
         ...(truncatedTail ? { truncatedTail: true } : {}),
         ...(staleEpochTail ? { staleEpochTail: true } : {}),
+        ...(excisedStaleFrames > 0 ? { excisedStaleFrames } : {}),
         ...(missingAssets.length > 0 ? { missingAssets } : {}),
         ...(isFallback ? { generationFallback: true } : {}),
       },
-      walEnd: { segmentId: scan.endSegmentId, offset: scan.endOffset, lastLogSeq: scan.lastLogSeq, lastHash: scan.lastHash },
+      walEnd: {
+        segmentId: scan.endSegmentId, offset: scan.endOffset, lastLogSeq: scan.lastLogSeq, lastHash: scan.lastHash,
+        physicalSize: (() => { const p = path.join(this.walDir(), segmentName(scan.endSegmentId)); return fs.existsSync(p) ? fs.statSync(p).size : 0; })(),
+      },
     };
   }
 
   close(): void {
     this.wal?.close();
     this.wal = null;
+    this.walLock?.close();
+    this.walLock = null;
   }
 }
