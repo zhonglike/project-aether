@@ -1,0 +1,322 @@
+// M2 format-matrix tests: fixtures are generated programmatically (real bytes).
+import { describe, it, expect, beforeEach } from 'vitest';
+import { mkdtemp } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { deflateSync } from 'node:zlib';
+import { createHash } from 'node:crypto';
+import { crc32 } from '@aether/engine-core';
+import { AssetPipeline } from '../src/import.js';
+import { detectFormat } from '../src/detect.js';
+import { validateAsset } from '../src/validate.js';
+import { makeThumbnail, waveformThumbnail } from '../src/thumbnail.js';
+import { AssetWatcher } from '../src/watch.js';
+import { writeFile } from 'node:fs/promises';
+
+// ---- fixture builders ---------------------------------------------------------
+
+function buildGlb(): Uint8Array {
+  // One triangle: 3 vertices, indices 0,1,2
+  const positions = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]);
+  const indices = new Uint16Array([0, 1, 2]);
+  const bin = Buffer.concat([Buffer.from(positions.buffer), Buffer.from(indices.buffer)]);
+  const json = {
+    asset: { version: '2.0' },
+    scene: 0,
+    scenes: [{ nodes: [0] }],
+    nodes: [{ mesh: 0, name: 'tri' }],
+    meshes: [{ primitives: [{ attributes: { POSITION: 0 }, indices: 1 }] }],
+    accessors: [
+      { bufferView: 0, componentType: 5126, count: 3, type: 'VEC3', min: [0, 0, 0], max: [1, 1, 0] },
+      { bufferView: 1, componentType: 5123, count: 3, type: 'SCALAR' },
+    ],
+    bufferViews: [
+      { buffer: 0, byteOffset: 0, byteLength: 36 },
+      { buffer: 0, byteOffset: 36, byteLength: 6 },
+    ],
+    buffers: [{ byteLength: bin.length }],
+  };
+  const jsonBuf = Buffer.from(JSON.stringify(json));
+  const pad = (b: Buffer, byte: number) => {
+    const rem = b.length % 4;
+    return rem === 0 ? b : Buffer.concat([b, Buffer.alloc(4 - rem, byte)]);
+  };
+  const jsonPadded = pad(jsonBuf, 0x20);
+  const binPadded = pad(bin, 0x00);
+  const total = 12 + 8 + jsonPadded.length + 8 + binPadded.length;
+  const out = Buffer.alloc(total);
+  out.writeUInt32LE(0x46546c67, 0);
+  out.writeUInt32LE(2, 4);
+  out.writeUInt32LE(total, 8);
+  out.writeUInt32LE(jsonPadded.length, 12);
+  out.writeUInt32LE(0x4e4f534a, 16);
+  jsonPadded.copy(out, 20);
+  const binStart = 20 + jsonPadded.length;
+  out.writeUInt32LE(binPadded.length, binStart);
+  out.writeUInt32LE(0x004e4942, binStart + 4);
+  binPadded.copy(out, binStart + 8);
+  return new Uint8Array(out);
+}
+
+function pngChunk(type: string, data: Buffer): Buffer {
+  const len = Buffer.alloc(4);
+  len.writeUInt32BE(data.length, 0);
+  const typeBuf = Buffer.from(type, 'ascii');
+  const crcBuf = Buffer.alloc(4);
+  crcBuf.writeUInt32BE(crc32(new Uint8Array(Buffer.concat([typeBuf, data]))), 0);
+  return Buffer.concat([len, typeBuf, data, crcBuf]);
+}
+
+function buildPng(width = 4, height = 3): Uint8Array {
+  const sig = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(width, 0);
+  ihdr.writeUInt32BE(height, 4);
+  ihdr[8] = 8; // bit depth
+  ihdr[9] = 6; // RGBA
+  const raw = Buffer.alloc(height * (1 + width * 4));
+  for (let y = 0; y < height; y++) {
+    raw[y * (1 + width * 4)] = 0;
+    for (let x = 0; x < width; x++) {
+      const o = y * (1 + width * 4) + 1 + x * 4;
+      raw[o] = 200; raw[o + 1] = 100; raw[o + 2] = 50; raw[o + 3] = 255;
+    }
+  }
+  const idat = deflateSync(raw);
+  return new Uint8Array(Buffer.concat([sig, pngChunk('IHDR', ihdr), pngChunk('IDAT', idat), pngChunk('IEND', Buffer.alloc(0))]));
+}
+
+function buildWav(seconds = 0.25, sampleRate = 8000): Uint8Array {
+  const samples = Math.floor(seconds * sampleRate);
+  const data = Buffer.alloc(samples * 2);
+  for (let i = 0; i < samples; i++) {
+    data.writeInt16LE(Math.round(Math.sin((i / sampleRate) * 440 * 2 * Math.PI) * 16000), i * 2);
+  }
+  const header = Buffer.alloc(44);
+  header.write('RIFF', 0);
+  header.writeUInt32LE(36 + data.length, 4);
+  header.write('WAVE', 8);
+  header.write('fmt ', 12);
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20);
+  header.writeUInt16LE(1, 22);
+  header.writeUInt32LE(sampleRate, 24);
+  header.writeUInt32LE(sampleRate * 2, 28);
+  header.writeUInt16LE(2, 32);
+  header.writeUInt16LE(16, 34);
+  header.write('data', 36);
+  header.writeUInt32LE(data.length, 40);
+  return new Uint8Array(Buffer.concat([header, data]));
+}
+
+function buildStlBinary(): Uint8Array {
+  const buf = Buffer.alloc(84 + 50);
+  buf.writeUInt32LE(1, 80);
+  const verts = [0, 0, 0, 1, 0, 0, 0, 1, 0];
+  verts.forEach((val, i) => buf.writeFloatLE(val, 84 + 12 + i * 4));
+  return new Uint8Array(buf);
+}
+
+const OBJ_TEXT = `# test cube-ish
+mtllib cube.mtl
+v 0 0 0
+v 1 0 0
+v 1 1 0
+v 0 1 0
+vn 0 0 1
+vt 0 0
+f 1/1/1 2/1/1 3/1/1
+f 1/1/1 3/1/1 4/1/1
+`;
+
+// ---- tests ----------------------------------------------------------------------
+
+describe('M2 format detection', () => {
+  it('detects all native formats by magic bytes', () => {
+    expect(detectFormat(buildGlb(), 'a.glb')).toBe('glb');
+    expect(detectFormat(buildPng(), 'a.png')).toBe('png');
+    expect(detectFormat(buildWav(), 'a.wav')).toBe('wav');
+    expect(detectFormat(buildStlBinary(), 'a.stl')).toBe('stl');
+    expect(detectFormat(new TextEncoder().encode(OBJ_TEXT), 'a.obj')).toBe('obj');
+    expect(detectFormat(new TextEncoder().encode('{"asset":{"version":"2.0"}}'), 'a.gltf')).toBe('gltf');
+  });
+});
+
+describe('M2 validation', () => {
+  it('valid GLB passes with mesh metadata and bounds', () => {
+    const r = validateAsset('glb', buildGlb());
+    expect(r.ok).toBe(true);
+    expect(r.metadata['vertices']).toBe(3);
+    expect(r.metadata['triangles']).toBe(1);
+    expect((r.metadata['bounds'] as { max: number[] }).max).toEqual([1, 1, 0]);
+  });
+
+  it('truncated GLB rejected with specific reason', () => {
+    const glb = buildGlb();
+    const r = validateAsset('glb', glb.subarray(0, glb.length - 10));
+    expect(r.ok).toBe(false);
+    expect(r.errors.join(' ')).toMatch(/length|overruns/);
+  });
+
+  it('GLB with out-of-range accessor rejected', () => {
+    const glb = buildGlb();
+    const text = new TextDecoder().decode(glb);
+    // Corrupt: change POSITION accessor index 0 -> 9 in JSON (same length)
+    const idx = text.indexOf('"POSITION":0');
+    const corrupted = new Uint8Array(glb);
+    corrupted[idx + 11] = '9'.charCodeAt(0);
+    const r = validateAsset('glb', corrupted);
+    expect(r.ok).toBe(false);
+    expect(r.errors.join(' ')).toMatch(/out of range/);
+  });
+
+  it('OBJ reports mtllib dependency; bad face index rejected', () => {
+    const ok = validateAsset('obj', new TextEncoder().encode(OBJ_TEXT));
+    expect(ok.ok).toBe(true);
+    expect(ok.dependencies).toEqual(['cube.mtl']);
+    const bad = validateAsset('obj', new TextEncoder().encode('v 0 0 0\nf 1 2 3\n'));
+    expect(bad.ok).toBe(false);
+    expect(bad.errors.join(' ')).toMatch(/references vertex 2/);
+  });
+
+  it('PNG: valid passes with dims; CRC corruption rejected', () => {
+    const png = buildPng(7, 5);
+    const ok = validateAsset('png', png);
+    expect(ok.ok).toBe(true);
+    expect(ok.metadata['width']).toBe(7);
+    expect(ok.metadata['height']).toBe(5);
+    const corrupted = new Uint8Array(png);
+    corrupted[20] = corrupted[20]! ^ 0xff; // flip width byte -> CRC mismatch
+    const r = validateAsset('png', corrupted);
+    expect(r.ok).toBe(false);
+    expect(r.errors.join(' ')).toMatch(/CRC/);
+  });
+
+  it('WAV metadata: duration computed from data chunk', () => {
+    const r = validateAsset('wav', buildWav(0.5, 8000));
+    expect(r.ok).toBe(true);
+    expect(r.metadata['sampleRate']).toBe(8000);
+    expect(r.metadata['durationSec']).toBeCloseTo(0.5, 2);
+  });
+
+  it('STL binary: size mismatch rejected', () => {
+    expect(validateAsset('stl', buildStlBinary()).ok).toBe(true);
+    const bad = buildStlBinary().subarray(0, 100);
+    const r = validateAsset('stl', bad);
+    expect(r.ok).toBe(false);
+  });
+
+  it('garbage rejected as unknown format', () => {
+    const r = validateAsset('unknown', new Uint8Array([1, 2, 3, 4]));
+    expect(r.ok).toBe(false);
+  });
+});
+
+describe('M2 import pipeline', () => {
+  let pipeline: AssetPipeline;
+  beforeEach(async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'aether-m2-'));
+    pipeline = new AssetPipeline(dir);
+  });
+
+  it('import registers asset; stored hash equals original bytes hash', async () => {
+    const glb = buildGlb();
+    const expectedHash = createHash('sha256').update(glb).digest('hex');
+    const r = await pipeline.importAsset(glb, 'tri.glb');
+    expect(r.ok).toBe(true);
+    expect(r.asset!.contentHash).toBe(expectedHash);
+    expect(r.asset!.kind).toBe('model');
+    expect(pipeline.list()).toHaveLength(1);
+  });
+
+  it('duplicate import returns existing asset flagged duplicate', async () => {
+    const png = buildPng();
+    const first = await pipeline.importAsset(png, 'a.png');
+    const second = await pipeline.importAsset(png, 'b.png');
+    expect(second.asset!.assetId).toBe(first.asset!.assetId);
+    expect(second.asset!.duplicate).toBe(true);
+    expect(pipeline.list()).toHaveLength(1);
+  });
+
+  it('missing dependency reported, not hidden', async () => {
+    const r = await pipeline.importAsset(new TextEncoder().encode(OBJ_TEXT), 'cube.obj', { availableFiles: [] });
+    expect(r.ok).toBe(true);
+    expect(r.asset!.missingDependencies).toEqual(['cube.mtl']);
+    const r2 = await pipeline.importAsset(new TextEncoder().encode(OBJ_TEXT.replace('cube.mtl', 'other.mtl')), 'cube2.obj', { availableFiles: ['other.mtl'] });
+    expect(r2.asset!.missingDependencies).toEqual([]);
+  });
+
+  it('bad file rejected with reasons and not registered', async () => {
+    const r = await pipeline.importAsset(new Uint8Array([0, 1, 2, 3]), 'junk.bin');
+    expect(r.ok).toBe(false);
+    expect(r.validation.errors.length).toBeGreaterThan(0);
+    expect(pipeline.list()).toHaveLength(0);
+  });
+
+  it('batch import: mixed valid/invalid, siblings resolve dependencies', async () => {
+    const results = await pipeline.importMany([
+      { bytes: buildGlb(), name: 'tri.glb' },
+      { bytes: new TextEncoder().encode(OBJ_TEXT), name: 'cube.obj' },
+      { bytes: new TextEncoder().encode('mtl content'), name: 'cube.mtl' },
+      { bytes: new Uint8Array([9, 9, 9]), name: 'bad.xyz' },
+    ]);
+    expect(results.filter((r) => r.result.ok)).toHaveLength(2); // glb + obj (mtl not a native format)
+    const obj = results.find((r) => r.name === 'cube.obj')!;
+    expect(obj.result.asset!.missingDependencies).toEqual([]); // cube.mtl present in batch
+    const bad = results.find((r) => r.name === 'bad.xyz')!;
+    expect(bad.result.ok).toBe(false);
+  });
+
+  it('index rebuild after restart recovers assets', async () => {
+    await pipeline.importAsset(buildPng(), 'tex.png');
+    const dir = (pipeline as unknown as { sceneDir: string }).sceneDir;
+    const fresh = new AssetPipeline(dir);
+    await fresh.rebuildIndex();
+    expect(fresh.list()).toHaveLength(1);
+    expect(fresh.list()[0]!.format).toBe('png');
+  });
+});
+
+describe('M2 thumbnails', () => {
+  it('WAV waveform SVG generated from samples', () => {
+    const thumb = waveformThumbnail(buildWav(0.25));
+    expect(thumb.mime).toBe('image/svg+xml');
+    expect(new TextDecoder().decode(thumb.data)).toContain('<rect');
+  });
+
+  it('model bounds preview SVG contains real stats', async () => {
+    const glb = buildGlb();
+    const v = validateAsset('glb', glb);
+    const thumb = await makeThumbnail('glb', glb, v.metadata, 'tri.glb');
+    const svg = new TextDecoder().decode(thumb.data);
+    expect(svg).toContain('3 verts');
+    expect(svg).toContain('1.00 × 1.00 × 0.00');
+  });
+
+  it('PNG thumbnail is a real downscaled PNG via Chrome', async () => {
+    const thumb = await makeThumbnail('png', buildPng(64, 64), {}, 'big.png');
+    expect(thumb.mime).toBe('image/png');
+    expect(thumb.data[0]).toBe(0x89);
+    expect(thumb.data.length).toBeGreaterThan(100);
+  }, 60000);
+});
+
+describe('M2 hot reload watcher', () => {
+  it('new file in watched dir gets imported; bad file rejected with event', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'aether-watch-'));
+    const pipeline = new AssetPipeline(dir);
+    const events: string[] = [];
+    const watcher = new AssetWatcher(dir, pipeline, (e) => events.push(`${e.type}:${e.name}`));
+    watcher.start();
+    try {
+      await writeFile(join(dir, 'tex.png'), buildPng());
+      await writeFile(join(dir, 'junk.png'), new Uint8Array([1, 2, 3]));
+      await new Promise((r) => setTimeout(r, 1500));
+      expect(events).toContain('imported:tex.png');
+      expect(events).toContain('rejected:junk.png');
+      expect(pipeline.list()).toHaveLength(1);
+    } finally {
+      watcher.stop();
+    }
+  }, 30000);
+});

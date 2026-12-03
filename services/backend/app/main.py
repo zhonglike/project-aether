@@ -299,6 +299,40 @@ def upload_asset(scene_id: str, body: AssetUpload, x_aether_token: str | None = 
     return published
 
 
+@app.post("/api/scenes/{scene_id}/assets/import")
+def import_asset(scene_id: str, body: AssetUpload, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.call("importAsset", {"base64": body.base64, "name": body.name}))
+    db.audit(actor, scene_id, "asset.import", {"name": body.name, "ok": result.get("ok"), "format": result.get("format")})
+    return result
+
+
+@app.get("/api/scenes/{scene_id}/assets")
+def list_assets(scene_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    return ipc_or_502(lambda: client.call("listAssets"))
+
+
+@app.get("/api/scenes/{scene_id}/assets/{asset_id}/bytes")
+def asset_bytes(scene_id: str, asset_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    return ipc_or_502(lambda: client.call("assetBytes", {"assetId": asset_id}))
+
+
+@app.get("/api/scenes/{scene_id}/assets/{asset_id}/thumbnail")
+def asset_thumbnail(scene_id: str, asset_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    return ipc_or_502(lambda: client.call("assetThumbnail", {"assetId": asset_id}))
+
+
 @app.post("/api/scenes/{scene_id}/checkpoint")
 def checkpoint(scene_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
     actor = authenticate(x_aether_token, x_aether_actor)

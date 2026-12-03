@@ -84,6 +84,26 @@ export class AssetRegistry implements AssetValidator {
     try { return JSON.parse(fs.readFileSync(p, 'utf8')) as AssetRecord; } catch { return null; }
   }
 
+  /** All published asset records. */
+  list(): AssetRecord[] {
+    if (!fs.existsSync(this.publishedDir)) return [];
+    const out: AssetRecord[] = [];
+    for (const f of fs.readdirSync(this.publishedDir)) {
+      if (!f.endsWith('.json')) continue;
+      try { out.push(JSON.parse(fs.readFileSync(path.join(this.publishedDir, f), 'utf8')) as AssetRecord); } catch { /* skip corrupt record */ }
+    }
+    return out;
+  }
+
+  /** Published asset bytes (stored by content hash), or null when missing. */
+  read(assetId: string): Uint8Array | null {
+    const record = this.getRecord(assetId);
+    if (!record) return null;
+    const binPath = path.join(this.publishedDir, `${record.contentHash}.bin`);
+    if (!fs.existsSync(binPath)) return null;
+    return new Uint8Array(fs.readFileSync(binPath));
+  }
+
   validateRef(ref: AssetRef): { ok: true } | { ok: false; code: string; message: string } {
     const record = this.getRecord(ref.assetId);
     if (!record) return { ok: false, code: ERR.ASSET_NOT_PUBLISHED, message: `asset ${ref.assetId} is not published` };

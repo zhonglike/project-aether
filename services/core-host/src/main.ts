@@ -9,6 +9,7 @@ import {
   type CommandEnvelope, type TransactionEnvelope,
 } from '@aether/engine-core';
 import { SceneStore } from '@aether/engine-core/node';
+import { AssetPipeline, makeThumbnail } from '@aether/asset-pipeline';
 import { AuthorityLock } from './lock.js';
 
 const PROTOCOL_VERSION = 1;
@@ -93,6 +94,8 @@ async function main(): Promise<void> {
     onAudit: (e) => audits.push(e),
   });
   await executor.recover();
+  const pipeline = new AssetPipeline(args.sceneDir, store.assets);
+  await pipeline.rebuildIndex();
   lock.onLost = () => {
     audits.push({ event: 'authority-lock-lost' });
   };
@@ -169,6 +172,32 @@ async function main(): Promise<void> {
       }
       case 'publishAsset':
         return store.assets.publish(String(params['assetId']));
+      case 'importAsset': {
+        const bytes = new Uint8Array(Buffer.from(String(params['base64'] ?? ''), 'base64'));
+        const name = String(params['name'] ?? 'asset');
+        const available = Array.isArray(params['availableFiles']) ? (params['availableFiles'] as string[]) : undefined;
+        const result = await pipeline.importAsset(bytes, name, { ...(available ? { availableFiles: available } : {}), source: 'editor' });
+        return {
+          ok: result.ok, format: result.format,
+          errors: result.validation.errors, warnings: result.validation.warnings,
+          asset: result.asset ?? null,
+        };
+      }
+      case 'listAssets':
+        return { assets: pipeline.list() };
+      case 'assetBytes': {
+        const bytes = store.assets.read(String(params['assetId']));
+        if (!bytes) throw new AetherError(ERR.ASSET_MISSING, `asset ${String(params['assetId'])} content missing`);
+        return { base64: Buffer.from(bytes).toString('base64') };
+      }
+      case 'assetThumbnail': {
+        const assetId = String(params['assetId']);
+        const entry = pipeline.get(assetId);
+        const bytes = store.assets.read(assetId);
+        if (!entry || !bytes) throw new AetherError(ERR.ASSET_MISSING, `asset ${assetId} not found`);
+        const thumb = await makeThumbnail(entry.format, bytes, entry.metadata, entry.name);
+        return { mime: thumb.mime, kind: thumb.kind, base64: Buffer.from(thumb.data).toString('base64') };
+      }
       case 'auditTail':
         return { events: audits.slice(-100) };
       default:

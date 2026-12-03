@@ -2,7 +2,7 @@
 // The mirror applies server deltas; it never writes project files directly.
 import { create } from 'zustand';
 import { applyDelta, emptyScene, newUuid, type SceneData } from '@aether/engine-core';
-import { apiClient, currentActor, type Project, type SceneInfo, type SubmitResult } from './api.js';
+import { apiClient, currentActor, type AssetInfo, type Project, type SceneInfo, type SubmitResult } from './api.js';
 
 interface EditorState {
   ready: boolean;
@@ -16,6 +16,7 @@ interface EditorState {
   writeBlockedReason: string;
   lastResult: string;
   selectedEntityId: string | null;
+  assets: AssetInfo[];
 
   init: () => Promise<void>;
   createProject: (name: string) => Promise<void>;
@@ -28,6 +29,9 @@ interface EditorState {
   undo: () => Promise<void>;
   redo: () => Promise<void>;
   selectEntity: (id: string | null) => void;
+  refreshAssets: () => Promise<void>;
+  importAssetFile: (file: File) => Promise<void>;
+  placeAsset: (asset: AssetInfo) => Promise<void>;
 }
 
 export const useEditor = create<EditorState>((set, get) => ({
@@ -42,6 +46,7 @@ export const useEditor = create<EditorState>((set, get) => ({
   writeBlockedReason: '',
   lastResult: '',
   selectedEntityId: null,
+  assets: [],
 
   init: async () => {
     const { projects } = await apiClient.listProjects();
@@ -74,6 +79,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       writeBlockedReason: String(status['writeBlockedReason'] ?? ''),
       lastResult: `已打开场景（修订 ${revision}）`,
     });
+    await get().refreshAssets().catch(() => undefined);
   },
   closeScene: async () => {
     const id = get().sceneId;
@@ -126,6 +132,40 @@ export const useEditor = create<EditorState>((set, get) => ({
     await get().syncMirror();
   },
   selectEntity: (id) => set({ selectedEntityId: id }),
+
+  refreshAssets: async () => {
+    const { sceneId } = get();
+    if (!sceneId) return;
+    const { assets } = await apiClient.listAssets(sceneId);
+    set({ assets });
+  },
+
+  importAssetFile: async (file) => {
+    const { sceneId } = get();
+    if (!sceneId) return;
+    const buf = new Uint8Array(await file.arrayBuffer());
+    let binary = '';
+    const CHUNK = 0x8000;
+    for (let i = 0; i < buf.length; i += CHUNK) {
+      binary += String.fromCharCode(...buf.subarray(i, i + CHUNK));
+    }
+    const result = await apiClient.importAsset(sceneId, file.name, btoa(binary));
+    if (result.ok && result.asset) {
+      set({ lastResult: `资产已导入：${result.asset.name}（${result.format}${result.asset.duplicate ? '，重复内容' : ''}）` });
+      await get().refreshAssets();
+    } else {
+      set({ lastResult: `资产导入被拒：${result.errors.join('；')}` });
+    }
+  },
+
+  placeAsset: async (asset) => {
+    const { selectedEntityId } = get();
+    if (!selectedEntityId) {
+      set({ lastResult: '先在层级里选中一个实体再放置资产' });
+      return;
+    }
+    await get().submit('asset.place', { entityId: selectedEntityId, assetId: asset.assetId, contentHash: asset.contentHash });
+  },
 }));
 
 export function blankSceneForTest(): SceneData {

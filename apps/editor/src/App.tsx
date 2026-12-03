@@ -5,7 +5,48 @@ import {
   registerCommand, useShortcuts, Badge, type TreeNode,
 } from '@aether/editor-ui';
 import { useEditor } from './store.js';
+import { apiClient, type AssetInfo } from './api.js';
 import type { EntityData } from '@aether/engine-core';
+
+function AssetCard({ asset, sceneId, onPlace }: { asset: AssetInfo; sceneId: string; onPlace: () => void }) {
+  const [thumb, setThumb] = useState<string>('');
+  useEffect(() => {
+    let alive = true;
+    apiClient.assetThumbnail(sceneId, asset.assetId)
+      .then((t) => { if (alive) setThumb(`data:${t.mime};base64,${t.base64}`); })
+      .catch(() => undefined);
+    return () => { alive = false; };
+  }, [sceneId, asset.assetId]);
+  const meta = asset.metadata;
+  const summary = asset.kind === 'model'
+    ? `${String(meta['vertices'] ?? '?')} verts · ${String(meta['triangles'] ?? meta['faces'] ?? '?')} tris`
+    : asset.kind === 'image'
+      ? `${String(meta['width'] ?? '?')}×${String(meta['height'] ?? '?')}`
+      : `${String(meta['durationSec'] ?? '?')}s`;
+  return (
+    <div style={{ border: '1px solid var(--aether-border)', borderRadius: 8, padding: 8, display: 'flex', gap: 10 }}>
+      {thumb
+        ? <img src={thumb} alt="" style={{ width: 72, height: 48, objectFit: 'cover', borderRadius: 6, background: '#141414' }} />
+        : <div style={{ width: 72, height: 48, borderRadius: 6, background: 'var(--aether-bg-active)' }} />}
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+          <span style={{ fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{asset.name}</span>
+          <Badge>{asset.format}</Badge>
+          {asset.duplicate && <Badge tone="warning">重复</Badge>}
+        </div>
+        <div style={{ fontSize: 12, color: 'var(--aether-text-muted)', marginTop: 2 }}>{summary} · {(asset.byteLength / 1024).toFixed(1)} KB</div>
+        {asset.missingDependencies.length > 0 && (
+          <div style={{ fontSize: 12, color: 'var(--aether-warning)', marginTop: 2 }}>缺失依赖：{asset.missingDependencies.join(', ')}</div>
+        )}
+        {asset.kind === 'model' && (
+          <div style={{ marginTop: 6 }}>
+            <Button onClick={onPlace}>放置到选中实体</Button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
 
 function buildTree(entities: Record<string, EntityData>): TreeNode[] {
   const byParent = new Map<string | null, EntityData[]>();
@@ -114,6 +155,24 @@ export function App() {
             <Button onClick={() => { if (entityName) void s.submit('entity.create', { name: entityName }); }}>
               <Icon name="plus" size={14} /> {t('action.addEntity')}
             </Button>
+          </div>
+
+          <SectionTitle>{t('panel.assets')} ({s.assets.length})</SectionTitle>
+          <label style={{ display: 'block', border: '1px dashed var(--aether-border-strong)', borderRadius: 8, padding: 10, textAlign: 'center', cursor: 'pointer', color: 'var(--aether-text-muted)', fontSize: 13 }}>
+            导入资产（GLB / OBJ / STL / PNG / WAV…）
+            <input
+              type="file" multiple style={{ display: 'none' }}
+              onChange={(e) => {
+                const files = e.target.files;
+                if (files) for (const f of Array.from(files)) void s.importAssetFile(f);
+                e.target.value = '';
+              }}
+            />
+          </label>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 10 }}>
+            {s.assets.map((a) => (
+              <AssetCard key={a.assetId} asset={a} sceneId={s.sceneId!} onPlace={() => void s.placeAsset(a)} />
+            ))}
           </div>
         </>
       )}

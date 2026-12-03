@@ -10,7 +10,8 @@
     "start": "tsx src/main.ts"
   },
   "dependencies": {
-    "@aether/engine-core": "workspace:*"
+    "@aether/engine-core": "workspace:*",
+    "@aether/asset-pipeline": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^26.6.11"
