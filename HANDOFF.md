@@ -1,13 +1,13 @@
 # HANDOFF.md — 交接文件
 
-更新：2026-12-03 22:20 CST（Phase 2：M1+M3 VERIFIED，RC-P1-01 整改待桥接 #3 复审，M6 下一步）
+更新：2026-12-03 22:40 CST（P2 检查点：M1+M3+M6 VERIFIED，报告已出，停等所有者批准）
 
 ## A. 项目身份
 
 - 项目：Project Aether 2.0（AI 原生 3D 游戏开发平台，localhost 网页运行，AI 能做出完整游戏并打包导出）
 - 仓库：~/workspace/project-aether（git，pnpm monorepo）
-- 当前阶段：Phase 2（M1→M3→M6→P2 停）
-- P 检查点状态：P0 APPROVED；P1 CONDITIONALLY APPROVED（2026-12-03 21:09，RC-P1-01/02/03）；P2 未到
+- 当前阶段：P2 检查点（Phase 2 完成，停等批准；批准后 Phase 3：M9→M14→M15→M13）
+- P 检查点状态：P0 APPROVED；P1 CONDITIONALLY APPROVED；P2 报告已出待批准（docs/P2_REPORT.md）
 - 治理：PART 13 自主持续开发 + Chrome ChatGPT 审查桥（对话「AI游戏引擎功能规划 (3)」，https://chatgpt.com/c/6b1169c0-fcf0-83ec-a2d4-a0c70574b7b0）；P 检查点必须停等所有者批准，永不自批；ChatGPT 审查不等于所有者批准
 
 ## B. 已验证进度
@@ -20,8 +20,8 @@
 
 ## C. 当前工作
 
-1. 桥接 #3 报告（RC-P1-01 复审 + M3 报告）——材料已备：LOCK-T13/T14 证据、提交调用链文档、M3 测试与截图清单
-2. M6 游戏运行时（玩家控制器/相机/交互/存档/独立 Player 外壳）→ IT-03/IT-04 → P2 报告停
+1. P2 审查批准（所有者）；RC-P1-01 复审方式裁决（报告 docs/reviews/BRIDGE_REPORT_003_PENDING.md）
+2. 批准后启动 Phase 3（M9 定制编辑器起）；批准前不启动新模块
 
 ## D. 恢复协议
 

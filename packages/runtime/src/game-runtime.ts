@@ -1,0 +1,473 @@
+// Game runtime (M6): assembles physics (M31 Rapier), player controller,
+// interaction, NPC agents, quests, triggers, game state and save/load into
+// a playable loop. Fixed-step simulation; rendering is the caller's job
+// (the runtime writes transforms into a render scene copy each frame).
+//
+// Scene contract:
+// - One entity with PlayerStart (spawn). The runtime creates the player
+//   avatar entity ("__player") + camera entity ("__camera") in the render
+//   scene; they never enter editor scene state.
+// - Entities with Interactable (+ optional Item) are interaction targets.
+// - Entities with Npc become NPC agents; Quest components define quests.
+// - Entities with Trigger (+ optional Collider isTrigger) fire on proximity
+//   or physics sensor contact.
+// - Entities with Collider/Rigidbody get physics bodies (M31 buildFromScene).
+
+import type { EntityData, SceneData } from '@aether/engine-core';
+import { sampleHeight } from '@aether/engine-core';
+import { PhysicsWorld } from '@aether/physics';
+import { PlayerController } from './player.js';
+import { GameState, parseSave, type QuestDef, type SaveData, type SaveStorage } from './game-state.js';
+import { NpcAgent, buildNavGrid, type NpcConfig } from './npc-agent.js';
+import type { InputFrame } from './input.js';
+import { AudioEngine } from './audio.js';
+
+export const PLAYER_ENTITY_ID = '__player';
+export const CAMERA_ENTITY_ID = '__camera';
+export const FIXED_DT = 1 / 60;
+
+export type GameEvent =
+  | { type: 'pickup'; entityId: string; itemId: string; count: number }
+  | { type: 'interact'; entityId: string; kind: string }
+  | { type: 'questComplete'; questId: string; title: string }
+  | { type: 'trigger'; entityId: string; action: string; message: string }
+  | { type: 'sceneSwitch'; targetScene: string }
+  | { type: 'npcTalk'; entityId: string; displayName: string }
+  | { type: 'message'; text: string };
+
+export interface InteractTarget {
+  entityId: string;
+  kind: string;
+  prompt: string;
+  distance: number;
+}
+
+interface InteractableEntry {
+  entityId: string;
+  kind: string;
+  itemId: string;
+  prompt: string;
+  range: number;
+  once: boolean;
+  position: { x: number; y: number; z: number };
+}
+
+interface TriggerEntry {
+  entityId: string;
+  action: string;
+  message: string;
+  questId: string;
+  targetScene: string;
+  radius: number;
+  once: boolean;
+  position: { x: number; y: number; z: number };
+  inside: boolean;
+}
+
+export type RuntimePhase = 'running' | 'paused' | 'stopped';
+
+export class GameRuntime {
+  readonly state = new GameState();
+  readonly events: GameEvent[] = [];
+  phase: RuntimePhase = 'stopped';
+  sceneId = '';
+  player: PlayerController | null = null;
+  npcs = new Map<string, NpcAgent>();
+  /** Render scene: deep copy of the source scene + runtime entities. */
+  renderScene: SceneData | null = null;
+  /** Set when a sceneSwitch trigger fires; caller loads the target scene. */
+  pendingSceneSwitch: string | null = null;
+  audio: AudioEngine | null = null;
+
+  private world: PhysicsWorld | null = null;
+  private interactables: InteractableEntry[] = [];
+  private triggers: TriggerEntry[] = [];
+  private accumulator = 0;
+  private sourceScene: SceneData | null = null;
+  private sfxLog: string[] = [];
+
+  async load(scene: SceneData, opts?: { keepState?: boolean }): Promise<void> {
+    this.disposeWorld();
+    this.sourceScene = structuredClone(scene);
+    this.sceneId = scene.sceneId;
+    this.renderScene = structuredClone(scene);
+    this.pendingSceneSwitch = null;
+    this.accumulator = 0;
+    if (!opts?.keepState) {
+      this.state.inventory.clear();
+      this.state.quests.clear();
+      this.state.flags.clear();
+      this.state.consumedInteractables.clear();
+      this.state.firedTriggers.clear();
+      this.state.playTimeSec = 0;
+    }
+
+    // Quests from scene components.
+    for (const e of Object.values(scene.entities)) {
+      const q = e.components['Quest'];
+      if (q) {
+        const def: QuestDef = {
+          questId: String(q['questId'] ?? e.id),
+          title: String(q['title'] ?? 'Quest'),
+          objectiveKind: (q['objectiveKind'] as QuestDef['objectiveKind']) ?? 'collect',
+          targetId: String(q['targetId'] ?? ''),
+          count: typeof q['count'] === 'number' ? q['count'] : 1,
+          rewardItemId: String(q['rewardItemId'] ?? ''),
+        };
+        this.state.registerQuest(def);
+      }
+    }
+
+    // Physics world + player body.
+    this.world = new PhysicsWorld();
+    await this.world.init();
+    this.world.buildFromScene(scene);
+
+    const spawn = findPlayerStart(scene);
+    const avatar: EntityData = {
+      id: PLAYER_ENTITY_ID, name: 'Player', parentId: null, tags: ['player'],
+      components: {
+        Transform: { position: { ...spawn.position }, rotation: { x: 0, y: spawn.yawDeg, z: 0 }, scale: { x: 1, y: 1, z: 1 } },
+        MeshRenderer: { mesh: { assetId: '' }, primitive: 'capsule', material: 'default', castShadow: true, receiveShadow: false },
+        Collider: { shape: 'capsule', size: { x: 0.7, y: 1.8, z: 0.7 }, isTrigger: false },
+        Rigidbody: { mass: 70, kinematic: true },
+      },
+    };
+    this.world.addEntity(avatar);
+    this.renderScene.entities[PLAYER_ENTITY_ID] = structuredClone(avatar);
+    const camera: EntityData = {
+      id: CAMERA_ENTITY_ID, name: 'Game Camera', parentId: null, tags: [],
+      components: {
+        Transform: { position: { ...spawn.position }, rotation: { x: 0, y: spawn.yawDeg, z: 0 }, scale: { x: 1, y: 1, z: 1 } },
+        Camera: { fov: 62, near: 0.1, far: 800 },
+      },
+    };
+    this.renderScene.entities[CAMERA_ENTITY_ID] = camera;
+
+    this.player = new PlayerController(this.world, PLAYER_ENTITY_ID, spawn.position);
+    this.player.yaw = (spawn.yawDeg * Math.PI) / 180;
+
+    // Interactables + triggers.
+    this.interactables = [];
+    this.triggers = [];
+    for (const e of Object.values(scene.entities)) {
+      const pos = entityPosition(e);
+      const inter = e.components['Interactable'];
+      if (inter) {
+        const item = e.components['Item'];
+        this.interactables.push({
+          entityId: e.id,
+          kind: String(inter['kind'] ?? 'pickup'),
+          itemId: String(inter['itemId'] ?? item?.['itemId'] ?? ''),
+          prompt: String(inter['prompt'] ?? 'Interact'),
+          range: typeof inter['range'] === 'number' ? inter['range'] : 2.5,
+          once: inter['once'] !== false,
+          position: pos,
+        });
+      }
+      const trig = e.components['Trigger'];
+      if (trig) {
+        this.triggers.push({
+          entityId: e.id,
+          action: String(trig['action'] ?? 'message'),
+          message: String(trig['message'] ?? ''),
+          questId: String(trig['questId'] ?? ''),
+          targetScene: String(trig['targetScene'] ?? ''),
+          radius: typeof trig['radius'] === 'number' ? trig['radius'] : 3,
+          once: trig['once'] !== false,
+          position: pos,
+          inside: false,
+        });
+      }
+    }
+    this.hideConsumed();
+
+    // NPCs.
+    const nav = buildNavGrid(scene);
+    this.npcs.clear();
+    for (const e of Object.values(scene.entities)) {
+      const npc = e.components['Npc'];
+      if (!npc) continue;
+      const pos = entityPosition(e);
+      const config: NpcConfig = {
+        behavior: (npc['behavior'] as NpcConfig['behavior']) ?? 'patrol',
+        speed: typeof npc['speed'] === 'number' ? npc['speed'] : 2,
+        senseRange: typeof npc['senseRange'] === 'number' ? npc['senseRange'] : 12,
+        patrolPoints: Array.isArray(npc['patrolPoints']) ? (npc['patrolPoints'] as { x: number; z: number }[]) : [],
+        displayName: String(npc['displayName'] ?? e.name),
+      };
+      this.npcs.set(e.id, new NpcAgent(e.id, pos, config, nav, scene));
+    }
+
+    this.phase = 'running';
+    this.syncRenderScene();
+  }
+
+  /** Advance the simulation by frame dt (fixed-step internally). */
+  step(frameDt: number, input: InputFrame): void {
+    if (this.phase !== 'running' || !this.player || !this.world) return;
+    if (input.pressed.has('pause')) {
+      this.phase = 'paused';
+      return;
+    }
+    this.accumulator += Math.min(frameDt, 0.25);
+    let first = true;
+    while (this.accumulator >= FIXED_DT) {
+      this.fixedStep(FIXED_DT, first ? input : { ...input, pressed: new Set(), lookYaw: 0, lookPitch: 0 });
+      first = false;
+      this.accumulator -= FIXED_DT;
+    }
+    this.syncRenderScene();
+  }
+
+  private fixedStep(dt: number, input: InputFrame): void {
+    const player = this.player!;
+    const world = this.world!;
+    this.state.playTimeSec += dt;
+
+    player.update(dt, input);
+    world.step(dt);
+
+    // Interaction.
+    const target = this.currentInteractTarget();
+    if (target && input.pressed.has('interact')) this.performInteract(target);
+
+    // NPCs.
+    const p = player.position;
+    for (const npc of this.npcs.values()) {
+      npc.observePlayer({ x: p.x, z: p.z });
+      npc.update(dt);
+    }
+
+    // Triggers (proximity; physics sensors also arrive via collisions).
+    for (const trig of this.triggers) {
+      const dist = Math.hypot(p.x - trig.position.x, p.z - trig.position.z);
+      const insideNow = dist <= trig.radius;
+      if (insideNow && !trig.inside) this.fireTrigger(trig);
+      trig.inside = insideNow;
+    }
+    // Reach quests.
+    for (const q of this.state.activeQuests()) {
+      if (q.def.objectiveKind === 'reach') {
+        const targetPos = this.entityPos(q.def.targetId);
+        if (targetPos && Math.hypot(p.x - targetPos.x, p.z - targetPos.z) <= 3) {
+          this.emitQuestCompletions(this.state.advanceObjective('reach', q.def.targetId));
+        }
+      }
+    }
+  }
+
+  currentInteractTarget(): InteractTarget | null {
+    if (!this.player) return null;
+    const p = this.player.position;
+    let best: InteractTarget | null = null;
+    for (const entry of this.interactables) {
+      if (entry.once && this.state.consumedInteractables.has(entry.entityId)) continue;
+      const dist = Math.hypot(p.x - entry.position.x, p.y - entry.position.y, p.z - entry.position.z);
+      if (dist <= entry.range && (!best || dist < best.distance)) {
+        best = { entityId: entry.entityId, kind: entry.kind, prompt: entry.prompt, distance: dist };
+      }
+    }
+    // NPC talk targets.
+    for (const [id, npc] of this.npcs) {
+      const dist = Math.hypot(p.x - npc.position.x, p.z - npc.position.z);
+      if (dist <= 2.5 && (!best || dist < best.distance)) {
+        best = { entityId: id, kind: 'talk', prompt: `与 ${npcDisplayName(this.sourceScene, id)} 对话`, distance: dist };
+      }
+    }
+    return best;
+  }
+
+  private performInteract(target: InteractTarget): void {
+    const entry = this.interactables.find((i) => i.entityId === target.entityId);
+    if (target.kind === 'talk' || this.npcs.has(target.entityId)) {
+      const npc = this.npcs.get(target.entityId);
+      npc?.startTalk();
+      this.events.push({ type: 'npcTalk', entityId: target.entityId, displayName: npcDisplayName(this.sourceScene, target.entityId) });
+      this.emitQuestCompletions(this.state.advanceObjective('talk', target.entityId));
+      this.playSfx('talk');
+      return;
+    }
+    if (!entry) return;
+    if (entry.kind === 'pickup' && entry.itemId) {
+      const count = this.state.addItem(entry.itemId);
+      this.events.push({ type: 'pickup', entityId: entry.entityId, itemId: entry.itemId, count });
+      this.playSfx('pickup');
+    } else {
+      this.events.push({ type: 'interact', entityId: entry.entityId, kind: entry.kind });
+      this.playSfx('interact');
+    }
+    if (entry.once) {
+      this.state.consumedInteractables.add(entry.entityId);
+      this.hideConsumed();
+    }
+    this.emitQuestCompletions(this.state.refreshQuests());
+  }
+
+  private fireTrigger(trig: TriggerEntry): void {
+    if (trig.once && this.state.firedTriggers.has(trig.entityId)) return;
+    if (trig.once) this.state.firedTriggers.add(trig.entityId);
+    this.events.push({ type: 'trigger', entityId: trig.entityId, action: trig.action, message: trig.message });
+    if (trig.message) this.events.push({ type: 'message', text: trig.message });
+    if (trig.action === 'questComplete' && trig.questId) {
+      this.emitQuestCompletions(this.state.forceCompleteQuest(trig.questId));
+    } else if (trig.action === 'sceneSwitch' && trig.targetScene) {
+      this.pendingSceneSwitch = trig.targetScene;
+      this.events.push({ type: 'sceneSwitch', targetScene: trig.targetScene });
+    }
+    this.playSfx('trigger');
+  }
+
+  private emitQuestCompletions(completed: { def: QuestDef }[]): void {
+    for (const q of completed) {
+      this.events.push({ type: 'questComplete', questId: q.def.questId, title: q.def.title });
+      this.playSfx('questComplete');
+    }
+  }
+
+  pause(): void { if (this.phase === 'running') this.phase = 'paused'; }
+  resume(): void { if (this.phase === 'paused') this.phase = 'running'; }
+  stop(): void { this.phase = 'stopped'; }
+
+  /** Restart the current scene from scratch (fresh state). */
+  async restart(): Promise<void> {
+    if (this.sourceScene) await this.load(structuredClone(this.sourceScene));
+  }
+
+  // ---- Save / load ---------------------------------------------------------
+
+  save(storage: SaveStorage, slot = 'slot1'): SaveData {
+    if (!this.player) throw new Error('runtime not loaded');
+    const data = this.state.serialize(this.sceneId, {
+      position: { ...this.player.position },
+      yaw: this.player.yaw,
+      pitch: this.player.pitch,
+      cameraMode: this.player.cameraMode,
+    });
+    storage.write(slot, JSON.stringify(data));
+    return data;
+  }
+
+  /** Load a save; scene must already be loaded (caller loads data.sceneId first). */
+  loadSave(storage: SaveStorage, slot = 'slot1'): SaveData | null {
+    const json = storage.read(slot);
+    if (!json) return null;
+    const data = parseSave(json);
+    if (data.sceneId !== this.sceneId) {
+      throw new Error(`save scene ${data.sceneId} != loaded scene ${this.sceneId}`);
+    }
+    this.state.restore(data);
+    this.player?.teleport(data.player.position, data.player.yaw, data.player.pitch);
+    if (this.player) this.player.cameraMode = data.player.cameraMode;
+    this.hideConsumed();
+    this.syncRenderScene();
+    return data;
+  }
+
+  // ---- Rendering sync --------------------------------------------------------
+
+  private syncRenderScene(): void {
+    if (!this.renderScene || !this.player || !this.world) return;
+    // Dynamic rigidbodies.
+    this.world.syncToScene(this.renderScene);
+    // Player avatar (bob for procedural animation).
+    const avatar = this.renderScene.entities[PLAYER_ENTITY_ID];
+    if (avatar) {
+      const p = this.player.position;
+      const t = avatar.components['Transform']!;
+      t['position'] = { x: p.x, y: p.y - 0.2 + this.player.avatarBob(), z: p.z };
+      t['rotation'] = { x: 0, y: (this.player.yaw * 180) / Math.PI + 180, z: 0 };
+      avatar.components['MeshRenderer']!['primitive'] = 'capsule';
+    }
+    // NPC transforms.
+    for (const [id, npc] of this.npcs) {
+      const e = this.renderScene.entities[id];
+      if (!e) continue;
+      const t = e.components['Transform'] ?? (e.components['Transform'] = {});
+      t['position'] = { x: npc.position.x, y: npc.position.y, z: npc.position.z };
+      t['rotation'] = { x: 0, y: (npc.facing * 180) / Math.PI, z: 0 };
+    }
+    // Camera.
+    const cam = this.renderScene.entities[CAMERA_ENTITY_ID];
+    if (cam) {
+      const ct = this.player.cameraTransform(this.world);
+      cam.components['Transform'] = {
+        position: ct.position,
+        rotation: ct.rotationDeg,
+        scale: { x: 1, y: 1, z: 1 },
+      };
+    }
+    // Spin pickup crystals for visibility.
+    const time = this.state.playTimeSec;
+    for (const entry of this.interactables) {
+      const e = this.renderScene.entities[entry.entityId];
+      if (!e || this.state.consumedInteractables.has(entry.entityId)) continue;
+      const t = e.components['Transform'];
+      if (t) t['rotation'] = { x: 0, y: (time * 60) % 360, z: 0 };
+    }
+  }
+
+  private hideConsumed(): void {
+    if (!this.renderScene) return;
+    for (const id of this.state.consumedInteractables) {
+      const e = this.renderScene.entities[id];
+      if (e) {
+        const t = e.components['Transform'] ?? (e.components['Transform'] = {});
+        t['scale'] = { x: 0.0001, y: 0.0001, z: 0.0001 };
+      }
+    }
+  }
+
+  private entityPos(entityId: string): { x: number; z: number } | null {
+    const npc = this.npcs.get(entityId);
+    if (npc) return { x: npc.position.x, z: npc.position.z };
+    const e = this.sourceScene?.entities[entityId];
+    if (!e) return null;
+    const p = entityPosition(e);
+    return { x: p.x, z: p.z };
+  }
+
+  private playSfx(name: string): void {
+    this.sfxLog.push(name);
+    // Real playback: short procedural blip through the sfx bus when an
+    // AudioEngine with a live context is attached (browser player).
+    this.audio?.playBlip?.(name);
+  }
+
+  /** SFX names requested so far (test evidence for audio routing). */
+  get sfxRequests(): string[] { return [...this.sfxLog]; }
+
+  private disposeWorld(): void {
+    this.world?.dispose();
+    this.world = null;
+  }
+
+  dispose(): void {
+    this.disposeWorld();
+    this.phase = 'stopped';
+  }
+}
+
+function entityPosition(e: EntityData): { x: number; y: number; z: number } {
+  const p = (e.components['Transform']?.['position'] ?? { x: 0, y: 0, z: 0 }) as { x: number; y: number; z: number };
+  return { x: p.x ?? 0, y: p.y ?? 0, z: p.z ?? 0 };
+}
+
+function findPlayerStart(scene: SceneData): { position: { x: number; y: number; z: number }; yawDeg: number } {
+  const start = Object.values(scene.entities).find((e) => e.components['PlayerStart']);
+  const grid = scene.terrain?.grid;
+  if (start) {
+    const p = entityPosition(start);
+    const yawDeg = typeof start.components['PlayerStart']!['yaw'] === 'number' ? (start.components['PlayerStart']!['yaw'] as number) : 0;
+    const groundY = grid ? sampleHeight(grid, p.x, p.z) : p.y;
+    return { position: { x: p.x, y: Math.max(p.y, groundY + 1.2), z: p.z }, yawDeg };
+  }
+  const groundY = grid ? sampleHeight(grid, 0, 0) : 0;
+  return { position: { x: 0, y: groundY + 1.2, z: 0 }, yawDeg: 0 };
+}
+
+function npcDisplayName(scene: SceneData | null, entityId: string): string {
+  const e = scene?.entities[entityId];
+  const name = e?.components['Npc']?.['displayName'];
+  return typeof name === 'string' ? name : (e?.name ?? entityId);
+}

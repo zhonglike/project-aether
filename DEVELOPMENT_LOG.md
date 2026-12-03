@@ -51,3 +51,11 @@
 - 证据：WB-T01..T10 10/10（含 WB-T09=IT-02）、WB-P01、e2e-world PASS（城镇6建筑+河流+桥+路→审计0问题→注入悬空建筑被检出含依据/修复建议→删除重放修复→Undo/Redo→重开哈希一致）、三视角截图 docs/evidence/m3/（318 entities，SwiftShader 52-58fps）。
 - 全量回归：engine-core 84、terrain 15、asset-pipeline 19、physics 8、runtime 11、renderer 12、core-host 22、backend 5；e2e-editor/assets/materials/terrain/world + IT-01 全 PASS。
 - 限制：建筑程序化盒体（M16 后替换真实资产）；道路纯色无贴图；桥无拱形/缆索；地形色彩偏淡（M1 遗留调色项）。
+
+## 2026-12-03 22:35 M6 游戏运行时 VERIFIED + IT-03/IT-04 PASS
+- 组件：PlayerStart/Interactable/Item/Npc/Quest/Trigger 注册入场景格式。运行时组装（packages/runtime）：InputMap/InputSource/ScriptedInput（动作映射，脚本输入驱动自动化实玩）、PlayerController（组合 M31 CharacterController：一/三人称相机、疾跑、跳跃、动画状态 idle/walk/run/jump/fall、第三人称相机墙体回收）、GameState（背包/任务 collect·reach·talk/标记，版本化存档与编辑器状态隔离）、NpcAgent（NavGrid A*+Perception+FSM：巡逻→追击→返回→对话，地形贴高）、GameRuntime（固定步进、交互拾取、触发器、场景切换、暂停/重启、存档槽、程序化音效路由）。
+- Player 外壳（apps/player）：独立 Vite 构建（5MB 包），静态托管即可玩（无编辑器/后端/Vite dev 依赖）；HUD（任务追踪/背包/交互提示/暂停菜单/存读档）；内置双场景 JSON（河畔小镇→对岸）。
+- 集成发现并修复两个真实缺陷：① Rapier 高度场射线在顶点线（z=-4.6e-18）漏检 → 角色扇形射线+扫掠地面钳制（CC-T01/T02）；② 桥面碰撞体注册缺 entityId → 射线识别失败致过桥坠落（物理碰撞本身正常，WB-P01 未暴露）→ 补齐注册。另修复 engine-core store.ts exactOptionalPropertyTypes 类型错误（fenceCheck）。
+- 证据：RT-T01..T12（runtime 23/23）、CC-T01/T02（physics 10/10）、IT03_PASS（过桥 minY 9.06 > 桥面 8.16）、IT04_PASS（存档→重启→读档→场景切换→继续收集）、docs/evidence/m6/player-auto.png（独立外壳自动实玩：拾取水晶、任务 1/3、背包更新）。
+- 全量回归：engine-core 84、terrain 15、asset-pipeline 19、physics 10、runtime 23、renderer 12、core-host 22、backend 5；e2e 五件套+IT-01+IT-03/04 全 PASS。LOCK-T14 在全套并行负载下偶发失败一次（单独重跑通过），竞态测试时序敏感，已记录 KI-2026-12-03-D，未弱化断言。
+- 限制：胶囊化身（骨骼动画待 GLTF 资产）；程序化提示音（真实音频待 M16）；NPC 2D 网格导航。

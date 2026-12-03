@@ -75,7 +75,7 @@ export class PhysicsWorld {
       RAPIER.ColliderDesc.cuboid(width / 2, 0.2, len / 2).setFriction(0.9),
       body,
     );
-    this.bodies.set(entity.id, { body, collider });
+    this.bodies.set(entity.id, { entityId: entity.id, body, collider, kinematic: false });
   }
 
   private terrainCollider: RAPIER.Collider | null = null;

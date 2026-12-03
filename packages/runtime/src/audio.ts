@@ -118,6 +118,37 @@ export class AudioEngine {
     };
   }
 
+  /**
+   * Procedural UI/game blip (M6): short oscillator tone per event name so
+   * gameplay feedback is audible without audio assets. No-op without a
+   * live context (headless). Returns true when a tone was scheduled.
+   */
+  playBlip(name: string): boolean {
+    if (!this.ctx) return false;
+    const freqs: Record<string, [number, number]> = {
+      pickup: [880, 1320],
+      questComplete: [660, 990],
+      trigger: [520, 780],
+      interact: [440, 550],
+      talk: [392, 494],
+    };
+    const [f0, f1] = freqs[name] ?? [440, 440];
+    const ctx = this.ctx;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    const t = ctx.currentTime;
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(f0, t);
+    osc.frequency.exponentialRampToValueAtTime(f1, t + 0.12);
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(0.25, t + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+    osc.connect(gain).connect(this.buses.get('sfx')!.gain);
+    osc.start(t);
+    osc.stop(t + 0.25);
+    return true;
+  }
+
   setListenerPosition(x: number, y: number, z: number): void {
     if (!this.ctx) return;
     const l = this.ctx.listener;

@@ -240,9 +240,19 @@ importers:
 
   apps/player:
     dependencies:
+      '@aether/engine-core':
+        specifier: workspace:*
+        version: link:../../packages/engine-core
+      '@aether/renderer':
+        specifier: workspace:*
+        version: link:../../packages/renderer
       '@aether/runtime':
         specifier: workspace:*
         version: link:../../packages/runtime
+    devDependencies:
+      vite:
+        specifier: ^6.4.6
+        version: 6.4.6(@types/node@26.6.11)(tsx@4.23.15)
 
   packages/agent-tools:
     dependencies:

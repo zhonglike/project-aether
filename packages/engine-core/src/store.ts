@@ -36,7 +36,7 @@ export class SceneStore implements PersistenceAdapter {
   private wal: WalWriter | null = null;
   private hooks: StoreHooks;
   private authorityEpoch: number;
-  private fenceCheck?: () => void;
+  private fenceCheck: (() => void) | undefined;
   manifest: CheckpointManifest | null = null;
 
   constructor(sceneDir: string, opts: { hooks?: StoreHooks; authorityEpoch?: number; fenceCheck?: () => void } = {}) {

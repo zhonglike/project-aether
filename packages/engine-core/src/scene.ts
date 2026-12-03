@@ -245,5 +245,61 @@ export function builtinRegistry(): ComponentRegistry {
       waterLevel: { type: 'number', default: 0 },
     },
   });
+  // ---- M6 Game Runtime components ----------------------------------------
+  r.register({
+    type: 'PlayerStart',
+    fields: {
+      yaw: { type: 'number', default: 0 }, // spawn facing, degrees
+    },
+  });
+  r.register({
+    type: 'Interactable',
+    fields: {
+      kind: { type: 'string', default: 'pickup' }, // pickup|use|talk
+      itemId: { type: 'string', default: '' }, // granted item (pickup)
+      prompt: { type: 'string', default: 'Interact' },
+      range: { type: 'number', default: 2.5, min: 0.1 },
+      once: { type: 'boolean', default: true },
+    },
+  });
+  r.register({
+    type: 'Item',
+    fields: {
+      itemId: { type: 'string', default: '' },
+      displayName: { type: 'string', default: 'Item' },
+    },
+  });
+  r.register({
+    type: 'Npc',
+    fields: {
+      behavior: { type: 'string', default: 'patrol' }, // patrol|wander|idle
+      speed: { type: 'number', default: 2, min: 0 },
+      senseRange: { type: 'number', default: 12, min: 0 },
+      patrolPoints: { type: 'any', default: [] }, // [{x,z}]
+      displayName: { type: 'string', default: 'NPC' },
+    },
+  });
+  r.register({
+    type: 'Quest',
+    fields: {
+      questId: { type: 'string', default: '' },
+      title: { type: 'string', default: 'Quest' },
+      objectiveKind: { type: 'string', default: 'collect' }, // collect|reach|talk
+      targetId: { type: 'string', default: '' }, // itemId | entityId | npc entityId
+      count: { type: 'number', default: 1, min: 1 },
+      rewardItemId: { type: 'string', default: '' },
+    },
+  });
+  r.register({
+    type: 'Trigger',
+    fields: {
+      action: { type: 'string', default: 'message' }, // message|questComplete|sceneSwitch
+      message: { type: 'string', default: '' },
+      questId: { type: 'string', default: '' },
+      targetScene: { type: 'string', default: '' },
+      radius: { type: 'number', default: 3, min: 0.1 },
+      once: { type: 'boolean', default: true },
+    },
+  });
   return r;
 }

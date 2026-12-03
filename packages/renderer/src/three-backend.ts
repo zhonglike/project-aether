@@ -55,6 +55,31 @@ export function buildPrimitive(kind: string | undefined, material: THREE.Materia
       g.userData['keepMaterial'] = true;
       return g;
     }
+    case 'capsule': {
+      // M6 avatar: capsule body + head sphere (procedural character stand-in;
+      // skeletal GLTF animation is M31/M16 territory, state machine in runtime).
+      const g = new THREE.Group();
+      const bodyMat = new THREE.MeshStandardMaterial({ color: '#2e5f8a', roughness: 0.75 });
+      const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 0.85, 6, 14), bodyMat);
+      body.position.y = 0.05;
+      const headMat = new THREE.MeshStandardMaterial({ color: '#e8c39e', roughness: 0.7 });
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.21, 16, 12), headMat);
+      head.position.y = 0.82;
+      g.add(body, head);
+      g.userData['keepMaterial'] = true;
+      return g;
+    }
+    case 'crystal': {
+      const geo = new THREE.OctahedronGeometry(0.4, 0);
+      geo.scale(0.7, 1.5, 0.7);
+      const mat = new THREE.MeshStandardMaterial({
+        color: '#7fd4ff', roughness: 0.15, metalness: 0.1,
+        emissive: '#1c5f86', emissiveIntensity: 0.7, transparent: true, opacity: 0.92,
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.userData['keepMaterial'] = true;
+      return mesh;
+    }
     default: return new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), material);
   }
 }
@@ -187,7 +212,20 @@ export class ThreeBackend implements IRenderBackend {
       this.camera.far = typeof cam['far'] === 'number' ? cam['far'] : 1000;
       const t = vec3(camEntity.components['Transform']?.['position'], { x: 6, y: 5, z: 8 });
       this.camera.position.set(t.x, t.y, t.z);
-      this.camera.lookAt(0, 0, 0);
+      // Game camera (M6): Transform rotation is yaw(Y)/pitch(X) in degrees,
+      // YXZ order; yaw 0 faces -Z. Legacy scenes with zero rotation keep the
+      // historical lookAt-origin framing.
+      const rot = vec3(camEntity.components['Transform']?.['rotation'], { x: 0, y: 0, z: 0 });
+      if (rot.x === 0 && rot.y === 0 && rot.z === 0) {
+        this.camera.lookAt(0, 0, 0);
+      } else {
+        this.camera.rotation.order = 'YXZ';
+        this.camera.rotation.set(
+          THREE.MathUtils.degToRad(rot.x),
+          THREE.MathUtils.degToRad(rot.y),
+          THREE.MathUtils.degToRad(rot.z),
+        );
+      }
       this.camera.updateProjectionMatrix();
     }
     this.grid.visible = this.showGrid;

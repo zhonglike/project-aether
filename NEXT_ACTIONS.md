@@ -1,16 +1,21 @@
 # NEXT_ACTIONS.md — 下一步动作（精确）
 
-更新：2026-12-03 22:20（M3 VERIFIED；RC-P1-01 整改待复审）
+更新：2026-12-03 22:40（P2 停点）
 
-## 立即
+## 立即（等待所有者）
 
-1. 桥接 #3：提交 RC-P1-01 复审材料（LOCK-T13 /proc/locks 证据、docs/RC-P1-01_FENCING_CHAIN.md 提交调用链、LOCK-T14 竞态、短写 ACK 前缀、同时重启）+ M3 实施报告（WB-T01..T10、WB-P01、IT-02、e2e-world、截图）。收到回复存 docs/reviews/P1_REVIEW_BRIDGE_003.md 并执行非阻塞修正；RC-P1-01 在裁决前保持 BLOCKED 标注。
-2. M6 游戏运行时：玩家控制器（第一/三人称、移动/跳跃/疾跑）、相机、物理碰撞（复用 M31 Rapier）、触发器、交互（拾取/使用）、物品、基础任务、NPC 组装（复用 M31 FSM/导航原语）、游戏存档（与编辑器场景状态隔离）、输入映射、游戏 UI、场景切换、启停；独立 Player 外壳（apps/player，不依赖编辑器进程/Vite/开发路径）。
-3. IT-03（M3+M6：玩家在生成世界移动/碰撞/交互）、IT-04 垂直切片（生成地形→构建世界→游玩→存档→重启验证）。
-4. P2 报告 → 停等所有者批准（不得自批、不得越过）。
+1. **P2 审查批准**：阅读 docs/P2_REPORT.md。批准后进入 Phase 3（M9 → M14 → M15 → M13 → P3）。
+2. **RC-P1-01 复审裁决**：三选一——(a) 手动转交 docs/reviews/BRIDGE_REPORT_003_PENDING.md 给 ChatGPT 复审；(b) 所有者直接审查整改证据（docs/RC-P1-01_FENCING_CHAIN.md + LOCK-T13/T14）后裁决；(c) 其他方式。裁决前 RC-P1-01 保持「整改完成待复审」标注。
+3. A 类待决（可与 P2 批准一并答复）：A3 Provider 凭据（M4 前索取）、A4 规划 LLM（推荐 DeepSeek）、A5 PC 配对（未授权）、A6 Blender 路径、A7 资产源顺序、A8 发布分期。
 
-## 悬而未决（不阻塞 Phase 2）
+## 批准后（Phase 3 预告，不提前启动）
 
-- M1 非阻塞债务 TD-004..TD-007（桥接 #2）；地形调色 TD-008。
-- A3 Provider 凭据（M4 时）、A4 规划 LLM、A5 PC 配对（未授权）、A6 Blender、A7 资产源顺序、A8 发布分期。
+- M9 定制编辑器：专业可视化编辑器（Scene View/Hierarchy/Inspector/Gizmo/多选/预制体等，主计划 M9 章节）。
+- M14 可视化脚本：节点图逻辑（原 M3 编号已按 RC-P1-02 修正为 M14）。
+- M15 插件系统；M13 计算机视觉（需 Provider 凭据时再索取）。
+
+## 悬而未决（不阻塞）
+
+- 技术债务 TD-004..010；LOCK-T14 时序偶发（KI-2026-12-03-D）。
 - WebGPU/光追/Windows 导出真机验证（待用户 PC）；Windows LockFileEx（TD-010）。
+- 3D 渲染缩略图（可基于 M31 渲染器补）。
