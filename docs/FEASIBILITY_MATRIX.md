@@ -35,7 +35,7 @@
 | M7 One-Prompt | 同 M5+M4+M6+M32+M8 | 复合验收 |
 | M26 Perf Lab | VM-OK（软件渲染口径）；GPU 指标 GPU | |
 | M32 QA Lab | VM-OK | 自动玩家本地可跑 |
-| M8 Export | VM-OK（Web 导出全流程） | |
+| M8 Export | VM-OK（Web 导出全流程可验）；Windows 导出为第一优先级、经用户 PC 构建验证 | |
 | M17 Multi-Platform | Web VM-OK；Windows WIN（用户 PC 构建或 Tauri 交叉评估）；Linux VM-OK；macOS/iOS 需 Apple 硬件（EXT，无则架构+诚实标注）；Android 需 SDK/真机（EXT/WIN） | 平台支持以实测为准 |
 | M34 Multiplayer | VM-OK（localhost 多客户端+专用服务器本地验证）；公网部署 EXT | |
 | M35 Localization/A11y | VM-OK；AI 翻译 CLOUD | |

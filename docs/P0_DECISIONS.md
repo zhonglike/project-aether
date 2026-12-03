@@ -7,7 +7,7 @@
 | # | 决策 | 选项 | 我的推荐 | 影响 |
 |---|---|---|---|---|
 | A1 | DLSS/光追在 Web 不可用：架构预留原生后端槽位，Web 端以 WebGPU 时域超分（FSR 类）评估替代 | ①接受预留方案 ②要求原生桌面版优先（大改路线） | ① | 选②则 M17 桌面路线提前、周期显著拉长 |
-| A2 | 首发导出目标顺序：Web → Linux → Windows（经你的 PC）→ Android → macOS/iOS（需 Apple 硬件） | ①按此序 ②Windows 提前（需你的 PC 深度参与构建） | ① | 决定 M17 排期与你的 PC 参与时机 |
+| A2 | 导出目标顺序（联合审查已定版）：**Windows → Web → Linux → macOS → Android/iOS**；WebGL2 保留为开发期渲染验证基线 | 已按审查推荐定版（ADR-011）；用户可推翻 | — | Windows 构建/验证经用户 PC；优先级不删除后续平台 |
 | A3 | AI 生成 Provider：M4/M36 真生成需云端凭据（3D 生成服务如 Meshy/Tripo 类、图片服务等） | ①到 M4 时你提供账号/Key ②只做程序化生成、AI 生成降级 | ①（到时再给，不提前） | 选②则 M36 核心卖点缺失 |
 | A4 | 世界规划 LLM：M5/M7 用哪家 | ①DeepSeek（你已有 API 路线）②其他 | ① | 影响 Provider 适配器首批实现 |
 | A5 | 你的 PC 参与方式：Host Bridge 配对（我经授权连你的 PC 做真机验证/Windows 构建） | ①配对授权（到 M12 时）②不配对，Windows 项只出接口与说明、你手动验证 | ① | 选②则 WIN 类验收全部转为你手动，周期拉长 |
@@ -28,7 +28,7 @@
 
 ## C 类：已定技术细节（记录在案）
 
-- 包管理 pnpm workspaces；TS 严格模式（含 noUncheckedIndexedAccess）；后端 FastAPI+SQLite；物理 Rapier 固定步长 60Hz；场景格式版本化 JSON；资产规范格式 glTF/GLB；ID 用 UUIDv4+SHA-256；文件标识 aether://；沙箱 L1 起步；Web 优先导出。依据见 ARCHITECTURE_DECISIONS.md（ADR-001…009）。
+- 包管理 pnpm workspaces；TS 严格模式（含 noUncheckedIndexedAccess）；后端 FastAPI+SQLite；物理 Rapier 固定步长 60Hz；场景格式版本化 JSON；资产规范格式 glTF/GLB；ID 用 UUIDv4+SHA-256；文件标识 aether://；沙箱 L1 起步；导出优先级 Windows→Web→Linux→macOS→Android/iOS（ADR-011，联合审查定版）。依据见 ARCHITECTURE_DECISIONS.md（ADR-001…011）。
 
 ## 确认方式
 

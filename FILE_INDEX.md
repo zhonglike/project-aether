@@ -47,3 +47,5 @@
 ## 代码目录（M0 起逐步填充）
 
 apps/editor、apps/player、packages/engine-core、packages/renderer、packages/physics、packages/runtime、packages/asset-pipeline、packages/editor-ui、packages/agent-tools、packages/providers、services/backend、tools/cli、tests/。
+
+- docs/COMMAND_PIPELINE.md、docs/RUNTIME_BOUNDARY.md（审查修复新增）

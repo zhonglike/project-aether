@@ -4,7 +4,7 @@
 
 ## 当前位置
 
-- 阶段：**P0 — Architecture & Development Readiness**（联合审查正式开始，完整报告已提交，待批准）
+- 阶段：**P0 — Architecture & Development Readiness**（联合审查第一轮反馈已处理，修订版已提交，待最终审查）
 - 审查材料：docs/P0_FULL_REPORT.md（10 项要求全覆盖）+ 脚手架配置与实测证据
 - 当前 M 模块：无（P0 批准前不开始 M0 实现）
 - 下一个检查点：P0 批准 → Phase 0（M0）
@@ -27,7 +27,7 @@
 
 ## 关键决策（详见 ARCHITECTURE_DECISIONS.md）
 
-ADR-001 pnpm monorepo + TS 引擎 + FastAPI/SQLite 后端；ADR-002 自研 ECS 与规范场景格式；ADR-003 Command 管线统一人机操作；ADR-004 Three.js 仅渲染后端；ADR-005 Rapier 物理；ADR-006 Web 优先导出；ADR-007 Provider 全适配器化；ADR-008 本地优先离线可用。
+ADR-001 pnpm monorepo + TS 引擎 + FastAPI/SQLite 后端；ADR-002 自研 ECS 与规范场景格式；ADR-003 Command 管线统一人机操作；ADR-004 Three.js 仅渲染后端；ADR-005 Rapier 物理；ADR-006 Web 优先导出（已被 ADR-011 取代：Windows→Web→Linux→macOS→移动）；ADR-010 命令管线权威（后端 Core Host 单写者）；ADR-011 导出优先级；ADR-007 Provider 全适配器化；ADR-008 本地优先离线可用。
 
 ## 环境事实
 

@@ -13,3 +13,5 @@
 - 出 P0 报告 docs/P0_REPORT.md，停等用户审查批准。
 - 19:46 用户转达 ChatGPT 联合审查要求：提交完整 P0 报告（10 项：架构图/M0–M38 映射/83 条追溯/8 项新任务/可行性/风险/安全恢复/资源预算/测试验收/决策清单）+ 可检查的文档/代码结构/配置/证据；三项环境限制修正原则上认可但 P0 未通过；提交后暂停。
 - 补齐审查材料：monorepo 脚手架（11 包 package.json/tsconfig、后端 pyproject+venv）并实测（pnpm 丢失后 13s 重装恢复、install 56s、esbuild allowBuilds 修复、typecheck 通过、fastapi 0.165.0）；架构图 PNG+Mermaid；MODULE_MAPPING、追溯矩阵重写（验收标准+验证方式）、RISK_ANALYSIS、SECURITY_AND_RECOVERY、RESOURCE_BUDGET、TEST_AND_ACCEPTANCE_PLAN、P0_DECISIONS、P0_FULL_REPORT。
+- 19:58 ChatGPT 第一轮审查反馈：方向可接受、P0 未批准；5 项 REQUIRED FIX + 8 项附加验证。
+- 处理：新增 COMMAND_PIPELINE（Core Host 单写者权威、writeSet 冲突、修订/事务/日志先行、Undo 逆命令）、RUNTIME_BOUNDARY（六系统边界、真实依赖图证据、export-manifest）；HOST_BRIDGE 安全扩展+威胁模型；导出优先级统一 Windows→Web→Linux→macOS→移动（ADR-011 取代 ADR-006，全文档对账）；M5/M7/M14 职责审计（NL 脚本归 M14、M7 纯编排、AI 翻译可选）；ADR-010/011 定版。依赖证据：pnpm why 实证 three 仅 renderer、react 仅 editor/editor-ui、engine-core 锁文件 importer 为 {}。

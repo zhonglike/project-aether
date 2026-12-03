@@ -6,7 +6,7 @@
 
 | 检查点 | 状态 | 报告 | 批准 |
 |---|---|---|---|
-| P0 架构就绪 | IN PROGRESS（联合审查中，完整报告已提交） | docs/P0_FULL_REPORT.md | 待用户+ChatGPT |
+| P0 架构就绪 | IN PROGRESS（第一轮反馈 5 项 FIX 已处理，修订版待最终审查） | docs/P0_FULL_REPORT.md 修订记录 | 待用户+ChatGPT |
 | P1 引擎基础 | NOT STARTED | — | — |
 | P2 世界与运行时 | NOT STARTED | — | — |
 | P3 开发环境 | NOT STARTED | — | — |
@@ -72,3 +72,8 @@
 | P0 报告 | IMPLEMENTED（待批准） | docs/P0_REPORT.md |
 | 联合审查材料（10 项） | IMPLEMENTED（待审查） | docs/P0_FULL_REPORT.md |
 | monorepo 脚手架实测 | VERIFIED | TEST_RESULTS.md #7–12 |
+| 审查修复1 命令管线权威 | IMPLEMENTED（设计定版，待审查） | docs/COMMAND_PIPELINE.md |
+| 审查修复2 运行时边界+依赖图 | VERIFIED（依赖证据实测） | docs/RUNTIME_BOUNDARY.md + evidence |
+| 审查修复3 Host Bridge 安全 | IMPLEMENTED（设计定版，待审查） | docs/HOST_BRIDGE.md |
+| 审查修复4 导出优先级对账 | IMPLEMENTED | ADR-011 |
+| 审查修复5 职责审计 | IMPLEMENTED | 追溯矩阵 R-M5/R-M7/R-M14/R-M35 |

@@ -105,3 +105,19 @@ flowchart LR
 **验证证据**（docs/evidence/p0/）：env-probe.txt、probe-rapier.mjs、probe.html、three-webgl2-render.png、architecture-diagram.html/.png；测试记录 TEST_RESULTS.md #1–12。
 
 **提交后暂停**：等待联合审查结论。批准后按 NEXT_ACTIONS.md 进入 M0；有修改意见则先修订文档与 ADR 再复审。
+
+---
+
+## 修订记录（2026-12-03 联合审查第一轮反馈）
+
+ChatGPT 第一轮技术审查结论：架构方向可接受，P0 未批准。五项 REQUIRED FIX 已逐项处理：
+
+1. **Command Pipeline Authority** → 新增 `docs/COMMAND_PIPELINE.md`：Engine Core 同一实现三处运行（后端 Core Host 权威实例/编辑器镜像/Player 运行时）；权威状态单写者；baseRevision+writeSet 冲突检查；单调修订号；事务全有或全无；命令日志先落盘后广播（autosave=已持久化修订号）；Undo/Redo 为逆命令经同一队列；含序列图。ADR-010 定版。
+2. **Runtime Independence** → 新增 `docs/RUNTIME_BOUNDARY.md`：六系统边界表、11 包真实依赖图（package.json 生成，证据 `docs/evidence/p0/dependency-graph.txt`、`dependency-evidence.txt`、`dependency-diagram.png`）；engine-core 零直接/传递依赖（锁文件 importer 为 `{}`，pnpm why 实证 three 仅 renderer、react 仅 editor/editor-ui）；导出最小依赖与 export-manifest.json 设计（含 excludedDevDependencies 构建断言）。
+3. **Host Bridge Security** → `docs/HOST_BRIDGE.md` 全面扩展：用户主导配对（指纹核对、配对不授权）、设备密钥身份与撤销、逐能力权限（默认全关）、文件 allowlist、命令 allowlist（无任意 shell）、UAC 单次授权、会话过期、断开对账（修改任务不自动重跑）、紧急停止、全审计；九项威胁模型表。当前阶段无 PC 配对授权。
+4. **Export Priority** → 统一为 **Windows → Web → Linux → macOS → Android/iOS**（ADR-011 取代 ADR-006）；WebGL2 保留为开发验证基线；已对账 SYSTEM_ARCHITECTURE、FEASIBILITY_MATRIX、TRACEABILITY_MATRIX（R-M17）、MODULE_MAPPING（M8/M17）、TEST_AND_ACCEPTANCE_PLAN、P0_DECISIONS（A2 定版）、PROJECT_STATE 全部矛盾表述；优先级不删除后续平台。
+5. **Requirement Ownership** → M5 只拥有世界构建（逻辑向 M14 请求）；M14 独占 NL→节点图生成并对 M5/M7 提供服务；M7 为纯编排复合工作流；M35 本地化无 AI 凭据全功能可用、AI 翻译可选。追溯矩阵 R-M5/R-M7/R-M14/R-M35 与 MODULE_MAPPING 已同步。
+
+**ADDITIONAL VERIFICATION 对应**：① 11 包依赖图 ✔（证据文件）② engine-core 无 React/Three 直接/传递依赖 ✔（pnpm why+锁文件）③ Core/Runtime 包边界 ✔（RUNTIME_BOUNDARY §1–2）④ 命令管线序列与事务设计 ✔（COMMAND_PIPELINE §4/§7）⑤ Host Bridge 威胁模型 ✔（HOST_BRIDGE §11）⑥ 导出依赖清单设计 ✔（RUNTIME_BOUNDARY §4）⑦ 平台优先级矛盾对账 ✔ ⑧ ADR 与验收标准更新 ✔（ADR-010/011、M8/M17/R-M17）。
+
+修订后暂停，等待最终审查。
