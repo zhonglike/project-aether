@@ -6,7 +6,7 @@ import * as path from 'node:path';
 import { AetherError, ERR } from './errors.js';
 import { serializeScene, deserializeScene, stateHash } from './serialize.js';
 import type { SceneData } from './scene.js';
-import { GENESIS_HASH } from './wal.js';
+import { GENESIS_HASH, writeAllSync } from './wal.js';
 
 export interface CheckpointManifest {
   generation: number;
@@ -43,7 +43,7 @@ function fsyncDir(dir: string): void {
 function writeFileDurable(filePath: string, content: string): void {
   const fd = fs.openSync(filePath, 'w');
   try {
-    fs.writeSync(fd, content);
+    writeAllSync(fd, content);
     fs.fsyncSync(fd);
   } finally {
     fs.closeSync(fd);

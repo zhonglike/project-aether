@@ -5,3 +5,4 @@ export * from './material-def.js';
 export * from './shader-graph.js';
 export * from './three-backend.js';
 export * from './animation.js';
+export * from './terrain-mesh.js';

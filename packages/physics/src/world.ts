@@ -2,7 +2,8 @@
 // Builds bodies from scene components (Transform + Collider + Rigidbody),
 // syncs transforms back, provides character controller + raycast queries.
 import RAPIER from '@dimforge/rapier3d-compat';
-import type { EntityData, SceneData } from '@aether/engine-core';
+import type { EntityData, SceneData, TerrainGrid } from '@aether/engine-core';
+import { gridToArray } from '@aether/engine-core';
 
 export interface Vec3 { x: number; y: number; z: number }
 
@@ -48,10 +49,48 @@ export class PhysicsWorld {
   /** Build bodies for all entities with Collider (Rigidbody optional -> static). */
   buildFromScene(scene: SceneData): void {
     if (!this.world) throw new Error('PhysicsWorld not initialized');
+    if (scene.terrain?.grid) this.addHeightfield(scene.terrain.grid);
     for (const entity of Object.values(scene.entities)) {
       if (entity.components['Collider']) this.addEntity(entity);
     }
   }
+
+  private terrainCollider: RAPIER.Collider | null = null;
+
+  /**
+   * Add (or replace) a static heightfield collider from a terrain grid (M1).
+   * Rapier heightfields are centered at the body origin and span
+   * [-0.5, 0.5] * scale; heights are column-major (index = col * nrows + row,
+   * col -> x, row -> z). We center the body on the grid and scale so vertex
+   * spacing equals cellSize; height values are absolute meters.
+   */
+  addHeightfield(grid: TerrainGrid): void {
+    if (!this.world) throw new Error('PhysicsWorld not initialized');
+    if (this.terrainCollider) {
+      this.world.removeCollider(this.terrainCollider, false);
+      this.terrainCollider = null;
+    }
+    const nrows = grid.depth;
+    const ncols = grid.width;
+    const rowMajor = gridToArray(grid);
+    const colMajor = new Float32Array(nrows * ncols);
+    for (let z = 0; z < nrows; z++) {
+      for (let x = 0; x < ncols; x++) colMajor[x * nrows + z] = rowMajor[z * ncols + x]!;
+    }
+    const scale = {
+      x: (ncols - 1) * grid.cellSize,
+      y: 1,
+      z: (nrows - 1) * grid.cellSize,
+    };
+    const desc = RAPIER.ColliderDesc.heightfield(nrows - 1, ncols - 1, colMajor, scale);
+    const centerX = grid.originX + ((ncols - 1) * grid.cellSize) / 2;
+    const centerZ = grid.originZ + ((nrows - 1) * grid.cellSize) / 2;
+    desc.setTranslation(centerX, 0, centerZ);
+    desc.setFriction(0.9);
+    this.terrainCollider = this.world.createCollider(desc);
+  }
+
+  hasTerrain(): boolean { return this.terrainCollider !== null; }
 
   addEntity(entity: EntityData): void {
     if (!this.world) throw new Error('PhysicsWorld not initialized');
@@ -163,7 +202,10 @@ export class PhysicsWorld {
     const exclude = excludeEntityId ? this.bodies.get(excludeEntityId)?.collider : undefined;
     const hit = this.world.castRay(ray, maxDistance, true, undefined, undefined, exclude);
     if (!hit) return null;
-    const entityId = this.entityForCollider(hit.collider.handle);
+    let entityId = this.entityForCollider(hit.collider.handle);
+    if (!entityId && this.terrainCollider && hit.collider.handle === this.terrainCollider.handle) {
+      entityId = 'terrain';
+    }
     if (!entityId) return null;
     const point = ray.pointAt(hit.timeOfImpact);
     return { entityId, distance: hit.timeOfImpact, point: { x: point.x, y: point.y, z: point.z } };

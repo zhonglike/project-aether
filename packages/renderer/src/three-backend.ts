@@ -8,6 +8,7 @@ import type { AssetResolver, BackendCapabilities, IRenderBackend, RenderStats } 
 import { makeMaterial } from './materials.js';
 import { buildMaterial, captureShaderDiagnostics, resolveMaterialDef, sceneMaterials, type BuiltMaterial } from './material-def.js';
 import type { ShaderDiagnostic } from './shader-graph.js';
+import { TerrainRenderer } from './terrain-mesh.js';
 
 interface Vec3 { x: number; y: number; z: number }
 
@@ -42,6 +43,7 @@ export class ThreeBackend implements IRenderBackend {
   onShaderDiagnostics: ((d: ShaderDiagnostic[]) => void) | null = null;
   private builtMaterials: BuiltMaterial[] = [];
   private sceneSettings: Record<string, unknown> = {};
+  private terrain = new TerrainRenderer();
 
   constructor() {
     this.camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.1, 1000);
@@ -53,6 +55,7 @@ export class ThreeBackend implements IRenderBackend {
     this.scene.add(hemi);
     this.grid = new THREE.GridHelper(40, 40, 0x3a3f4a, 0x23262e);
     this.scene.add(this.grid);
+    this.scene.add(this.terrain.group);
   }
 
   async init(canvas: HTMLCanvasElement): Promise<void> {
@@ -72,6 +75,9 @@ export class ThreeBackend implements IRenderBackend {
 
   async syncScene(scene: SceneData, resolveAsset: AssetResolver): Promise<void> {
     this.sceneSettings = scene.settings ?? {};
+    const cam = this.editorCamera ?? this.camera;
+    this.terrain.sync(scene.terrain?.grid ?? null, { x: cam.position.x, z: cam.position.z });
+    this.grid.visible = this.showGrid && !scene.terrain?.grid;
     const seen = new Set<string>();
     // Pass 1: create/update groups + transforms
     for (const entity of Object.values(scene.entities)) {
@@ -232,6 +238,8 @@ export class ThreeBackend implements IRenderBackend {
     const dt = this.clock.getDelta();
     for (const mixer of this.mixers.values()) mixer.update(dt);
     for (const built of this.builtMaterials) built.tick(this.clock.elapsedTime);
+    const cam = this.editorCamera ?? this.camera;
+    this.terrain.update({ x: cam.position.x, z: cam.position.z }, this.clock.elapsedTime);
     this.renderer.render(this.scene, this.editorCamera ?? this.camera);
     this.lastFrameMs = performance.now() - start;
     if (dt > 0) this.fpsEma = this.fpsEma * 0.92 + (1 / dt) * 0.08;
@@ -259,6 +267,25 @@ export class ThreeBackend implements IRenderBackend {
         if (id) return id;
         obj = obj.parent;
       }
+    }
+    return null;
+  }
+
+  pickPoint(ndcX: number, ndcY: number): { entityId: string | null; point: { x: number; y: number; z: number }; terrain: boolean } | null {
+    this.raycaster.setFromCamera(new THREE.Vector2(ndcX, ndcY), this.editorCamera ?? this.camera);
+    const hits = this.raycaster.intersectObjects(this.scene.children, true);
+    for (const hit of hits) {
+      if (hit.object.userData['water']) continue;
+      let obj: THREE.Object3D | null = hit.object;
+      let entityId: string | null = null;
+      let terrain = false;
+      while (obj) {
+        const id = obj.userData['entityId'] as string | undefined;
+        if (id) entityId = id;
+        if (obj.userData['terrain']) terrain = true;
+        obj = obj.parent;
+      }
+      return { entityId, point: { x: hit.point.x, y: hit.point.y, z: hit.point.z }, terrain };
     }
     return null;
   }

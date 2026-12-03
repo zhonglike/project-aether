@@ -90,7 +90,10 @@ class HostManager:
             "--scene-id", scene_id,
             "--scene-name", scene_name,
         ]
-        proc = subprocess.Popen(cmd, cwd=str(REPO_ROOT), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        # Own session: the Core Host is the scene authority and must survive
+        # backend death so a restarted backend reconnects to the same host
+        # (L8) instead of spawning a competing authority.
+        proc = subprocess.Popen(cmd, cwd=str(REPO_ROOT), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True)
         self._procs[scene_id] = proc
         deadline = time.time() + 20.0
         while time.time() < deadline:

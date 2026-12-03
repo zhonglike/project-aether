@@ -53,6 +53,22 @@ export interface WalHooks {
   fsyncFailure?: boolean;
 }
 
+/**
+ * Write the full buffer or throw. fs.writeSync may write partially (e.g.
+ * RLIMIT_FSIZE / disk full mid-frame); an unchecked partial write followed
+ * by a successful fsync would ACK a truncated frame that recovery then
+ * drops — a lost acknowledged commit (found by LOCK-T09 fault injection).
+ */
+export function writeAllSync(fd: number, bytes: Buffer | string): void {
+  const buf = typeof bytes === 'string' ? Buffer.from(bytes, 'utf8') : bytes;
+  let written = 0;
+  while (written < buf.length) {
+    const n = fs.writeSync(fd, buf, written, buf.length - written);
+    if (n <= 0) throw new Error(`write made no progress at ${written}/${buf.length} bytes`);
+    written += n;
+  }
+}
+
 export class WalWriter {
   private fd: number;
   segmentId: number;
@@ -83,7 +99,7 @@ export class WalWriter {
     const bytes = encodeFrame(frame);
     const segPath = path.join(this.dir, segmentName(this.segmentId));
     if (this.hooks.midFrameWrite) this.hooks.midFrameWrite(segPath, bytes);
-    fs.writeSync(this.fd, bytes);
+    writeAllSync(this.fd, bytes);
     this.hooks.afterWriteBeforeFsync?.();
     if (this.hooks.fsyncFailure) throw new Error('injected fsync failure');
     fs.fsyncSync(this.fd);

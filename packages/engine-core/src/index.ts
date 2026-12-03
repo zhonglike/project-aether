@@ -12,5 +12,7 @@ export * from './world.js';
 export * from './delta.js';
 export * from './footprints.js';
 export * from './commands.js';
+export * from './terrain.js';
+export * from './terrain-gen.js';
 export * from './executor.js';
 export * from './memory-persistence.js';

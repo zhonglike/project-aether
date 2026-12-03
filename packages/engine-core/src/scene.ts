@@ -1,4 +1,4 @@
-// Canonical scene data model (formatVersion 1) + component registry.
+// Canonical scene data model (formatVersion 2) + component registry.
 // SceneData is plain JSON. Unknown keys at scene/entity/component level are
 // preserved through round-trips (AGENTS.md rule 6 / ADR-002).
 
@@ -13,9 +13,24 @@ export interface EntityData {
   [unknownKey: string]: unknown;
 }
 
+export interface TerrainGrid {
+  width: number;        // vertices along X
+  depth: number;        // vertices along Z
+  cellSize: number;     // meters per cell
+  originX: number;      // world X of vertex (0,0)
+  originZ: number;      // world Z of vertex (0,0)
+  tileSize: number;     // vertices per tile edge (delta granularity)
+  tiles: Record<string, number[]>;        // "tx,tz" -> heights (meters), row-major
+  splatTiles?: Record<string, number[]>;  // "tx,tz" -> 4 material weights per vertex
+  waterLevel?: number;  // meters; water plane height when set
+  [unknownKey: string]: unknown;
+}
+
 export interface TerrainData {
-  // Sparse heightfield: key "x,z" (integer cell) -> height in meters.
+  // Legacy sparse heightfield (formatVersion 1): key "x,z" -> height.
+  // Migrated into grid at formatVersion 2 when non-empty.
   heights: Record<string, number>;
+  grid?: TerrainGrid;
   [unknownKey: string]: unknown;
 }
 
@@ -29,7 +44,7 @@ export interface SceneData {
   [unknownKey: string]: unknown;
 }
 
-export const CURRENT_FORMAT_VERSION = 1;
+export const CURRENT_FORMAT_VERSION = 2;
 
 export function emptyScene(sceneId: string, name: string): SceneData {
   return {

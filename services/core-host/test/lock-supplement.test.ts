@@ -1,0 +1,303 @@
+// RC-P1-01 supplement (ChatGPT bridge review #1, L6-L12): fd anomaly,
+// no dual writers after takeover, filesystem failure refusal, IPC retry
+// dedupe, pause/resume zombie, permission+takeover ordering.
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import * as fs from 'node:fs';
+import * as net from 'node:net';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { spawn, execSync, type ChildProcess } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.resolve(here, '..', '..', '..');
+const TOKEN = 'lock-test-token-2';
+
+let dir: string;
+let sceneDir: string;
+let socketPath: string;
+let tokenFile: string;
+const procs: ChildProcess[] = [];
+
+beforeEach(() => {
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aether-lock2-'));
+  sceneDir = path.join(dir, 'scene1');
+  socketPath = path.join(dir, 'host.sock');
+  tokenFile = path.join(dir, 'token');
+  fs.writeFileSync(tokenFile, TOKEN, { mode: 0o600 });
+});
+
+afterEach(async () => {
+  for (const p of procs.splice(0)) {
+    try { if (p.pid) process.kill(-p.pid, 'SIGKILL'); } catch { try { p.kill('SIGKILL'); } catch { /* gone */ } }
+  }
+  await new Promise((r) => setTimeout(r, 150));
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+function startHost(sock = socketPath, shellPrefix = ''): ChildProcess {
+  const args = ['tsx', path.join(repoRoot, 'services/core-host/src/main.ts'),
+    '--scene-dir', sceneDir, '--socket', sock, '--token-file', tokenFile,
+    '--scene-id', 'scene1', '--scene-name', 'Lock Test 2'];
+  const p = shellPrefix
+    ? spawn('sh', ['-c', `${shellPrefix} exec npx ${args.join(' ')}`], { cwd: repoRoot, stdio: ['ignore', 'pipe', 'pipe'], detached: true })
+    : spawn('npx', args, { cwd: repoRoot, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+  procs.push(p);
+  return p;
+}
+
+function killGroup(p: ChildProcess, signal: NodeJS.Signals = 'SIGKILL'): void {
+  try { if (p.pid) process.kill(-p.pid, signal); } catch { try { p.kill(signal); } catch { /* gone */ } }
+}
+
+async function waitFor(pred: () => boolean, timeoutMs = 25000): Promise<void> {
+  const start = Date.now();
+  while (!pred()) {
+    if (Date.now() - start > timeoutMs) throw new Error('waitFor timeout');
+    await new Promise((r) => setTimeout(r, 50));
+  }
+}
+
+function discovery(): { hostInstanceId: string; fencingEpoch: number; pid: number } | null {
+  try { return JSON.parse(fs.readFileSync(path.join(sceneDir, 'core-host.json'), 'utf8')); } catch { return null; }
+}
+
+async function waitReady(prevInstanceId?: string): Promise<void> {
+  await waitFor(() => {
+    const d = discovery();
+    return d !== null && (prevInstanceId === undefined || d.hostInstanceId !== prevInstanceId);
+  });
+}
+
+function exitCode(p: ChildProcess, timeoutMs = 25000): Promise<number | null> {
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error('exit timeout')), timeoutMs);
+    p.on('exit', (code) => { clearTimeout(t); resolve(code); });
+  });
+}
+
+interface IpcResponse { id?: number; ok?: boolean; result?: unknown; code?: string; type?: string; [k: string]: unknown }
+
+class IpcClient {
+  private socket: net.Socket;
+  private buf = Buffer.alloc(0);
+  private waiters: ((r: IpcResponse) => void)[] = [];
+  private nextId = 1;
+  private constructor(socket: net.Socket) {
+    this.socket = socket;
+    socket.on('data', (chunk: Buffer) => {
+      this.buf = Buffer.concat([this.buf, chunk]);
+      while (this.buf.length >= 4) {
+        const len = this.buf.readUInt32LE(0);
+        if (this.buf.length < 4 + len) break;
+        const payload = this.buf.subarray(4, 4 + len);
+        this.buf = this.buf.subarray(4 + len);
+        const w = this.waiters.shift();
+        if (w) w(JSON.parse(payload.toString('utf8')) as IpcResponse);
+      }
+    });
+  }
+  static connect(sockPath: string): Promise<IpcClient> {
+    return new Promise((resolve, reject) => {
+      const s = net.createConnection(sockPath, () => resolve(new IpcClient(s)));
+      s.on('error', reject);
+    });
+  }
+  send(obj: unknown): void {
+    const payload = Buffer.from(JSON.stringify(obj), 'utf8');
+    const out = Buffer.alloc(4 + payload.length);
+    out.writeUInt32LE(payload.length, 0);
+    payload.copy(out, 4);
+    this.socket.write(out);
+  }
+  private next(): Promise<IpcResponse> { return new Promise((resolve) => this.waiters.push(resolve)); }
+  async handshake(boundActor = 'owner'): Promise<IpcResponse> {
+    this.send({ type: 'handshake', token: TOKEN, sceneId: 'scene1', protocolVersion: 1, boundActor });
+    return this.next();
+  }
+  async call(method: string, params: Record<string, unknown> = {}): Promise<IpcResponse> {
+    const id = this.nextId++;
+    this.send({ id, method, params });
+    return this.next();
+  }
+  close(): void { this.socket.destroy(); }
+}
+
+async function submitSetting(client: IpcClient, commandId: string, key: string, value: unknown, baseRevision: number, actor = 'owner'): Promise<IpcResponse> {
+  return client.call('submit', { command: { commandId, actor, baseRevision, type: 'scene.setSetting', params: { key, value } } });
+}
+
+function flockPid(): number {
+  return (JSON.parse(fs.readFileSync(path.join(sceneDir, 'authority.lock.json'), 'utf8')) as { flockPid: number }).flockPid;
+}
+
+function descendants(pid: number): number[] {
+  const out: number[] = [];
+  const queue = [pid];
+  while (queue.length > 0) {
+    const cur = queue.pop()!;
+    try {
+      const kids = execSync(`pgrep -P ${cur} || true`, { encoding: 'utf8' }).trim().split('\n').filter(Boolean).map((k) => parseInt(k, 10));
+      out.push(...kids);
+      queue.push(...kids);
+    } catch { /* none */ }
+  }
+  return out;
+}
+
+function killFlockTree(): void {
+  const pid = flockPid();
+  // Kill descendants first: watchdog grandchildren (sleep/awk) inherit the
+  // locked fd and would otherwise keep the flock alive.
+  for (const d of descendants(pid)) { try { process.kill(d, 'SIGKILL'); } catch { /* gone */ } }
+  process.kill(pid, 'SIGKILL');
+}
+
+describe('RC-P1-01 L6-L12 supplement', () => {
+  it('LOCK-T07 (L6): flock holder death is detected; host stops writes', async () => {
+    startHost();
+    await waitReady();
+    const c = await IpcClient.connect(socketPath);
+    await c.handshake();
+    expect((await submitSetting(c, 't07-1', 'k', 1, 0)).ok).toBe(true);
+    // Kill ONLY the flock parent process (fd anomaly simulation). The host
+    // must notice (child exit) and refuse further writes.
+    process.kill(flockPid(), 'SIGKILL');
+    await new Promise((r) => setTimeout(r, 400));
+    const r = await submitSetting(c, 't07-2', 'k', 2, 1);
+    expect(r.ok).toBe(false);
+    expect(r.code).toBe('AUTHORITY_LOCK_LOST');
+    c.close();
+  }, 60000);
+
+  it('LOCK-T08 (L7): after crash takeover, a third host is still refused', async () => {
+    const p1 = startHost();
+    await waitReady();
+    const d1 = discovery()!;
+    killGroup(p1);
+    await exitCode(p1);
+    const p2 = startHost();
+    await waitReady(d1.hostInstanceId);
+    const p3 = startHost(path.join(dir, 'third.sock'));
+    expect(await exitCode(p3)).toBe(3);
+    const c = await IpcClient.connect(socketPath);
+    await c.handshake();
+    expect((await c.call('status')).ok).toBe(true);
+    c.close();
+    void p2;
+  }, 60000);
+
+  it('LOCK-T09 (L9): filesystem write failure refuses commit, revision unchanged, recovery consistent', async () => {
+    // ulimit -f caps file size (512-byte blocks): WAL appends beyond the cap
+    // fail. The host must reject the commit (no false ACK).
+    startHost(socketPath, 'ulimit -f 128;');
+    await waitReady();
+    const c = await IpcClient.connect(socketPath);
+    await c.handshake();
+    let revision = 0;
+    let rejected: IpcResponse | null = null;
+    for (let i = 0; i < 60; i++) {
+      const r = await submitSetting(c, `t09-${i}`, 'blob', `v${i}-` + 'x'.repeat(4000), revision);
+      const res = r.result as { status?: string; revision?: number } | undefined;
+      if (!r.ok || res?.status === 'rejected') { rejected = r; break; }
+      revision = res!.revision!;
+    }
+    expect(rejected).not.toBeNull();
+    const st = await c.call('getState');
+    expect((st.result as { revision: number }).revision).toBe(revision);
+    c.close();
+    // Restart without the cap: recovery must replay exactly the ACKed prefix.
+    for (const p of procs.splice(0)) killGroup(p);
+    await new Promise((r) => setTimeout(r, 500));
+    const d1 = discovery();
+    startHost();
+    await waitReady(d1?.hostInstanceId);
+    const c2 = await IpcClient.connect(socketPath);
+    await c2.handshake();
+    const st2 = await c2.call('getState');
+    expect((st2.result as { revision: number }).revision).toBe(revision);
+    c2.close();
+  }, 90000);
+
+  it('LOCK-T10 (L10): IPC disconnect + resubmit same commandId commits exactly once', async () => {
+    startHost();
+    await waitReady();
+    const c1 = await IpcClient.connect(socketPath);
+    await c1.handshake();
+    // Fire a submit and drop the connection without reading the response.
+    c1.send({ id: 99, method: 'submit', params: { command: { commandId: 't10-dup', actor: 'owner', baseRevision: 0, type: 'scene.setSetting', params: { key: 'dup', value: 1 } } } });
+    await new Promise((r) => setTimeout(r, 300));
+    c1.close();
+    const c2 = await IpcClient.connect(socketPath);
+    await c2.handshake();
+    const r = await submitSetting(c2, 't10-dup', 'dup', 1, 0);
+    expect(r.ok).toBe(true);
+    const st = await c2.call('getState');
+    expect((st.result as { revision: number }).revision).toBe(1); // exactly one commit
+    c2.close();
+  }, 60000);
+
+  it('LOCK-T11 (L11): paused host loses lock, successor takes over, resumed zombie cannot write', async () => {
+    const sockA = path.join(dir, 'pa.sock');
+    const sockB = path.join(dir, 'pb.sock');
+    const pA = startHost(sockA);
+    await waitReady();
+    const dA = discovery()!;
+    const cA = await IpcClient.connect(sockA);
+    await cA.handshake();
+    expect((await submitSetting(cA, 't11-1', 'owner', 'A', 0)).ok).toBe(true);
+    // Pause A entirely, then destroy its lock holder (lock lost while paused).
+    killGroup(pA, 'SIGSTOP');
+    await new Promise((r) => setTimeout(r, 200));
+    killFlockTree();
+    await new Promise((r) => setTimeout(r, 300));
+    const pB = startHost(sockB);
+    await waitReady(dA.hostInstanceId);
+    // Resume the zombie: its next write must be rejected.
+    killGroup(pA, 'SIGCONT');
+    await new Promise((r) => setTimeout(r, 300));
+    const zombie = await submitSetting(cA, 't11-zombie', 'owner', 'ZOMBIE', 1);
+    expect(zombie.ok).toBe(false);
+    expect(zombie.code).toBe('AUTHORITY_LOCK_LOST');
+    const cB = await IpcClient.connect(sockB);
+    await cB.handshake();
+    const st = await cB.call('getState');
+    expect((st.result as { revision: number }).revision).toBe(1);
+    cA.close();
+    cB.close();
+    void pB;
+  }, 60000);
+
+  it('LOCK-T12 (L12): permission revocation survives takeover; revoked actor stays rejected', async () => {
+    const p1 = startHost();
+    await waitReady();
+    const d1 = discovery()!;
+    const owner = await IpcClient.connect(socketPath);
+    await owner.handshake('owner');
+    const grant = await owner.call('grant', { actor: 'alice', capability: 'scene.edit' });
+    expect(grant.ok).toBe(true);
+    const alice = await IpcClient.connect(socketPath);
+    await alice.handshake('alice');
+    expect((await submitSetting(alice, 't12-1', 'by', 'alice', 0, 'alice')).ok).toBe(true);
+    const revoke = await owner.call('revoke', { actor: 'alice', capability: 'scene.edit' });
+    expect(revoke.ok).toBe(true);
+    const denied = await submitSetting(alice, 't12-2', 'by', 'alice2', 1, 'alice');
+    expect((denied.result as { status: string }).status).toBe('rejected');
+    expect((denied.result as { code: string }).code).toBe('PERMISSION_REVOKED');
+    owner.close(); alice.close();
+    // Takeover: revocation must be part of recovered permission state.
+    killGroup(p1);
+    await exitCode(p1);
+    startHost();
+    await waitReady(d1.hostInstanceId);
+    const alice2 = await IpcClient.connect(socketPath);
+    await alice2.handshake('alice');
+    const denied2 = await submitSetting(alice2, 't12-3', 'by', 'alice3', 1, 'alice');
+    expect((denied2.result as { status: string }).status).toBe('rejected');
+    expect((denied2.result as { code: string }).code).toBe('PERMISSION_REVOKED');
+    const owner2 = await IpcClient.connect(socketPath);
+    await owner2.handshake('owner');
+    expect(((await submitSetting(owner2, 't12-4', 'by', 'owner', 1)).result as { status: string }).status).toBe('committed');
+    alice2.close(); owner2.close();
+  }, 60000);
+});

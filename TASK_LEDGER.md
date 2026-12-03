@@ -13,9 +13,13 @@
 | M31 渲染/物理/动画/音频/NPC/模板 | PARTIALLY VERIFIED（WebGL2 渲染+物理+动画状态机+NPC+模板已验证；WebGPU/光追待真机，音频真机播放待浏览器实测） | docs/evidence/m31/ + physics 5/5 + runtime 11/11 + renderer 3/3 | P1 检查点停 |
 | M33 材质系统 | IMPLEMENTED（P1 已接受） | renderer 12/12 + M33 E2E PASS + 截图对比 | — |
 | RC-P1-01 单写者锁加固 | VERIFIED（flock+fencing，LOCK-T01..T06；Windows 降级回退如实标注） | Phase 2 前置 | 证据入 P2 报告 |
-| M1 地形系统 | IN PROGRESS（RC-P1-01 后） | Phase 2 | P2 检查点停 |
-| M3 世界构建 | NOT STARTED | Phase 2 | P2 检查点停 |
-| M6 游戏运行时 | NOT STARTED | Phase 2 | P2 检查点停 |
+| M1 地形系统 | TESTING（核心+渲染+碰撞完成，编辑器面板进行中） | Phase 2 | 验收门：TER-T01..T15+TER-P01/02+IT-01（编辑/Undo/崩溃恢复/保存重开哈希一致）+真实截图 |
+| IT-01 M1+M0 集成 | NOT STARTED | Phase 2 | 地形编辑/Undo/崩溃恢复/保存重开 |
+| IT-02 M1+M3 集成 | NOT STARTED | Phase 2 | 道路/水体/建筑随地形更新 |
+| IT-03 M3+M6 集成 | NOT STARTED | Phase 2 | 玩家在生成世界移动/碰撞/交互 |
+| IT-04 垂直切片 | NOT STARTED | Phase 2 | 生成世界→构建→游玩→存档→重启验证（P2 核心） |
+| M3 世界构建 | NOT STARTED | Phase 2 | 验收门：道路/河流/桥梁/建筑空间正确性+质量检测器（对象ID/类型/坐标/严重度/依据/修复建议/复测）+人为错误注入检测+三视角截图+保存重开一致 |
+| M6 游戏运行时 | NOT STARTED | Phase 2 | 验收门：独立 Player（不依赖编辑器/Vite）移动/跳跃/碰撞/拾取/交互+存档往返+暂停/重启+运行时存档与编辑器状态隔离 |
 | P1 引擎基础 | NOT STARTED | — | — |
 | P2 世界与运行时 | NOT STARTED | — | — |
 | P3 开发环境 | NOT STARTED | — | — |

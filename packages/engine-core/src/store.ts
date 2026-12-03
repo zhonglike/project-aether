@@ -7,7 +7,7 @@ import { stateHash } from './serialize.js';
 import type { SceneData } from './scene.js';
 import { applyDeltaInPlace } from './delta.js';
 import type { CheckpointExecutorState, PersistenceAdapter, WalRecord } from './executor.js';
-import { WalWriter, scanWal, truncateTail, listSegments, segmentName, type WalHooks, type CorruptionClass } from './wal.js';
+import { WalWriter, scanWal, truncateTail, listSegments, segmentName, writeAllSync, type WalHooks, type CorruptionClass } from './wal.js';
 import { CheckpointManager, type CheckpointHooks, type CheckpointManifest } from './checkpoint.js';
 import { AssetRegistry, scanSceneAssetRefs } from './assets.js';
 
@@ -85,7 +85,7 @@ export class SceneStore implements PersistenceAdapter {
       // summaries are monotonic supersets, safe across generation fallback.
       const tmp = path.join(this.sceneDir, '.tmp-executor-state.json');
       const fd = fs.openSync(tmp, 'w');
-      try { fs.writeSync(fd, JSON.stringify(executorState)); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+      try { writeAllSync(fd, JSON.stringify(executorState)); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
       fs.renameSync(tmp, path.join(this.sceneDir, 'executor-state.json'));
     }
     this.manifest = this.checkpoints.publish({

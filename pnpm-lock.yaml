@@ -293,6 +293,9 @@ importers:
       '@aether/engine-core':
         specifier: workspace:*
         version: link:../engine-core
+      '@aether/terrain':
+        specifier: workspace:*
+        version: link:../terrain
       three:
         specifier: ^0.187.0
         version: 0.187.0
@@ -312,6 +315,16 @@ importers:
       '@aether/renderer':
         specifier: workspace:*
         version: link:../renderer
+    devDependencies:
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.19.4
+
+  packages/terrain:
+    dependencies:
+      '@aether/engine-core':
+        specifier: workspace:*
+        version: link:../engine-core
     devDependencies:
       '@types/node':
         specifier: ^24.0.0

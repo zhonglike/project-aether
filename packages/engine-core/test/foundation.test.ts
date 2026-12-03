@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   builtinRegistry, deserializeScene, emptyScene, serializeScene, stateHash,
-  sha256Hex, crc32, World, diffStates, applyDelta, invertDelta, migrateToCurrent,
+  sha256Hex, crc32, World, diffStates, applyDelta, invertDelta, migrateToCurrent, CURRENT_FORMAT_VERSION,
 } from '../src/index.js';
 
 describe('hash primitives', () => {
@@ -46,13 +46,13 @@ describe('serialization', () => {
     expect(() => deserializeScene(serializeScene(scene))).toThrow(/newer/);
   });
 
-  it('migrates v0 (array entities) to v1', () => {
+  it('migrates v0 (array entities) to current format version', () => {
     const v0 = {
       formatVersion: 0, sceneId: 's0', name: 'legacy',
       entities: [{ id: 'e1', name: 'Old', parentId: null, tags: [], components: {} }],
     };
     const migrated = migrateToCurrent(structuredClone(v0) as unknown as Record<string, unknown>);
-    expect(migrated['formatVersion']).toBe(1);
+    expect(migrated['formatVersion']).toBe(CURRENT_FORMAT_VERSION);
     const scene = deserializeScene(JSON.stringify(v0));
     expect(scene.entities['e1']!.name).toBe('Old');
     expect(scene.settings).toEqual({});

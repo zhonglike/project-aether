@@ -32,6 +32,8 @@ export interface IRenderBackend {
   resize(width: number, height: number): void;
   /** Raycast pick: returns entityId or null. NDC coords in [-1,1]. */
   pick(ndcX: number, ndcY: number): string | null;
+  /** Raycast pick with hit point (terrain brush / placement). */
+  pickPoint(ndcX: number, ndcY: number): { entityId: string | null; point: { x: number; y: number; z: number }; terrain: boolean } | null;
   /** PNG data URL of the current frame. */
   screenshot(): string;
   stats(): RenderStats;

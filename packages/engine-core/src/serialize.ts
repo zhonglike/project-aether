@@ -82,6 +82,48 @@ const MIGRATIONS: Record<number, Migration> = {
     out['formatVersion'] = 1;
     return out;
   },
+  // v1 -> v2: sparse terrain heights become a tiled heightfield grid (M1).
+  1: (data) => {
+    const out: Record<string, unknown> = { ...data };
+    const terrain = isRecord(out['terrain']) ? { ...(out['terrain'] as Record<string, unknown>) } : { heights: {} };
+    const sparse = isRecord(terrain['heights']) ? (terrain['heights'] as Record<string, unknown>) : {};
+    const entries = Object.entries(sparse).filter(([, v]) => typeof v === 'number');
+    if (entries.length > 0 && !isRecord(terrain['grid'])) {
+      let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
+      for (const [k] of entries) {
+        const [xs, zs] = k.split(',');
+        const x = parseInt(xs ?? '', 10), z = parseInt(zs ?? '', 10);
+        if (Number.isNaN(x) || Number.isNaN(z)) continue;
+        minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+        minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z);
+      }
+      if (minX !== Infinity) {
+        const width = maxX - minX + 1, depth = maxZ - minZ + 1;
+        const tileSize = 32;
+        const tiles: Record<string, number[]> = {};
+        for (let tz = 0; tz < Math.ceil(depth / tileSize); tz++) {
+          for (let tx = 0; tx < Math.ceil(width / tileSize); tx++) {
+            const w = Math.min(tileSize, width - tx * tileSize);
+            const d = Math.min(tileSize, depth - tz * tileSize);
+            tiles[`${tx},${tz}`] = new Array(w * d).fill(0);
+          }
+        }
+        for (const [k, v] of entries) {
+          const [xs, zs] = k.split(',');
+          const x = parseInt(xs ?? '', 10) - minX, z = parseInt(zs ?? '', 10) - minZ;
+          if (Number.isNaN(x) || Number.isNaN(z)) continue;
+          const tx = Math.floor(x / tileSize), tz = Math.floor(z / tileSize);
+          const w = Math.min(tileSize, width - tx * tileSize);
+          tiles[`${tx},${tz}`]![(z - tz * tileSize) * w + (x - tx * tileSize)] = v as number;
+        }
+        terrain['grid'] = { width, depth, cellSize: 1, originX: minX, originZ: minZ, tileSize, tiles };
+        terrain['heights'] = {};
+      }
+    }
+    out['terrain'] = terrain;
+    out['formatVersion'] = 2;
+    return out;
+  },
 };
 
 export function migrateToCurrent(data: Record<string, unknown>): Record<string, unknown> {

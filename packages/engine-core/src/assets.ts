@@ -2,6 +2,7 @@
 // Scene commands may only reference published assets; recovery validates
 // every referenced asset; orphan cleanup never deletes referenced assets.
 import * as fs from 'node:fs';
+import { writeAllSync } from './wal.js';
 import * as path from 'node:path';
 import { AetherError, ERR } from './errors.js';
 import { newUuid } from './ids.js';
@@ -70,7 +71,7 @@ export class AssetRegistry implements AssetValidator {
     // Content-addressed durable publish: temp -> fsync -> rename.
     const tmpBin = path.join(this.publishedDir, `.tmp-${assetId}`);
     const fd = fs.openSync(tmpBin, 'w');
-    try { fs.writeSync(fd, bytes); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+    try { writeAllSync(fd, bytes); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
     fs.renameSync(tmpBin, path.join(this.publishedDir, `${meta.contentHash}.bin`));
     fs.writeFileSync(path.join(this.publishedDir, `${assetId}.json`), JSON.stringify(record, null, 2));
     fs.unlinkSync(binPath);

@@ -3,6 +3,12 @@
 import { AetherError, ERR } from './errors.js';
 import type { ComponentRegistry, EntityData, SceneData } from './scene.js';
 import { emptyEntity } from './scene.js';
+import {
+  terrainHeightAt, applyBrush, paintSplat, carveChannel, flattenPath, flattenBasin,
+  gridFromArray, gridWorldRect, setVertex, worldToVertex,
+  type BrushMode, type PathPoint,
+} from './terrain.js';
+import { generateTerrain, terrainFromDescription, type TerrainPreset } from './terrain-gen.js';
 import type { Footprint, Scope } from './footprints.js';
 
 export interface AssetRef { assetId: string; contentHash?: string | undefined }
@@ -50,7 +56,7 @@ export function checkPrecondition(p: Precondition, state: SceneData): boolean {
 }
 
 export function terrainHeight(state: SceneData, x: number, z: number): number {
-  return state.terrain.heights[`${Math.floor(x)},${Math.floor(z)}`] ?? 0;
+  return terrainHeightAt(state.terrain, x, z);
 }
 
 function mustEntity(state: SceneData, id: string): EntityData {
@@ -71,6 +77,18 @@ function num(params: Record<string, unknown>, key: string): number {
 }
 
 const cell = (x: number, z: number) => ({ x0: Math.floor(x), z0: Math.floor(z), x1: Math.floor(x), z1: Math.floor(z) });
+
+function pathPoints(params: Record<string, unknown>): PathPoint[] {
+  const raw = params['points'];
+  if (!Array.isArray(raw)) throw new AetherError(ERR.VALIDATION, 'param points must be an array of {x,z}');
+  return raw.map((p, i) => {
+    const r = p as Record<string, unknown>;
+    if (typeof r?.['x'] !== 'number' || typeof r?.['z'] !== 'number') {
+      throw new AetherError(ERR.VALIDATION, `points[${i}] must have numeric x and z`);
+    }
+    return { x: r['x'] as number, z: r['z'] as number };
+  });
+}
 
 export const BUILTIN_COMMANDS: CommandDef[] = [
   {
@@ -304,7 +322,207 @@ export const BUILTIN_COMMANDS: CommandDef[] = [
       const x0 = Math.floor(num(params, 'x0')), z0 = Math.floor(num(params, 'z0'));
       const x1 = Math.floor(num(params, 'x1')), z1 = Math.floor(num(params, 'z1'));
       const h = num(params, 'height');
-      for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) state.terrain.heights[`${x},${z}`] = h;
+      if (state.terrain.grid) {
+        const grid = state.terrain.grid;
+        const a = worldToVertex(grid, x0, z0), b = worldToVertex(grid, x1, z1);
+        for (let z = Math.floor(Math.min(a.z, b.z)); z <= Math.ceil(Math.max(a.z, b.z)); z++) {
+          for (let x = Math.floor(Math.min(a.x, b.x)); x <= Math.ceil(Math.max(a.x, b.x)); x++) setVertex(grid, x, z, h);
+        }
+      } else {
+        for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) state.terrain.heights[`${x},${z}`] = h;
+      }
+    },
+  },
+  {
+    type: 'terrain.generate',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params, state) => {
+      const width = num(params, 'width'), depth = num(params, 'depth'), cellSize = num(params, 'cellSize');
+      const ox = typeof params['originX'] === 'number' ? params['originX'] : 0;
+      const oz = typeof params['originZ'] === 'number' ? params['originZ'] : 0;
+      const rect = { x0: ox, z0: oz, x1: ox + (width - 1) * cellSize, z1: oz + (depth - 1) * cellSize };
+      void state;
+      return { read: [], write: [{ kind: 'terrainRegion', rect }] };
+    },
+    validate: (params) => {
+      const width = num(params, 'width'), depth = num(params, 'depth');
+      if (width < 2 || depth < 2 || width > 1025 || depth > 1025) throw new AetherError(ERR.VALIDATION, 'terrain dimensions out of range (2..1025)');
+      num(params, 'seed'); num(params, 'cellSize'); num(params, 'amplitude');
+      const preset = str(params, 'preset');
+      if (!['plains', 'hills', 'mountains', 'canyon', 'island', 'valley'].includes(preset)) {
+        throw new AetherError(ERR.VALIDATION, `unknown terrain preset ${preset}`);
+      }
+    },
+    apply: (params, state) => {
+      state.terrain.grid = generateTerrain({
+        seed: num(params, 'seed'),
+        preset: str(params, 'preset') as TerrainPreset,
+        width: num(params, 'width'),
+        depth: num(params, 'depth'),
+        cellSize: num(params, 'cellSize'),
+        amplitude: num(params, 'amplitude'),
+        originX: typeof params['originX'] === 'number' ? params['originX'] : 0,
+        originZ: typeof params['originZ'] === 'number' ? params['originZ'] : 0,
+        waterLevel: typeof params['waterLevel'] === 'number' ? params['waterLevel'] : undefined,
+        erosionIterations: typeof params['erosionIterations'] === 'number' ? params['erosionIterations'] : undefined,
+      });
+      state.terrain.heights = {};
+    },
+  },
+  {
+    type: 'terrain.generateFromDescription',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params) => {
+      const { params: gp } = terrainFromDescription(str(params, 'description'));
+      const rect = { x0: gp.originX ?? 0, z0: gp.originZ ?? 0, x1: (gp.originX ?? 0) + (gp.width - 1) * gp.cellSize, z1: (gp.originZ ?? 0) + (gp.depth - 1) * gp.cellSize };
+      return { read: [], write: [{ kind: 'terrainRegion', rect }] };
+    },
+    validate: (params) => { str(params, 'description'); },
+    apply: (params, state) => {
+      const { params: gp } = terrainFromDescription(str(params, 'description'));
+      state.terrain.grid = generateTerrain(gp);
+      state.terrain.heights = {};
+    },
+  },
+  {
+    type: 'terrain.brush',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params) => {
+      const cx = num(params, 'cx'), cz = num(params, 'cz'), r = num(params, 'radius');
+      return { read: [], write: [{ kind: 'terrainRegion', rect: { x0: cx - r, z0: cz - r, x1: cx + r, z1: cz + r } }] };
+    },
+    validate: (params, state) => {
+      if (!state.terrain.grid) throw new AetherError(ERR.VALIDATION, 'no terrain grid to sculpt (generate terrain first)');
+      const mode = str(params, 'mode');
+      if (!['raise', 'lower', 'smooth', 'flatten', 'cut'].includes(mode)) throw new AetherError(ERR.VALIDATION, `unknown brush mode ${mode}`);
+      num(params, 'cx'); num(params, 'cz'); num(params, 'radius'); num(params, 'strength');
+    },
+    apply: (params, state) => {
+      applyBrush(state.terrain.grid!, {
+        mode: str(params, 'mode') as BrushMode,
+        cx: num(params, 'cx'), cz: num(params, 'cz'),
+        radius: num(params, 'radius'), strength: num(params, 'strength'),
+        targetHeight: typeof params['targetHeight'] === 'number' ? params['targetHeight'] : undefined,
+      });
+    },
+  },
+  {
+    type: 'terrain.paint',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params) => {
+      const cx = num(params, 'cx'), cz = num(params, 'cz'), r = num(params, 'radius');
+      return { read: [], write: [{ kind: 'terrainRegion', rect: { x0: cx - r, z0: cz - r, x1: cx + r, z1: cz + r } }] };
+    },
+    validate: (params, state) => {
+      if (!state.terrain.grid) throw new AetherError(ERR.VALIDATION, 'no terrain grid to paint');
+      const layer = num(params, 'layer');
+      if (layer < 0 || layer > 3) throw new AetherError(ERR.VALIDATION, 'splat layer out of range (0..3)');
+    },
+    apply: (params, state) => {
+      paintSplat(state.terrain.grid!, num(params, 'layer'), num(params, 'cx'), num(params, 'cz'), num(params, 'radius'), num(params, 'strength'));
+    },
+  },
+  {
+    type: 'terrain.setWaterLevel',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (_params, state) => ({
+      read: [],
+      write: [{ kind: 'terrainRegion', rect: state.terrain.grid ? gridWorldRect(state.terrain.grid) : { x0: 0, z0: 0, x1: 0, z1: 0 } }],
+    }),
+    validate: (params, state) => {
+      if (!state.terrain.grid) throw new AetherError(ERR.VALIDATION, 'no terrain grid');
+    },
+    apply: (params, state) => {
+      const level = params['level'];
+      if (typeof level === 'number') state.terrain.grid!.waterLevel = level;
+      else delete state.terrain.grid!.waterLevel;
+    },
+  },
+  {
+    type: 'terrain.import',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params) => {
+      const width = num(params, 'width'), depth = num(params, 'depth'), cellSize = num(params, 'cellSize');
+      const ox = typeof params['originX'] === 'number' ? params['originX'] : 0;
+      const oz = typeof params['originZ'] === 'number' ? params['originZ'] : 0;
+      return { read: [], write: [{ kind: 'terrainRegion', rect: { x0: ox, z0: oz, x1: ox + (width - 1) * cellSize, z1: oz + (depth - 1) * cellSize } }] };
+    },
+    validate: (params) => {
+      const width = num(params, 'width'), depth = num(params, 'depth');
+      if (width < 2 || depth < 2 || width > 1025 || depth > 1025) throw new AetherError(ERR.VALIDATION, 'terrain dimensions out of range (2..1025)');
+      const heights = params['heights'];
+      if (!Array.isArray(heights) || heights.length !== width * depth) {
+        throw new AetherError(ERR.VALIDATION, `heights must be an array of ${width * depth} numbers`);
+      }
+      if (!heights.every((h) => typeof h === 'number' && Number.isFinite(h))) {
+        throw new AetherError(ERR.VALIDATION, 'heights must be finite numbers');
+      }
+    },
+    apply: (params, state) => {
+      state.terrain.grid = gridFromArray(
+        num(params, 'width'), num(params, 'depth'), num(params, 'cellSize'),
+        typeof params['originX'] === 'number' ? params['originX'] : 0,
+        typeof params['originZ'] === 'number' ? params['originZ'] : 0,
+        params['heights'] as number[],
+      );
+      state.terrain.heights = {};
+    },
+  },
+  {
+    type: 'terrain.carveChannel',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params) => {
+      const pts = pathPoints(params);
+      const w = num(params, 'width') * 1.6;
+      const xs = pts.map((p) => p.x), zs = pts.map((p) => p.z);
+      return { read: [], write: [{ kind: 'terrainRegion', rect: { x0: Math.min(...xs) - w, z0: Math.min(...zs) - w, x1: Math.max(...xs) + w, z1: Math.max(...zs) + w } }] };
+    },
+    validate: (params, state) => {
+      if (!state.terrain.grid) throw new AetherError(ERR.VALIDATION, 'no terrain grid');
+      if (pathPoints(params).length < 2) throw new AetherError(ERR.VALIDATION, 'channel needs at least 2 points');
+    },
+    apply: (params, state) => {
+      carveChannel(state.terrain.grid!, pathPoints(params), num(params, 'width'), num(params, 'depth'));
+    },
+  },
+  {
+    type: 'terrain.flattenPath',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params) => {
+      const pts = pathPoints(params);
+      const w = num(params, 'width') * 1.8;
+      const xs = pts.map((p) => p.x), zs = pts.map((p) => p.z);
+      return { read: [], write: [{ kind: 'terrainRegion', rect: { x0: Math.min(...xs) - w, z0: Math.min(...zs) - w, x1: Math.max(...xs) + w, z1: Math.max(...zs) + w } }] };
+    },
+    validate: (params, state) => {
+      if (!state.terrain.grid) throw new AetherError(ERR.VALIDATION, 'no terrain grid');
+      if (pathPoints(params).length < 2) throw new AetherError(ERR.VALIDATION, 'path needs at least 2 points');
+    },
+    apply: (params, state) => {
+      flattenPath(state.terrain.grid!, pathPoints(params), num(params, 'width'), typeof params['blend'] === 'number' ? params['blend'] : 1);
+    },
+  },
+  {
+    type: 'terrain.flattenBasin',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params) => {
+      const cx = num(params, 'cx'), cz = num(params, 'cz'), r = num(params, 'radius');
+      return { read: [], write: [{ kind: 'terrainRegion', rect: { x0: cx - r, z0: cz - r, x1: cx + r, z1: cz + r } }] };
+    },
+    validate: (params, state) => {
+      if (!state.terrain.grid) throw new AetherError(ERR.VALIDATION, 'no terrain grid');
+    },
+    apply: (params, state) => {
+      flattenBasin(state.terrain.grid!, num(params, 'cx'), num(params, 'cz'), num(params, 'radius'), num(params, 'targetHeight'), typeof params['blend'] === 'number' ? params['blend'] : 1);
     },
   },
   {
