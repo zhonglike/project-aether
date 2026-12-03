@@ -1,3 +1,16 @@
-// @aether/engine-core — P0 scaffold. Implementation begins at its M module (see docs/MASTER_ROADMAP.md).
+// @aether/engine-core — ECS, scene model, serialization, command pipeline.
+// Zero DOM/Three dependencies (ADR-004).
 export const PACKAGE_NAME = '@aether/engine-core';
 export const PACKAGE_VERSION = '0.1.0';
+
+export * from './errors.js';
+export * from './ids.js';
+export * from './hash.js';
+export * from './scene.js';
+export * from './serialize.js';
+export * from './world.js';
+export * from './delta.js';
+export * from './footprints.js';
+export * from './commands.js';
+export * from './executor.js';
+export * from './memory-persistence.js';

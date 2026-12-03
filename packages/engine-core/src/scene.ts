@@ -1,0 +1,185 @@
+// Canonical scene data model (formatVersion 1) + component registry.
+// SceneData is plain JSON. Unknown keys at scene/entity/component level are
+// preserved through round-trips (AGENTS.md rule 6 / ADR-002).
+
+export interface Vec3 { x: number; y: number; z: number }
+
+export interface EntityData {
+  id: string;
+  name: string;
+  parentId: string | null;
+  tags: string[];
+  components: Record<string, Record<string, unknown>>;
+  [unknownKey: string]: unknown;
+}
+
+export interface TerrainData {
+  // Sparse heightfield: key "x,z" (integer cell) -> height in meters.
+  heights: Record<string, number>;
+  [unknownKey: string]: unknown;
+}
+
+export interface SceneData {
+  formatVersion: number;
+  sceneId: string;
+  name: string;
+  settings: Record<string, unknown>;
+  entities: Record<string, EntityData>;
+  terrain: TerrainData;
+  [unknownKey: string]: unknown;
+}
+
+export const CURRENT_FORMAT_VERSION = 1;
+
+export function emptyScene(sceneId: string, name: string): SceneData {
+  return {
+    formatVersion: CURRENT_FORMAT_VERSION,
+    sceneId,
+    name,
+    settings: {},
+    entities: {},
+    terrain: { heights: {} },
+  };
+}
+
+export function emptyEntity(id: string, name: string, parentId: string | null = null): EntityData {
+  return { id, name, parentId, tags: [], components: {} };
+}
+
+// ---- Component registry ----------------------------------------------------
+
+export type FieldType = 'number' | 'string' | 'boolean' | 'vec3' | 'color' | 'assetRef' | 'any';
+
+export interface FieldSchema {
+  type: FieldType;
+  default: unknown;
+  min?: number;
+  max?: number;
+}
+
+export interface ComponentSchema {
+  type: string;
+  fields: Record<string, FieldSchema>;
+}
+
+export class ComponentRegistry {
+  private schemas = new Map<string, ComponentSchema>();
+
+  register(schema: ComponentSchema): void {
+    this.schemas.set(schema.type, schema);
+  }
+  has(type: string): boolean { return this.schemas.has(type); }
+  get(type: string): ComponentSchema | undefined { return this.schemas.get(type); }
+  types(): string[] { return [...this.schemas.keys()]; }
+
+  /** Create component data with schema defaults, merging provided fields. Unknown provided fields are preserved. */
+  create(type: string, provided: Record<string, unknown> = {}): Record<string, unknown> {
+    const schema = this.schemas.get(type);
+    const out: Record<string, unknown> = {};
+    if (schema) {
+      for (const [field, fs] of Object.entries(schema.fields)) {
+        out[field] = structuredClone(fs.default);
+      }
+    }
+    for (const [k, v] of Object.entries(provided)) out[k] = structuredClone(v);
+    return out;
+  }
+
+  /** Validate known fields' types/ranges. Unknown fields pass (preserved). Returns error strings. */
+  validate(type: string, data: Record<string, unknown>): string[] {
+    const schema = this.schemas.get(type);
+    if (!schema) return []; // unknown component type: preserved as-is
+    const errors: string[] = [];
+    for (const [field, fs] of Object.entries(schema.fields)) {
+      if (!(field in data)) continue;
+      const v = data[field];
+      switch (fs.type) {
+        case 'number':
+          if (typeof v !== 'number' || !Number.isFinite(v)) errors.push(`${type}.${field} must be a finite number`);
+          else {
+            if (fs.min !== undefined && v < fs.min) errors.push(`${type}.${field} below min ${fs.min}`);
+            if (fs.max !== undefined && v > fs.max) errors.push(`${type}.${field} above max ${fs.max}`);
+          }
+          break;
+        case 'string':
+          if (typeof v !== 'string') errors.push(`${type}.${field} must be a string`);
+          break;
+        case 'boolean':
+          if (typeof v !== 'boolean') errors.push(`${type}.${field} must be a boolean`);
+          break;
+        case 'vec3': {
+          const o = v as Partial<Vec3> | null;
+          if (!o || typeof o !== 'object' || typeof o.x !== 'number' || typeof o.y !== 'number' || typeof o.z !== 'number') {
+            errors.push(`${type}.${field} must be a vec3 {x,y,z}`);
+          }
+          break;
+        }
+        case 'color':
+          if (typeof v !== 'string' || !/^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/.test(v)) errors.push(`${type}.${field} must be a #rrggbb color`);
+          break;
+        case 'assetRef': {
+          const o = v as { assetId?: unknown; contentHash?: unknown } | null;
+          if (!o || typeof o !== 'object' || typeof o.assetId !== 'string') errors.push(`${type}.${field} must be an assetRef {assetId, contentHash?}`);
+          break;
+        }
+        case 'any':
+          break;
+      }
+    }
+    return errors;
+  }
+}
+
+/** M0 built-in component set. Later modules extend the registry. */
+export function builtinRegistry(): ComponentRegistry {
+  const r = new ComponentRegistry();
+  r.register({
+    type: 'Transform',
+    fields: {
+      position: { type: 'vec3', default: { x: 0, y: 0, z: 0 } },
+      rotation: { type: 'vec3', default: { x: 0, y: 0, z: 0 } }, // euler degrees
+      scale: { type: 'vec3', default: { x: 1, y: 1, z: 1 } },
+    },
+  });
+  r.register({
+    type: 'MeshRenderer',
+    fields: {
+      mesh: { type: 'assetRef', default: { assetId: '' } },
+      material: { type: 'string', default: 'default' },
+      castShadow: { type: 'boolean', default: true },
+      receiveShadow: { type: 'boolean', default: true },
+    },
+  });
+  r.register({
+    type: 'Light',
+    fields: {
+      kind: { type: 'string', default: 'point' }, // directional|point|spot
+      color: { type: 'color', default: '#ffffff' },
+      intensity: { type: 'number', default: 1, min: 0 },
+    },
+  });
+  r.register({
+    type: 'Camera',
+    fields: {
+      fov: { type: 'number', default: 60, min: 1, max: 179 },
+      near: { type: 'number', default: 0.1, min: 0.001 },
+      far: { type: 'number', default: 1000, min: 0.01 },
+    },
+  });
+  r.register({
+    type: 'Collider',
+    fields: {
+      shape: { type: 'string', default: 'box' }, // box|sphere|capsule|mesh
+      size: { type: 'vec3', default: { x: 1, y: 1, z: 1 } },
+      isTrigger: { type: 'boolean', default: false },
+    },
+  });
+  r.register({
+    type: 'Rigidbody',
+    fields: {
+      mass: { type: 'number', default: 1, min: 0 },
+      kinematic: { type: 'boolean', default: false },
+    },
+  });
+  return r;
+}
