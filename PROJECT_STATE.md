@@ -1,6 +1,6 @@
 # PROJECT_STATE.md — 当前项目状态
 
-更新：2026-12-04（**P2 审查 #4 R3 最终整改完成，最终报告待桥接 #5 复审**）
+更新：2026-12-04（**P2 审查 #5：R1/R2/R5 PASS，R3 PASS WITH ACTIONS；T19/T20 最后验证进行中**）
 
 ## 当前位置
 
@@ -19,7 +19,7 @@
 
 ## 未完成 / 待办
 
-- **桥接 #5 复审（docs/P2_FINAL_REPORT.md）→ 所有者批准 P2**——批准前不启动 Phase 3
+- **LOCK-T19/T20（审查 #5 最后两项：辅助进程死亡、epoch 推进排序）→ 桥接 #6 复审 → 所有者批准 P2**——批准前不启动 Phase 3；审查 #5 存档 docs/reviews/P2_REVIEW_BRIDGE_005.md
 - LOCK-T14 已标记 RESOLVED—TEST HARNESS SYNCHRONIZATION DEFECT（审查 #4 裁决），历史失败记录保留，见 KI-2026-12-03-D
 - 技术债务：TD-004..018（M1 LOD 接缝等、调色、程序化建筑、Windows LockFileEx、审查 #3 M3/M6 后续项）
 - 外部条件：Provider 凭据（M4）、PC 配对（未授权）、Blender（未装）、WebGPU/光追真机验证
