@@ -1,0 +1,16 @@
+{
+  "name": "@aether/physics",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Rapier physics wrapper",
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "^0.21.0",
+    "@aether/engine-core": "workspace:*"
+  }
+}

@@ -14,3 +14,14 @@
 | 6 | `python3 -c "import sqlite3"` | 3.45.1 可用；fastapi 未安装（M0 装） | env-probe.txt |
 
 未测（P0 不测，留待各 M）：Vite 构建时长、编辑器交互、后端 API、资产管线、导出。
+
+## 2026-12-03 — P0 联合审查：monorepo 脚手架实测
+
+| # | 命令 | 结果 |
+|---|---|---|
+| 7 | `pnpm --version`（VM 替换后） | pnpm 丢失（与 AGENTS.md 记录一致）；`npm i -g pnpm` 13s 重装恢复 12.26.0——恢复路径实证有效 |
+| 8 | `pnpm install`（11 包 workspace，115 个依赖包） | 首次 56s；node_modules 138M；esbuild 构建脚本被 pnpm 12 默认拦截，pnpm-workspace.yaml 加 `allowBuilds: {esbuild: true}` 后通过 |
+| 9 | `pnpm --filter @aether/engine-core run typecheck` | tsc --noEmit 通过（严格模式含 noUncheckedIndexedAccess） |
+| 10 | `vite --version` / `esbuild --version` | vite 6.4.6、esbuild 0.28.2 均可运行 |
+| 11 | `python3 -m venv .venv && pip install fastapi uvicorn pydantic pytest httpx` | 26s；fastapi 0.165.0、pydantic 2.14.4；.venv 49M |
+| 12 | `pnpm list -r --depth -1` | 11 个 workspace 包全部正确解析（含 workspace:* 内部依赖） |

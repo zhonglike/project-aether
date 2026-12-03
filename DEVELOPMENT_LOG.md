@@ -11,3 +11,5 @@
 - 建仓 ~/workspace/project-aether（git init），归档计划原文 docs/MASTER_PLAN_SOURCE.md。
 - 写主文档集 22 份（docs/）+ 连续性文件集（根目录）+ 追溯矩阵（含去重结论与 8 项新识别缺失任务）。
 - 出 P0 报告 docs/P0_REPORT.md，停等用户审查批准。
+- 19:46 用户转达 ChatGPT 联合审查要求：提交完整 P0 报告（10 项：架构图/M0–M38 映射/83 条追溯/8 项新任务/可行性/风险/安全恢复/资源预算/测试验收/决策清单）+ 可检查的文档/代码结构/配置/证据；三项环境限制修正原则上认可但 P0 未通过；提交后暂停。
+- 补齐审查材料：monorepo 脚手架（11 包 package.json/tsconfig、后端 pyproject+venv）并实测（pnpm 丢失后 13s 重装恢复、install 56s、esbuild allowBuilds 修复、typecheck 通过、fastapi 0.165.0）；架构图 PNG+Mermaid；MODULE_MAPPING、追溯矩阵重写（验收标准+验证方式）、RISK_ANALYSIS、SECURITY_AND_RECOVERY、RESOURCE_BUDGET、TEST_AND_ACCEPTANCE_PLAN、P0_DECISIONS、P0_FULL_REPORT。

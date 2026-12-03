@@ -1,0 +1,15 @@
+{
+  "name": "@aether/player",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Standalone runtime shell for exported web builds",
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@aether/runtime": "workspace:*"
+  }
+}

@@ -6,7 +6,7 @@
 
 | 检查点 | 状态 | 报告 | 批准 |
 |---|---|---|---|
-| P0 架构就绪 | IN PROGRESS（报告已出，待审查） | docs/P0_REPORT.md | 待用户 |
+| P0 架构就绪 | IN PROGRESS（联合审查中，完整报告已提交） | docs/P0_FULL_REPORT.md | 待用户+ChatGPT |
 | P1 引擎基础 | NOT STARTED | — | — |
 | P2 世界与运行时 | NOT STARTED | — | — |
 | P3 开发环境 | NOT STARTED | — | — |
@@ -70,3 +70,5 @@
 | 追溯矩阵与去重 | IMPLEMENTED | docs/TRACEABILITY_MATRIX.md |
 | 连续性文件集 | IMPLEMENTED | 根目录 |
 | P0 报告 | IMPLEMENTED（待批准） | docs/P0_REPORT.md |
+| 联合审查材料（10 项） | IMPLEMENTED（待审查） | docs/P0_FULL_REPORT.md |
+| monorepo 脚手架实测 | VERIFIED | TEST_RESULTS.md #7–12 |

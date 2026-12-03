@@ -1,10 +1,11 @@
 # PROJECT_STATE.md — 当前项目状态
 
-更新：2026-12-03（P0 阶段）
+更新：2026-12-03（P0 联合审查中）
 
 ## 当前位置
 
-- 阶段：**P0 — Architecture & Development Readiness**（架构审查中，待用户批准）
+- 阶段：**P0 — Architecture & Development Readiness**（联合审查正式开始，完整报告已提交，待批准）
+- 审查材料：docs/P0_FULL_REPORT.md（10 项要求全覆盖）+ 脚手架配置与实测证据
 - 当前 M 模块：无（P0 批准前不开始 M0 实现）
 - 下一个检查点：P0 批准 → Phase 0（M0）
 
@@ -15,6 +16,7 @@
 - 主文档集（PART 6）：MASTER_SPECIFICATION、MASTER_ROADMAP、SYSTEM_ARCHITECTURE、MODULE_DEPENDENCY_GRAPH、DATA_MODEL、API_REFERENCE、ENGINE_ARCHITECTURE、RENDERING_ARCHITECTURE、ASSET_PIPELINE、ASSET_LIBRARY、ASSET_LICENSE_POLICY、AI_3D_GENERATION、EXTERNAL_TOOLS、PERMISSIONS、SANDBOX、HOST_BRIDGE、TESTING、ACCEPTANCE_CRITERIA、PERFORMANCE_TARGETS、DOCUMENTATION_PLAN、FEASIBILITY_MATRIX、TRACEABILITY_MATRIX
 - 连续性基础设施（PART 9）：AGENTS.md + 本文件集
 - Git 仓库初始化（~/workspace/project-aether）
+- 联合审查补充：monorepo 脚手架（11 包+后端 venv）实测通过（pnpm install 56s、typecheck 通过、vite/esbuild 可用）；完整架构图、M0–M38 实施映射、83 条追溯矩阵（补验收标准与验证方式）、8 项新任务展开、六面风险深挖、安全恢复整合、资源预算量化、测试验收计划、P0 决策清单（A 类 8 项待用户拍板）
 
 ## 未完成
 
