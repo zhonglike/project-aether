@@ -85,7 +85,7 @@ const MIGRATIONS: Record<number, Migration> = {
   // v1 -> v2: sparse terrain heights become a tiled heightfield grid (M1).
   1: (data) => {
     const out: Record<string, unknown> = { ...data };
-    const terrain = isRecord(out['terrain']) ? { ...(out['terrain'] as Record<string, unknown>) } : { heights: {} };
+    const terrain: Record<string, unknown> = isRecord(out['terrain']) ? { ...(out['terrain'] as Record<string, unknown>) } : { heights: {} };
     const sparse = isRecord(terrain['heights']) ? (terrain['heights'] as Record<string, unknown>) : {};
     const entries = Object.entries(sparse).filter(([, v]) => typeof v === 'number');
     if (entries.length > 0 && !isRecord(terrain['grid'])) {

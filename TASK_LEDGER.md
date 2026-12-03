@@ -13,8 +13,8 @@
 | M31 渲染/物理/动画/音频/NPC/模板 | PARTIALLY VERIFIED（WebGL2 渲染+物理+动画状态机+NPC+模板已验证；WebGPU/光追待真机，音频真机播放待浏览器实测） | docs/evidence/m31/ + physics 5/5 + runtime 11/11 + renderer 3/3 | P1 检查点停 |
 | M33 材质系统 | IMPLEMENTED（P1 已接受） | renderer 12/12 + M33 E2E PASS + 截图对比 | — |
 | RC-P1-01 单写者锁加固 | VERIFIED（flock+fencing，LOCK-T01..T06；Windows 降级回退如实标注） | Phase 2 前置 | 证据入 P2 报告 |
-| M1 地形系统 | TESTING（核心+渲染+碰撞完成，编辑器面板进行中） | Phase 2 | 验收门：TER-T01..T15+TER-P01/02+IT-01（编辑/Undo/崩溃恢复/保存重开哈希一致）+真实截图 |
-| IT-01 M1+M0 集成 | NOT STARTED | Phase 2 | 地形编辑/Undo/崩溃恢复/保存重开 |
+| M1 地形系统 | VERIFIED（TER 15/15、TER-P 2/2、e2e-terrain、IT-01、三视角截图） | Phase 2 | 流式加载为分块+LOD（全图常驻内存，超大世界流式进出为后续优化） |
+| IT-01 M1+M0 集成 | VERIFIED（tests/it01-terrain-recovery.mts PASS） | Phase 2 | 地形编辑/Undo/崩溃恢复/保存重开 |
 | IT-02 M1+M3 集成 | NOT STARTED | Phase 2 | 道路/水体/建筑随地形更新 |
 | IT-03 M3+M6 集成 | NOT STARTED | Phase 2 | 玩家在生成世界移动/碰撞/交互 |
 | IT-04 垂直切片 | NOT STARTED | Phase 2 | 生成世界→构建→游玩→存档→重启验证（P2 核心） |

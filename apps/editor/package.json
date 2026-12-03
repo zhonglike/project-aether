@@ -18,7 +18,8 @@
     "@aether/engine-core": "workspace:*",
     "@aether/renderer": "workspace:*",
     "@aether/editor-ui": "workspace:*",
-    "three": "^0.187.0"
+    "three": "^0.187.0",
+    "@aether/terrain": "workspace:*"
   },
   "devDependencies": {
     "vite": "^6.0.0",

@@ -160,6 +160,9 @@ export function builtinRegistry(): ComponentRegistry {
     type: 'MeshRenderer',
     fields: {
       mesh: { type: 'assetRef', default: { assetId: '' } },
+      // Built-in primitive used when mesh.assetId is empty:
+      // box | sphere | cone | cylinder | rock | tree | bush
+      primitive: { type: 'string', default: '' },
       material: { type: 'string', default: 'default' },
       castShadow: { type: 'boolean', default: true },
       receiveShadow: { type: 'boolean', default: true },

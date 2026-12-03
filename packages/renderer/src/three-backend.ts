@@ -12,6 +12,52 @@ import { TerrainRenderer } from './terrain-mesh.js';
 
 interface Vec3 { x: number; y: number; z: number }
 
+/** Built-in primitive meshes (M1 scatter / M3 placement without assets). */
+export function buildPrimitive(kind: string | undefined, material: THREE.Material): THREE.Object3D {
+  switch (kind) {
+    case 'sphere': return new THREE.Mesh(new THREE.SphereGeometry(0.5, 20, 14), material);
+    case 'cone': return new THREE.Mesh(new THREE.ConeGeometry(0.5, 1, 16), material);
+    case 'cylinder': return new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 1, 16), material);
+    case 'rock': {
+      const geo = new THREE.IcosahedronGeometry(0.6, 1);
+      const pos = geo.getAttribute('position');
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+        const n = 1 + 0.22 * Math.sin(x * 12.9 + y * 7.7 + z * 5.3);
+        pos.setXYZ(i, x * n, y * n * 0.8, z * n);
+      }
+      geo.computeVertexNormals();
+      return new THREE.Mesh(geo, material);
+    }
+    case 'tree': {
+      const g = new THREE.Group();
+      const trunkMat = new THREE.MeshStandardMaterial({ color: '#5a4030', roughness: 0.95 });
+      const leafMat = new THREE.MeshStandardMaterial({ color: '#2f6b2f', roughness: 0.9 });
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.14, 1.1, 8), trunkMat);
+      trunk.position.y = 0.55;
+      const cone1 = new THREE.Mesh(new THREE.ConeGeometry(0.85, 1.7, 10), leafMat);
+      cone1.position.y = 1.7;
+      const cone2 = new THREE.Mesh(new THREE.ConeGeometry(0.6, 1.3, 10), leafMat);
+      cone2.position.y = 2.6;
+      g.add(trunk, cone1, cone2);
+      g.userData['keepMaterial'] = true;
+      return g;
+    }
+    case 'bush': {
+      const g = new THREE.Group();
+      const leafMat = new THREE.MeshStandardMaterial({ color: '#3d7a35', roughness: 0.9 });
+      const s1 = new THREE.Mesh(new THREE.SphereGeometry(0.45, 12, 9), leafMat);
+      s1.position.y = 0.35;
+      const s2 = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 9), leafMat);
+      s2.position.set(0.3, 0.5, 0.15);
+      g.add(s1, s2);
+      g.userData['keepMaterial'] = true;
+      return g;
+    }
+    default: return new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), material);
+  }
+}
+
 function vec3(v: unknown, fallback: Vec3): Vec3 {
   if (v && typeof v === 'object') {
     const o = v as Record<string, unknown>;
@@ -77,6 +123,24 @@ export class ThreeBackend implements IRenderBackend {
     this.sceneSettings = scene.settings ?? {};
     const cam = this.editorCamera ?? this.camera;
     this.terrain.sync(scene.terrain?.grid ?? null, { x: cam.position.x, z: cam.position.z });
+    // Scale atmosphere + shadow coverage to terrain extent so large worlds
+    // are not fogged out / unshadowed (M1 large-terrain requirement).
+    const grid = scene.terrain?.grid;
+    if (grid) {
+      const extent = Math.max((grid.width - 1) * grid.cellSize, (grid.depth - 1) * grid.cellSize);
+      this.scene.fog = new THREE.Fog('#101318', extent * 0.9, extent * 3.2);
+      this.scene.traverse((o) => {
+        if (o instanceof THREE.DirectionalLight && o.castShadow) {
+          const half = extent * 0.75;
+          o.shadow.camera.left = -half; o.shadow.camera.right = half;
+          o.shadow.camera.top = half; o.shadow.camera.bottom = -half;
+          o.shadow.camera.far = extent * 3;
+          o.shadow.camera.updateProjectionMatrix();
+        }
+      });
+    } else {
+      this.scene.fog = new THREE.Fog('#101318', 40, 140);
+    }
     this.grid.visible = this.showGrid && !scene.terrain?.grid;
     const seen = new Set<string>();
     // Pass 1: create/update groups + transforms
@@ -171,8 +235,8 @@ export class ThreeBackend implements IRenderBackend {
         object = await this.loadAssetObject(meshRef.assetId, resolveAsset, entity.id);
       }
       if (!object) {
-        const geo = new THREE.BoxGeometry(1, 1, 1);
-        object = new THREE.Mesh(geo, built.material);
+        const primitive = typeof mr['primitive'] === 'string' && mr['primitive'] ? mr['primitive'] : (meshRef as { primitive?: string } | undefined)?.primitive;
+        object = buildPrimitive(primitive, built.material);
       }
       object.traverse((o) => {
         if (o instanceof THREE.Mesh) {
@@ -180,7 +244,7 @@ export class ThreeBackend implements IRenderBackend {
           o.receiveShadow = receiveShadow;
           o.userData['entityId'] = entity.id;
           // Scene-defined materials override GLB-embedded ones; presets keep GLB look.
-          if (!meshRef?.assetId || isSceneMaterial) o.material = built.material;
+          if ((!meshRef?.assetId || isSceneMaterial) && !object.userData['keepMaterial']) o.material = built.material;
         }
       });
       group.add(object);

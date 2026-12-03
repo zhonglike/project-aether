@@ -364,8 +364,8 @@ export const BUILTIN_COMMANDS: CommandDef[] = [
         amplitude: num(params, 'amplitude'),
         originX: typeof params['originX'] === 'number' ? params['originX'] : 0,
         originZ: typeof params['originZ'] === 'number' ? params['originZ'] : 0,
-        waterLevel: typeof params['waterLevel'] === 'number' ? params['waterLevel'] : undefined,
-        erosionIterations: typeof params['erosionIterations'] === 'number' ? params['erosionIterations'] : undefined,
+        ...(typeof params['waterLevel'] === 'number' ? { waterLevel: params['waterLevel'] } : {}),
+        ...(typeof params['erosionIterations'] === 'number' ? { erosionIterations: params['erosionIterations'] } : {}),
       });
       state.terrain.heights = {};
     },
@@ -405,7 +405,7 @@ export const BUILTIN_COMMANDS: CommandDef[] = [
         mode: str(params, 'mode') as BrushMode,
         cx: num(params, 'cx'), cz: num(params, 'cz'),
         radius: num(params, 'radius'), strength: num(params, 'strength'),
-        targetHeight: typeof params['targetHeight'] === 'number' ? params['targetHeight'] : undefined,
+        ...(typeof params['targetHeight'] === 'number' ? { targetHeight: params['targetHeight'] } : {}),
       });
     },
   },

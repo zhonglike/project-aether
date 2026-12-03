@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import type { TerrainGrid } from '@aether/engine-core';
 import { gridWorldRect } from '@aether/engine-core';
-import { buildChunkGeometry, chunkCount, lodForDistance } from '@aether/terrain';
+import { buildChunkGeometry, chunkCount, lodForDistance } from '@aether/terrain/browser';
 
 const LAYER_COLORS = ['#4a7c3a', '#6e6259', '#c2b280', '#eef2f5']; // grass, rock, sand, snow
 

@@ -117,8 +117,8 @@ export function thermalErosion(grid: TerrainGrid, iterations: number, talus = 0.
         const diff = h - lowest;
         if (lx >= 0 && diff > talus * grid.cellSize) {
           const move = (diff - talus * grid.cellSize) * 0.25;
-          delta[z * width + x] -= move;
-          delta[lz * width + lx] += move;
+          delta[z * width + x] = (delta[z * width + x] ?? 0) - move;
+          delta[lz * width + lx] = (delta[lz * width + lx] ?? 0) + move;
         }
       }
     }
@@ -234,7 +234,7 @@ export function terrainFromDescription(description: string, base: Partial<Genera
       amplitude: base.amplitude ?? amplitude,
       originX: base.originX ?? -128,
       originZ: base.originZ ?? -128,
-      waterLevel: base.waterLevel ?? waterLevel,
+      ...((base.waterLevel ?? waterLevel) !== undefined ? { waterLevel: (base.waterLevel ?? waterLevel) as number } : {}),
       erosionIterations: base.erosionIterations ?? 12,
     },
     features,

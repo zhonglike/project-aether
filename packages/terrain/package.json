@@ -1,1 +1,23 @@
-{"dependencies":{"@aether/engine-core":"workspace:*"},"description":"Terrain chunking, LOD geometry, scatter, heightmap IO (M1)","devDependencies":{"@types/node":"^24.0.0"},"main":"src/index.ts","name":"@aether/terrain","private":true,"scripts":{"test":"vitest run","typecheck":"tsc --noEmit -p tsconfig.json"},"type":"module","types":"src/index.ts","version":"0.1.0"}
+{
+  "dependencies": {
+    "@aether/engine-core": "workspace:*"
+  },
+  "description": "Terrain chunking, LOD geometry, scatter, heightmap IO (M1)",
+  "devDependencies": {
+    "@types/node": "^24.0.0"
+  },
+  "main": "src/index.ts",
+  "name": "@aether/terrain",
+  "private": true,
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "type": "module",
+  "types": "src/index.ts",
+  "version": "0.1.0",
+  "exports": {
+    ".": "./src/index.ts",
+    "./browser": "./src/browser.ts"
+  }
+}

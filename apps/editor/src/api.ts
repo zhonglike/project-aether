@@ -48,6 +48,8 @@ export const apiClient = {
     ),
   submit: (sceneId: string, command: Record<string, unknown>) =>
     api<SubmitResult>(`/api/scenes/${sceneId}/commands`, { method: 'POST', body: JSON.stringify({ command }) }),
+  submitTransaction: (sceneId: string, transaction: Record<string, unknown>) =>
+    api<SubmitResult>(`/api/scenes/${sceneId}/transactions`, { method: 'POST', body: JSON.stringify({ transaction }) }),
   undo: (sceneId: string) => api<SubmitResult>(`/api/scenes/${sceneId}/undo`, { method: 'POST', body: '{}' }),
   redo: (sceneId: string) => api<SubmitResult>(`/api/scenes/${sceneId}/redo`, { method: 'POST', body: '{}' }),
   checkpoint: (sceneId: string) => api<Record<string, unknown>>(`/api/scenes/${sceneId}/checkpoint`, { method: 'POST' }),

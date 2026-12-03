@@ -17,6 +17,7 @@ interface EditorState {
   lastResult: string;
   selectedEntityId: string | null;
   assets: AssetInfo[];
+  brush: { enabled: boolean; mode: string; radius: number; strength: number; paintLayer: number; painting: boolean };
 
   init: () => Promise<void>;
   createProject: (name: string) => Promise<void>;
@@ -32,6 +33,8 @@ interface EditorState {
   refreshAssets: () => Promise<void>;
   importAssetFile: (file: File) => Promise<void>;
   placeAsset: (asset: AssetInfo) => Promise<void>;
+  setBrush: (patch: Partial<EditorState['brush']>) => void;
+  scatterVegetation: (seed: number) => Promise<number>;
 }
 
 export const useEditor = create<EditorState>((set, get) => ({
@@ -47,6 +50,7 @@ export const useEditor = create<EditorState>((set, get) => ({
   lastResult: '',
   selectedEntityId: null,
   assets: [],
+  brush: { enabled: false, mode: 'raise', radius: 10, strength: 2, paintLayer: 0, painting: false },
 
   init: async () => {
     const { projects } = await apiClient.listProjects();
@@ -165,6 +169,43 @@ export const useEditor = create<EditorState>((set, get) => ({
       return;
     }
     await get().submit('asset.place', { entityId: selectedEntityId, assetId: asset.assetId, contentHash: asset.contentHash });
+  },
+  setBrush: (patch) => set({ brush: { ...get().brush, ...patch } }),
+  scatterVegetation: async (seed) => {
+    const { mirror, sceneId, revision } = get();
+    const grid = mirror?.terrain.grid;
+    if (!grid || !sceneId) return 0;
+    const { scatter } = await import('@aether/terrain/browser');
+    const placements = scatter(grid, seed);
+    if (placements.length === 0) return 0;
+    // One atomic transaction: all placements commit or none do; a single
+    // Undo removes the whole scatter.
+    const commands: Record<string, unknown>[] = [];
+    placements.forEach((p, i) => {
+      const id = newUuid();
+      commands.push({ type: 'entity.create', params: { entityId: id, name: `${p.kind}-${i}` } });
+      commands.push({
+        type: 'component.set',
+        params: {
+          entityId: id, componentType: 'Transform',
+          fields: { position: { x: p.x, y: p.y, z: p.z }, rotation: { x: 0, y: (p.rotationY * 180) / Math.PI, z: 0 }, scale: { x: p.scale, y: p.scale, z: p.scale } },
+        },
+      });
+      commands.push({
+        type: 'component.set',
+        params: { entityId: id, componentType: 'MeshRenderer', fields: { primitive: p.kind, material: p.kind === 'rock' ? 'stone' : 'default' } },
+      });
+      commands.push({
+        type: 'component.set',
+        params: { entityId: id, componentType: 'Collider', fields: { shape: p.kind === 'tree' ? 'capsule' : 'sphere', size: { x: 0.6, y: p.kind === 'tree' ? 2.4 : 0.8, z: 0.6 } } },
+      });
+    });
+    const result = await apiClient.submitTransaction(sceneId, {
+      transactionId: newUuid(), actor: currentActor(), baseRevision: revision, commands,
+    });
+    set({ lastResult: result.status === 'committed' ? `散布 ${placements.length} 个物件（修订 ${result.revision}）` : `散布被拒：${result.code}` });
+    await get().syncMirror();
+    return result.status === 'committed' ? placements.length : 0;
   },
 }));
 
