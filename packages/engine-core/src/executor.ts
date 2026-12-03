@@ -105,11 +105,41 @@ export interface PermissionRecord {
 
 export type WalRecord = CommitRecord | TransactionRecord | DecisionRecord | PermissionRecord;
 
+export interface CheckpointExecutorState {
+  idempotency: { commandId: string; fingerprint: string; result: SubmitResult }[];
+  txIdempotency: { transactionId: string; fingerprint: string; result: SubmitResult }[];
+  undo: Record<string, SerializedUndoEntry[]>;
+  redo: Record<string, (SerializedUndoEntry & { invalidatedBy?: string })[]>;
+}
+
+export interface SerializedUndoEntry {
+  commandId: string;
+  revision: number;
+  delta: Delta;
+  inverseDelta: Delta;
+  affectedPaths: string[][];
+  footprint: Footprint;
+  resultingValues: [string, unknown][];
+  originalValues: [string, unknown][];
+}
+
+export interface LoadOutcome {
+  state: SceneData;
+  revision: number;
+  records: WalRecord[];
+  corruption?: { class: string; detail: string };
+  truncatedTail?: boolean;
+  missingAssets?: { assetId: string; code: string }[];
+  generationFallback?: boolean;
+  executorState?: CheckpointExecutorState;
+  historyFloor?: number;
+}
+
 export interface PersistenceAdapter {
   /** Durably append a record (fsync). Throws on failure: nothing may be applied. */
   append(record: WalRecord): Promise<void>;
   /** Load durable state for recovery. Returns null when no durable state exists. */
-  load(): Promise<{ state: SceneData; revision: number; records: WalRecord[] } | null>;
+  load(): Promise<LoadOutcome | null>;
 }
 
 export interface AssetValidator {
@@ -248,11 +278,19 @@ export class CommandExecutor {
   async recover(): Promise<boolean> {
     const loaded = await this.persistence.load();
     if (!loaded) return false;
-    this.restoreFromRecords(loaded.state, loaded.revision, loaded.records);
+    this.restoreFromRecords(loaded.state, loaded.revision, loaded.records, loaded.executorState);
+    if (loaded.historyFloor !== undefined) this.setHistoryFloor(loaded.historyFloor);
+    if (loaded.corruption) {
+      this.enterWriteBlocked(`WAL corruption (${loaded.corruption.class}): ${loaded.corruption.detail}`);
+    } else if (loaded.missingAssets && loaded.missingAssets.length > 0) {
+      this.enterWriteBlocked(`missing/corrupt referenced assets: ${loaded.missingAssets.map((a) => a.assetId).join(', ')}`);
+    }
+    if (loaded.truncatedTail) this.onAudit?.({ event: 'wal-tail-truncated', revision: this.revision });
+    if (loaded.generationFallback) this.onAudit?.({ event: 'checkpoint-generation-fallback', revision: this.revision });
     return true;
   }
 
-  restoreFromRecords(state: SceneData, revision: number, records: WalRecord[]): void {
+  restoreFromRecords(state: SceneData, revision: number, records: WalRecord[], checkpointState?: CheckpointExecutorState): void {
     this.state = structuredClone(state);
     this.revision = revision;
     this.terminal.clear();
@@ -260,6 +298,16 @@ export class CommandExecutor {
     this.history = [];
     this.undoStacks.clear();
     this.redoStacks.clear();
+    if (checkpointState) {
+      for (const e of checkpointState.idempotency) this.terminal.set(e.commandId, { fingerprint: e.fingerprint, result: e.result });
+      for (const e of checkpointState.txIdempotency) this.txTerminal.set(e.transactionId, { fingerprint: e.fingerprint, result: e.result });
+      for (const [actor, entries] of Object.entries(checkpointState.undo)) {
+        this.undoStacks.set(actor, entries.filter((e) => e.revision <= revision).map(deserializeUndoEntry));
+      }
+      for (const [actor, entries] of Object.entries(checkpointState.redo)) {
+        this.redoStacks.set(actor, entries.filter((e) => e.revision <= revision).map((e) => ({ ...deserializeUndoEntry(e), ...(e.invalidatedBy ? { invalidatedBy: e.invalidatedBy } : {}) })));
+      }
+    }
     // Rebuild derived indexes by replaying record semantics over a scratch state
     // for undo value snapshots.
     let scratch: SceneData | null = null;
@@ -430,6 +478,10 @@ export class CommandExecutor {
     if (cmd.baseRevision > this.revision) {
       return this.recordDecision(cmd, fingerprint, ERR.INVALID_REVISION, `baseRevision ${cmd.baseRevision} is in the future (current ${this.revision})`);
     }
+    if (cmd.baseRevision < this.historyFloor) {
+      // Transient: mirror must resync, then retry (same commandId allowed).
+      return { status: 'rejected', code: ERR.RESYNC_REQUIRED, message: `baseRevision ${cmd.baseRevision} predates retained history floor ${this.historyFloor}; resync required`, commandId: cmd.commandId };
+    }
     // Canonicalize params (generated entity IDs become part of canonical params).
     let params = structuredClone(cmd.params);
     if (cmd.type === 'entity.create' && typeof params['entityId'] !== 'string') {
@@ -585,7 +637,8 @@ export class CommandExecutor {
     try {
       const loaded = await this.persistence.load();
       if (!loaded) return false;
-      this.restoreFromRecords(loaded.state, loaded.revision, loaded.records);
+      this.restoreFromRecords(loaded.state, loaded.revision, loaded.records, loaded.executorState);
+    if (loaded.historyFloor !== undefined) this.setHistoryFloor(loaded.historyFloor);
       return stateHash(this.state) === stateHash(loaded.state) && this.revision === loaded.revision;
     } catch {
       return false;
@@ -860,6 +913,21 @@ export class CommandExecutor {
     });
   }
 
+  /** Serialize idempotency + undo/redo state for checkpoint persistence (R22-2). */
+  exportCheckpointState(): CheckpointExecutorState {
+    const undo: Record<string, SerializedUndoEntry[]> = {};
+    for (const [actor, stack] of this.undoStacks) undo[actor] = stack.map(serializeUndoEntry);
+    const redo: Record<string, (SerializedUndoEntry & { invalidatedBy?: string })[]> = {};
+    for (const [actor, stack] of this.redoStacks) {
+      redo[actor] = stack.map((e) => ({ ...serializeUndoEntry(e), ...(e.invalidatedBy ? { invalidatedBy: e.invalidatedBy } : {}) }));
+    }
+    return {
+      idempotency: [...this.terminal.entries()].map(([commandId, v]) => ({ commandId, fingerprint: v.fingerprint, result: v.result })),
+      txIdempotency: [...this.txTerminal.entries()].map(([transactionId, v]) => ({ transactionId, fingerprint: v.fingerprint, result: v.result })),
+      undo, redo,
+    };
+  }
+
   // ---- Mirror ------------------------------------------------------------------
 
   getChangesSince(sinceRevision: number): { resyncRequired: boolean; revision: number; changes: { revision: number; delta: Delta }[]; state?: SceneData } {
@@ -888,4 +956,21 @@ export class CommandExecutor {
     this.historyFloor = revision;
     for (const r of [...this.deltaIndex.keys()]) if (r <= revision) this.deltaIndex.delete(r);
   }
+}
+
+
+function serializeUndoEntry(e: UndoEntry): SerializedUndoEntry {
+  return {
+    commandId: e.commandId, revision: e.revision, delta: e.delta, inverseDelta: e.inverseDelta,
+    affectedPaths: e.affectedPaths, footprint: e.footprint,
+    resultingValues: [...e.resultingValues.entries()], originalValues: [...e.originalValues.entries()],
+  };
+}
+
+function deserializeUndoEntry(e: SerializedUndoEntry): UndoEntry {
+  return {
+    commandId: e.commandId, revision: e.revision, delta: e.delta, inverseDelta: e.inverseDelta,
+    affectedPaths: e.affectedPaths, footprint: e.footprint,
+    resultingValues: new Map(e.resultingValues), originalValues: new Map(e.originalValues),
+  };
 }
