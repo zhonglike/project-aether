@@ -6,7 +6,8 @@
 
 | 检查点 | 状态 | 报告 | 批准 |
 |---|---|---|---|
-| P0 架构就绪 | IN PROGRESS（Round 2.2 最终关闭已提交，设计就绪待批准） | docs/P0_FINAL_REPORT.md | 待用户+ChatGPT |
+| P0 架构就绪 | VERIFIED（2026-12-03 批准关闭） | docs/P0_FINAL_REPORT.md | 已批准 |
+| M0 Core Foundation | IN PROGRESS | 实施中 | P1 前不需停 |
 | P1 引擎基础 | NOT STARTED | — | — |
 | P2 世界与运行时 | NOT STARTED | — | — |
 | P3 开发环境 | NOT STARTED | — | — |
