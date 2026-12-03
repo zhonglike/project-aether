@@ -1,0 +1,11 @@
+import RAPIER from '@dimforge/rapier3d-compat';
+const t0 = Date.now();
+await RAPIER.init();
+const world = new RAPIER.World({x:0,y:-9.81,z:0});
+const ground = world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
+world.createCollider(RAPIER.ColliderDesc.cuboid(10,0.5,10), ground);
+const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(0,5,0));
+world.createCollider(RAPIER.ColliderDesc.ball(0.5), body);
+for (let i=0;i<120;i++) world.step();
+const p = body.translation();
+console.log(`RAPIER OK init+120steps=${Date.now()-t0}ms ballY=${p.y.toFixed(3)} (expect ~1.0 resting)`);

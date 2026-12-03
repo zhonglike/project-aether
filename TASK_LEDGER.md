@@ -1,0 +1,72 @@
+# TASK_LEDGER.md — 模块与任务台账
+
+状态词：NOT STARTED / IN PROGRESS / BLOCKED / IMPLEMENTED / VERIFIED / PARTIALLY VERIFIED。每完成一个 M 更新本表并附证据链接。
+
+## P 检查点
+
+| 检查点 | 状态 | 报告 | 批准 |
+|---|---|---|---|
+| P0 架构就绪 | IN PROGRESS（报告已出，待审查） | docs/P0_REPORT.md | 待用户 |
+| P1 引擎基础 | NOT STARTED | — | — |
+| P2 世界与运行时 | NOT STARTED | — | — |
+| P3 开发环境 | NOT STARTED | — | — |
+| P4 资产生态 | NOT STARTED | — | — |
+| P5 QA 与导出 | NOT STARTED | — | — |
+| P6 高级系统 | NOT STARTED | — | — |
+| P7 自动化平台 | NOT STARTED | — | — |
+| P8 文档与发布 | NOT STARTED | — | — |
+
+## M 模块
+
+| 模块 | 阶段 | 状态 | 证据 |
+|---|---|---|---|
+| M0 Core Foundation | Phase 0 | NOT STARTED | — |
+| M30 Design System | Phase 1 | NOT STARTED | — |
+| M2 Asset Pipeline | Phase 1 | NOT STARTED | — |
+| M31 Advanced Engine | Phase 1 | NOT STARTED | — |
+| M33 Material & Shader | Phase 1 | NOT STARTED | — |
+| M1 Terrain | Phase 2 | NOT STARTED | — |
+| M3 World Builder | Phase 2 | NOT STARTED | — |
+| M6 Game Runtime | Phase 2 | NOT STARTED | — |
+| M9 Editor | Phase 3 | NOT STARTED | — |
+| M14 Visual Scripting | Phase 3 | NOT STARTED | — |
+| M15 Live Preview | Phase 3 | NOT STARTED | — |
+| M13 AI Visual Debugger | Phase 3 | NOT STARTED | — |
+| M16 Asset Library | Phase 4 | NOT STARTED | — |
+| M4 AI Asset Generator | Phase 4 | NOT STARTED | — |
+| M36 AI 3D Studio | Phase 4 | NOT STARTED | — |
+| M38 External Tools | Phase 4 | NOT STARTED | — |
+| M5 AI World Builder | Phase 4 | NOT STARTED | — |
+| M7 One-Prompt Game（复合） | Phase 4–5 | NOT STARTED | — |
+| M26 Perf Lab | Phase 5 | NOT STARTED | — |
+| M32 QA Lab | Phase 5 | NOT STARTED | — |
+| M8 Export | Phase 5 | NOT STARTED | — |
+| M17 Multi-Platform | Phase 5 | NOT STARTED | — |
+| M34 Multiplayer | Phase 6 | NOT STARTED | — |
+| M35 Localization/A11y | Phase 6 | NOT STARTED | — |
+| M27 Plugin SDK | Phase 6 | NOT STARTED | — |
+| M18 Versioning | Phase 7 | NOT STARTED | — |
+| M28 Backup/DR | Phase 7 | NOT STARTED | — |
+| M22 Universal FS | Phase 7 | NOT STARTED | — |
+| M23 Env Manager | Phase 7 | NOT STARTED | — |
+| M10 WSL | Phase 7 | NOT STARTED | — |
+| M12 Remote Host | Phase 7 | NOT STARTED | — |
+| M29 Sandbox | Phase 7 | NOT STARTED | — |
+| M11 Agent Integration | Phase 7 | NOT STARTED | — |
+| M20 Browser Automation | Phase 7 | NOT STARTED | — |
+| M21 Desktop Automation | Phase 7 | NOT STARTED | — |
+| M19 AI Workflow | Phase 7 | NOT STARTED | — |
+| M24 AI Memory | Phase 7 | NOT STARTED | — |
+| M25 Multi-Agent | Phase 7 | NOT STARTED | — |
+| M37 Documentation | Phase 8 | NOT STARTED | — |
+
+## P0 任务
+
+| 任务 | 状态 | 证据 |
+|---|---|---|
+| 全量阅读计划（4431 行） | VERIFIED | docs/MASTER_PLAN_SOURCE.md |
+| 环境实测与技术探针 | VERIFIED | docs/evidence/p0/ |
+| 主文档集 | IMPLEMENTED | docs/ |
+| 追溯矩阵与去重 | IMPLEMENTED | docs/TRACEABILITY_MATRIX.md |
+| 连续性文件集 | IMPLEMENTED | 根目录 |
+| P0 报告 | IMPLEMENTED（待批准） | docs/P0_REPORT.md |

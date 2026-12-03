@@ -1,0 +1,13 @@
+# DEVELOPMENT_LOG.md — 开发日志（时间序）
+
+## 2026-12-03
+
+- 19:09 用户语音概述项目：AI 能做出完整游戏（含打包）的系统；只提炼 AI 做游戏必需的 Unity 类能力、单独做成系统；网页 localhost 运行。
+- 19:10 用户打预防针：本 Agent 是「第二人」，第一任因等 PowerShell 响应无限挂起、无超时、沉默卡死被换掉。确立铁律：所有等待带超时、卡住杀掉诊断、不许沉默、阶段汇报。
+- 19:34–19:35 用户在旁聊「AI 游戏引擎开发」上传主计划（4431 行，M0–M38/P0–P8/PART 9–12），指令「看吧，然后做」。
+- 全量阅读计划完成（分 6 段读完 4431 行）。计划自身指令：P0 架构审查先行，批准后才大规模实现。
+- 环境实测：Node v24.22.1 / pnpm 12.25.1 / Python 3.12.3 / git 2.43.0 / ffmpeg 8.1.2 / SQLite 3.45.1；npm 与 PyPI 可达；Blender 未装；FastAPI 未装。
+- 技术探针：pnpm 装 three@0.187.0 + rapier3d-compat@0.21.0 用 7.2s；Rapier WASM init+120 步 204ms、小球静止 y=1.000；Three.js WebGL2 headless 渲染（PBR+阴影）成功（需 --enable-unsafe-swiftshader --use-angle=swiftshader）。证据：docs/evidence/p0/。
+- 建仓 ~/workspace/project-aether（git init），归档计划原文 docs/MASTER_PLAN_SOURCE.md。
+- 写主文档集 22 份（docs/）+ 连续性文件集（根目录）+ 追溯矩阵（含去重结论与 8 项新识别缺失任务）。
+- 出 P0 报告 docs/P0_REPORT.md，停等用户审查批准。

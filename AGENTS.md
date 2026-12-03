@@ -1,0 +1,78 @@
+# AGENTS.md — Project Aether 2.0 开发规则
+
+本文件是所有在本仓库工作的 AI Agent 与开发者的永久规则。冲突时优先级：用户明确指令 > 本文件 > 其他项目文档 > 对话历史。
+
+## 项目一句话
+
+Aether 2.0：AI 原生 3D 游戏开发平台。引擎优先，AI 为主要生产力；localhost 网页运行；AI 能做出完整游戏并打包导出。完整规格见 `docs/MASTER_PLAN_SOURCE.md`（原文）与 `docs/MASTER_SPECIFICATION.md`（合并版）。
+
+## 铁律（违反即停）
+
+1. **所有等待必须带超时**：shell、构建、服务启动、网络请求、进程等待一律设超时；超时就杀掉、看日志诊断、换路子继续。绝不无限挂起。
+2. **不许沉默**：长任务分阶段汇报（做到哪、卡在哪、下一步）；卡住几分钟就主动说明卡点与证据。
+3. **不许假完成**：UI 按钮存在、API 返回 200、代码能编译，都不等于功能完成。完成 = 验收标准满足 + 真实行为验证过。状态只许用：NOT STARTED / IN PROGRESS / BLOCKED / IMPLEMENTED / VERIFIED / PARTIALLY VERIFIED。IMPLEMENTED ≠ VERIFIED。
+4. **不许伪造**：测试结果、截图、基准、集成状态、Provider 能力、许可证，一律以实测为准；没测就写没测。
+5. **做不到直接说做不到**并给真实原因——但先查、先试、先验证，再下结论。
+6. **保护用户数据**：项目文件、资产、数据库是用户财产。破坏性操作前先快照；不静默覆盖/删除用户修改；未知字段往返保留；迁移必须可回滚。
+7. **安全边界不可绕过**：AI 操作必须走 Agent Gateway + 权限检查；高风险操作需审批；密钥永不进日志/前端包/Git。
+8. **不改产品愿景**：不把 Aether 缩水成模型查看器、提示词演示或外部 AI 的壳。功能做不了就如实标状态与依赖，不静默删除。
+
+## 工作流（M/P 系统）
+
+- 开发顺序：Phase 0–8（见 `docs/MASTER_ROADMAP.md`），模块 ID M0–M38 永不改号。
+- M 模块之间连续推进，不逐个请示；每完成一个 M 立即更新状态文件（PROJECT_STATE / TASK_LEDGER / DEVELOPMENT_LOG / NEXT_ACTIONS / TEST_RESULTS）。
+- 到 P 检查点（P0–P8）必须停：出检查点报告（格式见 P_CHECKPOINTS.md），等用户审查批准后才进下一阶段。Agent 不得自批 P 检查点。
+- 每个 M 的流程：读规格 → 查依赖 → 查已有代码 → 计划 → 更新架构文档 → 实现 → 写测试 → 跑测试 → 修 → 回归 → 查持久化 → 更新文档 → 验收报告（模块/状态/已完成/未完成/测试命令/结果/证据/限制/依赖/后续）。
+
+## 恢复协议（新会话/中断后必做）
+
+不许直接写代码。先依次读：AGENTS.md → PROJECT_STATE.md → TASK_LEDGER.md → NEXT_ACTIONS.md → DEVELOPMENT_LOG.md 最新条目 → ARCHITECTURE_DECISIONS.md 相关条目 → KNOWN_ISSUES.md 未决项 → TEST_RESULTS.md 最新证据；再查 git status 与实际代码，核对文档与实现是否一致；不一致时先调查对齐，再从最后验证状态继续。详见 RECOVERY_GUIDE.md。
+
+## 环境事实（2026-12-03 实测，见 docs/evidence/p0/）
+
+- Ubuntu 24.04.5 LTS x86_64；CPU 配额约 1.5 核（系统显示 4 vCPU，不要按 4 核规划）；内存配额约 6GB；持久盘 150GB（项目必须存这里）；临时盘 7.5GB（不存项目数据）。
+- 无 GPU、无 CUDA；WebGL2 走 SwiftShader 软件渲染（Chrome 需 `--enable-unsafe-swiftshader --use-angle=swiftshader`）；WebGPU 不可用。高级渲染只能做架构预留，真机验收在用户 PC。
+- 工具链：Node v24.22.1、pnpm 12.25.1、Python 3.12.3、git 2.43.0、ffmpeg 8.1.2、SQLite 3.45.1；Blender 未安装；npm/PyPI 网络可达。
+- 单 Agent 串行开发；不要并行跑多个重构建/渲染；增量构建、缓存、限并发。
+
+## 仓库结构（P0 定版）
+
+```
+project-aether/
+  apps/editor/        React+TS+Vite 编辑器（localhost）
+  apps/player/        独立运行时外壳（导出目标）
+  packages/engine-core/   ECS、场景数据模型、序列化（零 DOM/Three 依赖）
+  packages/renderer/      渲染抽象 + Three.js WebGL2 后端
+  packages/physics/       Rapier 封装
+  packages/runtime/       游戏运行时（控制器/NPC/交互/存档）
+  packages/asset-pipeline/ 导入/验证/优化/登记
+  packages/editor-ui/     M30 设计系统组件
+  packages/agent-tools/   Agent 工具定义（Gateway/CLI/MCP 共用）
+  packages/providers/     AI Provider 与资产源适配器
+  services/backend/       Python FastAPI + SQLite
+  tools/cli/              aether CLI
+  docs/                   主文档集（PART 6）与证据
+  tests/                  跨包集成/E2E 测试
+```
+
+## 测试与证据
+
+- 每个重要功能验证完整链路：输入 → UI → 逻辑 → 后端 → 数据处理 → 实际结果 → 持久化 → UI 反馈；并覆盖错误处理、取消、恢复、重复执行、非法输入。
+- 改共享子系统必须跑依赖它的回归测试。改序列化→测存读；改资产引用→测管线与旧场景；改渲染→测材质/光照/性能；改 DB schema→测迁移与恢复。
+- 不许删改失败测试来换绿灯；测试过时要说明原因并替换。
+- 证据存 `docs/evidence/<阶段>/`；TEST_RESULTS.md 记录命令与真实输出摘要。
+
+## 禁止事项
+
+- 不把 Three.js 当成整个架构（它是渲染后端，engine-core 不依赖 Three 类型）。
+- 不把单一 AI Provider 写死进核心代码（一律走 Provider Adapter）。
+- 不虚构外部工具/平台 API（先检测实际能力，标 已验证/部分/仅启动/仅文件交换/不支持）。
+- 不宣称平台已支持，除非实际构建并运行测试通过。
+- 不在 WebGL2 软件渲染环境假装完成硬件光追/DLSS 等。
+- 不把图片贴方块冒充 3D 模型；不用假按钮/模拟下载/伪造成功过验收。
+- 不未经批准改用户全局环境变量；不常驻管理员权限（提权走独立 broker）。
+- 不把其他项目的机密混入本项目记忆；不把用户资产未经授权上传。
+
+## 状态文件清单（根目录）
+
+AGENTS.md（本文件）、PROJECT_STATE.md、DEVELOPMENT_LOG.md、TASK_LEDGER.md、ARCHITECTURE_DECISIONS.md、KNOWN_ISSUES.md、NEXT_ACTIONS.md、TEST_RESULTS.md、FILE_INDEX.md、RECOVERY_GUIDE.md、P_CHECKPOINTS.md、TECHNICAL_DEBT.md、HANDOFF.md。
