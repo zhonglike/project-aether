@@ -35,3 +35,19 @@
 - 场景格式 v2（TerrainGrid 分块存储 + v1 稀疏迁移）；程序化生成 6 预设 + 热侵蚀 + splat 多层材质 + 描述生成（关键词规则，真实 LLM 规划属 M5）；笔刷/涂抹/河道/道路整平/湖盆命令全部走 M0 命令管线（可 Undo/恢复/冲突检测）。
 - 分块几何（共享边界顶点无接缝 + 裙边 + LOD 1/2/4/8）、Rapier 高度场碰撞、散布（树/岩/灌木图元，贴地校验）、高度图 PNG16/JSON 导入导出、编辑器地形面板 + 视口笔刷。
 - 证据：TER 15/15、TER-P 2/2、e2e-terrain、IT-01、三视角截图 docs/evidence/m1/。已知限制：流式加载为分块+LOD 全图常驻（超大世界流式进出未做）；地形色彩偏淡（雪线+环境光，后续调色）。
+
+## 2026-12-03 22:05 桥接审查 #2：RC-P1-01 BLOCKED、M1 PASS WITH ACTIONS
+- 审查 #2（docs/reviews/P1_REVIEW_BRIDGE_002.md）：单元 A 暂不通过——L11 叙述（SIGSTOP→锁丢失）与 Linux flock 语义冲突（SIGSTOP 不释放 flock），且 fencing 检查与 WAL append 的原子性未证（TOCTOU）。单元 B（M1）PASS WITH ACTIONS：混合 LOD 接缝、四分块交汇、边界编辑双侧同步、碰撞失效、跨分块移动、站立角色下地形变更、大世界性能、257×257 规模文档为非阻塞债务。M3 获准开发，权威集成验收待锁安全闭环。
+
+## 2026-12-03 22:10 RC-P1-01 整改（待桥接 #3 复审）
+- L11 语义纠正：LOCK-T13 以 /proc/locks 证据证明 SIGSTOP 期间 flock 仍持有（inode 匹配）、B 被拒 exit 3、SIGCONT 后 A 正常写、SIGKILL 才释放；T11 重述为「暂停期间锁持有者（watchdog）被杀→接管→僵尸写被拒」。
+- fencing 原子性：SceneStore.append 改为 append 前后双检；后检失败回滚自身帧（无外部续写时）或抛 WAL_EXTERNAL_CHANGE；WalWriter.append 前 fstat 校验 size==offset 检测外部写入；Host 遇 WAL_EXTERNAL_CHANGE 以 exit 4 清洁重启。LOCK-T14 竞态注入（写后 fsync 前杀锁持有者）→ A 不 ACK、最终恰好一次提交。
+- 短写：LOCK-T09 增 stateHash 断言（恢复与崩溃前逐字节一致）；后端+Host 同时死亡重启→单权威 epoch+1（backend 5/5）。论证文档 docs/RC-P1-01_FENCING_CHAIN.md。core-host 22/22。
+
+## 2026-12-03 22:20 M3 世界构建 VERIFIED
+- 组件 Road/River/Bridge/Building/WaterBody；world-plan（道路剖面坡度限制、河流水位、桥墩、城镇规划）；world-audit 空间质量检测器（BUILDING_FLOATING/BURIED/UNEVEN_PAD/OVERLAP、DOOR_BLOCKED、ROAD_STEEP/PIERCE/TILT、RIVER_OVERFLOW/UPHILL/DRY、BRIDGE_END_*/PIER_BURIED、LAKE_OVERFLOW、OBJECT_FLOATING/BURIED、VEGETATION_IN_BUILDING；每项含对象ID/类型/严重度/坐标/关联/依据/修复建议）。
+- 命令 world.buildRoad/buildRiver/buildLake/buildBridge/placeBuilding/generateTown 全部走 M0 命令管线（确定性、terrainRegion 足迹、Undo/恢复）。地形原语修复：flattenPath 坡度限制剖面、carveChannel 单调河床+强制通顺、flattenRect 分数边界 bug（原静默无效）。
+- 渲染 world-mesh（道路贴地带/河流水面/湖面/桥面+栏杆+落地桥墩/建筑地基+墙+双坡顶+门窗）；桥面静态碰撞（WB-P01 球体静置桥面）；编辑器「世界」面板 + 视口路径点选工具 + 审计一键修复。
+- 证据：WB-T01..T10 10/10（含 WB-T09=IT-02）、WB-P01、e2e-world PASS（城镇6建筑+河流+桥+路→审计0问题→注入悬空建筑被检出含依据/修复建议→删除重放修复→Undo/Redo→重开哈希一致）、三视角截图 docs/evidence/m3/（318 entities，SwiftShader 52-58fps）。
+- 全量回归：engine-core 84、terrain 15、asset-pipeline 19、physics 8、runtime 11、renderer 12、core-host 22、backend 5；e2e-editor/assets/materials/terrain/world + IT-01 全 PASS。
+- 限制：建筑程序化盒体（M16 后替换真实资产）；道路纯色无贴图；桥无拱形/缆索；地形色彩偏淡（M1 遗留调色项）。

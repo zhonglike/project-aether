@@ -227,48 +227,159 @@ function pathBounds(grid: TerrainGrid, points: PathPoint[], margin: number): { x
 /** Carve a channel along a polyline (rivers): depth at center, smooth banks. */
 export function carveChannel(grid: TerrainGrid, points: PathPoint[], width: number, depth: number): void {
   if (points.length < 2) return;
-  const b = pathBounds(grid, points, width * 1.6);
+  // Bed profile: dense centerline samples, smoothed, then forced
+  // non-increasing along the flow direction (points order) so water can
+  // actually flow downhill.
+  const samples = densePathSamples(grid, points);
+  const bed = samples.map((s) => sampleHeight(grid, s.x, s.z) - depth);
+  for (let pass = 0; pass < 3; pass++) {
+    for (let i = 1; i < bed.length - 1; i++) bed[i] = (bed[i - 1]! + bed[i]! * 2 + bed[i + 1]!) / 4;
+  }
+  for (let i = 1; i < bed.length; i++) {
+    const maxRise = 0; // strictly non-increasing
+    if (bed[i]! > bed[i - 1]! + maxRise) bed[i] = bed[i - 1]! + maxRise;
+  }
+  const bedAt = (x: number, z: number): number => {
+    let best = Infinity, bestBed = bed[0]!;
+    for (let i = 0; i < samples.length; i++) {
+      const d = Math.hypot(x - samples[i]!.x, z - samples[i]!.z);
+      if (d < best) { best = d; bestBed = bed[i]!; }
+    }
+    return bestBed;
+  };
+  const b = pathBounds(grid, points, width * 1.7);
   for (let z = b.z0; z <= b.z1; z++) {
     for (let x = b.x0; x <= b.x1; x++) {
       const w = vertexToWorld(grid, x, z);
       let d = Infinity;
       for (let i = 0; i < points.length - 1; i++) d = Math.min(d, distToSegment(w.x, w.z, points[i]!, points[i + 1]!));
-      if (d > width * 1.6) continue;
-      const t = Math.max(0, 1 - d / (width * 1.6));
-      const profile = t * t * (3 - 2 * t);
-      setVertex(grid, x, z, getVertex(grid, x, z) - depth * profile);
+      if (d > width * 1.7) continue;
+      const h = getVertex(grid, x, z);
+      const bedH = bedAt(w.x, w.z);
+      const half = width / 2;
+      let target: number;
+      if (d <= half) {
+        // U-shaped channel: bed at center, rising toward banks.
+        const u = d / half;
+        target = Math.min(h, bedH + u * u * depth * 0.75);
+      } else {
+        const t = 1 - (d - half) / (width * 1.2);
+        const k = Math.max(0, Math.min(1, t));
+        const smooth = k * k * (3 - 2 * k);
+        target = h + (Math.min(h, bedH + depth * 0.75) - h) * smooth;
+      }
+      setVertex(grid, x, z, target);
+    }
+  }
+  // Enforcement pass: bilinear sampling between vertices can locally rise
+  // above the carved bed; walk the centerline and lower any rise.
+  for (let pass = 0; pass < 2; pass++) {
+    let running = Infinity;
+    for (const s of samples) {
+      const h = sampleHeight(grid, s.x, s.z);
+      if (h > running + 0.001) {
+        const vf = worldToVertex(grid, s.x, s.z);
+        const vx = Math.round(vf.x), vz = Math.round(vf.z);
+        const R = Math.ceil(width / 2 / grid.cellSize) + 1;
+        for (let dz = -R; dz <= R; dz++) {
+          for (let dx = -R; dx <= R; dx++) {
+            const cx = vx + dx, cz = vz + dz;
+            if (cx < 0 || cz < 0 || cx >= grid.width || cz >= grid.depth) continue;
+            const w = vertexToWorld(grid, cx, cz);
+            if (Math.hypot(w.x - s.x, w.z - s.z) > width / 2 + grid.cellSize * 0.6) continue; // never lower the banks
+            if (getVertex(grid, cx, cz) > running) setVertex(grid, cx, cz, running);
+          }
+        }
+      } else {
+        running = Math.min(running, h);
+      }
     }
   }
 }
 
-/** Flatten terrain along a polyline toward the path's smoothed height profile (roads). */
-export function flattenPath(grid: TerrainGrid, points: PathPoint[], width: number, blend = 1): void {
+/** Dense samples along a polyline at ~cellSize spacing (terrain-local helper). */
+function densePathSamples(grid: TerrainGrid, points: PathPoint[]): { x: number; z: number; dist: number }[] {
+  const spacing = Math.max(1, grid.cellSize);
+  const out: { x: number; z: number; dist: number }[] = [];
+  let acc = 0;
+  let nextAt = 0;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1]!, c = points[i]!;
+    const segLen = Math.hypot(c.x - a.x, c.z - a.z);
+    if (segLen === 0) continue;
+    while (nextAt <= acc + segLen) {
+      const t = (nextAt - acc) / segLen;
+      out.push({ x: a.x + (c.x - a.x) * t, z: a.z + (c.z - a.z) * t, dist: nextAt });
+      nextAt += spacing;
+    }
+    acc += segLen;
+  }
+  const last = points[points.length - 1]!;
+  out.push({ x: last.x, z: last.z, dist: acc });
+  return out;
+}
+
+/**
+ * Flatten terrain along a polyline toward a grade-limited height profile
+ * (roads). Inside the road width the profile is applied fully; a blend
+ * band outside the edge feathers into surrounding terrain.
+ */
+export function flattenPath(grid: TerrainGrid, points: PathPoint[], width: number, blend = 2, maxGrade = 0.26): void {
   if (points.length < 2) return;
-  // Height profile: sample along path, then smooth (roads should not jump).
-  const profile: number[] = points.map((p) => sampleHeight(grid, p.x, p.z));
-  for (let pass = 0; pass < 3; pass++) {
+  const samples = densePathSamples(grid, points);
+  const profile = samples.map((s) => sampleHeight(grid, s.x, s.z));
+  for (let pass = 0; pass < 4; pass++) {
     for (let i = 1; i < profile.length - 1; i++) {
       profile[i] = (profile[i - 1]! + profile[i]! * 2 + profile[i + 1]!) / 4;
     }
   }
-  const b = pathBounds(grid, points, width * 1.8);
+  // Grade limiting: forward + backward clamping passes.
+  for (let pass = 0; pass < 3; pass++) {
+    for (let i = 1; i < profile.length; i++) {
+      const dd = samples[i]!.dist - samples[i - 1]!.dist;
+      const maxDelta = maxGrade * dd;
+      if (profile[i]! > profile[i - 1]! + maxDelta) profile[i] = profile[i - 1]! + maxDelta;
+      if (profile[i]! < profile[i - 1]! - maxDelta) profile[i] = profile[i - 1]! - maxDelta;
+    }
+    for (let i = profile.length - 2; i >= 0; i--) {
+      const dd = samples[i + 1]!.dist - samples[i]!.dist;
+      const maxDelta = maxGrade * dd;
+      if (profile[i]! > profile[i + 1]! + maxDelta) profile[i] = profile[i + 1]! + maxDelta;
+      if (profile[i]! < profile[i + 1]! - maxDelta) profile[i] = profile[i + 1]! - maxDelta;
+    }
+  }
+  const profileAt = (x: number, z: number): number => {
+    // Project onto the sample polyline and interpolate — nearest-sample
+    // lookup creates height steps that read as excess grade.
+    let best = Infinity, bestH = profile[0]!;
+    for (let i = 0; i < samples.length - 1; i++) {
+      const a = samples[i]!, c = samples[i + 1]!;
+      const dx = c.x - a.x, dz = c.z - a.z;
+      const lenSq = dx * dx + dz * dz || 1e-9;
+      const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / lenSq));
+      const d = Math.hypot(x - (a.x + dx * t), z - (a.z + dz * t));
+      if (d < best) { best = d; bestH = profile[i]! * (1 - t) + profile[i + 1]! * t; }
+    }
+    return bestH;
+  };
+  const half = width / 2 + grid.cellSize * 0.75; // full-apply zone covers bilinear fringe
+  const reach = half + blend;
+  const b = pathBounds(grid, points, reach);
   for (let z = b.z0; z <= b.z1; z++) {
     for (let x = b.x0; x <= b.x1; x++) {
       const w = vertexToWorld(grid, x, z);
-      let bestD = Infinity, bestH = 0;
-      for (let i = 0; i < points.length - 1; i++) {
-        const a = points[i]!, c = points[i + 1]!;
-        const dx = c.x - a.x, dz = c.z - a.z;
-        const lenSq = dx * dx + dz * dz || 1e-9;
-        const t = Math.max(0, Math.min(1, ((w.x - a.x) * dx + (w.z - a.z) * dz) / lenSq));
-        const d = Math.hypot(w.x - (a.x + dx * t), w.z - (a.z + dz * t));
-        if (d < bestD) { bestD = d; bestH = profile[i]! * (1 - t) + profile[i + 1]! * t; }
-      }
-      if (bestD > width * 1.8) continue;
-      const t = Math.max(0, 1 - bestD / (width * 1.8));
-      const k = t * t * (3 - 2 * t) * Math.min(1, blend);
+      let d = Infinity;
+      for (let i = 0; i < points.length - 1; i++) d = Math.min(d, distToSegment(w.x, w.z, points[i]!, points[i + 1]!));
+      if (d > reach) continue;
+      const target = profileAt(w.x, w.z);
       const h = getVertex(grid, x, z);
-      setVertex(grid, x, z, h + (bestH - h) * k);
+      if (d <= half) {
+        setVertex(grid, x, z, target);
+      } else {
+        const t = 1 - (d - half) / blend;
+        const k = t * t * (3 - 2 * t);
+        setVertex(grid, x, z, h + (target - h) * k);
+      }
     }
   }
 }
@@ -308,4 +419,53 @@ export function gridFromArray(width: number, depth: number, cellSize: number, or
     for (let x = 0; x < width; x++) setVertex(grid, x, z, heights[z * width + x] ?? 0);
   }
   return grid;
+}
+
+/**
+ * Flatten a (rotated) rectangular pad — building foundations, plazas.
+ * Vertices inside the rect move toward targetHeight (default: center height)
+ * with a smooth blend band outside the edge so pads meet surrounding terrain.
+ */
+export function flattenRect(
+  grid: TerrainGrid,
+  cx: number, cz: number,
+  halfW: number, halfD: number,
+  rotationY = 0,
+  targetHeight?: number,
+  blend = 2,
+): { minHeight: number; maxHeight: number; targetHeight: number } {
+  const target = targetHeight ?? sampleHeight(grid, cx, cz);
+  const cos = Math.cos(rotationY), sin = Math.sin(rotationY);
+  const reach = Math.hypot(halfW, halfD) + blend + grid.cellSize;
+  const { x: vx0f, z: vz0f } = worldToVertex(grid, cx - reach, cz - reach);
+  const { x: vx1f, z: vz1f } = worldToVertex(grid, cx + reach, cz + reach);
+  const vx0 = Math.floor(vx0f), vz0 = Math.floor(vz0f);
+  const vx1 = Math.ceil(vx1f), vz1 = Math.ceil(vz1f);
+  let minH = Infinity, maxH = -Infinity;
+  for (let vz = Math.max(0, vz0); vz <= Math.min(grid.depth - 1, vz1); vz++) {
+    for (let vx = Math.max(0, vx0); vx <= Math.min(grid.width - 1, vx1); vx++) {
+      const w = vertexToWorld(grid, vx, vz);
+      const dx = w.x - cx, dz = w.z - cz;
+      const lx = dx * cos + dz * sin;
+      const lz = -dx * sin + dz * cos;
+      const ox = Math.max(0, Math.abs(lx) - halfW);
+      const oz = Math.max(0, Math.abs(lz) - halfD);
+      const outside = Math.hypot(ox, oz);
+      if (outside > blend) continue;
+      const k = outside <= 0 ? 1 : 1 - outside / blend;
+      const smooth = k * k * (3 - 2 * k);
+      const h = getVertex(grid, vx, vz);
+      const nh = h + (target - h) * smooth;
+      setVertex(grid, vx, vz, nh);
+      if (outside <= 0) { minH = Math.min(minH, nh); maxH = Math.max(maxH, nh); }
+    }
+  }
+  return { minHeight: minH === Infinity ? target : minH, maxHeight: maxH === -Infinity ? target : maxH, targetHeight: target };
+}
+
+/** Sample heights at the four corners of a rotated rect (foundation checks). */
+export function rectCornerHeights(grid: TerrainGrid, cx: number, cz: number, halfW: number, halfD: number, rotationY = 0): number[] {
+  const cos = Math.cos(rotationY), sin = Math.sin(rotationY);
+  const corners: [number, number][] = [[-halfW, -halfD], [halfW, -halfD], [halfW, halfD], [-halfW, halfD]];
+  return corners.map(([lx, lz]) => sampleHeight(grid, cx + lx * cos - lz * sin, cz + lx * sin + lz * cos));
 }

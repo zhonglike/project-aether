@@ -591,7 +591,16 @@ export class CommandExecutor {
     try {
       this.hooks.beforeAppend?.(record);
       await this.persistence.append(record);
-    } catch {
+    } catch (e) {
+      const code = (e as { code?: string }).code;
+      if (code === ERR.WAL_EXTERNAL_CHANGE) {
+        this.enterWriteBlocked('WAL externally modified (authority race)');
+        return { status: 'rejected', code: ERR.WAL_EXTERNAL_CHANGE, message: 'WAL externally modified; authority restart required', commandId: record.commandId };
+      }
+      if (code === ERR.LOCK_LOST) {
+        this.enterWriteBlocked('authority lock lost during commit');
+        return { status: 'rejected', code: ERR.LOCK_LOST, message: 'authority lock lost during commit; not committed', commandId: record.commandId };
+      }
       this.enterWriteBlocked('WAL append/fsync failed');
       return { status: 'rejected', code: ERR.PERSISTENCE_FAULT, message: 'persistence fault: command not committed', commandId: record.commandId };
     }

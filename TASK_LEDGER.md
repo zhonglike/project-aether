@@ -12,13 +12,13 @@
 | M2 资产管线 | IMPLEMENTED（格式检测/验证/元数据/去重/缺失依赖/批量/热重载/缩略图 + Host/后端/编辑器全链） | asset-pipeline 19/19 + M2 E2E PASS | P1 检查点停 |
 | M31 渲染/物理/动画/音频/NPC/模板 | PARTIALLY VERIFIED（WebGL2 渲染+物理+动画状态机+NPC+模板已验证；WebGPU/光追待真机，音频真机播放待浏览器实测） | docs/evidence/m31/ + physics 5/5 + runtime 11/11 + renderer 3/3 | P1 检查点停 |
 | M33 材质系统 | IMPLEMENTED（P1 已接受） | renderer 12/12 + M33 E2E PASS + 截图对比 | — |
-| RC-P1-01 单写者锁加固 | VERIFIED（flock+fencing，LOCK-T01..T06；Windows 降级回退如实标注） | Phase 2 前置 | 证据入 P2 报告 |
-| M1 地形系统 | VERIFIED（TER 15/15、TER-P 2/2、e2e-terrain、IT-01、三视角截图） | Phase 2 | 流式加载为分块+LOD（全图常驻内存，超大世界流式进出为后续优化） |
+| RC-P1-01 单写者锁加固 | BLOCKED→已整改待复审（桥接审查 #2 判定 BLOCKED：L11 叙述与 flock 语义冲突、fencing 原子性未证；2026-12-03 22:10 整改完成：LOCK-T13 /proc/locks 证据、提交边界前后双检+回滚/WAL_EXTERNAL_CHANGE、LOCK-T14 竞态、短写 ACK 前缀一致、后端+Host 同时重启单权威；core-host 22/22、backend 5/5。裁决待桥接审查 #3，不得自称 VERIFIED） | docs/RC-P1-01_FENCING_CHAIN.md、docs/reviews/P1_REVIEW_BRIDGE_002.md | 桥接 #3 复审后入 P2 报告 |
+| M1 地形系统 | VERIFIED（TER 15/15、TER-P 2/2、e2e-terrain、IT-01、三视角截图；桥接 #2 PASS WITH ACTIONS，非阻塞债务见 TECHNICAL_DEBT） | Phase 2 | 流式加载为分块+LOD（全图常驻内存，超大世界流式进出为后续优化） |
 | IT-01 M1+M0 集成 | VERIFIED（tests/it01-terrain-recovery.mts PASS） | Phase 2 | 地形编辑/Undo/崩溃恢复/保存重开 |
-| IT-02 M1+M3 集成 | NOT STARTED | Phase 2 | 道路/水体/建筑随地形更新 |
+| IT-02 M1+M3 集成 | VERIFIED（WB-T09：地形抬升→审计标记道路→重建→干净） | Phase 2 | 道路/水体/建筑随地形更新 |
 | IT-03 M3+M6 集成 | NOT STARTED | Phase 2 | 玩家在生成世界移动/碰撞/交互 |
 | IT-04 垂直切片 | NOT STARTED | Phase 2 | 生成世界→构建→游玩→存档→重启验证（P2 核心） |
-| M3 世界构建 | NOT STARTED | Phase 2 | 验收门：道路/河流/桥梁/建筑空间正确性+质量检测器（对象ID/类型/坐标/严重度/依据/修复建议/复测）+人为错误注入检测+三视角截图+保存重开一致 |
+| M3 世界构建 | VERIFIED（WB-T01..T10 10/10、WB-P01 桥面碰撞、e2e-world PASS：城镇+河流+桥+路→审计干净→注入悬空建筑被检出→一键修复→Undo/Redo→保存重开哈希一致；三视角截图 docs/evidence/m3/；编辑器「世界」面板+视口路径工具已接线） | Phase 2 | 限制：建筑为程序化盒体（M16 资产库后替换）；道路无纹理贴图（纯色带）；桥梁无拱形/缆索结构 |
 | M6 游戏运行时 | NOT STARTED | Phase 2 | 验收门：独立 Player（不依赖编辑器/Vite）移动/跳跃/碰撞/拾取/交互+存档往返+暂停/重启+运行时存档与编辑器状态隔离 |
 | P1 引擎基础 | NOT STARTED | — | — |
 | P2 世界与运行时 | NOT STARTED | — | — |

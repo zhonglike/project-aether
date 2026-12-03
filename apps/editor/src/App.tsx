@@ -9,6 +9,7 @@ import { apiClient, type AssetInfo } from './api.js';
 import { Viewport } from './Viewport.js';
 import { MaterialPanel } from './MaterialPanel.js';
 import { TerrainPanel } from './TerrainPanel.js';
+import { WorldPanel } from './WorldPanel.js';
 import type { EntityData } from '@aether/engine-core';
 
 function AssetCard({ asset, sceneId, onPlace }: { asset: AssetInfo; sceneId: string; onPlace: () => void }) {
@@ -210,7 +211,7 @@ export function App() {
           {selected ? (
             <div style={{ marginTop: 16 }}>
               <Tabs
-                tabs={[{ id: 'components', label: t('panel.inspector') }, { id: 'material', label: '材质' }, { id: 'terrain', label: '地形' }, { id: 'json', label: 'JSON' }]}
+                tabs={[{ id: 'components', label: t('panel.inspector') }, { id: 'material', label: '材质' }, { id: 'terrain', label: '地形' }, { id: 'world', label: '世界' }, { id: 'json', label: 'JSON' }]}
                 active={inspectorTab} onChange={setInspectorTab}
               />
               <div style={{ display: 'flex', gap: 8, maxWidth: 520, marginTop: 12 }}>
@@ -224,6 +225,8 @@ export function App() {
                 <MaterialPanel />
               ) : inspectorTab === 'terrain' ? (
                 <TerrainPanel />
+              ) : inspectorTab === 'world' ? (
+                <WorldPanel />
               ) : inspectorTab === 'components' ? (
                 <div style={{ marginTop: 12 }}>
                   {Object.entries(selected.components).map(([type, data]) => (
@@ -247,10 +250,10 @@ export function App() {
           ) : (
             <div style={{ marginTop: 16 }}>
               <Tabs
-                tabs={[{ id: 'terrain', label: '地形' }, { id: 'material', label: '材质' }]}
-                active={inspectorTab === 'material' ? 'material' : 'terrain'} onChange={setInspectorTab}
+                tabs={[{ id: 'terrain', label: '地形' }, { id: 'world', label: '世界' }, { id: 'material', label: '材质' }]}
+                active={inspectorTab === 'material' || inspectorTab === 'world' ? inspectorTab : 'terrain'} onChange={setInspectorTab}
               />
-              {inspectorTab === 'material' ? <MaterialPanel /> : <TerrainPanel />}
+              {inspectorTab === 'material' ? <MaterialPanel /> : inspectorTab === 'world' ? <WorldPanel /> : <TerrainPanel />}
               <div style={{ color: 'var(--aether-text-muted)', marginTop: 12 }}>{t('status.selectEntity')}</div>
             </div>
           )}

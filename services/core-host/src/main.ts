@@ -4,6 +4,7 @@
 import * as fs from 'node:fs';
 import * as net from 'node:net';
 import * as path from 'node:path';
+import { execSync } from 'node:child_process';
 import {
   AetherError, ERR, builtinRegistry, emptyScene, CommandExecutor,
   type CommandEnvelope, type TransactionEnvelope,
@@ -79,9 +80,30 @@ async function main(): Promise<void> {
   const expectedToken = fs.readFileSync(args.tokenFile, 'utf8').trim();
 
   const lock = AuthorityLock.acquire(args.sceneDir);
+  // Test-only fault injection (LOCK-T14): kill the flock holder after the
+  // WAL write but before fsync, then pause so a successor can take over
+  // mid-commit. Never set in production.
+  const testHooks = process.env['AETHER_TEST_FLOCK_KILL_AFTER_WRITE'] === '1'
+    ? {
+        hooks: {
+          wal: {
+            afterWriteBeforeFsync: () => {
+              try {
+                const info = JSON.parse(fs.readFileSync(path.join(args.sceneDir, 'authority.lock.json'), 'utf8')) as { flockPid: number };
+                const kids = execSync(`pgrep -P ${info.flockPid} || true`, { encoding: 'utf8' }).trim().split('\n').filter(Boolean);
+                for (const k of kids) { try { process.kill(parseInt(k, 10), 'SIGKILL'); } catch { /* gone */ } }
+                process.kill(info.flockPid, 'SIGKILL');
+              } catch { /* best effort */ }
+              Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1200);
+            },
+          },
+        },
+      }
+    : {};
   const store = new SceneStore(args.sceneDir, {
     authorityEpoch: lock.info.fencingEpoch,
     fenceCheck: () => lock.assertOwned(),
+    ...testHooks,
   });
   const sceneId = args.sceneId ?? path.basename(args.sceneDir);
   if (!store.exists()) {
@@ -134,6 +156,11 @@ async function main(): Promise<void> {
         const cmd = params['command'] as CommandEnvelope;
         const result = await executor.submit({ ...cmd, actor });
         if (result.status === 'committed') maybeCheckpoint();
+        if (result.status === 'rejected' && result.code === ERR.WAL_EXTERNAL_CHANGE) {
+          // Authority integrity uncertain: exit so the backend respawns a
+          // clean host whose recovery replays the valid WAL prefix.
+          setTimeout(() => process.exit(4), 150);
+        }
         return result;
       }
       case 'submitTransaction': {

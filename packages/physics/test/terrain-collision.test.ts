@@ -1,6 +1,6 @@
 // M1 heightfield collision tests: real Rapier simulation on generated terrain.
 import { describe, it, expect, beforeAll } from 'vitest';
-import { emptyScene, generateTerrain, sampleHeight, type EntityData, type SceneData } from '@aether/engine-core';
+import { emptyScene, generateTerrain, sampleHeight, CommandExecutor, MemoryPersistence, builtinRegistry, type EntityData, type SceneData } from '@aether/engine-core';
 import { PhysicsWorld } from '../src/world.js';
 
 function ball(id: string, pos: [number, number, number]): EntityData {
@@ -50,5 +50,37 @@ describe('M1 terrain collision', () => {
       expect(hit).not.toBeNull();
       expect(Math.abs(hit!.point.y - expected)).toBeLessThan(0.6);
     });
+  });
+});
+
+describe('M3 bridge deck collision', () => {
+  it('WB-P01: ball rests on bridge deck above the river', async () => {
+    const scene = emptyScene('wb-phys', 'WB');
+    const exec = new CommandExecutor({
+      initialScene: scene, registry: builtinRegistry(), persistence: new MemoryPersistence(scene),
+      initialGrants: { owner: ['scene.edit'] },
+    });
+    await exec.recover();
+    let n = 0;
+    const submit = async (type: string, params: Record<string, unknown>) => {
+      const r = await exec.submit({ commandId: `wp-${n++}`, actor: 'owner', baseRevision: exec.currentRevision, type, params });
+      if (r.status !== 'committed') throw new Error(`${type}: ${r.code}`);
+    };
+    await submit('terrain.generate', { seed: 5, preset: 'hills', width: 129, depth: 129, cellSize: 2, amplitude: 22, originX: -128, originZ: -128, waterLevel: 2 });
+    await submit('world.buildRiver', { entityId: 'river1', points: [{ x: -60, z: 0 }, { x: 60, z: 0 }], width: 8, depth: 3 });
+    await submit('world.buildBridge', { entityId: 'bridge1', from: { x: 0, z: -14 }, to: { x: 0, z: 14 }, width: 4 });
+    await submit('entity.create', { entityId: 'ball', name: 'ball' });
+    await submit('component.set', { entityId: 'ball', componentType: 'Collider', fields: { shape: 'sphere', size: { x: 1, y: 1, z: 1 } } });
+    await submit('component.set', { entityId: 'ball', componentType: 'Rigidbody', fields: { mass: 1 } });
+    const deck = exec.getState().entities['bridge1']!.components['Bridge']!['deckHeight'] as number;
+    await submit('component.set', { entityId: 'ball', componentType: 'Transform', fields: { position: { x: 0, y: deck + 3, z: 0 } } });
+
+    const w = new PhysicsWorld();
+    await w.init();
+    w.buildFromScene(exec.getState());
+    for (let i = 0; i < 180; i++) w.step(1 / 60);
+    const pos = w.getTransform('ball')!.position;
+    expect(Math.abs(pos.y - (deck + 0.5))).toBeLessThan(0.35);
+    expect(Math.abs(pos.z)).toBeLessThan(2);
   });
 });

@@ -9,6 +9,7 @@ import { makeMaterial } from './materials.js';
 import { buildMaterial, captureShaderDiagnostics, resolveMaterialDef, sceneMaterials, type BuiltMaterial } from './material-def.js';
 import type { ShaderDiagnostic } from './shader-graph.js';
 import { TerrainRenderer } from './terrain-mesh.js';
+import { WorldRenderer } from './world-mesh.js';
 
 interface Vec3 { x: number; y: number; z: number }
 
@@ -90,6 +91,7 @@ export class ThreeBackend implements IRenderBackend {
   private builtMaterials: BuiltMaterial[] = [];
   private sceneSettings: Record<string, unknown> = {};
   private terrain = new TerrainRenderer();
+  private world = new WorldRenderer();
 
   constructor() {
     this.camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.1, 1000);
@@ -102,6 +104,7 @@ export class ThreeBackend implements IRenderBackend {
     this.grid = new THREE.GridHelper(40, 40, 0x3a3f4a, 0x23262e);
     this.scene.add(this.grid);
     this.scene.add(this.terrain.group);
+    this.scene.add(this.world.group);
   }
 
   async init(canvas: HTMLCanvasElement): Promise<void> {
@@ -123,6 +126,7 @@ export class ThreeBackend implements IRenderBackend {
     this.sceneSettings = scene.settings ?? {};
     const cam = this.editorCamera ?? this.camera;
     this.terrain.sync(scene.terrain?.grid ?? null, { x: cam.position.x, z: cam.position.z });
+    this.world.sync(scene);
     // Scale atmosphere + shadow coverage to terrain extent so large worlds
     // are not fogged out / unshadowed (M1 large-terrain requirement).
     const grid = scene.terrain?.grid;
@@ -304,6 +308,7 @@ export class ThreeBackend implements IRenderBackend {
     for (const built of this.builtMaterials) built.tick(this.clock.elapsedTime);
     const cam = this.editorCamera ?? this.camera;
     this.terrain.update({ x: cam.position.x, z: cam.position.z }, this.clock.elapsedTime);
+    this.world.update(this.clock.elapsedTime);
     this.renderer.render(this.scene, this.editorCamera ?? this.camera);
     this.lastFrameMs = performance.now() - start;
     if (dt > 0) this.fpsEma = this.fpsEma * 0.92 + (1 / dt) * 0.08;

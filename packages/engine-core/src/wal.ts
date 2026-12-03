@@ -5,6 +5,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { crc32, sha256Hex } from './hash.js';
+import { AetherError, ERR } from './errors.js';
 import { canonicalStringify } from './serialize.js';
 import type { WalRecord } from './executor.js';
 
@@ -91,8 +92,33 @@ export class WalWriter {
     this.fd = fs.openSync(path.join(dir, segmentName(this.segmentId)), 'a');
   }
 
-  /** Append + fsync. Throws on any failure; caller must not apply. */
+  /** Actual current segment size (external-change detection). */
+  currentSize(): number {
+    return fs.fstatSync(this.fd).size;
+  }
+
+  /** Roll back the last appended frame (fencing post-check failure). */
+  rollbackLastFrame(preOffset: number, preLogSeq: number, preHash: string): boolean {
+    if (this.currentSize() !== this.offset) return false; // foreign append happened; do not clobber
+    fs.ftruncateSync(this.fd, preOffset);
+    fs.fsyncSync(this.fd);
+    this.offset = preOffset;
+    this.lastLogSeq = preLogSeq;
+    this.lastHash = preHash;
+    return true;
+  }
+
+  /**
+   * Append + fsync. Throws on any failure; caller must not apply.
+   * Before writing, verifies the segment size still equals our offset:
+   * a mismatch means another writer touched the WAL (authority race) and
+   * appending would interleave frames — refuse with WAL_EXTERNAL_CHANGE.
+   */
   append(record: WalRecord): WalFrame {
+    const actual = this.currentSize();
+    if (actual !== this.offset) {
+      throw new AetherError(ERR.WAL_EXTERNAL_CHANGE, `WAL segment size ${actual} != expected offset ${this.offset} (external writer)`);
+    }
     const logSeq = this.lastLogSeq + 1;
     const recordHash = computeRecordHash(this.lastHash, logSeq, record);
     const frame: WalFrame = { logSeq, prevHash: this.lastHash, recordHash, record };

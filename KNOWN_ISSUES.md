@@ -19,3 +19,6 @@
 
 - KI-RISK-1：规格体量为多月级平台；以 P 检查点分段交付，Foundation Release（P2–P3）先成可用产品。
 - KI-RISK-2：FBX/USD/BLEND 转换依赖外部转换器可用性；不可用时如实标 UNSUPPORTED 并给替代路径（用户 PC 转换）。
+- KI-2026-12-03-A：RC-P1-01 经桥接 #2 判定 BLOCKED（L11 叙述与 flock 语义冲突、fencing 原子性未证）。整改已完成（LOCK-T13/T14、双检+回滚、WAL_EXTERNAL_CHANGE），本地全绿；裁决待桥接 #3。在此之前 M3 权威集成验收按「待锁安全闭环」标注（M3 本身功能证据完整）。
+- KI-2026-12-03-B：地形色彩偏淡（雪线+环境光，M1 遗留，TD-008）；M3 建筑程序化盒体、道路纯色（TD-009）。视觉真实感待 M16 资产与材质调优，不阻塞功能验收。
+- KI-2026-12-03-C：IT-01 测试需 AETHER_DATA_DIR 与后端数据目录一致（默认 /tmp/aether-m1-data）；环境不一致时报 ENOENT scandir，非产品缺陷。

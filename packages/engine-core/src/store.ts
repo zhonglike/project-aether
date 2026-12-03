@@ -66,10 +66,25 @@ export class SceneStore implements PersistenceAdapter {
 
   async append(record: WalRecord): Promise<void> {
     if (!this.wal) throw new AetherError(ERR.PERSISTENCE_FAULT, 'store not opened (call load() or create() first)');
-    // Fencing at the durable layer (RC-P1-01): a superseded authority must
-    // not commit even if it passed an earlier ownership check.
+    // Fencing at the durable layer (RC-P1-01): check before AND after the
+    // append. The pre-check keeps a superseded authority out; the
+    // post-check closes the TOCTOU window — if authority was lost while
+    // the frame was being written, roll the frame back (when no foreign
+    // append has landed after it) and refuse the commit without ACK.
+    // If a foreign append already landed, WAL_EXTERNAL_CHANGE forces a
+    // clean authority restart; recovery replays the valid prefix.
     this.fenceCheck?.();
+    const pre = { offset: this.wal.offset, logSeq: this.wal.lastLogSeq, hash: this.wal.lastHash };
     this.wal.append(record);
+    try {
+      this.fenceCheck?.();
+    } catch (e) {
+      const rolled = this.wal.rollbackLastFrame(pre.offset, pre.logSeq, pre.hash);
+      if (!rolled) {
+        throw new AetherError(ERR.WAL_EXTERNAL_CHANGE, 'authority lost during WAL append and a foreign append followed; recovery required');
+      }
+      throw e;
+    }
   }
 
   walPosition(): { segmentId: number; offset: number; logSeq: number; lastHash: string } {

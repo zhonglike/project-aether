@@ -105,6 +105,12 @@ export function Viewport() {
     const rect = canvas.getBoundingClientRect();
     const ndcX = ((e.clientX - rect.left) / rect.width) * 2 - 1;
     const ndcY = -(((e.clientY - rect.top) / rect.height) * 2 - 1);
+    // M3: world builder path tools collect terrain points on click
+    if (useEditor.getState().worldTool.tool) {
+      const hit = backend.pickPoint(ndcX, ndcY);
+      if (hit) useEditor.getState().addWorldPoint({ x: hit.point.x, z: hit.point.z });
+      return;
+    }
     const id = backend.pick(ndcX, ndcY);
     if (id) selectEntity(id);
   };
@@ -112,10 +118,11 @@ export function Viewport() {
   const brushing = useRef(false);
   const lastBrushAt = useRef(0);
   const brush = useEditor((s) => s.brush);
+  const worldToolKind = useEditor((s) => s.worldTool.tool);
 
   useEffect(() => {
-    if (controlsRef.current) controlsRef.current.enabled = !brush.enabled;
-  }, [brush.enabled]);
+    if (controlsRef.current) controlsRef.current.enabled = !brush.enabled && !worldToolKind;
+  }, [brush.enabled, worldToolKind]);
 
   const applyBrushAt = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const backend = backendRef.current;

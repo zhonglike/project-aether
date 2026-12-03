@@ -4,6 +4,8 @@ import { create } from 'zustand';
 import { applyDelta, emptyScene, newUuid, type SceneData } from '@aether/engine-core';
 import { apiClient, currentActor, type AssetInfo, type Project, type SceneInfo, type SubmitResult } from './api.js';
 
+export type WorldTool = 'road' | 'river' | 'bridge' | 'lake' | null;
+
 interface EditorState {
   ready: boolean;
   projects: Project[];
@@ -18,6 +20,7 @@ interface EditorState {
   selectedEntityId: string | null;
   assets: AssetInfo[];
   brush: { enabled: boolean; mode: string; radius: number; strength: number; paintLayer: number; painting: boolean };
+  worldTool: { tool: WorldTool; points: { x: number; z: number }[]; width: number; surface: string };
 
   init: () => Promise<void>;
   createProject: (name: string) => Promise<void>;
@@ -34,6 +37,9 @@ interface EditorState {
   importAssetFile: (file: File) => Promise<void>;
   placeAsset: (asset: AssetInfo) => Promise<void>;
   setBrush: (patch: Partial<EditorState['brush']>) => void;
+  setWorldTool: (patch: Partial<EditorState['worldTool']>) => void;
+  addWorldPoint: (p: { x: number; z: number }) => void;
+  finishWorldPath: () => Promise<boolean>;
   scatterVegetation: (seed: number) => Promise<number>;
 }
 
@@ -51,6 +57,7 @@ export const useEditor = create<EditorState>((set, get) => ({
   selectedEntityId: null,
   assets: [],
   brush: { enabled: false, mode: 'raise', radius: 10, strength: 2, paintLayer: 0, painting: false },
+  worldTool: { tool: null, points: [], width: 5, surface: 'dirt' },
 
   init: async () => {
     const { projects } = await apiClient.listProjects();
@@ -171,6 +178,25 @@ export const useEditor = create<EditorState>((set, get) => ({
     await get().submit('asset.place', { entityId: selectedEntityId, assetId: asset.assetId, contentHash: asset.contentHash });
   },
   setBrush: (patch) => set({ brush: { ...get().brush, ...patch } }),
+  setWorldTool: (patch) => set({ worldTool: { ...get().worldTool, ...patch } }),
+  addWorldPoint: (p) => set({ worldTool: { ...get().worldTool, points: [...get().worldTool.points, p] } }),
+  finishWorldPath: async () => {
+    const { tool, points, width, surface } = get().worldTool;
+    if (!tool) return false;
+    const id = `${tool}-${newUuid().slice(0, 8)}`;
+    let r;
+    if (tool === 'road') r = await get().submit('world.buildRoad', { entityId: id, points, width, surface });
+    else if (tool === 'river') r = await get().submit('world.buildRiver', { entityId: id, points, width });
+    else if (tool === 'bridge') {
+      if (points.length < 2) return false;
+      r = await get().submit('world.buildBridge', { entityId: id, from: points[0], to: points[points.length - 1], width });
+    } else {
+      if (points.length < 1) return false;
+      r = await get().submit('world.buildLake', { entityId: id, cx: points[0]!.x, cz: points[0]!.z, radius: Math.max(8, width * 3) });
+    }
+    if (r.status === 'committed') set({ worldTool: { ...get().worldTool, points: [] } });
+    return r.status === 'committed';
+  },
   scatterVegetation: async (seed) => {
     const { mirror, sceneId, revision } = get();
     const grid = mirror?.terrain.grid;

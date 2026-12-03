@@ -52,7 +52,30 @@ export class PhysicsWorld {
     if (scene.terrain?.grid) this.addHeightfield(scene.terrain.grid);
     for (const entity of Object.values(scene.entities)) {
       if (entity.components['Collider']) this.addEntity(entity);
+      if (entity.components['Bridge']) this.addBridgeDeck(entity);
     }
+  }
+
+  /** Static deck collider for a bridge (M3): walkable box along the span. */
+  addBridgeDeck(entity: EntityData): void {
+    if (!this.world) throw new Error('PhysicsWorld not initialized');
+    const bridge = entity.components['Bridge']!;
+    const from = bridge['from'] as { x: number; z: number };
+    const to = bridge['to'] as { x: number; z: number };
+    const deck = bridge['deckHeight'] as number;
+    const width = bridge['width'] as number;
+    const len = Math.hypot(to.x - from.x, to.z - from.z);
+    const angle = Math.atan2(to.x - from.x, to.z - from.z);
+    const body = this.world.createRigidBody(
+      RAPIER.RigidBodyDesc.fixed().setTranslation((from.x + to.x) / 2, deck - 0.2, (from.z + to.z) / 2),
+    );
+    const q = { x: 0, y: Math.sin(angle / 2), z: 0, w: Math.cos(angle / 2) };
+    body.setRotation(q, false);
+    const collider = this.world.createCollider(
+      RAPIER.ColliderDesc.cuboid(width / 2, 0.2, len / 2).setFriction(0.9),
+      body,
+    );
+    this.bodies.set(entity.id, { body, collider });
   }
 
   private terrainCollider: RAPIER.Collider | null = null;

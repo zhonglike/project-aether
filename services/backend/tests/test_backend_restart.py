@@ -104,3 +104,39 @@ def test_backend_restart_reconnects_same_authority():
         assert state["state"]["entities"]["e1"]["name"] == "Hero"
     finally:
         _stop(backend)
+
+
+def test_simultaneous_backend_and_host_restart_single_authority():
+    """Backend + host die together; restart yields exactly one authority."""
+    data_dir = tempfile.mkdtemp(prefix="aether-l8b-")
+    backend = _start_backend(data_dir)
+    try:
+        token = _req("GET", "/api/dev/session")["token"]
+        pid = _req("POST", "/api/projects", token, {"name": "L8B"})["id"]
+        sid = _req("POST", f"/api/projects/{pid}/scenes", token, {"name": "Main"})["id"]
+        _req("POST", f"/api/scenes/{sid}/open", token)
+        r = _req("POST", f"/api/scenes/{sid}/commands", token, {"command": {
+            "commandId": "l8b-1", "actor": "owner", "baseRevision": 0,
+            "type": "entity.create", "params": {"entityId": "e1", "name": "Hero"}}})
+        assert r["status"] == "committed", r
+        disc1, _ = _discovery(data_dir, sid)
+        # Kill BOTH backend and host at once.
+        os.kill(disc1["pid"], signal.SIGKILL)
+        backend.kill()
+        backend.wait(timeout=10)
+        time.sleep(0.5)
+        backend = _start_backend(data_dir)
+        token = _req("GET", "/api/dev/session")["token"]
+        opened = _req("POST", f"/api/scenes/{sid}/open", token)
+        assert opened["revision"] == 1, opened
+        disc2, _ = _discovery(data_dir, sid)
+        assert disc2["fencingEpoch"] == disc1["fencingEpoch"] + 1
+        # A second open must reconnect to the same single authority.
+        _req("POST", f"/api/scenes/{sid}/open", token)
+        disc3, _ = _discovery(data_dir, sid)
+        assert disc3["hostInstanceId"] == disc2["hostInstanceId"]
+        assert disc3["fencingEpoch"] == disc2["fencingEpoch"]
+        state = _req("GET", f"/api/scenes/{sid}/state", token)
+        assert state["state"]["entities"]["e1"]["name"] == "Hero"
+    finally:
+        _stop(backend)

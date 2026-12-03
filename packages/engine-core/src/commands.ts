@@ -5,9 +5,10 @@ import type { ComponentRegistry, EntityData, SceneData } from './scene.js';
 import { emptyEntity } from './scene.js';
 import {
   terrainHeightAt, applyBrush, paintSplat, carveChannel, flattenPath, flattenBasin,
-  gridFromArray, gridWorldRect, setVertex, worldToVertex,
+  gridFromArray, gridWorldRect, setVertex, worldToVertex, flattenRect, rectCornerHeights, sampleHeight,
   type BrushMode, type PathPoint,
 } from './terrain.js';
+import { riverWaterLevel, bridgeDeckHeight, planTown, type BuildingPlan } from './world-plan.js';
 import { generateTerrain, terrainFromDescription, type TerrainPreset } from './terrain-gen.js';
 import type { Footprint, Scope } from './footprints.js';
 
@@ -88,6 +89,41 @@ function pathPoints(params: Record<string, unknown>): PathPoint[] {
     }
     return { x: r['x'] as number, z: r['z'] as number };
   });
+}
+
+function mustAbsent(state: SceneData, id: string): void {
+  if (state.entities[id]) throw new AetherError(ERR.VALIDATION, `entity ${id} already exists`);
+}
+
+function pointParam(params: Record<string, unknown>, key: string): PathPoint {
+  const r = params[key] as Record<string, unknown> | undefined;
+  if (!r || typeof r['x'] !== 'number' || typeof r['z'] !== 'number') {
+    throw new AetherError(ERR.VALIDATION, `param ${key} must be {x,z}`);
+  }
+  return { x: r['x'] as number, z: r['z'] as number };
+}
+
+/** Place a building: flatten its pad, sink a foundation to the lowest corner. */
+function applyBuilding(state: SceneData, ctx: CommandContext, entityId: string, plan: BuildingPlan, name: string): void {
+  const grid = state.terrain.grid!;
+  const rotRad = (plan.rotationY * Math.PI) / 180;
+  const cornersBefore = rectCornerHeights(grid, plan.x, plan.z, plan.width / 2, plan.depth / 2, rotRad);
+  const target = sampleHeight(grid, plan.x, plan.z);
+  flattenRect(grid, plan.x, plan.z, plan.width / 2 + 2.0, plan.depth / 2 + 2.0, rotRad, target, 3);
+  const foundationDepth = Math.max(0.5, target - Math.min(...cornersBefore) + 0.5);
+  const e = emptyEntity(entityId, name);
+  e.components['Transform'] = ctx.registry.create('Transform', {
+    position: { x: plan.x, y: target, z: plan.z },
+    rotation: { x: 0, y: plan.rotationY, z: 0 },
+  });
+  e.components['Building'] = ctx.registry.create('Building', {
+    width: plan.width, depth: plan.depth, height: plan.height, foundationDepth,
+    roofStyle: plan.roofStyle, wallColor: plan.wallColor, roofColor: plan.roofColor,
+  });
+  e.components['Collider'] = ctx.registry.create('Collider', {
+    shape: 'box', size: { x: plan.width, y: plan.height, z: plan.depth },
+  });
+  state.entities[e.id] = e;
 }
 
 export const BUILTIN_COMMANDS: CommandDef[] = [
@@ -523,6 +559,181 @@ export const BUILTIN_COMMANDS: CommandDef[] = [
     },
     apply: (params, state) => {
       flattenBasin(state.terrain.grid!, num(params, 'cx'), num(params, 'cz'), num(params, 'radius'), num(params, 'targetHeight'), typeof params['blend'] === 'number' ? params['blend'] : 1);
+    },
+  },
+  // ---- M3 World Builder -------------------------------------------------
+  {
+    type: 'world.buildRoad',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params) => {
+      const pts = pathPoints(params);
+      const w = num(params, 'width') * 2 + 4;
+      const xs = pts.map((p) => p.x), zs = pts.map((p) => p.z);
+      const rect = { x0: Math.min(...xs) - w, z0: Math.min(...zs) - w, x1: Math.max(...xs) + w, z1: Math.max(...zs) + w };
+      return { read: [{ kind: 'terrainRegion', rect }], write: [{ kind: 'terrainRegion', rect }, { kind: 'collection', name: 'scene.entities' }, { kind: 'spatial', rect }] };
+    },
+    validate: (params, state) => {
+      if (!state.terrain.grid) throw new AetherError(ERR.VALIDATION, 'no terrain grid (generate terrain first)');
+      if (pathPoints(params).length < 2) throw new AetherError(ERR.VALIDATION, 'road needs at least 2 points');
+      mustAbsent(state, str(params, 'entityId'));
+    },
+    apply: (params, state, ctx) => {
+      const grid = state.terrain.grid!;
+      const pts = pathPoints(params);
+      const width = num(params, 'width');
+      flattenPath(grid, pts, width, Math.max(1, width * 0.6));
+      const e = emptyEntity(str(params, 'entityId'), typeof params['name'] === 'string' ? params['name'] : 'Road');
+      e.components['Transform'] = ctx.registry.create('Transform', { position: { x: pts[0]!.x, y: sampleHeight(grid, pts[0]!.x, pts[0]!.z), z: pts[0]!.z } });
+      e.components['Road'] = ctx.registry.create('Road', { points: pts, width, surface: typeof params['surface'] === 'string' ? params['surface'] : 'dirt' });
+      state.entities[e.id] = e;
+    },
+  },
+  {
+    type: 'world.buildRiver',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params) => {
+      const pts = pathPoints(params);
+      const w = num(params, 'width') * 2 + 6;
+      const xs = pts.map((p) => p.x), zs = pts.map((p) => p.z);
+      const rect = { x0: Math.min(...xs) - w, z0: Math.min(...zs) - w, x1: Math.max(...xs) + w, z1: Math.max(...zs) + w };
+      return { read: [{ kind: 'terrainRegion', rect }], write: [{ kind: 'terrainRegion', rect }, { kind: 'collection', name: 'scene.entities' }, { kind: 'spatial', rect }] };
+    },
+    validate: (params, state) => {
+      if (!state.terrain.grid) throw new AetherError(ERR.VALIDATION, 'no terrain grid (generate terrain first)');
+      if (pathPoints(params).length < 2) throw new AetherError(ERR.VALIDATION, 'river needs at least 2 points');
+      mustAbsent(state, str(params, 'entityId'));
+    },
+    apply: (params, state, ctx) => {
+      const grid = state.terrain.grid!;
+      const pts = pathPoints(params);
+      const width = num(params, 'width');
+      const depth = typeof params['depth'] === 'number' ? params['depth'] : 2.2;
+      carveChannel(grid, pts, width, depth);
+      const waterLevel = riverWaterLevel(grid, pts, width);
+      const e = emptyEntity(str(params, 'entityId'), typeof params['name'] === 'string' ? params['name'] : 'River');
+      e.components['Transform'] = ctx.registry.create('Transform', { position: { x: pts[0]!.x, y: waterLevel, z: pts[0]!.z } });
+      e.components['River'] = ctx.registry.create('River', { points: pts, width, waterLevel });
+      state.entities[e.id] = e;
+    },
+  },
+  {
+    type: 'world.buildLake',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params) => {
+      const cx = num(params, 'cx'), cz = num(params, 'cz'), r = num(params, 'radius') + 4;
+      const rect = { x0: cx - r, z0: cz - r, x1: cx + r, z1: cz + r };
+      return { read: [{ kind: 'terrainRegion', rect }], write: [{ kind: 'terrainRegion', rect }, { kind: 'collection', name: 'scene.entities' }, { kind: 'spatial', rect }] };
+    },
+    validate: (params, state) => {
+      if (!state.terrain.grid) throw new AetherError(ERR.VALIDATION, 'no terrain grid (generate terrain first)');
+      mustAbsent(state, str(params, 'entityId'));
+    },
+    apply: (params, state, ctx) => {
+      const grid = state.terrain.grid!;
+      const cx = num(params, 'cx'), cz = num(params, 'cz'), radius = num(params, 'radius');
+      const depth = typeof params['depth'] === 'number' ? params['depth'] : 2.5;
+      const floor = sampleHeight(grid, cx, cz) - depth;
+      flattenBasin(grid, cx, cz, radius, floor, 1);
+      let rimMin = Infinity;
+      for (let i = 0; i < 24; i++) {
+        const a = (i / 24) * Math.PI * 2;
+        rimMin = Math.min(rimMin, sampleHeight(grid, cx + Math.cos(a) * radius, cz + Math.sin(a) * radius));
+      }
+      const waterLevel = Math.min(floor + depth * 0.55, rimMin - 0.35);
+      const e = emptyEntity(str(params, 'entityId'), typeof params['name'] === 'string' ? params['name'] : 'Lake');
+      e.components['Transform'] = ctx.registry.create('Transform', { position: { x: cx, y: waterLevel, z: cz } });
+      e.components['WaterBody'] = ctx.registry.create('WaterBody', { radius, waterLevel });
+      state.entities[e.id] = e;
+    },
+  },
+  {
+    type: 'world.buildBridge',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params) => {
+      const from = pointParam(params, 'from'), to = pointParam(params, 'to');
+      const rect = { x0: Math.min(from.x, to.x) - 6, z0: Math.min(from.z, to.z) - 6, x1: Math.max(from.x, to.x) + 6, z1: Math.max(from.z, to.z) + 6 };
+      return { read: [{ kind: 'terrainRegion', rect }], write: [{ kind: 'collection', name: 'scene.entities' }, { kind: 'spatial', rect }] };
+    },
+    validate: (params, state) => {
+      if (!state.terrain.grid) throw new AetherError(ERR.VALIDATION, 'no terrain grid (generate terrain first)');
+      mustAbsent(state, str(params, 'entityId'));
+    },
+    apply: (params, state, ctx) => {
+      const grid = state.terrain.grid!;
+      const from = pointParam(params, 'from'), to = pointParam(params, 'to');
+      const width = num(params, 'width');
+      const deckHeight = bridgeDeckHeight(grid, from, to);
+      // Approach ramps: deck-level pads at both ends, then grade-limited
+      // paths outward so the deck actually connects to terrain.
+      const len = Math.hypot(to.x - from.x, to.z - from.z) || 1;
+      const dx = (to.x - from.x) / len, dz = (to.z - from.z) / len;
+      const rot = Math.atan2(dx, dz);
+      flattenPath(grid, [{ x: from.x - dx * 14, z: from.z - dz * 14 }, from], width + 1, 2);
+      flattenPath(grid, [to, { x: to.x + dx * 14, z: to.z + dz * 14 }], width + 1, 2);
+      // Pads sit mostly OUTSIDE the span so they don't raise mid-span terrain.
+      flattenRect(grid, from.x - dx * 2, from.z - dz * 2, width / 2 + 0.5, 2.5, rot, deckHeight - 0.05, 5);
+      flattenRect(grid, to.x + dx * 2, to.z + dz * 2, width / 2 + 0.5, 2.5, rot, deckHeight - 0.05, 5);
+      const e = emptyEntity(str(params, 'entityId'), typeof params['name'] === 'string' ? params['name'] : 'Bridge');
+      e.components['Transform'] = ctx.registry.create('Transform', { position: { x: from.x, y: deckHeight, z: from.z } });
+      e.components['Bridge'] = ctx.registry.create('Bridge', { from, to, width, deckHeight, pierSpacing: typeof params['pierSpacing'] === 'number' ? params['pierSpacing'] : 8 });
+      state.entities[e.id] = e;
+    },
+  },
+  {
+    type: 'world.placeBuilding',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params) => {
+      const x = num(params, 'x'), z = num(params, 'z');
+      const r = Math.hypot(num(params, 'width'), num(params, 'depth')) / 2 + 4;
+      const rect = { x0: x - r, z0: z - r, x1: x + r, z1: z + r };
+      return { read: [{ kind: 'terrainRegion', rect }, { kind: 'spatial', rect }], write: [{ kind: 'terrainRegion', rect }, { kind: 'collection', name: 'scene.entities' }, { kind: 'spatial', rect }] };
+    },
+    validate: (params, state) => {
+      if (!state.terrain.grid) throw new AetherError(ERR.VALIDATION, 'no terrain grid (generate terrain first)');
+      mustAbsent(state, str(params, 'entityId'));
+    },
+    apply: (params, state, ctx) => {
+      applyBuilding(state, ctx, str(params, 'entityId'), {
+        x: num(params, 'x'), z: num(params, 'z'),
+        rotationY: typeof params['rotationY'] === 'number' ? params['rotationY'] : 0,
+        width: num(params, 'width'), depth: num(params, 'depth'), height: num(params, 'height'),
+        roofStyle: typeof params['roofStyle'] === 'string' ? params['roofStyle'] : 'gable',
+        wallColor: typeof params['wallColor'] === 'string' ? params['wallColor'] : '#cbb59a',
+        roofColor: typeof params['roofColor'] === 'string' ? params['roofColor'] : '#7a4a35',
+      }, typeof params['name'] === 'string' ? params['name'] : 'Building');
+    },
+  },
+  {
+    type: 'world.generateTown',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params) => {
+      const cx = num(params, 'cx'), cz = num(params, 'cz'), r = num(params, 'radius') + 6;
+      const rect = { x0: cx - r, z0: cz - r, x1: cx + r, z1: cz + r };
+      return { read: [{ kind: 'terrainRegion', rect }, { kind: 'spatial', rect }], write: [{ kind: 'terrainRegion', rect }, { kind: 'collection', name: 'scene.entities' }, { kind: 'spatial', rect }] };
+    },
+    validate: (params, state) => {
+      if (!state.terrain.grid) throw new AetherError(ERR.VALIDATION, 'no terrain grid (generate terrain first)');
+      const prefix = str(params, 'prefix');
+      if (Object.keys(state.entities).some((id) => id.startsWith(prefix))) {
+        throw new AetherError(ERR.VALIDATION, `town prefix ${prefix} already in use`);
+      }
+    },
+    apply: (params, state, ctx) => {
+      const grid = state.terrain.grid!;
+      const prefix = str(params, 'prefix');
+      const plan = planTown(grid, num(params, 'cx'), num(params, 'cz'), num(params, 'radius'), num(params, 'seed'), typeof params['buildingCount'] === 'number' ? params['buildingCount'] : 8);
+      flattenPath(grid, plan.roadPoints, 4.5, 2.5);
+      const road = emptyEntity(`${prefix}-road`, 'Town Road');
+      road.components['Transform'] = ctx.registry.create('Transform', { position: { x: plan.roadPoints[0]!.x, y: sampleHeight(grid, plan.roadPoints[0]!.x, plan.roadPoints[0]!.z), z: plan.roadPoints[0]!.z } });
+      road.components['Road'] = ctx.registry.create('Road', { points: plan.roadPoints, width: 4.5, surface: 'stone' });
+      state.entities[road.id] = road;
+      plan.buildings.forEach((b, i) => applyBuilding(state, ctx, `${prefix}-b${i}`, b, `House ${i + 1}`));
     },
   },
   {

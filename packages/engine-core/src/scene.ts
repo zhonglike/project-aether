@@ -199,5 +199,51 @@ export function builtinRegistry(): ComponentRegistry {
       kinematic: { type: 'boolean', default: false },
     },
   });
+  // ---- M3 World Builder components -------------------------------------
+  r.register({
+    type: 'Road',
+    fields: {
+      points: { type: 'any', default: [] }, // [{x,z}] centerline
+      width: { type: 'number', default: 4, min: 0.5 },
+      surface: { type: 'string', default: 'dirt' }, // dirt|stone|asphalt
+    },
+  });
+  r.register({
+    type: 'River',
+    fields: {
+      points: { type: 'any', default: [] },
+      width: { type: 'number', default: 5, min: 0.5 },
+      waterLevel: { type: 'number', default: 0 },
+    },
+  });
+  r.register({
+    type: 'Bridge',
+    fields: {
+      from: { type: 'any', default: { x: 0, z: 0 } },
+      to: { type: 'any', default: { x: 10, z: 0 } },
+      width: { type: 'number', default: 4, min: 0.5 },
+      deckHeight: { type: 'number', default: 0 }, // world Y of deck top
+      pierSpacing: { type: 'number', default: 8, min: 2 },
+    },
+  });
+  r.register({
+    type: 'Building',
+    fields: {
+      width: { type: 'number', default: 6, min: 1 },
+      depth: { type: 'number', default: 5, min: 1 },
+      height: { type: 'number', default: 3.2, min: 1 },
+      foundationDepth: { type: 'number', default: 0.6, min: 0 },
+      roofStyle: { type: 'string', default: 'gable' }, // gable|flat|hip
+      wallColor: { type: 'color', default: '#cbb59a' },
+      roofColor: { type: 'color', default: '#7a4a35' },
+    },
+  });
+  r.register({
+    type: 'WaterBody',
+    fields: {
+      radius: { type: 'number', default: 10, min: 1 },
+      waterLevel: { type: 'number', default: 0 },
+    },
+  });
   return r;
 }

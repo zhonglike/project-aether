@@ -35,13 +35,14 @@ afterEach(async () => {
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-function startHost(sock = socketPath, shellPrefix = ''): ChildProcess {
+function startHost(sock = socketPath, shellPrefix = '', env: Record<string, string> = {}): ChildProcess {
   const args = ['tsx', path.join(repoRoot, 'services/core-host/src/main.ts'),
     '--scene-dir', sceneDir, '--socket', sock, '--token-file', tokenFile,
     '--scene-id', 'scene1', '--scene-name', 'Lock Test 2'];
+  const spawnEnv = { ...process.env, ...env };
   const p = shellPrefix
-    ? spawn('sh', ['-c', `${shellPrefix} exec npx ${args.join(' ')}`], { cwd: repoRoot, stdio: ['ignore', 'pipe', 'pipe'], detached: true })
-    : spawn('npx', args, { cwd: repoRoot, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+    ? spawn('sh', ['-c', `${shellPrefix} exec npx ${args.join(' ')}`], { cwd: repoRoot, stdio: ['ignore', 'pipe', 'pipe'], detached: true, env: spawnEnv })
+    : spawn('npx', args, { cwd: repoRoot, stdio: ['ignore', 'pipe', 'pipe'], detached: true, env: spawnEnv });
   procs.push(p);
   return p;
 }
@@ -205,6 +206,7 @@ describe('RC-P1-01 L6-L12 supplement', () => {
     expect(rejected).not.toBeNull();
     const st = await c.call('getState');
     expect((st.result as { revision: number }).revision).toBe(revision);
+    const hashBefore = (st.result as { stateHash: string }).stateHash;
     c.close();
     // Restart without the cap: recovery must replay exactly the ACKed prefix.
     for (const p of procs.splice(0)) killGroup(p);
@@ -216,6 +218,8 @@ describe('RC-P1-01 L6-L12 supplement', () => {
     await c2.handshake();
     const st2 = await c2.call('getState');
     expect((st2.result as { revision: number }).revision).toBe(revision);
+    // Every ACKed commit survives the short-write crash byte-identically.
+    expect((st2.result as { stateHash: string }).stateHash).toBe(hashBefore);
     c2.close();
   }, 90000);
 
@@ -300,4 +304,96 @@ describe('RC-P1-01 L6-L12 supplement', () => {
     expect(((await submitSetting(owner2, 't12-4', 'by', 'owner', 1)).result as { status: string }).status).toBe('committed');
     alice2.close(); owner2.close();
   }, 60000);
+
+  it('LOCK-T13 (L11 evidence): SIGSTOP alone does NOT release flock; paused host retains authority', async () => {
+    const pA = startHost();
+    await waitReady();
+    const dA = discovery()!;
+    const cA = await IpcClient.connect(socketPath);
+    await cA.handshake();
+    expect((await submitSetting(cA, 't13-1', 'k', 1, 0)).ok).toBe(true);
+
+    // Pause the whole group (host + flock watchdog). SIGSTOP does not
+    // close fds: the flock must remain held.
+    killGroup(pA, 'SIGSTOP');
+    await new Promise((r) => setTimeout(r, 300));
+
+    // Evidence: /proc/locks still shows the flock on authority.lock inode.
+    const lockStat = fs.statSync(path.join(sceneDir, 'authority.lock'));
+    const locksText = fs.readFileSync('/proc/locks', 'utf8');
+    // /proc/locks format: "N: FLOCK ADVISORY WRITE <pid> <maj:min:inode-decimal> ..."
+    const lockLine = locksText.split('\n').find((l) => l.includes('FLOCK') && l.includes(`:${lockStat.ino} `));
+    expect(lockLine, `flock still present in /proc/locks while paused (inode ${lockStat.ino})`).toBeTruthy();
+
+    // Host B must be refused while A is merely paused.
+    const pB = startHost(path.join(dir, 'b.sock'));
+    expect(await exitCode(pB)).toBe(3);
+
+    // Resume A: it is still the legitimate authority and can write.
+    killGroup(pA, 'SIGCONT');
+    await new Promise((r) => setTimeout(r, 300));
+    const r2 = await submitSetting(cA, 't13-2', 'k', 2, 1);
+    expect((r2.result as { status: string }).status).toBe('committed');
+    cA.close();
+
+    // Only actual death releases the lock.
+    killGroup(pA);
+    await exitCode(pA);
+    startHost(path.join(dir, 'b2.sock'));
+    await waitReady(dA.hostInstanceId);
+    expect(discovery()!.fencingEpoch).toBe(dA.fencingEpoch + 1);
+  }, 60000);
+
+  it('LOCK-T14 (fencing race): lock lost mid-commit never double-ACKs; exactly one commit survives', async () => {
+    const sockA = path.join(dir, 'ra.sock');
+    const sockB = path.join(dir, 'rb.sock');
+    const pA = startHost(sockA, '', { AETHER_TEST_FLOCK_KILL_AFTER_WRITE: '1' });
+    await waitReady();
+    const dA = discovery()!;
+    const cA = await IpcClient.connect(sockA);
+    await cA.handshake();
+
+    // Fire a submit; the fault hook kills the flock holder after the WAL
+    // write and pauses 1.2s. Start B during that window.
+    const submitPromise = submitSetting(cA, 't14-race', 'race', 'A', 0).catch((e) => ({ ok: false, code: 'CONN', error: String(e) }) as IpcResponse);
+    await new Promise((r) => setTimeout(r, 400));
+    const pB = startHost(sockB);
+    // B takes over (flock released by holder death) and recovers.
+    await waitReady(dA.hostInstanceId).catch(() => undefined);
+    const aResult = await submitPromise;
+    // A must not have ACKed a commit.
+    const aCommitted = aResult.ok === true && (aResult.result as { status?: string } | undefined)?.status === 'committed';
+    expect(aCommitted).toBe(false);
+    cA.close();
+
+    // B may have exited with WAL_EXTERNAL_CHANGE (clean-restart path) or be
+    // serving. Either way, a fresh host must converge to exactly one commit
+    // of t14-race after the client retries with the same commandId.
+    let finalClient: IpcClient | null = null;
+    for (let attempt = 0; attempt < 3 && !finalClient; attempt++) {
+      try {
+        const c = await IpcClient.connect(sockB);
+        await c.handshake();
+        const st = await c.call('getState');
+        if (st.ok) finalClient = c;
+      } catch { /* B exited; respawn below */ }
+      if (!finalClient) {
+        startHost(sockB);
+        await new Promise((r) => setTimeout(r, 800));
+      }
+    }
+    expect(finalClient).not.toBeNull();
+    const c = finalClient!;
+    const st1 = await c.call('getState');
+    const rev1 = (st1.result as { revision: number }).revision;
+    expect(rev1 === 0 || rev1 === 1).toBe(true);
+    const retry = await submitSetting(c, 't14-race', 'race', 'A', rev1);
+    expect((retry.result as { status: string }).status).toBe('committed');
+    const st2 = await c.call('getState');
+    expect((st2.result as { revision: number }).revision).toBe(1); // exactly one commit total
+    const state = (st2.result as { state: { settings: Record<string, unknown> } }).state;
+    expect(state.settings['race']).toBe('A');
+    c.close();
+    void pA; void pB;
+  }, 90000);
 });
