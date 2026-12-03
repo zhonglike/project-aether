@@ -1,3 +1,7 @@
-// @aether/editor-ui — P0 scaffold. Implementation begins at its M module (see docs/MASTER_ROADMAP.md).
-export const PACKAGE_NAME = '@aether/editor-ui';
-export const PACKAGE_VERSION = '0.1.0';
+// @aether/editor-ui — M30 design system.
+export * from './tokens.js';
+export * from './icons.js';
+export * from './i18n.js';
+export * from './shortcuts.js';
+export * from './controls.js';
+export * from './layout.js';

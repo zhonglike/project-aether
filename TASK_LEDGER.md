@@ -8,7 +8,8 @@
 |---|---|---|---|
 | P0 架构就绪 | VERIFIED（2026-12-03 批准关闭） | docs/P0_FINAL_REPORT.md | 已批准 |
 | M0 Core Foundation | IMPLEMENTED（CP-T01…T78 全过，基线已测） | docs/M0_ACCEPTANCE_REPORT.md | P1 前不需停 |
-| M30 UI 设计系统 | IN PROGRESS | Phase 1 | P1 检查点停 |
+| M30 UI 设计系统 | IMPLEMENTED（tokens/组件/图标/i18n/布局持久化/命令面板，编辑器已迁移） | docs/evidence/m0/editor-m30.png | P1 检查点停 |
+| M2 资产管线 | IN PROGRESS | Phase 1 | P1 检查点停 |
 | P1 引擎基础 | NOT STARTED | — | — |
 | P2 世界与运行时 | NOT STARTED | — | — |
 | P3 开发环境 | NOT STARTED | — | — |

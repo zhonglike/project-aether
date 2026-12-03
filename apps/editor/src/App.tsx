@@ -1,111 +1,203 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  Button, CommandPalette, DropdownMenu, Icon, IconButton, Panel, SectionTitle,
+  SplitPane, StatusBar, Tabs, TextInput, TreeView, useI18n, useTheme, useToast,
+  registerCommand, useShortcuts, Badge, type TreeNode,
+} from '@aether/editor-ui';
 import { useEditor } from './store.js';
+import type { EntityData } from '@aether/engine-core';
 
-const styles = {
-  app: { display: 'flex', height: '100vh', background: '#0a0a0a', color: '#e8e8e8', fontFamily: 'system-ui, sans-serif', fontSize: 14 } as const,
-  sidebar: { width: 280, borderRight: '1px solid #222', padding: 16, overflowY: 'auto' as const },
-  main: { flex: 1, padding: 16, overflowY: 'auto' as const },
-  h: { fontSize: 13, letterSpacing: 2, color: '#888', margin: '16px 0 8px', textTransform: 'uppercase' as const },
-  btn: { background: '#161616', color: '#e8e8e8', border: '1px solid #333', borderRadius: 6, padding: '6px 12px', cursor: 'pointer' } as const,
-  input: { background: '#111', color: '#e8e8e8', border: '1px solid #333', borderRadius: 6, padding: '6px 8px', width: '100%', boxSizing: 'border-box' as const },
-  item: (active: boolean) => ({ padding: '6px 8px', borderRadius: 6, cursor: 'pointer', background: active ? '#1f1f1f' : 'transparent' }) as const,
-  banner: { background: '#3a1414', border: '1px solid #7a2a2a', borderRadius: 6, padding: '8px 12px', marginBottom: 12 } as const,
-  status: { color: '#999', fontSize: 12, marginTop: 8 } as const,
-};
+function buildTree(entities: Record<string, EntityData>): TreeNode[] {
+  const byParent = new Map<string | null, EntityData[]>();
+  for (const e of Object.values(entities)) {
+    const list = byParent.get(e.parentId) ?? [];
+    list.push(e);
+    byParent.set(e.parentId, list);
+  }
+  const build = (parentId: string | null): TreeNode[] =>
+    (byParent.get(parentId) ?? [])
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map((e) => ({ id: e.id, label: e.name, icon: 'cube' as const, children: build(e.id) }));
+  return build(null);
+}
 
 export function App() {
   const s = useEditor();
+  const { t, locale, setLocale } = useI18n();
+  const { theme, toggle } = useTheme();
+  const toast = useToast();
   const [projectName, setProjectName] = useState('');
   const [sceneName, setSceneName] = useState('');
   const [entityName, setEntityName] = useState('');
   const [rename, setRename] = useState('');
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [inspectorTab, setInspectorTab] = useState('components');
 
   useEffect(() => {
     void s.init();
-    const t = setInterval(() => void s.syncMirror(), 1000);
-    return () => clearInterval(t);
+    const timer = setInterval(() => void s.syncMirror(), 1000);
+    return () => clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const entities = s.mirror ? Object.values(s.mirror.entities) : [];
+  useEffect(() => {
+    if (s.lastResult) toast.push(s.lastResult, s.lastResult.includes('拒绝') || s.lastResult.includes('Rejected') ? 'danger' : 'info');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s.lastResult]);
+
+  useShortcuts();
+  useEffect(() => {
+    const disposers = [
+      registerCommand({ id: 'edit.undo', title: t('action.undo'), shortcut: 'ctrl+z', run: () => void useEditor.getState().undo() }),
+      registerCommand({ id: 'edit.redo', title: t('action.redo'), shortcut: 'ctrl+shift+z', run: () => void useEditor.getState().redo() }),
+      registerCommand({ id: 'scene.saveClose', title: t('action.saveClose'), shortcut: 'ctrl+s', run: () => void useEditor.getState().closeScene() }),
+      registerCommand({ id: 'palette.open', title: t('placeholder.searchCommands'), shortcut: 'ctrl+k', run: () => setPaletteOpen(true) }),
+      registerCommand({
+        id: 'entity.delete', title: t('action.delete'), shortcut: 'delete',
+        run: () => {
+          const st = useEditor.getState();
+          if (st.selectedEntityId) void st.submit('entity.delete', { entityId: st.selectedEntityId });
+        },
+      }),
+      registerCommand({ id: 'theme.toggle', title: theme === 'dark' ? t('theme.light') : t('theme.dark'), run: toggle }),
+    ];
+    return () => disposers.forEach((d) => d());
+  }, [t, theme, toggle]);
+
+  const tree = useMemo(() => (s.mirror ? buildTree(s.mirror.entities) : []), [s.mirror]);
   const selected = s.selectedEntityId && s.mirror ? s.mirror.entities[s.selectedEntityId] : null;
+  const entityCount = s.mirror ? Object.keys(s.mirror.entities).length : 0;
 
-  return (
-    <div style={styles.app}>
-      <div style={styles.sidebar}>
-        <div style={{ fontSize: 18, fontWeight: 600 }}>Aether Studio</div>
-        <div style={styles.status}>M0 骨架 · 权威 Core Host 镜像</div>
+  const left = (
+    <Panel>
+      <div style={{ fontSize: 18, fontWeight: 600 }}>{t('app.title')}</div>
+      <div style={{ color: 'var(--aether-text-faint)', fontSize: 12 }}>{t('app.subtitle')}</div>
 
-        <div style={styles.h}>项目</div>
-        {s.projects.map((p) => (
-          <div key={p.id} style={styles.item(p.id === s.projectId)} onClick={() => void s.selectProject(p.id)}>{p.name}</div>
-        ))}
-        <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
-          <input style={styles.input} placeholder="新项目名" value={projectName} onChange={(e) => setProjectName(e.target.value)} />
-          <button style={styles.btn} onClick={() => { if (projectName) void s.createProject(projectName); }}>新建</button>
+      <SectionTitle>{t('panel.projects')}</SectionTitle>
+      {s.projects.map((p) => (
+        <div
+          key={p.id} onClick={() => void s.selectProject(p.id)}
+          style={{ padding: '6px 8px', borderRadius: 6, cursor: 'pointer', background: p.id === s.projectId ? 'var(--aether-bg-active)' : 'transparent', display: 'flex', gap: 6, alignItems: 'center' }}
+        >
+          <Icon name="folder" size={14} /> {p.name}
         </div>
-
-        {s.projectId && (
-          <>
-            <div style={styles.h}>场景</div>
-            {s.scenes.map((sc) => (
-              <div key={sc.id} style={styles.item(sc.id === s.sceneId)} onClick={() => void s.openScene(sc.id)}>{sc.name}</div>
-            ))}
-            <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
-              <input style={styles.input} placeholder="新场景名" value={sceneName} onChange={(e) => setSceneName(e.target.value)} />
-              <button style={styles.btn} onClick={() => { if (sceneName) void s.createScene(sceneName); }}>新建</button>
-            </div>
-          </>
-        )}
-
-        {s.sceneId && (
-          <>
-            <div style={styles.h}>实体（{entities.length}）</div>
-            {entities.map((e) => (
-              <div key={e.id} style={styles.item(e.id === s.selectedEntityId)} onClick={() => s.selectEntity(e.id)}>
-                {e.name}
-                <span style={{ color: '#666' }}> · {Object.keys(e.components).join(', ')}</span>
-              </div>
-            ))}
-            <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
-              <input style={styles.input} placeholder="实体名" value={entityName} onChange={(e) => setEntityName(e.target.value)} />
-              <button style={styles.btn} onClick={() => { if (entityName) void s.submit('entity.create', { name: entityName }); }}>添加</button>
-            </div>
-          </>
-        )}
+      ))}
+      <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+        <TextInput value={projectName} onChange={setProjectName} placeholder={t('placeholder.projectName')} onEnter={() => { if (projectName) void s.createProject(projectName); }} />
+        <Button onClick={() => { if (projectName) void s.createProject(projectName); }}>{t('action.new')}</Button>
       </div>
 
-      <div style={styles.main}>
-        {s.writeBlocked && <div style={styles.banner}>场景写阻塞：{s.writeBlockedReason}（恢复验证通过后解除）</div>}
-        {s.sceneId ? (
-          <>
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-              <strong>修订 {s.revision}</strong>
-              <button style={styles.btn} onClick={() => void s.undo()}>撤销</button>
-              <button style={styles.btn} onClick={() => void s.redo()}>重做</button>
-              <button style={styles.btn} onClick={() => void s.closeScene()}>保存并关闭</button>
+      {s.projectId && (
+        <>
+          <SectionTitle>{t('panel.scenes')}</SectionTitle>
+          {s.scenes.map((sc) => (
+            <div
+              key={sc.id} onClick={() => void s.openScene(sc.id)}
+              style={{ padding: '6px 8px', borderRadius: 6, cursor: 'pointer', background: sc.id === s.sceneId ? 'var(--aether-bg-active)' : 'transparent', display: 'flex', gap: 6, alignItems: 'center' }}
+            >
+              <Icon name="layers" size={14} /> {sc.name}
             </div>
-            <div style={styles.status}>{s.lastResult}</div>
-            {selected ? (
-              <div style={{ marginTop: 16 }}>
-                <div style={styles.h}>已选实体</div>
-                <div style={{ display: 'flex', gap: 8, maxWidth: 480 }}>
-                  <input style={styles.input} value={rename} placeholder={selected.name} onChange={(e) => setRename(e.target.value)} />
-                  <button style={styles.btn} onClick={() => { if (rename) void s.submit('entity.rename', { entityId: selected.id, name: rename }); }}>重命名</button>
-                  <button style={styles.btn} onClick={() => void s.submit('entity.delete', { entityId: selected.id })}>删除</button>
+          ))}
+          <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+            <TextInput value={sceneName} onChange={setSceneName} placeholder={t('placeholder.sceneName')} onEnter={() => { if (sceneName) void s.createScene(sceneName); }} />
+            <Button onClick={() => { if (sceneName) void s.createScene(sceneName); }}>{t('action.new')}</Button>
+          </div>
+        </>
+      )}
+
+      {s.sceneId && (
+        <>
+          <SectionTitle>{t('panel.hierarchy')} ({entityCount})</SectionTitle>
+          <TreeView nodes={tree} selectedId={s.selectedEntityId} onSelect={(id) => s.selectEntity(id)} />
+          <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+            <TextInput value={entityName} onChange={setEntityName} placeholder={t('placeholder.entityName')} onEnter={() => { if (entityName) void s.submit('entity.create', { name: entityName }); }} />
+            <Button onClick={() => { if (entityName) void s.submit('entity.create', { name: entityName }); }}>
+              <Icon name="plus" size={14} /> {t('action.addEntity')}
+            </Button>
+          </div>
+        </>
+      )}
+    </Panel>
+  );
+
+  const right = (
+    <Panel>
+      {s.writeBlocked && (
+        <div style={{ background: 'var(--aether-danger-bg)', border: '1px solid var(--aether-danger)', borderRadius: 6, padding: '8px 12px', marginBottom: 12, display: 'flex', gap: 8, alignItems: 'center' }}>
+          <Icon name="warning" size={15} /> {t('status.writeBlocked')}：{s.writeBlockedReason}
+        </div>
+      )}
+      {s.sceneId ? (
+        <>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <Badge>{t('status.revision')} {s.revision}</Badge>
+            <Button onClick={() => void s.undo()}><Icon name="undo" size={14} /> {t('action.undo')}</Button>
+            <Button onClick={() => void s.redo()}><Icon name="redo" size={14} /> {t('action.redo')}</Button>
+            <Button variant="primary" onClick={() => void s.closeScene()}><Icon name="save" size={14} /> {t('action.saveClose')}</Button>
+          </div>
+          {selected ? (
+            <div style={{ marginTop: 16 }}>
+              <Tabs
+                tabs={[{ id: 'components', label: t('panel.inspector') }, { id: 'json', label: 'JSON' }]}
+                active={inspectorTab} onChange={setInspectorTab}
+              />
+              <div style={{ display: 'flex', gap: 8, maxWidth: 520, marginTop: 12 }}>
+                <TextInput value={rename} onChange={setRename} placeholder={selected.name} onEnter={() => { if (rename) void s.submit('entity.rename', { entityId: selected.id, name: rename }); }} />
+                <Button onClick={() => { if (rename) void s.submit('entity.rename', { entityId: selected.id, name: rename }); }}>{t('action.rename')}</Button>
+                <Button variant="danger" onClick={() => void s.submit('entity.delete', { entityId: selected.id })}>
+                  <Icon name="trash" size={14} /> {t('action.delete')}
+                </Button>
+              </div>
+              {inspectorTab === 'components' ? (
+                <div style={{ marginTop: 12 }}>
+                  {Object.entries(selected.components).map(([type, data]) => (
+                    <div key={type} style={{ border: '1px solid var(--aether-border)', borderRadius: 8, padding: 10, marginBottom: 8 }}>
+                      <div style={{ fontWeight: 600, marginBottom: 6 }}>{type}</div>
+                      {Object.entries(data).map(([field, value]) => (
+                        <div key={field} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, padding: '2px 0' }}>
+                          <span style={{ color: 'var(--aether-text-muted)' }}>{field}</span>
+                          <span style={{ fontFamily: 'ui-monospace, monospace' }}>{JSON.stringify(value)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  ))}
                 </div>
-                <pre style={{ background: '#111', border: '1px solid #222', borderRadius: 6, padding: 12, overflowX: 'auto' }}>
+              ) : (
+                <pre style={{ background: 'var(--aether-input-bg)', border: '1px solid var(--aether-border)', borderRadius: 6, padding: 12, overflowX: 'auto', marginTop: 12 }}>
                   {JSON.stringify(selected, null, 2)}
                 </pre>
-              </div>
-            ) : (
-              <div style={styles.status}>在左侧选择一个实体查看组件。</div>
-            )}
-          </>
-        ) : (
-          <div style={styles.status}>{s.ready ? '选择或新建项目与场景开始。' : '正在连接后端…'}</div>
-        )}
+              )}
+            </div>
+          ) : (
+            <div style={{ color: 'var(--aether-text-muted)', marginTop: 16 }}>{t('status.selectEntity')}</div>
+          )}
+        </>
+      ) : (
+        <div style={{ color: 'var(--aether-text-muted)' }}>{s.ready ? t('status.pickProject') : t('status.connecting')}</div>
+      )}
+    </Panel>
+  );
+
+  return (
+    <>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 12px', borderBottom: '1px solid var(--aether-border)', background: 'var(--aether-bg-elevated)' }}>
+        <strong style={{ fontSize: 14 }}>{t('app.title')}</strong>
+        <span style={{ flex: 1 }} />
+        <IconButton icon="search" title={t('placeholder.searchCommands')} onClick={() => setPaletteOpen(true)} />
+        <DropdownMenu
+          trigger={<IconButton icon="settings" title="Settings" />}
+          items={[
+            { id: 'theme', label: theme === 'dark' ? t('theme.light') : t('theme.dark'), icon: theme === 'dark' ? 'sun' : 'moon', onClick: toggle },
+            { id: 'locale', label: locale === 'zh' ? 'English' : '中文', icon: 'globe', onClick: () => setLocale(locale === 'zh' ? 'en' : 'zh') },
+          ]}
+        />
       </div>
-    </div>
+      <SplitPane id="main" left={left} right={right} defaultSize={300} />
+      <StatusBar
+        left={<span>{s.sceneId ? `${t('status.revision')} ${s.revision} · ${entityCount} entities` : '—'}</span>}
+        right={<span>{s.lastResult}</span>}
+      />
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
+    </>
   );
 }

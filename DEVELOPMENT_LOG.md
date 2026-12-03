@@ -23,3 +23,4 @@
 - 处理：COMMAND_PIPELINE 增补 §2 权限持久化/§8 终局与保留/§10 世代清单/§12 资产一致性/§13 事务语义/§14 IPC 安全；TEST_SPECS 新增 T65–T78（七字段）；ADR-014 新增；一致性审计 11 项全过（ack 语义/WAL 截断/测试 ID 无冲突/83 条追溯全在册）；P0_FINAL_REPORT 汇总（分类、不变量核查、限制、平台验证、M0 就绪评估：设计就绪待批准）。
 - 20:30 P0 FINAL REVIEW — APPROVED。ChatGPT+项目所有者批准 P0 设计，M0 授权启动。P0 设计阶段正式关闭（不再扩写命令管线设计，除非实现阻塞或确证架构缺陷）。M0 目标：权威 TS 引擎核心、序列化/迁移、命令执行器、WAL 持久化与恢复、单写者 Core Host、后端集成；CP-T01…T78 全部实现并报告真实证据。
 - 20:30–20:47 M0 实施完成：engine-core（场景/序列化/ECS/命令执行器/WAL/检查点世代/资产注册表）、Core Host（权威锁+认证 IPC）、FastAPI 后端（SQLite/投影/审计）、编辑器骨架。测试：engine-core 74/74、core-host 8/8、backend 3/3、editor e2e 12 断言全过；CP-T01…T78 全部实现并通过。基线：提交 p50 3.45ms/p95 6.08ms（fsync）、1000 记录恢复 77ms、检查点后 15ms、1000 实体序列化 8ms。报告 docs/M0_ACCEPTANCE_REPORT.md。进入 Phase 1（M30）。
+- M30 完成：editor-ui 设计系统（深/浅主题 tokens、20+ 组件：按钮/输入/选择/滑杆/面板/分栏布局持久化/标签/树/菜单/弹窗/Toast/命令面板/状态栏、35 个原创 SVG 图标、zh/en i18n、快捷键注册表）；编辑器全界面迁移（层级树/检视器组件卡/工具栏/状态栏/命令面板 Ctrl+K/Ctrl+Z/Y/S/Delete）；构建通过、e2e 全过、截图 docs/evidence/m0/editor-m30.png。
