@@ -1,11 +1,11 @@
 # NEXT_ACTIONS.md — 下一步动作（精确）
 
-更新：2026-12-04（P2 整改 R1–R5 完成，待复审）
+更新：2026-12-04 07:36（P2 审查 #4：仅 R3 BLOCKED，最终整改中）
 
 ## 立即（等待复审与所有者）
 
-1. **桥接 #4 复审**：主 Agent 将 docs/P2_REREVIEW_REPORT.md 送 ChatGPT 复审（R1 线性化/R2 根因/R3 互斥/R4 平台/R5 回归逐条裁决）。
-2. **所有者批准 P2**：复审后请所有者批准进入 Phase 3（M9 → M14 → M15 → M13，附审查 #3 架构约束）。批准前不启动 Phase 3。
+1. **R3 最终整改（审查 #4）**：WAL append flock 临界区（临界区内 epoch 检查+fstat+writeSync+fsync，僵尸零字节中止）；恢复 excision 防御（过期帧被接管帧绕链时剔除、永不截断已 ACK 接管帧）；LOCK-T17 迟到写入反例；LOCK-T18 fence#3 后失锁语义；最终回归明示 IT-02 并纳入 T17/T18。
+2. **桥接 #5 复审+所有者批准 P2**：整改完成出 docs/P2_FINAL_REPORT.md 送复审，再请所有者批准进入 Phase 3（M9 → M14 → M15 → M13，附审查 #3/#4 架构约束）。批准前不启动 Phase 3。
 3. A 类待决（可与 P2 批准一并答复）：A3 Provider 凭据（M4 前索取）、A4 规划 LLM（推荐 DeepSeek）、A5 PC 配对（未授权）、A6 Blender 路径、A7 资产源顺序、A8 发布分期。
 
 ## 批准后（Phase 3 预告，不提前启动）

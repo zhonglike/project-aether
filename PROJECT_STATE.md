@@ -1,12 +1,12 @@
 # PROJECT_STATE.md — 当前项目状态
 
-更新：2026-12-04（**P2 整改 R1–R5 完成，复审报告已出，待桥接复审+所有者批准**）
+更新：2026-12-04 07:36 CST（**P2 桥接审查 #4：仅 R3 BLOCKED，最终整改中**）
 
 ## 当前位置
 
-- 阶段：**Phase 2 完成，停在 P2；审查 #3 整改 R1–R5 已完成，待复审裁决**（M3/M6 PASS WITH ACTIONS；RC-P1-01 整改完成待复审，不自称 VERIFIED）
-- P2 报告：docs/P2_REPORT.md；桥接审查 #3：docs/reviews/P2_REVIEW_BRIDGE_003.md；复审报告：docs/P2_REREVIEW_REPORT.md（桥接 #4 待发）
-- RC-P1-01：审查 #3 BLOCKED → R1 fence #3+LOCK-T15、R3 WAL epoch+LOCK-T16、R2 T14 根因（测试同步缺陷，13 次负载干净）、R4 平台声明、R5 回归全绿；待复审裁决
+- 阶段：**Phase 2 完成，停在 P2；审查 #4：R1/R2/R5 PASS WITH ACTIONS、R4 PASS，仅 R3 BLOCKED**（旧 Host 迟到写入反例待证伪）
+- P2 报告：docs/P2_REPORT.md；审查 #3/#4：docs/reviews/P2_REVIEW_BRIDGE_003.md、P2_REVIEW_BRIDGE_004.md；复审报告 docs/P2_REREVIEW_REPORT.md 已审。R3 最终整改执行中（WAL append flock 临界区+恢复 excision+LOCK-T17/T18）
+- RC-P1-01：审查 #4 维持 BLOCKED 仅因 R3——watchdog 持锁与业务 Host 写 WAL 的互斥未证（迟到 epoch 帧可能连带截断接管者已 ACK 帧）；最终整改：append 临界区内 epoch 检查使僵尸零字节中止+excision 防御
 - 下一阶段（批准后）：Phase 3：M9 定制编辑器 → M14 可视化脚本 → M15 插件系统 → M13 计算机视觉 → P3
 
 ## 已完成（有证据）
