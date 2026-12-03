@@ -4,7 +4,7 @@
 
 ## 当前位置
 
-- 阶段：**P0 — Architecture & Development Readiness**（Round 2.1 命令管线硬化已提交：权限线性化/服务端足迹/WAL 三分类/单权威锁/幂等键/检查点协议/CP-T01…T64；待人工审查）
+- 阶段：**P0 — Architecture & Development Readiness**（Round 2.2 最终关闭已提交：权限持久化/幂等终局/资产一致性/检查点世代/事务语义/IPC 安全/CP-T01…T78；设计就绪，待人工批准进 M0）
 - 审查材料：docs/P0_FULL_REPORT.md（10 项要求全覆盖）+ 脚手架配置与实测证据
 - 当前 M 模块：无（P0 批准前不开始 M0 实现）
 - 下一个检查点：P0 批准 → Phase 0（M0）

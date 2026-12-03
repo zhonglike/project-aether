@@ -27,12 +27,13 @@ Engine Core（`@aether/engine-core`）同一份 TS 实现三处运行：
 
 - 三类来源同一入口：Editor（HTTP 命令 API）、AI Gateway（工具调用）、Backend 内部任务。无第二条写路径。
 - **统一排序机制**：命令与权限变更进入同一序列化序。排序器为每个事件分配单调 `commitSeq`；修订号按 commitSeq 顺序产生。客户端时间戳不参与排序。
-- **权限线性化（R21-01）**：维护单调递增的 `permissionEpoch`；每次权限变更（授予/撤销/策略变更）是一个排序事件，递增 epoch。命令的**提交线性化点**是它在排序中的位置：
-  - 撤销事件排在命令提交之前 → 命令执行时以新 epoch 复验，授权已失 → 拒绝 `PERMISSION_REVOKED`，不落 WAL。
+- **权限线性化与持久化（R21-01/R22-1）**：维护单调递增的 `permissionEpoch`；每次权限变更（授予/撤销/能力变更）是排序中的**持久化事件**，递增 epoch。命令的**提交线性化点**是它在排序中的位置：
+  - 撤销事件排在命令提交之前 → 命令执行时以新 epoch 复验，授权已失 → 拒绝 `PERMISSION_REVOKED`。
   - 命令提交排在撤销之前 → 命令已提交，撤销不回滚已提交历史（历史修正走 Undo/快照）。
-  - 每条 WAL 提交记录存储提交时的 `permissionEpoch`。
   - 队列取消使用同一排序：撤销事件之后排队的受影响命令在其轮次被复验拒绝并逐条返回结果。
-  - 不依赖「检查两次」：两次检查只是实现手段，正确性来自排序线性化——复验发生在命令的排序位置上，与撤销事件的相对顺序唯一确定结果。
+  - **持久化**：权限事件作为 WAL 控制记录（`PERMISSION_GRANT`/`PERMISSION_REVOKE`/`CAPABILITY_CHANGE`，同 logSeq 与哈希链）落盘；**撤销的确认只在其 WAL 记录 fsync 后发出**（与命令 ack 同等语义）。`permissionEpoch` 与权限状态由此持久化，恢复按 logSeq 重放权限事件——已撤销权限永不因恢复复活。
+  - **与权限数据库的一致性**：WAL 是权限的唯一权威源；后端 SQLite 中的权限表只是投影（供 UI 查询），启动时由 WAL 事件重建/校验；投影与 WAL 不一致时以 WAL 为准重建投影，不存在双写一致性问题。
+  - 每条命令 WAL 记录存储提交时的 `permissionEpoch`，审计可追溯「该命令在哪个授权状态下提交」。
 
 ## 3. 命令模型与服务端权威足迹（R21-02）
 
@@ -96,8 +97,10 @@ Engine Core（`@aether/engine-core`）同一份 TS 实现三处运行：
 - 同 ID + 同指纹 → 返回原结果，不重复执行。
 - 同 ID + 不同 actor 或 payload → 拒绝 `IDEMPOTENCY_KEY_REUSE`。
 - 并发重复提交：单飞（single-flight）——在途重复请求加入原提交并共享其结果，绝不双执行。
-- **拒绝结果的缓存策略（明确）**：全部终局结果（含拒绝）按 commandId 缓存并可由 WAL 重建；同 ID+同指纹重试返回同一终局结果。状态变化后想重试（如冲突已消解、权限已恢复）必须使用**新 commandId**（新尝试）。此策略保证重试确定性，代价是客户端需为新尝试生成新 ID——写入 API 文档。
-- 事务重试：返回完整原事务结果；事务内每条命令映射到同一原子结果（全提交于修订 R，或全拒绝并附原因）。
+- **终局结果持久化（R22-2）**：接受与拒绝的终局结果都持久化——接受为提交记录，拒绝为 WAL 决策记录（`DECISION_REJECTED`，含 logSeq 与哈希链，但**不递增场景修订号**）。重启后拒绝结果由 WAL 重建、保持确定性：同 ID+同指纹重试返回同一拒绝，不因状态变化而翻案。
+- **缓存策略（明确）**：全部终局结果按 commandId 缓存；状态变化后想重试（如冲突已消解、权限已恢复）必须使用**新 commandId**（新尝试）。此策略保证重试确定性，代价是客户端需为新尝试生成新 ID——写入 API 文档。
+- **transactionId 指纹**：事务指纹 = H(actor ‖ 有序命令指纹列表 ‖ 事务参数)；同 transactionId+不同指纹 → `IDEMPOTENCY_KEY_REUSE`；同指纹重试返回完整原事务结果；事务内每条命令映射到同一原子结果（全提交于修订 R，或全拒绝并附失败命令索引）。
+- **保留与清理**：完整幂等记录随其 WAL 段保留；WAL 段退役时压缩为摘要（commandId、指纹、终局状态、修订号），摘要在项目生命周期内保留（体积小），保证任意时刻的重试仍可去重；清理只压缩不删除摘要。在途（非终局）条目不持久化为终局。
 
 ## 9. 安全 Undo/Redo 与 force-undo（R21-09）
 
@@ -108,22 +111,25 @@ Engine Core（`@aether/engine-core`）同一份 TS 实现三处运行：
 - **Redo 失效**：Redo 条目在其 affectedFields 被后续已提交命令的 canonical writeSet 触及、或 Redo 前置条件（当前值==originalValues）不成立时失效；Redo 尝试返回 `REDO_INVALIDATED` 并说明失效原因。
 - **force-undo** 是独立高风险能力 `scene.force-undo`：默认**不授予 Agent 身份**（仅人类用户；授予 Agent 需用户显式策略变更）；执行前必须展示将被覆盖的确切字段与命令清单并经确认；强制执行产生审计记录（操作者、被覆盖命令、字段、原值→新值）。
 
-## 10. 快照检查点与 WAL 轮转协议（R21-08）
+## 10. 快照检查点与 WAL 轮转协议（R21-08/R22-4）
 
-检查点与轮转作为单一崩溃安全协议：
+快照为**不可变世代**：每代快照文件以世代 ID 命名（`snap-<revision>-<stateHash短码>`），永不覆写。系统保留**至少两代可独立恢复的世代**（每代 = 快照 + 自其锚点起的 WAL 链）。
 
-1. 写新快照至临时文件；
-2. flush 并**读回校验**（stateHash）；
-3. 原子发布（rename 替换）；
-4. 持久化检查点元数据 `(revision, walSegment, walOffset, stateHash, authorityEpoch)`（元数据文件同样临时写+flush+rename）；
-5. 新检查点可独立恢复后，才允许退役旧 WAL 段；
-6. 新检查点验证通过前，保留上一代可恢复快照+WAL 链（两代保留）。
+检查点发布协议（单一崩溃安全流程）：
+1. 写新世代快照至临时文件；
+2. flush 并**读回校验** stateHash；
+3. 原子发布快照文件（rename 至世代名）；
+4. 写检查点清单（manifest）临时文件并 flush：含 `snapshotId`、`revision`、`walSegmentId`、`segmentOffset`、`logSeq`、`stateHash`、`hashChainAnchor`（检查点处 recordHash）、`authorityEpoch`、`permissionEpoch`；
+5. 原子发布清单（rename 替换当前清单；旧清单保留为 `manifest.prev`）；
+6. 新世代可独立恢复（清单已发布且快照校验通过）后，才允许退役更旧 WAL 段；退役下限 = 上一代检查点的锚点（保证两代可恢复）。
 
-平台存储适配（不假设各平台保证相同）：
+恢复：读当前清单 → 加载世代快照 → 校验 stateHash → 自锚点重放 WAL → 校验哈希链与 logSeq。清单损坏/校验失败 → 回退 `manifest.prev` 世代；两代均失败 → 写阻塞要求备份恢复。清单发布中断（rename 中崩溃）时，当前清单为旧或新皆自洽（rename 原子性），恢复按读到的清单走。
+
+平台存储适配（不假设保证相同）：
 - **Linux**：rename 原子；文件 fsync + 目录 fsync。
-- **macOS**：rename 原子；耐久用 `F_FULLFSYNC`（普通 fsync 可能不刷驱动缓存），适配层封装。
-- **Windows**：`MoveFileEx(REPLACE_EXISTING)` 发布；`FlushFileBuffers` 刷文件；无等价目录 fsync——以「元数据文件写后 FlushFileBuffers + 发布顺序」保证可恢复性，适配层记录该平台的实际保证等级。
-存储适配接口：`writeTemp / flushFile / publishAtomic / flushDir(best-effort per platform)`，每平台保证在适配层文档中明示。
+- **macOS**：rename 原子；耐久用 `F_FULLFSYNC`（普通 fsync 可能不刷驱动缓存）。
+- **Windows**：`MoveFileEx(REPLACE_EXISTING)` 发布；`FlushFileBuffers` 刷文件；无目录 fsync 等价物——以「文件 flush → 发布 → 清单 flush」顺序保证，适配层记录该平台实际保证等级。
+存储适配接口：`writeTemp / flushFile / publishAtomic / flushDir(best-effort per platform)`。
 
 ## 11. 序列图
 
@@ -147,6 +153,32 @@ sequenceDiagram
   Note over E,C: mirror gap -> resync (snapshot@S + WAL tail)
 ```
 
-## 12. 验收要点
+## 12. 资产与场景事务一致性（R22-3）
 
-M0 验收基线：`docs/TEST_SPECS_COMMAND_PIPELINE.md` CP-T01…T48（含八崩溃注入点、权限线性化、足迹绕过、幻影冲突、WAL 三分类、双权威竞争、锁恢复、应用失败、镜像断连、幂等键复用、并发重复、事务重启重试、检查点中断、确定性重放、Redo 失效、未授权 force-undo）。
+场景命令引用资产前，资产必须先完成**暂存→验证→持久发布**：
+
+1. **暂存**：资产（导入/生成）先入暂存区（staging），处理与验证（格式、内容、哈希、许可）在暂存区完成。
+2. **发布**：验证通过后以内容哈希命名持久发布至资产库（临时写→fsync→原子 rename）；发布完成才可被场景引用。
+3. **引用**：引用资产的命令在提交校验时核对：assetId 存在于已发布库且 contentHash 匹配；命令 WAL 记录存储 `assetId + contentHash`。引用未发布/哈希不符的资产 → 拒绝 `ASSET_NOT_PUBLISHED`。
+4. **恢复校验**：恢复时校验全部被引用资产存在且哈希匹配；缺失/损坏的被引用资产 → 写阻塞并报告（资产 ID、引用场景、期望哈希），**不静默删除引用、不以占位资产冒充**；用户可从备份恢复资产后解除阻塞。
+5. **孤儿处理**：暂存未发布资产超过 TTL（默认 24h）可清理；已发布但无引用资产只标记候选，删除须经引用扫描（全部场景+全部保留快照世代）证明零引用并经用户确认；**被引用资产永不被自动清理**。
+
+## 13. 完整事务语义（R22-5）
+
+- **预计算**：事务内全部命令在不可变临时状态视图上顺序预计算（后命令可见前命令效果，内部依赖由此满足）；足迹按演进中的临时视图逐命令推导并合并为事务足迹。
+- **校验**：内部依赖、canonical 足迹（对外部状态的冲突）、全部命令的权限（在事务提交位置以当前 permissionEpoch 复验）、全部资产引用（§12）一并校验。
+- **原子提交**：事务以**单条 WAL 事务记录**提交（全命令增量打包）→ fsync → 单次修订递增 → 原子切换。任一命令校验失败 → 整事务拒绝（返回失败命令索引与原因），**零部分应用**。
+- **恢复**：事务记录是原子单位（完整帧或 INCOMPLETE_TAIL），恢复不存在半事务。
+- **事务 Undo**：逆事务 = 按逆序生成的逆命令打包为单条事务记录、单次修订递增；前置条件 = 各命令逆转前置条件的合集（对当前状态校验）；任一不成立 → 整事务 Undo 拒绝并说明（force 路径同 §9 能力规则）。
+
+## 14. Core Host IPC 安全（R22-6）
+
+- **传输**：OS 保护的本地 IPC——Linux/macOS 用 Unix domain socket（文件权限 0600，仅属主）；Windows 用命名管道（ACL 限当前用户）。不监听网络端口。
+- **认证与绑定**：会话握手双向认证：Core Host 出示 `hostInstanceId`+fencing epoch；Backend 出示实例令牌（随机秘密，存 0600 文件/OS 凭据存储）。握手校验 `projectId`、`sceneId`、`hostInstanceId`、`fencingEpoch`、`protocolVersion`；任一不符拒绝会话。
+- **actor 绑定**：命令的 actor 由 Backend 依其已认证会话（用户会话/Agent 网关身份）设定并经 IPC 会话绑定，**不信任客户端 payload 中的 actor 字段**；Core Host 拒绝 actor 与会话绑定身份不符的命令。
+- **重连与超时**：IPC 调用全带超时；超时后命令结果未知时，Backend 以 commandId 查询结果（幂等机制），不盲目重发新命令。重连须出示同一 hostInstanceId+epoch；epoch 不符（已被新权威取代）→ 旧会话被拒。
+- **不产生第二权威**：IPC 失败只触发重连/等待，永不触发另起 Core Host（权威唯一性由 §1 锁保证）；锁被持有而 Core Host 不可达时 Backend 报错等待，不绕过。
+
+## 15. 验收要点
+
+M0 验收基线：`docs/TEST_SPECS_COMMAND_PIPELINE.md` CP-T01…T78（含八崩溃注入点、权限线性化与持久化、足迹绕过、幻影冲突、WAL 三分类、双权威竞争、锁恢复、应用失败、镜像断连、幂等键完整性、事务重启重试、检查点世代、确定性重放、Redo 失效、force-undo 能力、资产引用一致性、IPC 安全）。

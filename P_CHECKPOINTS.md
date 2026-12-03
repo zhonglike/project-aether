@@ -18,7 +18,7 @@
 
 | 检查点 | 范围 | 状态 | 报告 | 批准记录 |
 |---|---|---|---|---|
-| P0 架构就绪 | 规格/架构/可行性 | Round 2.1 已提交，待人工审查 | docs/P0_REVIEW_ROUND_2_1.md | — |
+| P0 架构就绪 | 规格/架构/可行性 | Round 2.2 最终关闭已提交，待人工批准 | docs/P0_FINAL_REPORT.md | — |
 | P1 引擎基础 | M0/M30/M2/M31/M33 | NOT STARTED | — | — |
 | P2 世界与运行时 | M1/M3/M6 | NOT STARTED | — | — |
 | P3 开发环境 | M9/M14/M15/M13 | NOT STARTED | — | — |

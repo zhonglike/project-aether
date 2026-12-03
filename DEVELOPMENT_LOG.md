@@ -19,3 +19,5 @@
 - 处理：COMMAND_PIPELINE 重写（五步原子提交 WAL+fsync、ack 语义、写阻塞恢复态、readSet+preconditions 三条件 rebase、安全 Undo、commandId 去重与执行时权限复验）；新增 TEST_SPECS_COMMAND_PIPELINE（CP-T01…T30）；RUNTIME_BOUNDARY manifest 精修（runtime/dev 依赖、licenseManifest、兼容/能力/资产图/完整性/签名、包图验证）；HOST_BRIDGE T1–T9 场景+终止/撤销语义；SECURITY/RISK/追溯/映射/验收同步；ADR-010 强化+ADR-012 定版。
 - 20:14 Round 2.1 审查：FIX2/4/5 与 Round 2 原则保持；命令管线十项硬化（权限线性化、服务端足迹、WAL 三分类、单权威锁、应用失败恢复、ack 语义、幂等键、检查点协议、确定性恢复、测试扩展）。
 - 处理：COMMAND_PIPELINE 重写至 Round 2.1 版；TEST_SPECS 扩展 CP-T31…T64（保留 T01–T30）；ADR-012 更新、新增 ADR-013；P0_REVIEW_ROUND_2_1 逐项回应（全部测试标 specified）；追溯/映射/验收/安全文档同步；一致性检索清除旧 ack 语义与旧截断表述。
+- 20:24 Round 2.2 最终关闭指令：六项修正（权限持久化、幂等终局、资产一致性、检查点世代、事务语义、IPC 安全）+ CP-T65…T78 + 一致性审计 + 汇总报告。
+- 处理：COMMAND_PIPELINE 增补 §2 权限持久化/§8 终局与保留/§10 世代清单/§12 资产一致性/§13 事务语义/§14 IPC 安全；TEST_SPECS 新增 T65–T78（七字段）；ADR-014 新增；一致性审计 11 项全过（ack 语义/WAL 截断/测试 ID 无冲突/83 条追溯全在册）；P0_FINAL_REPORT 汇总（分类、不变量核查、限制、平台验证、M0 就绪评估：设计就绪待批准）。
