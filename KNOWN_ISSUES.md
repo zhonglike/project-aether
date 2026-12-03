@@ -22,5 +22,5 @@
 - KI-2026-12-03-A：RC-P1-01 经桥接 #2 判定 BLOCKED（L11 叙述与 flock 语义冲突、fencing 原子性未证）。整改已完成（LOCK-T13/T14、双检+回滚、WAL_EXTERNAL_CHANGE），本地全绿；裁决待桥接 #3。在此之前 M3 权威集成验收按「待锁安全闭环」标注（M3 本身功能证据完整）。
 - KI-2026-12-03-B：地形色彩偏淡（雪线+环境光，M1 遗留，TD-008）；M3 建筑程序化盒体、道路纯色（TD-009）。视觉真实感待 M16 资产与材质调优，不阻塞功能验收。
 - KI-2026-12-03-C：IT-01 测试需 AETHER_DATA_DIR 与后端数据目录一致（默认 /tmp/aether-m1-data）；环境不一致时报 ENOENT scandir，非产品缺陷。
-- KI-2026-12-03-D：LOCK-T14（审查 #3 要求：根因查明前标记 FLAKY/INVESTIGATING，不得称稳定通过）（fencing 竞态注入）在全套测试并行负载下偶发失败（1.5 核 VM 时序敏感），单独重跑通过。未弱化断言；P2 报告如实记录。后续可给竞态窗口加重试采样而非放宽断言。
+- KI-2026-12-03-D：LOCK-T14 偶发失败**根因已判定为测试钩子同步缺陷**（固定 1200ms 睡眠 + Atomics.wait 阻塞事件循环致 flockChild exit 事件滞后，fence #2 在接管 epoch++ 前通过；A 的 ACK 线性化有效，无双写/分叉/丢失）。修复：钩子轮询 authority.epoch 接管就绪（断言不变）。修复后负载下 13 次连续干净运行（T14 单测 10/10 + lock-supplement 全套 3/3，失败率 0/13），证据 docs/evidence/p2-remediation/LOCK-T14-loop.log 与 LOCK-T14_ROOT_CAUSE.md。原 FLAKY/INVESTIGATING 标记按审查 #3 要求在本记录后解除；若再现双写/取代后旧 ACK/revision 分叉/已 ACK 丢失，立即升级关键阻塞。
 - KI-2026-12-03-E：M6 角色为程序化胶囊化身+状态机（idle/walk/run/jump/fall），骨骼动画播放待 GLTF 角色资产（M16 资产库/M31 样本实测）；音效为程序化提示音，真实音频资产与混音验证待 M16；NPC 导航为 2D 网格 A*（建筑 AABB 阻挡）+地形贴高，完整 3D 导航网格（多层/跳跃链接）未做。

@@ -34,3 +34,9 @@ full lock-supplement round 2: PASS (62s)
    ✓ RC-P1-01 L6-L12 supplement > LOCK-T15 (P2-R1 fence #3): watchdog dies after fence #2; old host never ACKs, successor commits exactly once  4969ms
    ✓ RC-P1-01 L6-L12 supplement > LOCK-T16 (P2-R3 WAL mutual exclusion): zombie and successor race the same commandId; valid prefix, exactly once  6092ms
       Tests  10 passed (10)
+full lock-supplement round 3: PASS (53s)
+   ✓ RC-P1-01 L6-L12 supplement > LOCK-T14 (fencing race): lock lost mid-commit never double-ACKs; exactly one commit survives  4055ms
+   ✓ RC-P1-01 L6-L12 supplement > LOCK-T15 (P2-R1 fence #3): watchdog dies after fence #2; old host never ACKs, successor commits exactly once  4497ms
+   ✓ RC-P1-01 L6-L12 supplement > LOCK-T16 (P2-R3 WAL mutual exclusion): zombie and successor race the same commandId; valid prefix, exactly once  6310ms
+      Tests  10 passed (10)
+done 2026-12-03T23:26:06Z

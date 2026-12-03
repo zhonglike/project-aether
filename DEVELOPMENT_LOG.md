@@ -76,3 +76,11 @@
 4. **fence #2 回滚存在 ACKed-loss 隐患（安全升级，偏离任务「保留回滚语义」字面要求）**：旧 Host 在 fence #2 失败时 ftruncate 回滚自身帧；若接管 Host 已在恢复扫描中读到该帧（writeSync 后字节已可见，不待 fsync）并据此重建 terminal、ACK 了同 commandId 重试，随后旧 Host 回滚删帧 → 已 ACK 提交从 WAL 消失（接管 Host 下次 append 虽会因 size 不符 exit 4，但 ACK 已发出）。「epoch 仍为 mine 才回滚」亦不可证：接管者 epoch++ 与其恢复扫描读帧可落在旧 Host 检查与 truncate 之间。整改：**取消回滚**，fence #2 失败保留耐久帧、抛 WAL_EXTERNAL_CHANGE、exit 4；接管恢复包含该帧，terminal 重建使重试恰好一次。短写不完整帧仍由恢复 INCOMPLETE_TAIL 截断（未 ACK，无损）。rollbackLastFrame 删除。
 5. **LOCK-T14 钩子时序**：旧钩子 Atomics.wait(1200ms) 阻塞事件循环，flockChild exit 事件/exitCode 滞后，fence #2 可能在接管 epoch++ 前通过 → 偶发误 ACK。整改：改为轮询 epoch 文件等待接管就绪（带超时），断言不变（R2 详查）。
 6. **epoch 恢复下限**：scanWal 以 manifest.authorityEpoch 为带 epoch 帧的下限；无 epoch 旧帧为前缀豁免（升级前 WAL 不因下限被截断），带 epoch 帧出现后旧格式帧视为回退。epoch 回退帧（CRC+哈希有效）分类 STALE_EPOCH_TAIL 截断；哈希无效仍 CORRUPTED_RECORD 阻塞写（不静默截断可疑数据）。
+
+## 2026-12-04 P2 整改 R1–R5 完成（待复审）
+
+- R1（commit 847286e）：fence #3 入 executor 全提交路径（commit/transaction/decision/grant/revoke）；checkpoint 双 fence（executor-state rename 前、manifest 发布前）；资产写入 fence 列表；LOCK-T15/EP-T07 证据。副作用审计入 docs/RC-P1-01_FENCING_CHAIN.md（重写：三段 fence 调用链、线性化点、五层互斥）。
+- R3（同 commit）：WAL 帧 epoch+哈希绑定、恢复单调截断 STALE_EPOCH_TAIL、旧格式前缀兼容、恢复 fsync 前缀；取消 fence #2 回滚（ACKed-loss 分析见上条设计核对）；LOCK-T16/EP-T01..T05。
+- R2：LOCK-T14 根因判定测试同步缺陷（固定睡眠+Atomics.wait 阻塞事件循环），钩子改轮询 epoch 接管就绪；负载 13 次干净（docs/evidence/p2-remediation/LOCK-T14_ROOT_CAUSE.md + loop.log）；KI-2026-12-03-D 更新。
+- R4（commit 60807a0）：docs/PLATFORM_SUPPORT.md（Linux 已验证/Windows NOT VERIFIED，P2 范围=Linux，Windows 导出门控）；M3 坡度双阈值规格 docs/WORLD_BUILDER_SPEC.md；M6 存档两阶段写+parseSave 全校验+RT-T13..T16；TD-011..TD-018 入账。
+- R5：全量回归 FAIL=0（engine-core 91、terrain 15、asset-pipeline 19、physics 10、runtime 27、renderer 12、core-host 24、backend 5、tsc 9 包、player build、e2e 五件套、IT-01/03/04），日志 docs/evidence/p2-remediation/R5-regression.log；复审报告 docs/P2_REREVIEW_REPORT.md（桥接 #4 待发）。RC-P1-01 仍待复审裁决，不自称 VERIFIED；Phase 3 未启动。

@@ -1,12 +1,12 @@
 # PROJECT_STATE.md — 当前项目状态
 
-更新：2026-12-04 07:14 CST（**P2 桥接审查 #3：BLOCKED，整改中**）
+更新：2026-12-04（**P2 整改 R1–R5 完成，复审报告已出，待桥接复审+所有者批准**）
 
 ## 当前位置
 
-- 阶段：**Phase 2 完成，停在 P2；桥接审查 #3 判定 P2 BLOCKED**（M3/M6 PASS WITH ACTIONS；RC-P1-01 仍 BLOCKED）
-- P2 报告：docs/P2_REPORT.md；桥接审查 #3：docs/reviews/P2_REVIEW_BRIDGE_003.md（所有者 2026-12-04 指示问 GPT 后提交）。整改清单 P2-R1..R5 执行中，完成后出复审报告再送审
-- RC-P1-01：审查 #3 维持 BLOCKED——L11 修正 PASS；剩余：第二次 fenceCheck→apply/ACK 线性化证明、WAL 跨进程互斥、LOCK-T14 偶发根因、Windows 平台声明（R1/R2/R3/R4）
+- 阶段：**Phase 2 完成，停在 P2；审查 #3 整改 R1–R5 已完成，待复审裁决**（M3/M6 PASS WITH ACTIONS；RC-P1-01 整改完成待复审，不自称 VERIFIED）
+- P2 报告：docs/P2_REPORT.md；桥接审查 #3：docs/reviews/P2_REVIEW_BRIDGE_003.md；复审报告：docs/P2_REREVIEW_REPORT.md（桥接 #4 待发）
+- RC-P1-01：审查 #3 BLOCKED → R1 fence #3+LOCK-T15、R3 WAL epoch+LOCK-T16、R2 T14 根因（测试同步缺陷，13 次负载干净）、R4 平台声明、R5 回归全绿；待复审裁决
 - 下一阶段（批准后）：Phase 3：M9 定制编辑器 → M14 可视化脚本 → M15 插件系统 → M13 计算机视觉 → P3
 
 ## 已完成（有证据）
@@ -19,8 +19,8 @@
 
 ## 未完成 / 待办
 
-- **P2 整改（R1–R5）→ 复审报告 → 所有者批准**——批准前不启动 Phase 3
-- LOCK-T14 标记 FLAKY/INVESTIGATING（根因查明前不得称稳定通过）
+- **P2 复审（桥接 #4）→ 所有者批准**——批准前不启动 Phase 3
+- LOCK-T14 根因已判定（测试同步缺陷），13 次负载干净运行，见 KI-2026-12-03-D
 - 技术债务：TD-004..010（M1 LOD 接缝等、调色、程序化建筑、Windows LockFileEx）；LOCK-T14 时序偶发（KI-2026-12-03-D）
 - 外部条件：Provider 凭据（M4）、PC 配对（未授权）、Blender（未装）、WebGPU/光追真机验证
 
