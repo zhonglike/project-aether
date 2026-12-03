@@ -1,12 +1,12 @@
 # PROJECT_STATE.md — 当前项目状态
 
-更新：2026-12-03 22:40 CST（**P2 检查点：报告已出，停等所有者批准**）
+更新：2026-12-04 07:14 CST（**P2 桥接审查 #3：BLOCKED，整改中**）
 
 ## 当前位置
 
-- 阶段：**Phase 2 完成，停在 P2**（M1/M3/M6 VERIFIED；IT-01..IT-04 VERIFIED）
-- P2 报告：docs/P2_REPORT.md（请求：批准进入 Phase 3；RC-P1-01 复审方式裁决；A 类待决事项）
-- RC-P1-01：桥接 #2 BLOCKED → 整改完成本地全绿 → 复审报告 docs/reviews/BRIDGE_REPORT_003_PENDING.md（自动桥接已按所有者决定关闭，待手动转交或所有者裁决）
+- 阶段：**Phase 2 完成，停在 P2；桥接审查 #3 判定 P2 BLOCKED**（M3/M6 PASS WITH ACTIONS；RC-P1-01 仍 BLOCKED）
+- P2 报告：docs/P2_REPORT.md；桥接审查 #3：docs/reviews/P2_REVIEW_BRIDGE_003.md（所有者 2026-12-04 指示问 GPT 后提交）。整改清单 P2-R1..R5 执行中，完成后出复审报告再送审
+- RC-P1-01：审查 #3 维持 BLOCKED——L11 修正 PASS；剩余：第二次 fenceCheck→apply/ACK 线性化证明、WAL 跨进程互斥、LOCK-T14 偶发根因、Windows 平台声明（R1/R2/R3/R4）
 - 下一阶段（批准后）：Phase 3：M9 定制编辑器 → M14 可视化脚本 → M15 插件系统 → M13 计算机视觉 → P3
 
 ## 已完成（有证据）
@@ -19,8 +19,8 @@
 
 ## 未完成 / 待办
 
-- **P2 批准（所有者）**——批准前不启动 Phase 3
-- RC-P1-01 复审裁决（方式待所有者选：手动转交 ChatGPT / 所有者直接审查 / 其他）
+- **P2 整改（R1–R5）→ 复审报告 → 所有者批准**——批准前不启动 Phase 3
+- LOCK-T14 标记 FLAKY/INVESTIGATING（根因查明前不得称稳定通过）
 - 技术债务：TD-004..010（M1 LOD 接缝等、调色、程序化建筑、Windows LockFileEx）；LOCK-T14 时序偶发（KI-2026-12-03-D）
 - 外部条件：Provider 凭据（M4）、PC 配对（未授权）、Blender（未装）、WebGPU/光追真机验证
 

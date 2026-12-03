@@ -1,6 +1,6 @@
 # HANDOFF.md — 交接文件
 
-更新：2026-12-03 22:40 CST（P2 检查点：M1+M3+M6 VERIFIED，报告已出，停等所有者批准）
+更新：2026-12-04 07:14 CST（P2 桥接审查 #3 BLOCKED，P2-R1..R5 整改中）
 
 ## A. 项目身份
 
@@ -20,8 +20,8 @@
 
 ## C. 当前工作
 
-1. P2 审查批准（所有者）；RC-P1-01 复审方式裁决（报告 docs/reviews/BRIDGE_REPORT_003_PENDING.md）
-2. 批准后启动 Phase 3（M9 定制编辑器起）；批准前不启动新模块
+1. P2 整改 R1–R5（审查 #3：docs/reviews/P2_REVIEW_BRIDGE_003.md）→ 复审报告 → 所有者批准
+2. 批准后启动 Phase 3（M9 起，附审查 #3 架构约束）；批准前不启动新模块
 
 ## D. 恢复协议
 

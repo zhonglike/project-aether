@@ -59,3 +59,9 @@
 - 证据：RT-T01..T12（runtime 23/23）、CC-T01/T02（physics 10/10）、IT03_PASS（过桥 minY 9.06 > 桥面 8.16）、IT04_PASS（存档→重启→读档→场景切换→继续收集）、docs/evidence/m6/player-auto.png（独立外壳自动实玩：拾取水晶、任务 1/3、背包更新）。
 - 全量回归：engine-core 84、terrain 15、asset-pipeline 19、physics 10、runtime 23、renderer 12、core-host 22、backend 5；e2e 五件套+IT-01+IT-03/04 全 PASS。LOCK-T14 在全套并行负载下偶发失败一次（单独重跑通过），竞态测试时序敏感，已记录 KI-2026-12-03-D，未弱化断言。
 - 限制：胶囊化身（骨骼动画待 GLTF 资产）；程序化提示音（真实音频待 M16）；NPC 2D 网格导航。
+
+## 2026-12-04 07:14 P2 桥接审查 #3（所有者指示问 GPT）
+
+- 所有者 07:08 指示「P2 让我看干嘛，去问 GPT」：桥接为本次审查重开，07:11 发出第 3 条（P2 报告+RC-P1-01 整改+M3/M6 证据），07:14 收到回复，存档 docs/reviews/P2_REVIEW_BRIDGE_003.md。
+- 裁决：M3/M6 PASS WITH ACTIONS；RC-P1-01 维持 BLOCKED（L11 修正 PASS；剩余线性化证明、WAL 互斥、LOCK-T14 根因、Windows 声明）；P2 BLOCKED，暂不批准进入 Phase 3。
+- 整改清单 P2-R1..R5 已入 NEXT_ACTIONS；LOCK-T14 标记 FLAKY/INVESTIGATING。Phase 3 顺序与架构约束获认可，暂不启动。
