@@ -7,6 +7,7 @@ import {
 import { useEditor } from './store.js';
 import { apiClient, type AssetInfo } from './api.js';
 import { Viewport } from './Viewport.js';
+import { MaterialPanel } from './MaterialPanel.js';
 import type { EntityData } from '@aether/engine-core';
 
 function AssetCard({ asset, sceneId, onPlace }: { asset: AssetInfo; sceneId: string; onPlace: () => void }) {
@@ -208,7 +209,7 @@ export function App() {
           {selected ? (
             <div style={{ marginTop: 16 }}>
               <Tabs
-                tabs={[{ id: 'components', label: t('panel.inspector') }, { id: 'json', label: 'JSON' }]}
+                tabs={[{ id: 'components', label: t('panel.inspector') }, { id: 'material', label: '材质' }, { id: 'json', label: 'JSON' }]}
                 active={inspectorTab} onChange={setInspectorTab}
               />
               <div style={{ display: 'flex', gap: 8, maxWidth: 520, marginTop: 12 }}>
@@ -218,7 +219,9 @@ export function App() {
                   <Icon name="trash" size={14} /> {t('action.delete')}
                 </Button>
               </div>
-              {inspectorTab === 'components' ? (
+              {inspectorTab === 'material' ? (
+                <MaterialPanel />
+              ) : inspectorTab === 'components' ? (
                 <div style={{ marginTop: 12 }}>
                   {Object.entries(selected.components).map(([type, data]) => (
                     <div key={type} style={{ border: '1px solid var(--aether-border)', borderRadius: 8, padding: 10, marginBottom: 8 }}>

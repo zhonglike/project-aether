@@ -6,6 +6,8 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import type { EntityData, SceneData } from '@aether/engine-core';
 import type { AssetResolver, BackendCapabilities, IRenderBackend, RenderStats } from './backend.js';
 import { makeMaterial } from './materials.js';
+import { buildMaterial, captureShaderDiagnostics, resolveMaterialDef, sceneMaterials, type BuiltMaterial } from './material-def.js';
+import type { ShaderDiagnostic } from './shader-graph.js';
 
 interface Vec3 { x: number; y: number; z: number }
 
@@ -37,6 +39,9 @@ export class ThreeBackend implements IRenderBackend {
   /** Editor camera override (orbit). When null, scene Camera component is used. */
   editorCamera: THREE.PerspectiveCamera | null = null;
   showGrid = true;
+  onShaderDiagnostics: ((d: ShaderDiagnostic[]) => void) | null = null;
+  private builtMaterials: BuiltMaterial[] = [];
+  private sceneSettings: Record<string, unknown> = {};
 
   constructor() {
     this.camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.1, 1000);
@@ -61,10 +66,12 @@ export class ThreeBackend implements IRenderBackend {
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     this.scene.environmentIntensity = 0.55;
+    captureShaderDiagnostics(this.renderer, (d) => this.onShaderDiagnostics?.(d));
     this.resize(canvas.clientWidth || 960, canvas.clientHeight || 540);
   }
 
   async syncScene(scene: SceneData, resolveAsset: AssetResolver): Promise<void> {
+    this.sceneSettings = scene.settings ?? {};
     const seen = new Set<string>();
     // Pass 1: create/update groups + transforms
     for (const entity of Object.values(scene.entities)) {
@@ -128,7 +135,13 @@ export class ThreeBackend implements IRenderBackend {
 
   private async syncEntityContent(entity: EntityData, resolveAsset: AssetResolver): Promise<void> {
     const group = this.groups.get(entity.id)!;
-    const sig = JSON.stringify({ m: entity.components['MeshRenderer'] ?? null, l: entity.components['Light'] ?? null });
+    const sig = JSON.stringify({
+      m: entity.components['MeshRenderer'] ?? null,
+      l: entity.components['Light'] ?? null,
+      mat: entity.components['MeshRenderer']
+        ? resolveMaterialDef(this.sceneSettings, typeof entity.components['MeshRenderer']['material'] === 'string' ? entity.components['MeshRenderer']['material'] : 'default')
+        : null,
+    });
     if (group.userData['contentSig'] === sig) return;
     group.userData['contentSig'] = sig;
     // Clear previous content (keep child entity groups)
@@ -143,20 +156,25 @@ export class ThreeBackend implements IRenderBackend {
       const materialName = typeof mr['material'] === 'string' ? mr['material'] : 'default';
       const castShadow = mr['castShadow'] !== false;
       const receiveShadow = mr['receiveShadow'] !== false;
+      const def = resolveMaterialDef(this.sceneSettings, materialName);
+      const isSceneMaterial = materialName in sceneMaterials(this.sceneSettings);
+      const built = await buildMaterial(def, resolveAsset);
+      this.builtMaterials.push(built);
       let object: THREE.Object3D | null = null;
       if (meshRef?.assetId) {
         object = await this.loadAssetObject(meshRef.assetId, resolveAsset, entity.id);
       }
       if (!object) {
         const geo = new THREE.BoxGeometry(1, 1, 1);
-        object = new THREE.Mesh(geo, makeMaterial(materialName));
+        object = new THREE.Mesh(geo, built.material);
       }
       object.traverse((o) => {
         if (o instanceof THREE.Mesh) {
           o.castShadow = castShadow;
           o.receiveShadow = receiveShadow;
           o.userData['entityId'] = entity.id;
-          if (!meshRef?.assetId) o.material = makeMaterial(materialName);
+          // Scene-defined materials override GLB-embedded ones; presets keep GLB look.
+          if (!meshRef?.assetId || isSceneMaterial) o.material = built.material;
         }
       });
       group.add(object);
@@ -213,6 +231,7 @@ export class ThreeBackend implements IRenderBackend {
     const start = performance.now();
     const dt = this.clock.getDelta();
     for (const mixer of this.mixers.values()) mixer.update(dt);
+    for (const built of this.builtMaterials) built.tick(this.clock.elapsedTime);
     this.renderer.render(this.scene, this.editorCamera ?? this.camera);
     this.lastFrameMs = performance.now() - start;
     if (dt > 0) this.fpsEma = this.fpsEma * 0.92 + (1 / dt) * 0.08;
