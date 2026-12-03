@@ -54,17 +54,24 @@
 - 决策：开发文档中文、代码标识英文、TO_HUMAN 中英双语。
 - 依据：用户沟通语言；规格 M37 双语要求。
 
-## ADR-010 命令管线权威：后端 Core Host 单写者（2026-12-03 联合审查修复 1）
+## ADR-010 命令管线权威：后端 Core Host 单写者（2026-12-03 联合审查修复 1；Round 2 强化）
 
 - 决策：Engine Core 同一份 TS 实现三处运行——后端 Core Host 进程持**权威场景状态**（唯一可写），编辑器为只读镜像（按修订号应用广播、跳号重同步），Player 运行时状态与编辑体系分离。全部场景变更（人/AI/系统任务）经单一命令队列：baseRevision + writeSet 冲突检查（无交集重定基、有交集拒绝）、单调修订号、事务全有或全无、命令日志先落盘后广播、Undo/Redo 为逆命令经同一队列。细则见 docs/COMMAND_PIPELINE.md。
 - 依据：联合审查 REQUIRED FIX 1——杜绝前端/后端双状态静默分叉；localhost 往返延迟可忽略，无需乐观应用。
 - 影响：M0 必须实现 Core Host+命令队列+镜像同步；M9/M18/M34 共用此管线；前端无写文件路径。
+- Round 2 强化（2026-12-03）：冲突模型扩展 readSet+preconditions+validationRevision（rebase 三条件，过期读拒绝/重验）；安全 Undo（逆记录含原值/新值/前置条件/所有者，条件不成立拒绝、force 需显式确认）；幂等（commandId 去重、事务幂等、服务器提交序、未来 baseRevision 拒绝）；权限执行时复验与撤销传播。提交原子性另见 ADR-012。测试基线 CP-T01…T30。
 
 ## ADR-011 导出优先级 Windows 第一（2026-12-03 联合审查修复 4，取代 ADR-006）
 
 - 决策：导出目标优先级 **Windows → Web → Linux → macOS → Android/iOS**。WebGL2 保留为开发期与渲染验证基线（编辑器与 Web 导出全程可验）；Windows 包为 Player Shell 桌面包装（Tauri 优先评估），构建与真机验证经用户 PC；平台优先级不删除后续平台支持；每平台真实构建+运行验证后才宣称支持。
 - 依据：联合审查推荐序（用户可推翻）；用户主力平台为 Windows PC；规格 12.7。
 - 影响：M8 验收以 Windows 干净环境启动为第一优先、Web 本机验证为基线；M17 平台矩阵按此序推进；export-manifest 记录 platform 与排除清单（docs/RUNTIME_BOUNDARY.md）。
+
+## ADR-012 命令提交原子性与耐久策略（2026-12-03 联合审查 Round 2）
+
+- 决策：提交五步——校验预计算 → 写 WAL 记录（长度前缀+CRC32）→ fsync → 应用内存状态 → ack+广播。ack 语义=已持久化且崩溃后必然存在。持久化失败：不应用、返回 PERSISTENCE_FAULT、场景进写阻塞恢复态（只读服务+自动恢复验证，失败等人工恢复），绝不带病写入。部分记录恢复：扫描至首个坏帧截断（其 ack 从未发出，重试由 commandId 去重收敛）。快照检查点：临时写→fsync→原子 rename→目录 fsync→才许轮转日志；快照头 (revision, logOffset, stateHash)。耐久默认每提交 fsync；组提交（≤10ms）为用户显式开启的可选模式，ack 语义不变。
+- 依据：联合审查 Round 2 要求关闭「内存已改、日志未落」崩溃窗口；WAL+fsync 为成熟做法，本地盘成本可接受（M0 实测记录）。
+- 影响：M0 验收含八个崩溃注入点（CP-T01…T08）；Core Host 持久化层按此实现；性能模式开关入项目配置。
 
 ## 待决（P0 后按阶段决定）
 

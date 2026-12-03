@@ -4,7 +4,7 @@
 
 ## 当前位置
 
-- 阶段：**P0 — Architecture & Development Readiness**（联合审查第一轮反馈已处理，修订版已提交，待最终审查）
+- 阶段：**P0 — Architecture & Development Readiness**（Round 2 反馈已处理：FIX1 原子性/冲突/Undo/幂等、FIX3 威胁场景、manifest 精修、CP-T 测试规格；待最终审查）
 - 审查材料：docs/P0_FULL_REPORT.md（10 项要求全覆盖）+ 脚手架配置与实测证据
 - 当前 M 模块：无（P0 批准前不开始 M0 实现）
 - 下一个检查点：P0 批准 → Phase 0（M0）

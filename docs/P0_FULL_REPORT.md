@@ -121,3 +121,17 @@ ChatGPT 第一轮技术审查结论：架构方向可接受，P0 未批准。五
 **ADDITIONAL VERIFICATION 对应**：① 11 包依赖图 ✔（证据文件）② engine-core 无 React/Three 直接/传递依赖 ✔（pnpm why+锁文件）③ Core/Runtime 包边界 ✔（RUNTIME_BOUNDARY §1–2）④ 命令管线序列与事务设计 ✔（COMMAND_PIPELINE §4/§7）⑤ Host Bridge 威胁模型 ✔（HOST_BRIDGE §11）⑥ 导出依赖清单设计 ✔（RUNTIME_BOUNDARY §4）⑦ 平台优先级矛盾对账 ✔ ⑧ ADR 与验收标准更新 ✔（ADR-010/011、M8/M17/R-M17）。
 
 修订后暂停，等待最终审查。
+
+## 修订记录 Round 2（2026-12-03）
+
+FIX 2/4/5 原则接受。FIX 1 与 FIX 3 按要求强化：
+
+1. **持久化原子性**：五步提交（校验预计算→写 WAL→fsync→应用→ack）；未持久化不 ack；持久化失败不应用并进写阻塞恢复态；部分记录以长度+CRC32 分帧截断恢复；快照检查点 (revision, logOffset, stateHash) 与日志轮转顺序定版；耐久默认每提交 fsync、组提交可选（ack 语义不变）。ADR-012。
+2. **读/写冲突**：命令模型扩展 readSet/writeSet/preconditions/validationRevision；rebase 三条件（写集不交、读集不被改、前置条件成立）；过期读拒绝或重验；含安全/不安全示例。
+3. **安全 Undo/Redo**：逆记录含原值/新值/受影响字段/逆转前置条件/所有者/修订信息；条件不成立拒绝并说明，force 需显式确认；Redo 同样校验；他人命令 Undo 需确认。
+4. **幂等与权限竞态**：commandId 去重、transactionId 幂等、服务器 commitSeq 定序、未来 baseRevision 拒绝、执行时权限复验、撤销传播至排队命令。
+5. **Manifest 精修**：runtimeDependencies/developmentDependencies 术语区分；新增 licenseManifest、runtimeCompatibility、requiredCapabilities、assetDependencyGraph、integrityAlgorithm、signature（Ed25519）；最终验证解析真实包图而非文件名。
+6. **Host Bridge 威胁场景**：T1–T9 具体场景（恶意 Agent、运行中撤销、凭据泄漏、设备冒充、未授权访问、命令注入、操作中断等）+ 进程终止/凭据撤销语义（边界停止、进程树清理、半成品隔离、密钥轮换）。未配对任何真实 PC。
+7. **证据与测试**：新增 docs/TEST_SPECS_COMMAND_PIPELINE.md（CP-T01…T30：八崩溃注入点、rebase、多 actor Undo、幂等、撤销竞态、镜像重同步）；COMMAND_PIPELINE/RUNTIME_BOUNDARY/SECURITY_AND_RECOVERY/RISK_ANALYSIS/TRACEABILITY_MATRIX/MODULE_MAPPING/ACCEPTANCE_CRITERIA/ADR 同步更新；CP-T 规格为 M0 验收基线。
+
+修订后暂停，等待最终 P0 审查。
