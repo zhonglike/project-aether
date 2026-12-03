@@ -1,13 +1,13 @@
 # HANDOFF.md — 交接文件
 
-更新：2026-12-04（P2 整改 R1–R5 完成，复审报告已出，待桥接 #4 复审+所有者批准）
+更新：2026-12-04（P2 审查 #4 最终整改完成，最终报告 docs/P2_FINAL_REPORT.md 待桥接 #5 复审+所有者批准）
 
 ## A. 项目身份
 
 - 项目：Project Aether 2.0（AI 原生 3D 游戏开发平台，localhost 网页运行，AI 能做出完整游戏并打包导出）
 - 仓库：~/workspace/project-aether（git，pnpm monorepo）
 - 当前阶段：P2 检查点（Phase 2 完成，停等批准；批准后 Phase 3：M9→M14→M15→M13）
-- P 检查点状态：P0 APPROVED；P1 CONDITIONALLY APPROVED；P2 审查 #3 BLOCKED → R1–R5 整改完成，复审报告 docs/P2_REREVIEW_REPORT.md 待桥接 #4 复审+所有者批准
+- P 检查点状态：P0 APPROVED；P1 CONDITIONALLY APPROVED；P2 审查 #4 仅 R3 BLOCKED → 最终整改完成（临界区+LOCK-T17/T18），最终报告待桥接 #5 复审+所有者批准
 - 治理：PART 13 自主持续开发 + Chrome ChatGPT 审查桥（对话「AI游戏引擎功能规划 (3)」，https://chatgpt.com/c/6b1169c0-fcf0-83ec-a2d4-a0c70574b7b0）；P 检查点必须停等所有者批准，永不自批；ChatGPT 审查不等于所有者批准
 
 ## B. 已验证进度
@@ -15,12 +15,12 @@
 - M0 COMPLETE（CP-T01…T78）；Phase 1（M30/M2/M31/M33）COMPLETE，M31 PARTIALLY VERIFIED
 - M1 地形 VERIFIED（TER 15/15、TER-P 2/2、e2e-terrain、IT-01、docs/evidence/m1/）；桥接 #2 PASS WITH ACTIONS（债务 TD-004..007）
 - M3 世界构建 VERIFIED（WB-T01..T10、WB-P01、IT-02=WB-T09、e2e-world、docs/evidence/m3/）
-- RC-P1-01：桥接 #3 BLOCKED → R1 fence #3+LOCK-T15、R3 WAL epoch 单调截断+LOCK-T16（取消回滚防 ACKed-loss）、R2 T14 根因判定（测试同步缺陷，13 次负载干净）、R4 平台声明、R5 回归全绿（core-host 24/24、engine-core 91/91；docs/RC-P1-01_FENCING_CHAIN.md）→ **待桥接 #4 复审，不得自称 VERIFIED**
+- RC-P1-01：审查 #4 仅 R3 BLOCKED → 最终整改：WAL append flock 临界区（python-fcntl 辅助进程、临界区内 epoch 检查、僵尸零字节中止）+恢复 excision+LOCK-T17（反例证伪）+LOCK-T18（fence#3 后失锁语义）+EP-T08..T10/WL-T01..T03；全量回归 FAIL=0（engine-core 97/97、core-host 26/26、IT-02 明示重跑；docs/RC-P1-01_FENCING_CHAIN.md、docs/P2_FINAL_REPORT.md）→ **待桥接 #5 复审，不得自称 VERIFIED**
 - 全量回归 2026-12-03 22:15：engine-core 84、terrain 15、asset-pipeline 19、physics 8、runtime 11、renderer 12、core-host 22、backend 5；e2e-editor/assets/materials/terrain/world + IT-01 全 PASS
 
 ## C. 当前工作
 
-1. 桥接 #4 复审（docs/P2_REREVIEW_REPORT.md）→ 所有者批准 P2
+1. 桥接 #5 复审（docs/P2_FINAL_REPORT.md，发送由主 Agent 执行）→ 所有者批准 P2
 2. 批准后启动 Phase 3（M9 起，附审查 #3 架构约束）；批准前不启动新模块
 
 ## D. 恢复协议

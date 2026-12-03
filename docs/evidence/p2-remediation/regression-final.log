@@ -283,3 +283,75 @@ ok - undo restored generated heights exactly
 ok - scatter placed 2432 objects
 ok - mirror shows 2432 scatter entities
 ok - all scatter grounded on terrain (2432/2432)
+ok - reopen state hash identical
+ok - reopen revision identical
+ok - terrain grid survives reopen
+E2E_TERRAIN_PROJECT=1c881df542f7 E2E_TERRAIN_SCENE=4aeb28a549af
+E2E_TERRAIN_PASS
+--- e2e-terrain exit=0 duration=10s
+=== e2e-world ===
+ok - terrain.generate committed ()
+ok - world.generateTown committed ()
+ok - town has 6 buildings
+ok - town has a road
+ok - world.buildRiver committed ()
+ok - world.buildBridge committed ()
+ok - world.buildRoad committed ()
+ok - audit clean after build (0 issues, 0 errors)
+ok - component.set committed ()
+ok - audit flags injected floating building (1 issues)
+ok - issue carries evidence + fix suggestion
+ok - entity.delete committed ()
+ok - world.placeBuilding fix committed ()
+ok - audit clean for fixed building ()
+ok - undo restores injected error
+ok - redo restores fix
+ok - reopen state hash identical
+ok - reopen revision identical
+ok - audit still clean after reopen
+E2E WORLD PASS (scene a93349557067, revision 12, hash 80b657b3d9bb)
+--- e2e-world exit=0 duration=6s
+=== IT-01 (it01-terrain-recovery) ===
+  ok: terrain.generate committed
+  ok: terrain.brush committed
+  ok: terrain.brush committed
+  ok: terrain.paint committed
+  ok: terrain.carveChannel committed
+  pre-crash revision 5 hash b09eb6461c27…
+  killed host pid 51275 (epoch 1)
+  ok: recovered revision 5 == 5
+  ok: recovered state hash identical (terrain + edits intact)
+  ok: fencing epoch advanced 1 -> 2
+  ok: terrain.brush committed
+  ok: undo after recovery committed
+  ok: undo restored exact pre-crash terrain hash
+IT01_PASS
+--- IT-01 (it01-terrain-recovery) exit=0 duration=5s
+=== IT-03/IT-04 (it03-it04-game) ===
+ok - player spawns grounded on terrain
+ok - walked to crystal-1 (town edge)
+ok - picked up crystal-1
+ok - walked the road to crystal-2
+ok - picked up crystal-2
+ok - reached bridge approach
+ok - crossed the bridge to the far side
+ok - stayed on deck over the river (minY 9.06 > deck 8.16)
+ok - walked to crystal-3
+ok - collect quest complete
+ok - quest reward granted
+ok - bridge-exit trigger fired during crossing (scene switch pending)
+IT03_PASS
+ok - save loaded after runtime restart
+ok - player position restored
+ok - inventory restored
+ok - quest state restored
+ok - consumed pickups restored
+ok - fired trigger state restored (no refire)
+ok - far-shore scene loaded, player grounded
+ok - inventory carried across scene switch
+ok - walked to far-shore crystal
+ok - far-shore crystal collected
+IT04_PASS
+--- IT-03/IT-04 (it03-it04-game) exit=0 duration=3s
+=== backend stopped ===
+OVERALL FAIL=0

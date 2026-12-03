@@ -96,3 +96,11 @@
 - 所有者指示：「有问题就问 GPT 就行，到 GPT 上下文了就按照他的指示开新聊天」。
 - 落地：技术问题与审查裁决经桥接问 GPT 并按其技术指示执行整改；GPT 对话上下文满时按 GPT 指示开新对话续审（新对话首条带项目状态摘要续接，审查存档仍入 docs/reviews/ 并注明对话链接变更）；P 检查点跨越仍须所有者明确批准，GPT 裁决不替代所有者批准。
 - 当前对话：AI游戏引擎功能规划 (3)（chatgpt.com/c/6b1169c0-fcf0-83ec-a2d4-a0c70574b7b0），桥接已至第 4 条。
+
+## 2026-12-04 P2 审查 #4 最终整改完成（待桥接 #5 复审）
+
+- R3（commit c893a4a）：WAL append flock 临界区——WalLock 常驻 python3 fcntl 辅助进程（FIFO 同步协议，flock-cli 回退、none-degraded 显式降级）；WalWriter.append 临界区内 epoch 检查→fstat→writeSync→fsync，僵尸零字节中止；SceneStore 恢复（扫描/截断/excision/开写）与 checkpoint 全程临界区+大小/链尾复核。恢复 excision 纵深：绕链剔除 STALE_EPOCH_EXCISED、链上接受为历史、epoch>=floor 链到前缀帧永不截断（EP-T08..T10、WL-T01..T03）。设计核对差异：store fence #1 移入临界区（guard epochCheck），避免双重计数改变 EP-T06 注入语义；恢复复核初版误判写阻塞型损坏（CP-T42..T44 失败），改为与扫描物理大小+链尾比对后全绿，失败过程保留。
+- R3 反例+R1（commit 07dc234）：LOCK-T17 PASS（A 写入边界暂停→watchdog 死→B epoch2 ACK→A 零字节中止 exit 4→B 重启 ACKed 帧完好，证据 LOCK-T17.log）；LOCK-T18 PASS（fence#3 后失锁：ACK 属实、重试恰好一次、僵尸后续被拒；ACK 语义写入 FENCING_CHAIN）。status 暴露 walLockMechanism。
+- R2：LOCK-T14 标记 RESOLVED—TEST HARNESS SYNCHRONIZATION DEFECT（KI-2026-12-03-D，历史保留）；证据补字段（接管 epoch/钩子阶段/PID/WAL offset/commandId）；负载循环 5/5（LOCK-T14-loop2.log）。
+- R5：最终回归 FAIL=0（docs/evidence/p2-remediation/regression-final.log）：engine-core 97、terrain 15、asset-pipeline 19、physics 10、runtime 27、renderer 12、core-host 26、backend 5；IT-02（WB-T09）显式重跑 PASS 单列；LOCK-T17/T18 显式重跑 PASS；tsc 9 包、player build、e2e 五件套、IT-01/03/04 全 PASS。无辅助进程/Host 泄漏。
+- 最终报告 docs/P2_FINAL_REPORT.md（桥接 #5 待发稿，发送由主 Agent 执行）；FENCING_CHAIN R3 部分重写；PROJECT_STATE/TASK_LEDGER/NEXT_ACTIONS/HANDOFF/KNOWN_ISSUES 同步。RC-P1-01 不自称 VERIFIED，P2 不自批，Phase 3 未启动。
