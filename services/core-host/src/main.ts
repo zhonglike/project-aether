@@ -1,0 +1,252 @@
+// Core Host: single-writer authority process per scene.
+// Owns the CommandExecutor + SceneStore; serves authenticated local IPC.
+// Usage: node main.ts --scene-dir <dir> --socket <path> --token-file <path> [--scene-id <id> --scene-name <name>]
+import * as fs from 'node:fs';
+import * as net from 'node:net';
+import * as path from 'node:path';
+import {
+  AetherError, ERR, builtinRegistry, emptyScene, CommandExecutor,
+  type CommandEnvelope, type TransactionEnvelope,
+} from '@aether/engine-core';
+import { SceneStore } from '@aether/engine-core/node';
+import { AuthorityLock } from './lock.js';
+
+const PROTOCOL_VERSION = 1;
+const CHECKPOINT_EVERY = 50;
+
+interface Args { sceneDir: string; socketPath: string; tokenFile: string; sceneId?: string | undefined; sceneName?: string | undefined }
+
+function parseArgs(): Args {
+  const argv = process.argv.slice(2);
+  const get = (flag: string): string | undefined => {
+    const i = argv.indexOf(flag);
+    return i >= 0 ? argv[i + 1] : undefined;
+  };
+  const sceneDir = get('--scene-dir');
+  const socketPath = get('--socket');
+  const tokenFile = get('--token-file');
+  if (!sceneDir || !socketPath || !tokenFile) {
+    console.error('usage: core-host --scene-dir <dir> --socket <path> --token-file <path>');
+    process.exit(2);
+  }
+  return { sceneDir, socketPath, tokenFile, sceneId: get('--scene-id'), sceneName: get('--scene-name') };
+}
+
+interface IpcRequest {
+  id?: number;
+  type?: string;
+  method?: string;
+  params?: Record<string, unknown>;
+  actor?: string;
+  // handshake fields
+  token?: string;
+  projectId?: string;
+  sceneId?: string;
+  hostInstanceId?: string;
+  fencingEpoch?: number;
+  protocolVersion?: number;
+  boundActor?: string;
+}
+
+function frame(obj: unknown): Buffer {
+  const payload = Buffer.from(JSON.stringify(obj), 'utf8');
+  const out = Buffer.alloc(4 + payload.length);
+  out.writeUInt32LE(payload.length, 0);
+  payload.copy(out, 4);
+  return out;
+}
+
+class FrameReader {
+  private buf = Buffer.alloc(0);
+  push(chunk: Buffer): IpcRequest[] {
+    this.buf = Buffer.concat([this.buf, chunk]);
+    const out: IpcRequest[] = [];
+    while (this.buf.length >= 4) {
+      const len = this.buf.readUInt32LE(0);
+      if (this.buf.length < 4 + len) break;
+      const payload = this.buf.subarray(4, 4 + len);
+      this.buf = this.buf.subarray(4 + len);
+      try { out.push(JSON.parse(payload.toString('utf8')) as IpcRequest); } catch { /* skip malformed */ }
+    }
+    return out;
+  }
+}
+
+async function main(): Promise<void> {
+  const args = parseArgs();
+  fs.mkdirSync(args.sceneDir, { recursive: true });
+  const expectedToken = fs.readFileSync(args.tokenFile, 'utf8').trim();
+
+  const lock = AuthorityLock.acquire(args.sceneDir);
+  const store = new SceneStore(args.sceneDir, { authorityEpoch: lock.info.fencingEpoch });
+  const sceneId = args.sceneId ?? path.basename(args.sceneDir);
+  if (!store.exists()) {
+    store.create(emptyScene(sceneId, args.sceneName ?? sceneId));
+  }
+  const audits: Record<string, unknown>[] = [];
+  const executor = new CommandExecutor({
+    initialScene: emptyScene(sceneId, args.sceneName ?? sceneId),
+    registry: builtinRegistry(),
+    persistence: store,
+    assets: store.assets,
+    initialGrants: { owner: ['scene.edit', 'scene.force-undo', 'scene.admin'] },
+    onAudit: (e) => audits.push(e),
+  });
+  await executor.recover();
+  lock.onLost = () => {
+    audits.push({ event: 'authority-lock-lost' });
+  };
+
+  let commitsSinceCheckpoint = 0;
+  const maybeCheckpoint = (): void => {
+    commitsSinceCheckpoint += 1;
+    if (commitsSinceCheckpoint >= CHECKPOINT_EVERY) {
+      commitsSinceCheckpoint = 0;
+      store.checkpoint(executor.getState(), executor.currentRevision, executor.permissions.epoch, executor.exportCheckpointState());
+    }
+  };
+
+  const handleMethod = async (req: IpcRequest, boundActor: string): Promise<unknown> => {
+    const method = req.method ?? '';
+    const params = req.params ?? {};
+    // Actor is bound to the authenticated session; payload actor must match.
+    if (req.actor !== undefined && req.actor !== boundActor) {
+      throw new AetherError(ERR.IPC_ACTOR, `actor ${req.actor} does not match session-bound actor ${boundActor}`);
+    }
+    const actor = boundActor;
+    const isWrite = ['submit', 'submitTransaction', 'undo', 'redo', 'grant', 'revoke', 'checkpoint'].includes(method);
+    if (isWrite) lock.assertOwned();
+    switch (method) {
+      case 'status':
+        return {
+          hostInstanceId: lock.info.hostInstanceId, fencingEpoch: lock.info.fencingEpoch,
+          revision: executor.currentRevision, stateHash: executor.getStateHash(),
+          writeBlocked: executor.writeBlocked, writeBlockedReason: executor.writeBlockedReason,
+          permissions: executor.permissions.snapshot(), sceneId,
+        };
+      case 'submit': {
+        const cmd = params['command'] as CommandEnvelope;
+        const result = await executor.submit({ ...cmd, actor });
+        if (result.status === 'committed') maybeCheckpoint();
+        return result;
+      }
+      case 'submitTransaction': {
+        const tx = params['transaction'] as TransactionEnvelope;
+        const result = await executor.submitTransaction({ ...tx, actor });
+        if (result.status === 'committed') maybeCheckpoint();
+        return result;
+      }
+      case 'undo': {
+        const result = await executor.undo(actor, {
+          ...(typeof params['targetCommandId'] === 'string' ? { targetCommandId: params['targetCommandId'] } : {}),
+          ...(params['force'] === true ? { force: true } : {}),
+          ...(params['confirm'] === true ? { confirm: true } : {}),
+        });
+        if (result.status === 'committed') maybeCheckpoint();
+        return result;
+      }
+      case 'redo': {
+        const result = await executor.redo(actor);
+        if (result.status === 'committed') maybeCheckpoint();
+        return result;
+      }
+      case 'getState':
+        return { revision: executor.currentRevision, state: executor.getState(), stateHash: executor.getStateHash() };
+      case 'getChanges':
+        return executor.getChangesSince(typeof params['since'] === 'number' ? params['since'] : 0);
+      case 'grant':
+        return executor.grantPermission(String(params['actor']), String(params['capability']));
+      case 'revoke':
+        return executor.revokePermission(String(params['actor']), String(params['capability']));
+      case 'checkpoint': {
+        const m = store.checkpoint(executor.getState(), executor.currentRevision, executor.permissions.epoch, executor.exportCheckpointState());
+        commitsSinceCheckpoint = 0;
+        return { generation: m.generation, revision: m.revision };
+      }
+      case 'stageAsset': {
+        const bytes = Buffer.from(String(params['base64'] ?? ''), 'base64');
+        return store.assets.stage(bytes, typeof params['name'] === 'string' ? params['name'] : undefined);
+      }
+      case 'publishAsset':
+        return store.assets.publish(String(params['assetId']));
+      case 'auditTail':
+        return { events: audits.slice(-100) };
+      default:
+        throw new AetherError(ERR.VALIDATION, `unknown method ${method}`);
+    }
+  };
+
+  const server = net.createServer((socket) => {
+    const reader = new FrameReader();
+    let boundActor: string | null = null;
+    socket.on('data', (chunk: Buffer) => {
+      void (async () => {
+        for (const req of reader.push(chunk)) {
+          if (boundActor === null) {
+            // Handshake gate.
+            const fail = (code: string, message: string): void => {
+              socket.write(frame({ type: 'handshake-error', code, message }));
+              socket.end();
+            };
+            if (req.type !== 'handshake') { fail(ERR.IPC_AUTH, 'first frame must be handshake'); return; }
+            if (req.token !== expectedToken) { fail(ERR.IPC_AUTH, 'invalid token'); return; }
+            if (req.protocolVersion !== PROTOCOL_VERSION) { fail(ERR.IPC_AUTH, `protocol version mismatch (host ${PROTOCOL_VERSION})`); return; }
+            if (req.sceneId !== undefined && req.sceneId !== sceneId) { fail(ERR.IPC_AUTH, `scene mismatch: host serves ${sceneId}`); return; }
+            if (req.fencingEpoch !== undefined && req.fencingEpoch !== lock.info.fencingEpoch) {
+              fail(ERR.IPC_EPOCH, `fencing epoch mismatch: host epoch ${lock.info.fencingEpoch}`);
+              return;
+            }
+            if (req.hostInstanceId !== undefined && req.hostInstanceId !== lock.info.hostInstanceId) {
+              fail(ERR.IPC_EPOCH, 'host instance mismatch');
+              return;
+            }
+            if (typeof req.boundActor !== 'string' || req.boundActor.length === 0) { fail(ERR.IPC_ACTOR, 'boundActor required'); return; }
+            boundActor = req.boundActor;
+            socket.write(frame({
+              type: 'handshake-ok', hostInstanceId: lock.info.hostInstanceId,
+              fencingEpoch: lock.info.fencingEpoch, revision: executor.currentRevision, sceneId,
+            }));
+            continue;
+          }
+          try {
+            const result = await handleMethod(req, boundActor);
+            socket.write(frame({ id: req.id, ok: true, result }));
+          } catch (e) {
+            const err = e as AetherError;
+            socket.write(frame({ id: req.id, ok: false, code: err.code ?? 'INTERNAL', message: err.message }));
+          }
+        }
+      })();
+    });
+    socket.on('error', () => { /* client went away */ });
+  });
+
+  try { fs.unlinkSync(args.socketPath); } catch { /* no stale socket */ }
+  await new Promise<void>((resolve) => server.listen(args.socketPath, resolve));
+  fs.chmodSync(args.socketPath, 0o600);
+
+  const discoveryPath = path.join(args.sceneDir, 'core-host.json');
+  fs.writeFileSync(discoveryPath, JSON.stringify({
+    hostInstanceId: lock.info.hostInstanceId, fencingEpoch: lock.info.fencingEpoch,
+    pid: process.pid, socketPath: args.socketPath, sceneId, startedAt: new Date().toISOString(),
+  }, null, 2));
+  console.log(`core-host ready scene=${sceneId} epoch=${lock.info.fencingEpoch} revision=${executor.currentRevision}`);
+
+  const shutdown = (): void => {
+    try { store.checkpoint(executor.getState(), executor.currentRevision, executor.permissions.epoch, executor.exportCheckpointState()); } catch { /* best effort */ }
+    try { fs.unlinkSync(discoveryPath); } catch { /* noop */ }
+    try { fs.unlinkSync(args.socketPath); } catch { /* noop */ }
+    store.close();
+    lock.release();
+    server.close();
+    process.exit(0);
+  };
+  process.on('SIGTERM', shutdown);
+  process.on('SIGINT', shutdown);
+}
+
+main().catch((e) => {
+  const err = e as AetherError;
+  console.error(`core-host failed: ${err.code ?? ''} ${err.message}`);
+  process.exit(err.code === ERR.LOCK_HELD ? 3 : 1);
+});

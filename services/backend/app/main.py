@@ -1,0 +1,317 @@
+"""Project Aether 2.0 backend — FastAPI + SQLite + Core Host orchestration.
+
+Bind: 127.0.0.1 only (localhost product). API auth: X-Aether-Token header
+equals the backend token (data dir, 0600). Actor binding: the API token
+authenticates the local session; actor defaults to 'owner'. Additional actor
+tokens may be configured via AETHER_ACTOR_TOKENS (JSON {actor: token}).
+"""
+import os
+import secrets
+import uuid
+from pathlib import Path
+
+from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
+
+from .db import Database
+from .host_manager import HostManager
+from .ipc import IpcError
+
+DATA_DIR = Path(os.environ.get("AETHER_DATA_DIR", Path(__file__).resolve().parents[3] / "data"))
+DEV_MODE = os.environ.get("AETHER_DEV", "1") == "1"
+
+
+def load_or_create_token() -> str:
+    p = DATA_DIR / "backend-token"
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    if p.exists():
+        return p.read_text().strip()
+    token = secrets.token_hex(24)
+    p.write_text(token)
+    os.chmod(p, 0o600)
+    return token
+
+
+TOKEN = load_or_create_token()
+ACTOR_TOKENS: dict[str, str] = {}
+_env_actor_tokens = os.environ.get("AETHER_ACTOR_TOKENS")
+if _env_actor_tokens:
+    import json as _json
+    ACTOR_TOKENS = _json.loads(_env_actor_tokens)
+
+db = Database(DATA_DIR / "aether.db")
+hosts = HostManager(DATA_DIR, TOKEN)
+
+from contextlib import asynccontextmanager
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    yield
+    hosts.shutdown()
+
+
+app = FastAPI(title="Aether Backend", version="0.1.0", lifespan=lifespan)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+def authenticate(x_aether_token: str | None, x_aether_actor: str | None) -> str:
+    """Return the bound actor for this session or raise 401."""
+    if x_aether_actor and x_aether_actor != "owner":
+        expected = ACTOR_TOKENS.get(x_aether_actor)
+        if expected and x_aether_token == expected:
+            return x_aether_actor
+        raise HTTPException(status_code=401, detail="invalid actor token")
+    if x_aether_token != TOKEN:
+        raise HTTPException(status_code=401, detail="invalid token")
+    return "owner"
+
+
+def scene_or_404(scene_id: str) -> dict:
+    scene = db.get_scene(scene_id)
+    if not scene:
+        raise HTTPException(status_code=404, detail="scene not found")
+    return scene
+
+
+def host_client(scene: dict, actor: str):
+    try:
+        return hosts.client_for(scene["project_id"], scene["id"], scene["name"], actor)
+    except Exception as e:
+        raise HTTPException(status_code=503, detail=f"core host unavailable: {e}")
+
+
+def ipc_or_502(fn):
+    try:
+        return fn()
+    except IpcError as e:
+        raise HTTPException(status_code=502, detail=f"{e.code}: {e.message}")
+
+
+# ---- models ---------------------------------------------------------------
+
+class CreateProject(BaseModel):
+    name: str
+
+
+class CreateScene(BaseModel):
+    name: str
+
+
+class SubmitCommand(BaseModel):
+    command: dict
+
+
+class SubmitTransaction(BaseModel):
+    transaction: dict
+
+
+class UndoRequest(BaseModel):
+    targetCommandId: str | None = None
+    force: bool = False
+    confirm: bool = False
+
+
+class PermissionRequest(BaseModel):
+    actor: str
+    capability: str
+
+
+class AssetUpload(BaseModel):
+    name: str
+    base64: str
+
+
+# ---- routes ---------------------------------------------------------------
+
+@app.get("/api/health")
+def health():
+    return {"ok": True, "service": "aether-backend"}
+
+
+@app.get("/api/dev/session")
+def dev_session():
+    if not DEV_MODE:
+        raise HTTPException(status_code=404, detail="not found")
+    return {"token": TOKEN, "actor": "owner"}
+
+
+@app.post("/api/projects")
+def create_project(body: CreateProject, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    project_id = uuid.uuid4().hex[:12]
+    db.create_project(project_id, body.name)
+    db.audit(actor, None, "project.create", {"projectId": project_id, "name": body.name})
+    return {"id": project_id, "name": body.name}
+
+
+@app.get("/api/projects")
+def list_projects(x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    authenticate(x_aether_token, x_aether_actor)
+    return {"projects": db.list_projects()}
+
+
+@app.post("/api/projects/{project_id}/scenes")
+def create_scene(project_id: str, body: CreateScene, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    if not db.get_project(project_id):
+        raise HTTPException(status_code=404, detail="project not found")
+    scene_id = uuid.uuid4().hex[:12]
+    db.create_scene(scene_id, project_id, body.name)
+    db.audit(actor, scene_id, "scene.create", {"projectId": project_id, "name": body.name})
+    return {"id": scene_id, "projectId": project_id, "name": body.name}
+
+
+@app.get("/api/projects/{project_id}/scenes")
+def list_scenes(project_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    authenticate(x_aether_token, x_aether_actor)
+    return {"scenes": db.list_scenes(project_id)}
+
+
+@app.post("/api/scenes/{scene_id}/open")
+def open_scene(scene_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    status = ipc_or_502(lambda: client.call("status"))
+    db.rebuild_projection(scene_id, status.get("permissions", {}))
+    db.audit(actor, scene_id, "scene.open", {"revision": status.get("revision")})
+    return status
+
+
+@app.post("/api/scenes/{scene_id}/close")
+def close_scene(scene_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene_or_404(scene_id)
+    closed = hosts.close_scene(scene_id)
+    db.audit(actor, scene_id, "scene.close", {"closed": closed})
+    return {"closed": closed}
+
+
+@app.get("/api/scenes/{scene_id}/status")
+def scene_status(scene_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    return ipc_or_502(lambda: client.call("status"))
+
+
+@app.post("/api/scenes/{scene_id}/commands")
+def submit_command(scene_id: str, body: SubmitCommand, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.submit(body.command))
+    db.audit(actor, scene_id, "command.submit", {"commandId": body.command.get("commandId"), "type": body.command.get("type"), "result": result.get("status")})
+    return result
+
+
+@app.post("/api/scenes/{scene_id}/transactions")
+def submit_transaction(scene_id: str, body: SubmitTransaction, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.call("submitTransaction", {"transaction": body.transaction}))
+    db.audit(actor, scene_id, "transaction.submit", {"transactionId": body.transaction.get("transactionId"), "result": result.get("status")})
+    return result
+
+
+@app.post("/api/scenes/{scene_id}/undo")
+def undo(scene_id: str, body: UndoRequest, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    params = {k: v for k, v in body.model_dump().items() if v not in (None, False)}
+    result = ipc_or_502(lambda: client.call("undo", params))
+    db.audit(actor, scene_id, "command.undo", {"result": result.get("status"), "force": body.force})
+    return result
+
+
+@app.post("/api/scenes/{scene_id}/redo")
+def redo(scene_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.call("redo"))
+    db.audit(actor, scene_id, "command.redo", {"result": result.get("status")})
+    return result
+
+
+@app.get("/api/scenes/{scene_id}/state")
+def scene_state(scene_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    return ipc_or_502(lambda: client.call("getState"))
+
+
+@app.get("/api/scenes/{scene_id}/changes")
+def scene_changes(scene_id: str, since: int = 0, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    return ipc_or_502(lambda: client.call("getChanges", {"since": since}))
+
+
+@app.post("/api/scenes/{scene_id}/permissions/grant")
+def grant_permission(scene_id: str, body: PermissionRequest, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.call("grant", {"actor": body.actor, "capability": body.capability}))
+    db.set_projection(scene_id, body.actor, body.capability, True, int(result.get("epoch", 0)))
+    db.audit(actor, scene_id, "permission.grant", {"target": body.actor, "capability": body.capability, "epoch": result.get("epoch")})
+    return result
+
+
+@app.post("/api/scenes/{scene_id}/permissions/revoke")
+def revoke_permission(scene_id: str, body: PermissionRequest, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.call("revoke", {"actor": body.actor, "capability": body.capability}))
+    db.set_projection(scene_id, body.actor, body.capability, False, int(result.get("epoch", 0)))
+    db.audit(actor, scene_id, "permission.revoke", {"target": body.actor, "capability": body.capability, "epoch": result.get("epoch")})
+    return result
+
+
+@app.get("/api/scenes/{scene_id}/permissions")
+def list_permissions(scene_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    authenticate(x_aether_token, x_aether_actor)
+    scene_or_404(scene_id)
+    return {"permissions": db.list_projection(scene_id)}
+
+
+@app.post("/api/scenes/{scene_id}/assets")
+def upload_asset(scene_id: str, body: AssetUpload, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    staged = ipc_or_502(lambda: client.call("stageAsset", {"base64": body.base64, "name": body.name}))
+    published = ipc_or_502(lambda: client.call("publishAsset", {"assetId": staged.get("assetId")}))
+    db.audit(actor, scene_id, "asset.publish", {"assetId": published.get("assetId"), "name": body.name})
+    return published
+
+
+@app.post("/api/scenes/{scene_id}/checkpoint")
+def checkpoint(scene_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.call("checkpoint"))
+    db.audit(actor, scene_id, "scene.checkpoint", result)
+    return result
+
+
+@app.get("/api/audit")
+def list_audit(scene_id: str | None = None, limit: int = 100, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    authenticate(x_aether_token, x_aether_actor)
+    return {"events": db.list_audit(scene_id, limit)}
+
+
