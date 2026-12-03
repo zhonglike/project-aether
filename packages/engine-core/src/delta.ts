@@ -88,3 +88,19 @@ export function invertDelta(before: unknown, delta: Delta): Delta {
   }
   return inverse;
 }
+
+/** Apply a delta in place (recovery replay fast path; caller owns the state). */
+export function applyDeltaInPlace(state: Record<string, unknown>, delta: Delta): void {
+  for (const op of delta) {
+    if (op.path.length === 0) continue;
+    let cur: Record<string, unknown> = state;
+    for (let i = 0; i < op.path.length - 1; i++) {
+      const seg = op.path[i]!;
+      if (!isRecord(cur[seg])) cur[seg] = {};
+      cur = cur[seg] as Record<string, unknown>;
+    }
+    const last = op.path[op.path.length - 1]!;
+    if (op.op === 'set') cur[last] = structuredClone(op.value);
+    else delete cur[last];
+  }
+}

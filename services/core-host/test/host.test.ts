@@ -237,7 +237,7 @@ describe('core host IPC + authority lock', () => {
     c3.close();
   });
 
-  it('CP-T78: reconnect after disconnect converges via commandId dedupe; single authority', async () => {
+  it('CP-T78/CP-T53: reconnect after disconnect (backend restart) converges via commandId dedupe; single authority', async () => {
     const p = startHost();
     await waitReady(p);
     const discBefore = readDiscovery();

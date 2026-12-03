@@ -126,7 +126,12 @@ function writeAffectsQuery(w: Scope, pred: QueryPredicate, ctx: OverlapContext):
     return pred.region !== undefined && rectsIntersect(w.rect, pred.region);
   }
   if (w.kind === 'entity') return true;
-  if (w.kind === 'collection') return true;
+  if (w.kind === 'collection') {
+    // scene.entities membership changes are carried by existence scopes;
+    // tag collections affect only matching tag predicates.
+    if (w.name.startsWith('tag:')) return pred.tag === w.name.slice(4);
+    return false;
+  }
   return false;
 }
 

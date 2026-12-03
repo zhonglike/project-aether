@@ -94,7 +94,7 @@ describe('crash injection (CP-T01..T10)', () => {
     expect(r.status).toBe('committed');
   });
 
-  it('CP-T03/T54: apply failure after fsync -> rebuild from WAL, retry returns committed', async () => {
+  it('CP-T03/CP-T54: apply failure after fsync -> rebuild from WAL, retry returns committed', async () => {
     let failApply = true;
     const scene = emptyScene('scene-store', 'Store Test');
     const store = new SceneStore(dir);
@@ -140,7 +140,7 @@ describe('crash injection (CP-T01..T10)', () => {
     expect(ex2.getState().entities['e1']!.name).toBe('B');
   });
 
-  it('CP-T10/T73: corrupted current snapshot -> previous generation + WAL recovers', async () => {
+  it('CP-T10/CP-T73: corrupted current snapshot -> previous generation + WAL recovers', async () => {
     const { store, ex } = await openExecutor();
     await ex.submit(cmdAt(ex, { type: 'entity.create', params: { entityId: 'e1', name: 'A' } }));
     store.checkpoint(ex.getState(), ex.currentRevision, ex.permissions.epoch, ex.exportCheckpointState()); // gen2
@@ -170,7 +170,7 @@ describe('WAL corruption classification (CP-T41..T45)', () => {
     return path.join(dir, 'wal', 'wal-000001.log');
   }
 
-  it('CP-T42: middle record CRC corruption -> write-blocked, acked records not auto-discarded', async () => {
+  it('CP-T42/CP-T45: middle record CRC corruption -> write-blocked, acked records not auto-discarded', async () => {
     const walPath = await setupTwoCommits();
     const data = fs.readFileSync(walPath);
     // Flip a byte inside the first frame's payload.
@@ -214,7 +214,7 @@ describe('WAL corruption classification (CP-T41..T45)', () => {
 });
 
 describe('durability of decisions & permissions (CP-T65..T67, T69, T59, T61)', () => {
-  it('CP-T67: rejected decision survives restart deterministically; revision unchanged', async () => {
+  it('CP-T67/CP-T25: rejected decision survives restart deterministically; revision unchanged', async () => {
     const { store, ex } = await openExecutor();
     await ex.submit(cmdAt(ex, { type: 'entity.create', params: { entityId: 'e1', name: 'A' } }));
     const bad = cmdAt(ex, { type: 'entity.create', params: { entityId: 'e1', name: 'Dup' } });
@@ -239,7 +239,7 @@ describe('durability of decisions & permissions (CP-T65..T67, T69, T59, T61)', (
     expect(r).toMatchObject({ status: 'rejected', code: ERR.PERMISSION_REVOKED });
   });
 
-  it('CP-T59: transaction retry after restart returns original result', async () => {
+  it('CP-T59/CP-T24: transaction retry after restart returns original result', async () => {
     const { store, ex } = await openExecutor();
     const tx = {
       transactionId: 'tx-restart', actor: 'owner', baseRevision: 0,

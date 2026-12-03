@@ -25,3 +25,12 @@
 | 10 | `vite --version` / `esbuild --version` | vite 6.4.6、esbuild 0.28.2 均可运行 |
 | 11 | `python3 -m venv .venv && pip install fastapi uvicorn pydantic pytest httpx` | 26s；fastapi 0.165.0、pydantic 2.14.4；.venv 49M |
 | 12 | `pnpm list -r --depth -1` | 11 个 workspace 包全部正确解析（含 workspace:* 内部依赖） |
+
+## M0（2026-12-03）
+
+- `pnpm --filter @aether/engine-core test`：74/74 通过（foundation 9、executor 33、store 22、cp-supplement 10）。CP-T01…T78 全部覆盖并通过。
+- `pnpm --filter @aether/core-host test`：8/8 通过（真实进程锁/IPC 测试）。
+- `services/backend/.venv/bin/python -m pytest tests/`：3/3 通过。
+- `npx tsx tests/e2e-editor.mts`：12 断言全过（编辑器 store→后端→Core Host 全链路，含关闭重开）。
+- 性能基线（docs/evidence/m0/perf-baseline.txt）：提交 p50 3.45ms / p95 6.08ms / max 26.7ms；1000 WAL 记录恢复 77ms；检查点后恢复 15ms；1000 实体序列化 8ms/反序列化 4ms/哈希 18ms。
+- 截图：docs/evidence/m0/editor-skeleton.png。

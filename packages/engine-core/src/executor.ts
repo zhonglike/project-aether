@@ -646,15 +646,21 @@ export class CommandExecutor {
   }
 
   private invalidateRedos(record: CommitRecord | TransactionRecord): void {
-    const ctx = this.overlapCtx(this.state);
+    // Value-based: an entry is invalidated only when the post-commit values at
+    // its affected paths no longer equal its recorded original values. This
+    // keeps chained undo/redo working (redoing an earlier command restores
+    // the preconditions of later redo entries instead of invalidating them).
     for (const stack of this.redoStacks.values()) {
       for (const entry of stack) {
-        if (entry.invalidatedBy) continue;
         if (record.kind === 'commit' && record.redoOf === entry.commandId) continue;
-        const hits = footprintOverlaps(entry.footprint.write, record.footprint.write, ctx);
-        const readHits = footprintOverlaps(entry.footprint.read, record.footprint.write, ctx);
-        if (hits.length > 0 || readHits.length > 0) {
+        let diverged = false;
+        for (const p of entry.affectedPaths) {
+          if (!deepEqual(entry.originalValues.get(pathKey(p)), getAtPath(this.state, p))) { diverged = true; break; }
+        }
+        if (diverged) {
           entry.invalidatedBy = record.kind === 'commit' ? record.commandId : record.transactionId;
+        } else {
+          delete entry.invalidatedBy;
         }
       }
     }

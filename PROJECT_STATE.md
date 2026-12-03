@@ -4,9 +4,9 @@
 
 ## 当前位置
 
-- 阶段：**M0 — Core Foundation**（P0 设计于 2026-12-03 20:30 经 ChatGPT+项目所有者批准关闭；M0 已授权，实现批准架构，CP-T01…T78 为验收基线）
+- 阶段：**Phase 1 — M30 UI 设计系统**（M0 已完成：CP-T01…T78 全过，验收报告 docs/M0_ACCEPTANCE_REPORT.md）
 - 审查材料：docs/P0_FULL_REPORT.md（10 项要求全覆盖）+ 脚手架配置与实测证据
-- 当前 M 模块：M0（实施中）
+- 当前 M 模块：M30（Phase 1：M30→M2→M31→M33，P1 检查点停）
 - 下一个检查点：P1（Phase 1：M30→M2→M31→M33 完成后）
 
 ## 已完成（有证据）

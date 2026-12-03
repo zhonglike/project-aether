@@ -1,0 +1,133 @@
+// Editor store: read-only mirror of authoritative scene state.
+// The mirror applies server deltas; it never writes project files directly.
+import { create } from 'zustand';
+import { applyDelta, emptyScene, newUuid, type SceneData } from '@aether/engine-core';
+import { apiClient, currentActor, type Project, type SceneInfo, type SubmitResult } from './api.js';
+
+interface EditorState {
+  ready: boolean;
+  projects: Project[];
+  scenes: SceneInfo[];
+  projectId: string | null;
+  sceneId: string | null;
+  mirror: SceneData | null;
+  revision: number;
+  writeBlocked: boolean;
+  writeBlockedReason: string;
+  lastResult: string;
+  selectedEntityId: string | null;
+
+  init: () => Promise<void>;
+  createProject: (name: string) => Promise<void>;
+  selectProject: (id: string) => Promise<void>;
+  createScene: (name: string) => Promise<void>;
+  openScene: (id: string) => Promise<void>;
+  closeScene: () => Promise<void>;
+  syncMirror: () => Promise<void>;
+  submit: (type: string, params: Record<string, unknown>) => Promise<SubmitResult>;
+  undo: () => Promise<void>;
+  redo: () => Promise<void>;
+  selectEntity: (id: string | null) => void;
+}
+
+export const useEditor = create<EditorState>((set, get) => ({
+  ready: false,
+  projects: [],
+  scenes: [],
+  projectId: null,
+  sceneId: null,
+  mirror: null,
+  revision: 0,
+  writeBlocked: false,
+  writeBlockedReason: '',
+  lastResult: '',
+  selectedEntityId: null,
+
+  init: async () => {
+    const { projects } = await apiClient.listProjects();
+    set({ projects, ready: true });
+  },
+  createProject: async (name) => {
+    const p = await apiClient.createProject(name);
+    set({ projects: [...get().projects, p] });
+    await get().selectProject(p.id);
+  },
+  selectProject: async (id) => {
+    const { scenes } = await apiClient.listScenes(id);
+    set({ projectId: id, scenes, sceneId: null, mirror: null });
+  },
+  createScene: async (name) => {
+    const pid = get().projectId;
+    if (!pid) return;
+    const s = await apiClient.createScene(pid, name);
+    await get().selectProject(pid);
+    await get().openScene(s.id);
+  },
+  openScene: async (id) => {
+    const status = await apiClient.openScene(id);
+    const { state, revision } = await apiClient.state(id);
+    set({
+      sceneId: id,
+      mirror: state as SceneData,
+      revision,
+      writeBlocked: Boolean(status['writeBlocked']),
+      writeBlockedReason: String(status['writeBlockedReason'] ?? ''),
+      lastResult: `已打开场景（修订 ${revision}）`,
+    });
+  },
+  closeScene: async () => {
+    const id = get().sceneId;
+    if (!id) return;
+    await apiClient.checkpoint(id).catch(() => undefined);
+    await apiClient.closeScene(id);
+    set({ sceneId: null, mirror: null, revision: 0, lastResult: '场景已保存并关闭' });
+  },
+  syncMirror: async () => {
+    const { sceneId, revision, mirror } = get();
+    if (!sceneId || !mirror) return;
+    const res = await apiClient.changes(sceneId, revision);
+    if (res.resyncRequired && res.state) {
+      set({ mirror: res.state as SceneData, revision: res.revision });
+      return;
+    }
+    let next = mirror;
+    for (const c of res.changes) next = applyDelta(next, c.delta as never);
+    if (res.changes.length > 0) set({ mirror: next, revision: res.revision });
+    const status = await apiClient.status(sceneId).catch(() => null);
+    if (status) {
+      set({ writeBlocked: Boolean(status['writeBlocked']), writeBlockedReason: String(status['writeBlockedReason'] ?? '') });
+    }
+  },
+  submit: async (type, params) => {
+    const { sceneId, revision } = get();
+    if (!sceneId) throw new Error('no scene open');
+    const command = { commandId: newUuid(), actor: currentActor(), baseRevision: revision, type, params };
+    let result = await apiClient.submit(sceneId, command);
+    if (result.status === 'rejected' && result.code === 'RESYNC_REQUIRED') {
+      await get().syncMirror();
+      result = await apiClient.submit(sceneId, { ...command, baseRevision: get().revision });
+    }
+    set({ lastResult: result.status === 'committed' ? `已提交（修订 ${result.revision}）` : `已拒绝：${result.code} ${result.message ?? ''}` });
+    await get().syncMirror();
+    return result;
+  },
+  undo: async () => {
+    const { sceneId } = get();
+    if (!sceneId) return;
+    const r = await apiClient.undo(sceneId);
+    set({ lastResult: r.status === 'committed' ? '撤销成功' : `撤销被拒：${r.code}` });
+    await get().syncMirror();
+  },
+  redo: async () => {
+    const { sceneId } = get();
+    if (!sceneId) return;
+    const r = await apiClient.redo(sceneId);
+    set({ lastResult: r.status === 'committed' ? '重做成功' : `重做被拒：${r.code}` });
+    await get().syncMirror();
+  },
+  selectEntity: (id) => set({ selectedEntityId: id }),
+}));
+
+export function blankSceneForTest(): SceneData {
+  return emptyScene('x', 'x');
+}

@@ -261,7 +261,7 @@ describe('permissions (CP-T26..T28, T31..T34)', () => {
     expect(r).toMatchObject({ status: 'rejected', code: ERR.PERMISSION_DENIED });
   });
 
-  it('CP-T31: revocation sequenced before queued command rejects it', async () => {
+  it('CP-T31/CP-T32/CP-T27: revocation sequenced before queued command rejects it (execution-time revalidation)', async () => {
     const { ex } = makeExecutor();
     await createEntity(ex, 'e1', 'alice');
     const revokeP = ex.revokePermission('alice', 'scene.edit'); // enqueued first
@@ -282,7 +282,7 @@ describe('permissions (CP-T26..T28, T31..T34)', () => {
     expect(r).toMatchObject({ status: 'rejected', code: ERR.PERMISSION_REVOKED });
   });
 
-  it('CP-T34: queued commands after revocation each rejected; others unaffected', async () => {
+  it('CP-T34/CP-T28: queued commands after revocation each rejected; others unaffected', async () => {
     const { ex } = makeExecutor();
     await createEntity(ex, 'e1', 'alice');
     const revokeP = ex.revokePermission('alice', 'scene.edit');

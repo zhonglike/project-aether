@@ -68,3 +68,27 @@ def test_full_scene_flow():
     state2 = client.get(f"/api/scenes/{sid}/state", headers=H).json()
     assert state2["state"]["entities"]["e1"]["name"] == "Hero"
     client.post(f"/api/scenes/{sid}/close", headers=H)
+
+
+def test_cp_t66_projection_rebuild():
+    """CP-T66: corrupted SQLite permission projection is rebuilt from WAL truth."""
+    from app.main import db
+
+    p = client.post("/api/projects", json={"name": "T66"}, headers=H).json()
+    s = client.post(f"/api/projects/{p['id']}/scenes", json={"name": "S"}, headers=H).json()
+    sid = s["id"]
+    client.post(f"/api/scenes/{sid}/open", headers=H)
+    client.post(f"/api/scenes/{sid}/permissions/grant", headers=H, json={"actor": "alice", "capability": "scene.edit"})
+    client.post(f"/api/scenes/{sid}/permissions/revoke", headers=H, json={"actor": "alice", "capability": "scene.edit"})
+    # Corrupt the projection: claim alice is still granted.
+    db.conn.execute(
+        "UPDATE permission_projection SET granted = 1 WHERE scene_id = ? AND actor = 'alice'", (sid,)
+    )
+    db.conn.commit()
+    # Reopen rebuilds projection from the Core Host snapshot (WAL is authority).
+    client.post(f"/api/scenes/{sid}/close", headers=H)
+    client.post(f"/api/scenes/{sid}/open", headers=H)
+    perms = client.get(f"/api/scenes/{sid}/permissions", headers=H).json()["permissions"]
+    alice = [x for x in perms if x["actor"] == "alice"]
+    assert alice == [] or all(x["granted"] == 0 for x in alice), perms
+    client.post(f"/api/scenes/{sid}/close", headers=H)

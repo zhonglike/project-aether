@@ -5,7 +5,7 @@ import * as path from 'node:path';
 import { AetherError, ERR } from './errors.js';
 import { stateHash } from './serialize.js';
 import type { SceneData } from './scene.js';
-import { applyDelta } from './delta.js';
+import { applyDeltaInPlace } from './delta.js';
 import type { CheckpointExecutorState, PersistenceAdapter, WalRecord } from './executor.js';
 import { WalWriter, scanWal, truncateTail, listSegments, segmentName, type WalHooks, type CorruptionClass } from './wal.js';
 import { CheckpointManager, type CheckpointHooks, type CheckpointManifest } from './checkpoint.js';
@@ -149,7 +149,7 @@ export class SceneStore implements PersistenceAdapter {
     for (const frame of scan.frames) {
       records.push(frame.record);
       if (frame.record.kind === 'commit' || frame.record.kind === 'transaction') {
-        state = applyDelta(state, frame.record.delta);
+        applyDeltaInPlace(state as unknown as Record<string, unknown>, frame.record.delta);
         revision = frame.record.revision;
         lastCommitHash = frame.record.resultingStateHash;
       }
