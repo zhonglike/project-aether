@@ -52,6 +52,25 @@ function killGroup(p: ChildProcess, signal: NodeJS.Signals = 'SIGKILL'): void {
   try { if (p.pid) process.kill(-p.pid, signal); } catch { try { p.kill(signal); } catch { /* gone */ } }
 }
 
+/** Kill only the authority flock watchdog tree (host stays alive). */
+function killWatchdog(): void {
+  const info = JSON.parse(fs.readFileSync(path.join(sceneDir, 'authority.lock.json'), 'utf8')) as { flockPid: number };
+  const kids = execSync(`pgrep -P ${info.flockPid} || true`, { encoding: 'utf8' }).trim().split('\n').filter(Boolean);
+  for (const k of kids) { try { process.kill(parseInt(k, 10), 'SIGKILL'); } catch { /* gone */ } }
+  process.kill(info.flockPid, 'SIGKILL');
+}
+
+function writeEvidence(name: string, lines: string[]): void {
+  const dirPath = path.join(repoRoot, 'docs', 'evidence', 'p2-remediation');
+  fs.mkdirSync(dirPath, { recursive: true });
+  fs.writeFileSync(path.join(dirPath, name), `${lines.join('\n')}\n`);
+}
+
+function walSegmentSize(): number {
+  const p = path.join(sceneDir, 'wal', 'wal-000001.log');
+  return fs.existsSync(p) ? fs.statSync(p).size : 0;
+}
+
 async function waitFor(pred: () => boolean, timeoutMs = 25000): Promise<void> {
   const start = Date.now();
   while (!pred()) {
@@ -395,6 +414,22 @@ describe('RC-P1-01 L6-L12 supplement', () => {
     const state = (st2.result as { state: { settings: Record<string, unknown> } }).state;
     expect(state.settings['race']).toBe('A');
     c.close();
+    // Evidence fields (review #4 R2 addendum): takeover epoch, hook
+    // phase, host PIDs, WAL offset, commandId — distinguishes test
+    // synchronization failures from protocol races in future runs.
+    const scan = scanWal(path.join(sceneDir, 'wal'), { segmentId: 1, offset: 0, nextLogSeq: 1, prevHash: GENESIS_HASH, epochFloor: 0 });
+    const dFinal = discovery();
+    writeEvidence('LOCK-T14.log', [
+      `LOCK-T14 evidence ${new Date().toISOString()}`,
+      JSON.stringify({
+        commandId: 't14-race', hookPhase: 'afterWriteBeforeFsync',
+        hostA: { pid: dA.pid, epoch: dA.fencingEpoch },
+        takeoverEpoch: dFinal?.fencingEpoch ?? null,
+        finalRevision: 1, walOffset: scan.endOffset, walTailHash: scan.lastHash,
+        commitFrames: scan.frames.filter((f) => f.record.kind === 'commit').length,
+        result: 'PASS exactly-once',
+      }),
+    ]);
     void pA; void pB;
   }, 90000);
 
@@ -515,5 +550,166 @@ describe('RC-P1-01 L6-L12 supplement', () => {
     expect((st3.result as { revision: number }).revision).toBe(2);
     expect((st3.result as { stateHash: string }).stateHash).toBe(hash2);
     c2.close();
+  }, 120000);
+
+  it('LOCK-T17 (review #4 R3 counterexample): zombie paused at WAL entry cannot append after takeover; successor ACK survives', async () => {
+    const log: string[] = [`LOCK-T17 evidence ${new Date().toISOString()}`];
+    const stamp = (event: string, extra: Record<string, unknown> = {}): void => {
+      log.push(JSON.stringify({ at: new Date().toISOString(), event, ...extra }));
+    };
+    const sockA = path.join(dir, 't17a.sock');
+    const sockB = path.join(dir, 't17b.sock');
+    const pA = startHost(sockA, '', { AETHER_TEST_PAUSE_BEFORE_WAL_WRITE: '1' });
+    await waitReady();
+    const dA = discovery()!;
+    stamp('A ready', { epoch: dA.fencingEpoch, hostPid: dA.pid });
+    const cA = await IpcClient.connect(sockA);
+    await cA.handshake();
+    const statusA = await cA.call('status');
+    expect((statusA.result as { walLockMechanism: string }).walLockMechanism).toBe('python-fcntl');
+
+    // A submits and pauses at the WAL append entry (before acquiring
+    // the critical section) — the real write boundary.
+    const submitPromise = submitSetting(cA, 't17-a', 'race', 'A', 0)
+      .catch((e) => ({ ok: false, code: 'CONN', error: String(e) }) as IpcResponse);
+    await waitFor(() => fs.existsSync(path.join(sceneDir, 'test-pause-ready.json')));
+    const walSize0 = walSegmentSize();
+    stamp('A paused before WAL write', { epoch: dA.fencingEpoch, hostPid: dA.pid, walOffset: walSize0, commandId: 't17-a', hookPhase: 'beforeAppend (pre-critical-section)' });
+    expect(walSize0).toBe(0);
+
+    // Kill A's watchdog; B takes over (epoch 2), recovers, commits, ACKs.
+    killWatchdog();
+    stamp('A watchdog killed', { epoch: dA.fencingEpoch });
+    const pB = startHost(sockB);
+    await waitReady(dA.hostInstanceId);
+    const dB = discovery()!;
+    expect(dB.fencingEpoch).toBe(dA.fencingEpoch + 1);
+    stamp('B takeover', { epoch: dB.fencingEpoch, hostPid: dB.pid });
+    const cB = await IpcClient.connect(sockB);
+    await cB.handshake();
+    const bSubmit = await submitSetting(cB, 't17-b', 'bval', 'B', 0);
+    expect((bSubmit.result as { status: string }).status).toBe('committed');
+    const stB = await cB.call('getState');
+    const hashB = (stB.result as { stateHash: string }).stateHash;
+    expect((stB.result as { revision: number }).revision).toBe(1);
+    const walSize1 = walSegmentSize();
+    const scan1 = scanWal(path.join(sceneDir, 'wal'), { segmentId: 1, offset: 0, nextLogSeq: 1, prevHash: GENESIS_HASH, epochFloor: 0 });
+    expect(scan1.corruption).toBeUndefined();
+    expect(scan1.frames.length).toBe(1);
+    expect(scan1.frames[0]!.epoch).toBe(dB.fencingEpoch);
+    stamp('B committed + ACKed', { epoch: dB.fencingEpoch, walOffset: walSize1, commandId: 't17-b', revision: 1, stateHash: hashB, walTailHash: scan1.lastHash });
+
+    // Release A: its late append must abort inside the critical section
+    // with zero bytes written.
+    fs.writeFileSync(path.join(sceneDir, 'test-pause-release'), 'go');
+    const aResult = await submitPromise;
+    const aCommitted = aResult.ok === true && (aResult.result as { status?: string } | undefined)?.status === 'committed';
+    expect(aCommitted).toBe(false);
+    if (aResult.ok === true) {
+      expect((aResult.result as { code: string }).code).toBe('AUTHORITY_LOCK_LOST');
+    }
+    cA.close();
+    expect(await exitCode(pA)).toBe(4);
+    const walSize2 = walSegmentSize();
+    expect(walSize2).toBe(walSize1); // zero-byte abort
+    const scan2 = scanWal(path.join(sceneDir, 'wal'), { segmentId: 1, offset: 0, nextLogSeq: 1, prevHash: GENESIS_HASH, epochFloor: 0 });
+    expect(scan2.corruption).toBeUndefined();
+    expect(scan2.frames.length).toBe(1);
+    expect(scan2.frames.filter((f) => f.epoch === dA.fencingEpoch).length).toBe(0);
+    expect(scan2.lastHash).toBe(scan1.lastHash);
+    stamp('A late write aborted zero-byte', { epoch: dA.fencingEpoch, walOffset: walSize2, commandId: 't17-a', aExitCode: 4 });
+
+    // Restart B: the ACKed commit survives recovery exactly once.
+    cB.close();
+    killGroup(pB);
+    await exitCode(pB);
+    startHost(sockB);
+    await waitReady(dB.hostInstanceId);
+    const dB2 = discovery()!;
+    const c2 = await IpcClient.connect(sockB);
+    await c2.handshake();
+    const st2 = await c2.call('getState');
+    expect((st2.result as { revision: number }).revision).toBe(1);
+    expect((st2.result as { stateHash: string }).stateHash).toBe(hashB);
+    expect(((st2.result as { state: { settings: Record<string, unknown> } }).state.settings['bval'])).toBe('B');
+    const retry = await submitSetting(c2, 't17-b', 'bval', 'B', 1);
+    expect((retry.result as { status: string }).status).toBe('committed');
+    expect((retry.result as { revision: number }).revision).toBe(1);
+    const scan3 = scanWal(path.join(sceneDir, 'wal'), { segmentId: 1, offset: 0, nextLogSeq: 1, prevHash: GENESIS_HASH, epochFloor: 0 });
+    expect(scan3.corruption).toBeUndefined();
+    expect(scan3.frames.filter((f) => f.record.kind === 'commit' && f.record.commandId === 't17-b').length).toBe(1);
+    stamp('B restart recovery: ACKed commit intact', { epoch: dB2.fencingEpoch, revision: 1, stateHash: hashB, walTailHash: scan3.lastHash });
+    c2.close();
+    log.push('LOCK-T17 PASS: zombie zero-byte abort inside wal critical section; successor ACKed frame survives restart; revision/stateHash/hash-chain/terminal consistent');
+    writeEvidence('LOCK-T17.log', log);
+  }, 120000);
+
+  it('LOCK-T18 (R1 addendum): watchdog dies after fence #3; linearized ACK is truthful, retry exactly once, zombie refused after', async () => {
+    const log: string[] = [`LOCK-T18 evidence ${new Date().toISOString()}`];
+    const stamp = (event: string, extra: Record<string, unknown> = {}): void => {
+      log.push(JSON.stringify({ at: new Date().toISOString(), event, ...extra }));
+    };
+    const sockA = path.join(dir, 't18a.sock');
+    const sockB = path.join(dir, 't18b.sock');
+    const pA = startHost(sockA, '', { AETHER_TEST_FLOCK_KILL_AFTER_FENCE3: '1' });
+    await waitReady();
+    const dA = discovery()!;
+    const cA = await IpcClient.connect(sockA);
+    await cA.handshake();
+    stamp('A ready', { epoch: dA.fencingEpoch, hostPid: dA.pid });
+
+    // A's commit linearizes (durable frame + fence #2), fence #3 passes,
+    // then the hook kills the watchdog and waits for B's takeover before
+    // A records its terminal / ACKs.
+    const submitPromise = submitSetting(cA, 't18-a', 'race', 'A', 0)
+      .catch((e) => ({ ok: false, code: 'CONN', error: String(e) }) as IpcResponse);
+    await new Promise((r) => setTimeout(r, 400));
+    const pB = startHost(sockB);
+    await waitReady(dA.hostInstanceId);
+    const dB = discovery()!;
+    stamp('B takeover after fence #3', { epoch: dB.fencingEpoch, hostPid: dB.pid, hookPhase: 'afterFence3BeforeTerminal' });
+    const aResult = await submitPromise;
+    // ACK semantics: the commit linearized before takeover, so an ACK
+    // issued now is truthful (committed, revision 1) — never a false ACK.
+    expect(aResult.ok).toBe(true);
+    expect((aResult.result as { status: string }).status).toBe('committed');
+    expect((aResult.result as { revision: number }).revision).toBe(1);
+    stamp('A ACK after takeover (linearized, truthful)', { epoch: dA.fencingEpoch, commandId: 't18-a', revision: 1, walOffset: walSegmentSize() });
+
+    // B recovered the same single commit; retry returns it exactly once.
+    const cB = await IpcClient.connect(sockB);
+    await cB.handshake();
+    const stB = await cB.call('getState');
+    expect((stB.result as { revision: number }).revision).toBe(1);
+    const hashB = (stB.result as { stateHash: string }).stateHash;
+    const retry = await submitSetting(cB, 't18-a', 'race', 'A', 1);
+    expect((retry.result as { status: string }).status).toBe('committed');
+    expect((retry.result as { revision: number }).revision).toBe(1);
+    const stB2 = await cB.call('getState');
+    expect((stB2.result as { revision: number }).revision).toBe(1); // total increment still 1
+    expect((stB2.result as { stateHash: string }).stateHash).toBe(hashB);
+    const scan = scanWal(path.join(sceneDir, 'wal'), { segmentId: 1, offset: 0, nextLogSeq: 1, prevHash: GENESIS_HASH, epochFloor: 0 });
+    expect(scan.corruption).toBeUndefined();
+    expect(scan.frames.filter((f) => f.record.kind === 'commit' && f.record.commandId === 't18-a').length).toBe(1);
+    stamp('B retry exactly once', { epoch: dB.fencingEpoch, commandId: 't18-a', revision: 1, stateHash: hashB, walTailHash: scan.lastHash });
+
+    // A's subsequent submissions are refused; A exits 4.
+    const second = await submitSetting(cA, 't18-b', 'race', 'zombie', 1)
+      .catch((e) => ({ ok: false, code: 'CONN', error: String(e) }) as IpcResponse);
+    const secondCommitted = second.ok === true && (second.result as { status?: string } | undefined)?.status === 'committed';
+    expect(secondCommitted).toBe(false);
+    cA.close();
+    expect(await exitCode(pA)).toBe(4);
+    stamp('A subsequent submit refused, exit 4', { epoch: dA.fencingEpoch, commandId: 't18-b' });
+
+    // B continues normally: one more commit -> revision 2.
+    const third = await submitSetting(cB, 't18-c', 'third', 'B', 1);
+    expect((third.result as { status: string }).status).toBe('committed');
+    const stB3 = await cB.call('getState');
+    expect((stB3.result as { revision: number }).revision).toBe(2);
+    cB.close();
+    log.push('LOCK-T18 PASS: post-fence-#3 authority loss keeps ACK truthful (linearization precedes ACK); retry exactly once; zombie refused thereafter');
+    writeEvidence('LOCK-T18.log', log);
+    void pB;
   }, 120000);
 });

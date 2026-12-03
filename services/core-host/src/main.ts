@@ -109,12 +109,31 @@ async function main(): Promise<void> {
     }
   };
   const killAndWaitTakeover = (): void => { killFlockTree(); waitTakeover(); };
-  const testHooks = process.env['AETHER_TEST_FLOCK_KILL_AFTER_WRITE'] === '1'
-    ? { hooks: { wal: { afterWriteBeforeFsync: killAndWaitTakeover } } }
-    : {};
-  const executorTestHooks = process.env['AETHER_TEST_FLOCK_KILL_AFTER_FENCE2'] === '1'
-    ? { hooks: { afterAppendBeforeApply: killAndWaitTakeover } }
-    : {};
+  // LOCK-T17: pause at the WAL append entry (before the critical section
+  // is acquired) until the test releases us via a file. Bounded: after
+  // 60s proceed anyway so a failed test cannot wedge the host forever.
+  let pauseArmed = process.env['AETHER_TEST_PAUSE_BEFORE_WAL_WRITE'] === '1';
+  const pauseBeforeWalWrite = (): void => {
+    if (!pauseArmed) return;
+    pauseArmed = false;
+    const readyPath = path.join(args.sceneDir, 'test-pause-ready.json');
+    const releasePath = path.join(args.sceneDir, 'test-pause-release');
+    fs.writeFileSync(readyPath, JSON.stringify({ pid: process.pid, epoch: lock.info.fencingEpoch, at: new Date().toISOString() }));
+    const deadline = Date.now() + 60000;
+    const slice = new Int32Array(new SharedArrayBuffer(4));
+    while (Date.now() < deadline && !fs.existsSync(releasePath)) {
+      Atomics.wait(slice, 0, 0, 25);
+    }
+  };
+  const walTestHooks: { afterWriteBeforeFsync?: () => void; beforeAppend?: () => void } = {};
+  if (process.env['AETHER_TEST_FLOCK_KILL_AFTER_WRITE'] === '1') walTestHooks.afterWriteBeforeFsync = killAndWaitTakeover;
+  if (pauseArmed) walTestHooks.beforeAppend = pauseBeforeWalWrite;
+  const testHooks = Object.keys(walTestHooks).length > 0 ? { hooks: { wal: walTestHooks } } : {};
+  const executorHookSet: { afterAppendBeforeApply?: () => void; afterFence3BeforeTerminal?: () => void } = {};
+  if (process.env['AETHER_TEST_FLOCK_KILL_AFTER_FENCE2'] === '1') executorHookSet.afterAppendBeforeApply = killAndWaitTakeover;
+  // LOCK-T18: watchdog dies after fence #3 passed, before terminal/ACK.
+  if (process.env['AETHER_TEST_FLOCK_KILL_AFTER_FENCE3'] === '1') executorHookSet.afterFence3BeforeTerminal = killAndWaitTakeover;
+  const executorTestHooks = Object.keys(executorHookSet).length > 0 ? { hooks: executorHookSet } : {};
   const store = new SceneStore(args.sceneDir, {
     authorityEpoch: lock.info.fencingEpoch,
     fenceCheck: () => lock.assertOwned(),
@@ -186,6 +205,7 @@ async function main(): Promise<void> {
       case 'status':
         return {
           hostInstanceId: lock.info.hostInstanceId, fencingEpoch: lock.info.fencingEpoch, lockMechanism: lock.info.mechanism,
+          walLockMechanism: store.walLockMechanism,
           revision: executor.currentRevision, stateHash: executor.getStateHash(),
           writeBlocked: executor.writeBlocked, writeBlockedReason: executor.writeBlockedReason,
           permissions: executor.permissions.snapshot(), sceneId,

@@ -1,0 +1,9 @@
+LOCK-T17 evidence 2026-12-03T23:44:46.543Z
+{"at":"2026-12-03T23:44:47.253Z","event":"A ready","epoch":1,"hostPid":39570}
+{"at":"2026-12-03T23:44:47.308Z","event":"A paused before WAL write","epoch":1,"hostPid":39570,"walOffset":0,"commandId":"t17-a","hookPhase":"beforeAppend (pre-critical-section)"}
+{"at":"2026-12-03T23:44:47.315Z","event":"A watchdog killed","epoch":1}
+{"at":"2026-12-03T23:44:48.024Z","event":"B takeover","epoch":2,"hostPid":39613}
+{"at":"2026-12-03T23:44:48.034Z","event":"B committed + ACKed","epoch":2,"walOffset":778,"commandId":"t17-b","revision":1,"stateHash":"356f992d5d14acf120ee9d7ae5b0d5b9582f68403216f876da3a795b6d3aba9f","walTailHash":"661877c8a127868d1ee0da3f14f411470fcd2e8769151681d2267b320be78c89"}
+{"at":"2026-12-03T23:44:48.232Z","event":"A late write aborted zero-byte","epoch":1,"walOffset":778,"commandId":"t17-a","aExitCode":4}
+{"at":"2026-12-03T23:44:48.955Z","event":"B restart recovery: ACKed commit intact","epoch":3,"revision":1,"stateHash":"356f992d5d14acf120ee9d7ae5b0d5b9582f68403216f876da3a795b6d3aba9f","walTailHash":"661877c8a127868d1ee0da3f14f411470fcd2e8769151681d2267b320be78c89"}
+LOCK-T17 PASS: zombie zero-byte abort inside wal critical section; successor ACKed frame survives restart; revision/stateHash/hash-chain/terminal consistent
