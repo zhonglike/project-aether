@@ -19,6 +19,7 @@ export interface LoadResult {
   historyFloor?: number;
   corruption?: { class: CorruptionClass; segmentId: number; offset: number; detail: string };
   truncatedTail?: boolean;
+  staleEpochTail?: boolean;
   missingAssets?: { assetId: string; code: string }[];
   generationFallback?: boolean;
   manifest: CheckpointManifest;
@@ -57,7 +58,7 @@ export class SceneStore implements PersistenceAdapter {
       throw new AetherError(ERR.VALIDATION, 'scene store already initialized');
     }
     this.manifest = this.checkpoints.publishGenesis(scene);
-    this.wal = new WalWriter(this.walDir(), { segmentId: 1, offset: 0, lastLogSeq: 0, lastHash: this.manifest.hashChainAnchor }, this.hooks.wal);
+    this.wal = new WalWriter(this.walDir(), { segmentId: 1, offset: 0, lastLogSeq: 0, lastHash: this.manifest.hashChainAnchor, epoch: this.authorityEpoch }, this.hooks.wal);
   }
 
   exists(): boolean {
@@ -67,23 +68,22 @@ export class SceneStore implements PersistenceAdapter {
   async append(record: WalRecord): Promise<void> {
     if (!this.wal) throw new AetherError(ERR.PERSISTENCE_FAULT, 'store not opened (call load() or create() first)');
     // Fencing at the durable layer (RC-P1-01): check before AND after the
-    // append. The pre-check keeps a superseded authority out; the
-    // post-check closes the TOCTOU window — if authority was lost while
-    // the frame was being written, roll the frame back (when no foreign
-    // append has landed after it) and refuse the commit without ACK.
-    // If a foreign append already landed, WAL_EXTERNAL_CHANGE forces a
-    // clean authority restart; recovery replays the valid prefix.
+    // append. The pre-check keeps a superseded authority out. The
+    // post-check (fence #2) closes the TOCTOU window: if authority was
+    // lost while the frame was being written, the frame is RETAINED
+    // durably and the commit is refused with WAL_EXTERNAL_CHANGE (clean
+    // authority restart, exit 4). The frame is never rolled back: a
+    // successor may already have recovered it and rebuilt its terminal
+    // result, so truncating it could delete an ACKed commit (P2-R3
+    // analysis, DEVELOPMENT_LOG 2026-12-04). Recovery replays the frame
+    // exactly once via the rebuilt terminal table; a short-written
+    // incomplete frame is truncated by recovery as INCOMPLETE_TAIL.
     this.fenceCheck?.();
-    const pre = { offset: this.wal.offset, logSeq: this.wal.lastLogSeq, hash: this.wal.lastHash };
     this.wal.append(record);
     try {
       this.fenceCheck?.();
-    } catch (e) {
-      const rolled = this.wal.rollbackLastFrame(pre.offset, pre.logSeq, pre.hash);
-      if (!rolled) {
-        throw new AetherError(ERR.WAL_EXTERNAL_CHANGE, 'authority lost during WAL append and a foreign append followed; recovery required');
-      }
-      throw e;
+    } catch {
+      throw new AetherError(ERR.WAL_EXTERNAL_CHANGE, 'authority lost during WAL append (fence #2); frame retained durably, recovery required');
     }
   }
 
@@ -98,9 +98,12 @@ export class SceneStore implements PersistenceAdapter {
     if (executorState) {
       // Persist idempotency/undo summaries before manifest publication;
       // summaries are monotonic supersets, safe across generation fallback.
+      // Re-fence before the rename: a superseded host must never overwrite
+      // the successor's executor-state (its terminals cover retired WAL).
       const tmp = path.join(this.sceneDir, '.tmp-executor-state.json');
       const fd = fs.openSync(tmp, 'w');
       try { writeAllSync(fd, JSON.stringify(executorState)); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+      this.fenceCheck?.();
       fs.renameSync(tmp, path.join(this.sceneDir, 'executor-state.json'));
     }
     this.manifest = this.checkpoints.publish({
@@ -108,6 +111,7 @@ export class SceneStore implements PersistenceAdapter {
       walSegmentId: pos.segmentId, segmentOffset: pos.offset,
       logSeq: pos.logSeq, hashChainAnchor: pos.lastHash,
       authorityEpoch: this.authorityEpoch, permissionEpoch,
+      fenceCheck: () => this.fenceCheck?.(),
       retireSegmentsBefore: (segId) => {
         for (const id of listSegments(this.walDir())) {
           if (id < segId) {
@@ -139,7 +143,7 @@ export class SceneStore implements PersistenceAdapter {
         // Open writer at the recovered WAL end position.
         const pos = result.walEnd;
         this.wal?.close();
-        this.wal = new WalWriter(this.walDir(), { segmentId: pos.segmentId, offset: pos.offset, lastLogSeq: pos.lastLogSeq, lastHash: pos.lastHash }, this.hooks.wal);
+        this.wal = new WalWriter(this.walDir(), { segmentId: pos.segmentId, offset: pos.offset, lastLogSeq: pos.lastLogSeq, lastHash: pos.lastHash, epoch: this.authorityEpoch }, this.hooks.wal);
         return result.load;
       } catch (e) {
         lastError = e as Error;
@@ -157,11 +161,14 @@ export class SceneStore implements PersistenceAdapter {
       offset: manifest.segmentOffset,
       nextLogSeq: manifest.logSeq + 1,
       prevHash: manifest.hashChainAnchor,
+      epochFloor: manifest.authorityEpoch,
     });
     let truncatedTail = false;
-    if (scan.corruption?.class === 'INCOMPLETE_TAIL') {
+    let staleEpochTail = false;
+    if (scan.corruption?.class === 'INCOMPLETE_TAIL' || scan.corruption?.class === 'STALE_EPOCH_TAIL') {
       truncateTail(this.walDir(), scan.corruption.segmentId, scan.corruption.offset);
       truncatedTail = true;
+      staleEpochTail = scan.corruption.class === 'STALE_EPOCH_TAIL';
     }
     let state = snapshot;
     let revision = manifest.revision;
@@ -176,7 +183,7 @@ export class SceneStore implements PersistenceAdapter {
       }
     }
     // Hash verification: replayed state must match the last commit's hash.
-    let corruption = scan.corruption && scan.corruption.class !== 'INCOMPLETE_TAIL' ? scan.corruption : undefined;
+    let corruption = scan.corruption && scan.corruption.class !== 'INCOMPLETE_TAIL' && scan.corruption.class !== 'STALE_EPOCH_TAIL' ? scan.corruption : undefined;
     if (!corruption && lastCommitHash !== null && stateHash(state) !== lastCommitHash) {
       corruption = { class: 'CORRUPTED_RECORD', segmentId: scan.endSegmentId, offset: scan.endOffset, detail: 'replayed state hash does not match last commit resultingStateHash' };
     }
@@ -205,6 +212,7 @@ export class SceneStore implements PersistenceAdapter {
         ...(executorState ? { executorState } : {}),
         ...(corruption ? { corruption } : {}),
         ...(truncatedTail ? { truncatedTail: true } : {}),
+        ...(staleEpochTail ? { staleEpochTail: true } : {}),
         ...(missingAssets.length > 0 ? { missingAssets } : {}),
         ...(isFallback ? { generationFallback: true } : {}),
       },

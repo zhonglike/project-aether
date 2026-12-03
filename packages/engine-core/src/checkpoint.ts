@@ -111,6 +111,8 @@ export class CheckpointManager {
     hashChainAnchor: string;
     authorityEpoch: number;
     permissionEpoch: number;
+    /** Re-verified immediately before the manifest rename (P2-R1). */
+    fenceCheck?: () => void;
     retireSegmentsBefore: (segmentId: number) => void;
   }): CheckpointManifest {
     const hash = stateHash(args.state);
@@ -144,6 +146,9 @@ export class CheckpointManager {
     const tmpManifest = path.join(this.sceneDir, '.tmp-manifest.json');
     writeFileDurable(tmpManifest, JSON.stringify(manifest, null, 2));
     this.hooks.duringManifestPublish?.();
+    // Final fence before the atomic manifest rename: a host that lost
+    // authority during snapshot/manifest preparation must not publish.
+    args.fenceCheck?.();
     if (fs.existsSync(this.manifestPath())) fs.renameSync(this.manifestPath(), this.prevManifestPath());
     fs.renameSync(tmpManifest, this.manifestPath());
     fsyncDir(this.sceneDir);

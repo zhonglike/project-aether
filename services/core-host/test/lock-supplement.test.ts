@@ -8,6 +8,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { spawn, execSync, type ChildProcess } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { scanWal, GENESIS_HASH } from '@aether/engine-core/node';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, '..', '..', '..');
@@ -396,4 +397,123 @@ describe('RC-P1-01 L6-L12 supplement', () => {
     c.close();
     void pA; void pB;
   }, 90000);
+
+  it('LOCK-T15 (P2-R1 fence #3): watchdog dies after fence #2; old host never ACKs, successor commits exactly once', async () => {
+    const sockA = path.join(dir, 'f3a.sock');
+    const sockB = path.join(dir, 'f3b.sock');
+    const pA = startHost(sockA, '', { AETHER_TEST_FLOCK_KILL_AFTER_FENCE2: '1' });
+    await waitReady();
+    const dA = discovery()!;
+    const cA = await IpcClient.connect(sockA);
+    await cA.handshake();
+
+    // A's frame is appended+fsynced and fence #2 passes; the hook then
+    // kills the flock holder and polls for B's takeover (epoch++).
+    const submitPromise = submitSetting(cA, 't15-race', 'race', 'A', 0)
+      .catch((e) => ({ ok: false, code: 'CONN', error: String(e) }) as IpcResponse);
+    await new Promise((r) => setTimeout(r, 400));
+    const pB = startHost(sockB);
+    await waitReady(dA.hostInstanceId);
+    const aResult = await submitPromise;
+    // Fence #3 must refuse the ACK: A never reports committed.
+    const aCommitted = aResult.ok === true && (aResult.result as { status?: string } | undefined)?.status === 'committed';
+    expect(aCommitted).toBe(false);
+    if (aResult.ok === true) {
+      expect((aResult.result as { code: string }).code).toBe('AUTHORITY_LOCK_LOST');
+    }
+    cA.close();
+    // A exits 4 (clean authority restart) after the refusal.
+    expect(await exitCode(pA)).toBe(4);
+
+    // B recovered the durable frame: revision 1 already, value present.
+    const cB = await IpcClient.connect(sockB);
+    await cB.handshake();
+    const st1 = await cB.call('getState');
+    expect((st1.result as { revision: number }).revision).toBe(1);
+    expect(((st1.result as { state: { settings: Record<string, unknown> } }).state.settings['race'])).toBe('A');
+    const hash1 = (st1.result as { stateHash: string }).stateHash;
+    // Same-commandId retry: terminal rebuilt from WAL -> committed, no dup.
+    const retry = await submitSetting(cB, 't15-race', 'race', 'A', 1);
+    expect((retry.result as { status: string }).status).toBe('committed');
+    expect((retry.result as { revision: number }).revision).toBe(1);
+    const st2 = await cB.call('getState');
+    expect((st2.result as { revision: number }).revision).toBe(1);
+    expect((st2.result as { stateHash: string }).stateHash).toBe(hash1);
+    cB.close();
+    // WAL: exactly one commit frame for t15-race, scan clean.
+    const scan = scanWal(path.join(sceneDir, 'wal'), { segmentId: 1, offset: 0, nextLogSeq: 1, prevHash: GENESIS_HASH, epochFloor: 0 });
+    expect(scan.corruption).toBeUndefined();
+    const commits = scan.frames.filter((f) => f.record.kind === 'commit' && f.record.commandId === 't15-race');
+    expect(commits.length).toBe(1);
+    expect(commits[0]!.epoch).toBe(dA.fencingEpoch);
+    void pB;
+  }, 90000);
+
+  it('LOCK-T16 (P2-R3 WAL mutual exclusion): zombie and successor race the same commandId; valid prefix, exactly once', async () => {
+    const sockA = path.join(dir, 'mxa.sock');
+    const sockB = path.join(dir, 'mxb.sock');
+    const pA = startHost(sockA, '', { AETHER_TEST_FLOCK_KILL_AFTER_WRITE: '1' });
+    await waitReady();
+    const dA = discovery()!;
+    const cA = await IpcClient.connect(sockA);
+    await cA.handshake();
+
+    // A writes its frame, loses the flock holder pre-fsync, and polls
+    // for takeover. B acquires, recovers (A's frame is already visible),
+    // and the client submits the SAME commandId to B while A is still
+    // mid-commit: the two authorities overlap on one command.
+    const submitPromise = submitSetting(cA, 't16-race', 'race', 'A', 0)
+      .catch((e) => ({ ok: false, code: 'CONN', error: String(e) }) as IpcResponse);
+    await new Promise((r) => setTimeout(r, 400));
+    const pB = startHost(sockB);
+    await waitReady(dA.hostInstanceId);
+    const cB = await IpcClient.connect(sockB);
+    await cB.handshake();
+    const bSubmit = submitSetting(cB, 't16-race', 'race', 'A', 1)
+      .catch((e) => ({ ok: false, code: 'CONN', error: String(e) }) as IpcResponse);
+    const [aResult, bResult] = await Promise.all([submitPromise, bSubmit]);
+    // Loser (zombie A) never ACKs a commit; it refuses or exits cleanly.
+    const aCommitted = aResult.ok === true && (aResult.result as { status?: string } | undefined)?.status === 'committed';
+    expect(aCommitted).toBe(false);
+    cA.close();
+    expect(await exitCode(pA)).toBe(4);
+    // B's answer: committed (terminal rebuilt from A's durable frame) —
+    // truthful, since the frame is retained and recovery fsyncs the prefix.
+    if (bResult.ok === true) {
+      expect((bResult.result as { status: string }).status).toBe('committed');
+    }
+    // B appends its own epoch-2 frame after A's epoch-1 frame.
+    const st1 = await cB.call('getState');
+    const rev1 = (st1.result as { revision: number }).revision;
+    expect(rev1).toBe(1);
+    const second = await submitSetting(cB, 't16-second', 'second', 'B', 1);
+    expect((second.result as { status: string }).status).toBe('committed');
+    const st2 = await cB.call('getState');
+    expect((st2.result as { revision: number }).revision).toBe(2);
+    const hash2 = (st2.result as { stateHash: string }).stateHash;
+    // Retry of the raced commandId still returns the single commit.
+    const retry = await submitSetting(cB, 't16-race', 'race', 'A', 2);
+    expect((retry.result as { status: string }).status).toBe('committed');
+    expect((retry.result as { revision: number }).revision).toBe(1);
+    cB.close();
+    // WAL is a valid prefix: no corruption, no interleaved frames,
+    // epochs monotonic, exactly one t16-race commit.
+    const scan = scanWal(path.join(sceneDir, 'wal'), { segmentId: 1, offset: 0, nextLogSeq: 1, prevHash: GENESIS_HASH, epochFloor: 0 });
+    expect(scan.corruption).toBeUndefined();
+    const commits = scan.frames.filter((f) => f.record.kind === 'commit');
+    expect(commits.filter((f) => f.record.kind === 'commit' && f.record.commandId === 't16-race').length).toBe(1);
+    expect(commits.map((f) => f.epoch)).toEqual([dA.fencingEpoch, dA.fencingEpoch + 1]);
+    // Restart converges to identical state.
+    killGroup(pB);
+    await exitCode(pB);
+    const dB = discovery()!;
+    startHost(sockB);
+    await waitReady(dB.hostInstanceId);
+    const c2 = await IpcClient.connect(sockB);
+    await c2.handshake();
+    const st3 = await c2.call('getState');
+    expect((st3.result as { revision: number }).revision).toBe(2);
+    expect((st3.result as { stateHash: string }).stateHash).toBe(hash2);
+    c2.close();
+  }, 120000);
 });

@@ -80,25 +80,40 @@ async function main(): Promise<void> {
   const expectedToken = fs.readFileSync(args.tokenFile, 'utf8').trim();
 
   const lock = AuthorityLock.acquire(args.sceneDir);
-  // Test-only fault injection (LOCK-T14): kill the flock holder after the
-  // WAL write but before fsync, then pause so a successor can take over
-  // mid-commit. Never set in production.
+  // Test-only fault injection (LOCK-T14/T15/T16, P2-R1/R2). Never set in
+  // production. Both hooks kill the flock holder tree, then POLL for the
+  // successor's takeover signal (epoch file advanced past mine) instead
+  // of a fixed sleep: on the 1.5-core VM a fixed 1200ms sleep raced the
+  // successor's acquire+epoch++ and the blocked event loop delayed the
+  // flockChild exit event, so fence #2 could pass before takeover
+  // (LOCK-T14 flake root cause). Polling sync-reads the epoch file,
+  // which works while the event loop is blocked in Atomics.wait.
+  const killFlockTree = (): void => {
+    try {
+      const info = JSON.parse(fs.readFileSync(path.join(args.sceneDir, 'authority.lock.json'), 'utf8')) as { flockPid: number };
+      const kids = execSync(`pgrep -P ${info.flockPid} || true`, { encoding: 'utf8' }).trim().split('\n').filter(Boolean);
+      for (const k of kids) { try { process.kill(parseInt(k, 10), 'SIGKILL'); } catch { /* gone */ } }
+      process.kill(info.flockPid, 'SIGKILL');
+    } catch { /* best effort */ }
+  };
+  const waitTakeover = (): void => {
+    const epochPath = path.join(args.sceneDir, 'authority.epoch');
+    const deadline = Date.now() + 20000;
+    const slice = new Int32Array(new SharedArrayBuffer(4));
+    while (Date.now() < deadline) {
+      try {
+        const epochNow = parseInt(fs.readFileSync(epochPath, 'utf8'), 10);
+        if (epochNow > lock.info.fencingEpoch) return;
+      } catch { /* epoch file momentarily unreadable; keep polling */ }
+      Atomics.wait(slice, 0, 0, 25);
+    }
+  };
+  const killAndWaitTakeover = (): void => { killFlockTree(); waitTakeover(); };
   const testHooks = process.env['AETHER_TEST_FLOCK_KILL_AFTER_WRITE'] === '1'
-    ? {
-        hooks: {
-          wal: {
-            afterWriteBeforeFsync: () => {
-              try {
-                const info = JSON.parse(fs.readFileSync(path.join(args.sceneDir, 'authority.lock.json'), 'utf8')) as { flockPid: number };
-                const kids = execSync(`pgrep -P ${info.flockPid} || true`, { encoding: 'utf8' }).trim().split('\n').filter(Boolean);
-                for (const k of kids) { try { process.kill(parseInt(k, 10), 'SIGKILL'); } catch { /* gone */ } }
-                process.kill(info.flockPid, 'SIGKILL');
-              } catch { /* best effort */ }
-              Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1200);
-            },
-          },
-        },
-      }
+    ? { hooks: { wal: { afterWriteBeforeFsync: killAndWaitTakeover } } }
+    : {};
+  const executorTestHooks = process.env['AETHER_TEST_FLOCK_KILL_AFTER_FENCE2'] === '1'
+    ? { hooks: { afterAppendBeforeApply: killAndWaitTakeover } }
     : {};
   const store = new SceneStore(args.sceneDir, {
     authorityEpoch: lock.info.fencingEpoch,
@@ -117,6 +132,9 @@ async function main(): Promise<void> {
     assets: store.assets,
     initialGrants: { owner: ['scene.edit', 'scene.force-undo', 'scene.admin'] },
     onAudit: (e) => audits.push(e),
+    // Fence #3 (P2-R1): re-verified after apply, before terminal/ACK.
+    fenceCheck: () => lock.assertOwned(),
+    ...executorTestHooks,
   });
   await executor.recover();
   const pipeline = new AssetPipeline(args.sceneDir, store.assets);
@@ -130,7 +148,27 @@ async function main(): Promise<void> {
     commitsSinceCheckpoint += 1;
     if (commitsSinceCheckpoint >= CHECKPOINT_EVERY) {
       commitsSinceCheckpoint = 0;
-      store.checkpoint(executor.getState(), executor.currentRevision, executor.permissions.epoch, executor.exportCheckpointState());
+      try {
+        store.checkpoint(executor.getState(), executor.currentRevision, executor.permissions.epoch, executor.exportCheckpointState());
+      } catch (e) {
+        // Fence #3 already passed for the commit being ACKed, so the ACK
+        // stands (the WAL frame is durable; a checkpoint is only a
+        // snapshot optimization). Authority loss here means: exit 4 for
+        // a clean restart; the successor recovers from the WAL.
+        const code = (e as AetherError).code;
+        if (code === ERR.LOCK_LOST || code === ERR.WAL_EXTERNAL_CHANGE) {
+          setTimeout(() => process.exit(4), 150);
+          return;
+        }
+        throw e;
+      }
+    }
+  };
+  const exitIfAuthorityLost = (result: { status?: string; code?: string }): void => {
+    if (result.status === 'rejected' && (result.code === ERR.WAL_EXTERNAL_CHANGE || result.code === ERR.LOCK_LOST)) {
+      // Authority integrity uncertain: exit so the backend respawns a
+      // clean host whose recovery replays the valid WAL prefix.
+      setTimeout(() => process.exit(4), 150);
     }
   };
 
@@ -142,12 +180,12 @@ async function main(): Promise<void> {
       throw new AetherError(ERR.IPC_ACTOR, `actor ${req.actor} does not match session-bound actor ${boundActor}`);
     }
     const actor = boundActor;
-    const isWrite = ['submit', 'submitTransaction', 'undo', 'redo', 'grant', 'revoke', 'checkpoint'].includes(method);
+    const isWrite = ['submit', 'submitTransaction', 'undo', 'redo', 'grant', 'revoke', 'checkpoint', 'stageAsset', 'publishAsset', 'importAsset'].includes(method);
     if (isWrite) lock.assertOwned();
     switch (method) {
       case 'status':
         return {
-          hostInstanceId: lock.info.hostInstanceId, fencingEpoch: lock.info.fencingEpoch, lockMechanism: lock.info.mechanism, lockMechanism: lock.info.mechanism,
+          hostInstanceId: lock.info.hostInstanceId, fencingEpoch: lock.info.fencingEpoch, lockMechanism: lock.info.mechanism,
           revision: executor.currentRevision, stateHash: executor.getStateHash(),
           writeBlocked: executor.writeBlocked, writeBlockedReason: executor.writeBlockedReason,
           permissions: executor.permissions.snapshot(), sceneId,
@@ -156,17 +194,14 @@ async function main(): Promise<void> {
         const cmd = params['command'] as CommandEnvelope;
         const result = await executor.submit({ ...cmd, actor });
         if (result.status === 'committed') maybeCheckpoint();
-        if (result.status === 'rejected' && result.code === ERR.WAL_EXTERNAL_CHANGE) {
-          // Authority integrity uncertain: exit so the backend respawns a
-          // clean host whose recovery replays the valid WAL prefix.
-          setTimeout(() => process.exit(4), 150);
-        }
+        exitIfAuthorityLost(result);
         return result;
       }
       case 'submitTransaction': {
         const tx = params['transaction'] as TransactionEnvelope;
         const result = await executor.submitTransaction({ ...tx, actor });
         if (result.status === 'committed') maybeCheckpoint();
+        exitIfAuthorityLost(result);
         return result;
       }
       case 'undo': {
@@ -176,11 +211,13 @@ async function main(): Promise<void> {
           ...(params['confirm'] === true ? { confirm: true } : {}),
         });
         if (result.status === 'committed') maybeCheckpoint();
+        exitIfAuthorityLost(result);
         return result;
       }
       case 'redo': {
         const result = await executor.redo(actor);
         if (result.status === 'committed') maybeCheckpoint();
+        exitIfAuthorityLost(result);
         return result;
       }
       case 'getState':
@@ -273,6 +310,9 @@ async function main(): Promise<void> {
           } catch (e) {
             const err = e as AetherError;
             socket.write(frame({ id: req.id, ok: false, code: err.code ?? 'INTERNAL', message: err.message }));
+            if (err.code === ERR.LOCK_LOST || err.code === ERR.WAL_EXTERNAL_CHANGE) {
+              setTimeout(() => process.exit(4), 150);
+            }
           }
         }
       })();

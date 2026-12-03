@@ -129,6 +129,7 @@ export interface LoadOutcome {
   records: WalRecord[];
   corruption?: { class: string; detail: string };
   truncatedTail?: boolean;
+  staleEpochTail?: boolean;
   missingAssets?: { assetId: string; code: string }[];
   generationFallback?: boolean;
   executorState?: CheckpointExecutorState;
@@ -161,6 +162,14 @@ export interface ExecutorOptions {
   hooks?: FaultHooks;
   initialGrants?: Record<string, string[]>;
   onAudit?: (event: Record<string, unknown>) => void;
+  /**
+   * Authority fence re-verified after in-memory apply and before the
+   * terminal result is recorded / ACKed (fence #3, P2-R1). Throws
+   * AUTHORITY_LOCK_LOST when this host no longer holds authority; the
+   * WAL frame stays durable and recovery rebuilds the terminal result,
+   * so a same-commandId retry converges to exactly one commit.
+   */
+  fenceCheck?: () => void;
 }
 
 interface HistoryEntry { revision: number; write: Scope[]; read: Scope[]; commandId: string; actor: string }
@@ -246,6 +255,7 @@ export class CommandExecutor {
   private assets?: AssetValidator;
   private hooks: FaultHooks;
   private onAudit?: (event: Record<string, unknown>) => void;
+  private fenceCheck?: () => void;
   readonly permissions: PermissionState;
 
   private queue: Promise<unknown> = Promise.resolve();
@@ -267,6 +277,7 @@ export class CommandExecutor {
     if (opts.assets) this.assets = opts.assets;
     this.hooks = opts.hooks ?? {};
     if (opts.onAudit) this.onAudit = opts.onAudit;
+    if (opts.fenceCheck) this.fenceCheck = opts.fenceCheck;
     this.permissions = new PermissionState(opts.initialGrants ?? { owner: ['scene.edit', 'scene.force-undo', 'scene.admin'] });
   }
 
@@ -286,6 +297,7 @@ export class CommandExecutor {
       this.enterWriteBlocked(`missing/corrupt referenced assets: ${loaded.missingAssets.map((a) => a.assetId).join(', ')}`);
     }
     if (loaded.truncatedTail) this.onAudit?.({ event: 'wal-tail-truncated', revision: this.revision });
+    if (loaded.staleEpochTail) this.onAudit?.({ event: 'wal-stale-epoch-tail-truncated', revision: this.revision });
     if (loaded.generationFallback) this.onAudit?.({ event: 'checkpoint-generation-fallback', revision: this.revision });
     return true;
   }
@@ -430,6 +442,15 @@ export class CommandExecutor {
     } catch {
       this.enterWriteBlocked('decision persistence failed');
       return { status: 'rejected', code: ERR.PERSISTENCE_FAULT, message: 'persistence fault while recording decision', commandId: cmd.commandId };
+    }
+    // Fence #3 (P2-R1): a superseded host must not record/ACK even a
+    // rejection terminal; the decision frame is durable and recovery
+    // rebuilds the same rejection for the retry.
+    try {
+      this.fenceCheck?.();
+    } catch {
+      this.enterWriteBlocked('authority lock lost after decision append (fence #3)');
+      return { status: 'rejected', code: ERR.LOCK_LOST, message: 'authority lock lost; decision durable, retry after recovery returns the recorded decision', commandId: cmd.commandId };
     }
     this.terminal.set(cmd.commandId, { fingerprint, result });
     return result;
@@ -617,13 +638,25 @@ export class CommandExecutor {
       }
       return { status: 'rejected', code: ERR.AUTHORITY_RECOVERY_REQUIRED, message: 'recovered from WAL; retry returns committed result', commandId: record.commandId };
     }
-    // Atomic swap.
+    // Atomic swap (in-memory apply; no external side effect yet).
     const stateBefore = this.state;
     this.state = draft;
     this.revision = record.revision;
     this.history[record.revision - 1] = { revision: record.revision, write: record.footprint.write, read: record.footprint.read, commandId: record.commandId, actor: record.actor };
     this.indexDelta(record.revision, record.delta);
     this.invalidateRedos(record);
+    // Fence #3 (P2-R1): re-verify authority after apply, before recording
+    // the terminal result or ACKing. On failure the frame stays durable,
+    // no terminal is recorded and no committed ACK is issued; recovery
+    // rebuilds the terminal from the WAL so a same-commandId retry
+    // returns committed exactly once. The in-memory swap above dies with
+    // this process (the host exits for a clean restart).
+    try {
+      this.fenceCheck?.();
+    } catch {
+      this.enterWriteBlocked('authority lock lost after WAL commit (fence #3)');
+      return { status: 'rejected', code: ERR.LOCK_LOST, message: 'authority lock lost after WAL commit; frame durable, retry after recovery returns committed', commandId: record.commandId };
+    }
     const result: SubmitResult = { status: 'committed', revision: record.revision, commandId: record.commandId, ...(rebased ? { rebased: true } : {}) };
     this.terminal.set(record.commandId, { fingerprint: record.fingerprint, result });
     if (record.undoOf) {
@@ -758,7 +791,16 @@ export class CommandExecutor {
     try {
       this.hooks.beforeAppend?.(record);
       await this.persistence.append(record);
-    } catch {
+    } catch (e) {
+      const code = (e as { code?: string }).code;
+      if (code === ERR.WAL_EXTERNAL_CHANGE) {
+        this.enterWriteBlocked('WAL externally modified (authority race, transaction)');
+        return { status: 'rejected', code: ERR.WAL_EXTERNAL_CHANGE, message: 'WAL externally modified; authority restart required', commandId: tx.transactionId };
+      }
+      if (code === ERR.LOCK_LOST) {
+        this.enterWriteBlocked('authority lock lost during commit (transaction)');
+        return { status: 'rejected', code: ERR.LOCK_LOST, message: 'authority lock lost during commit; not committed', commandId: tx.transactionId };
+      }
       this.enterWriteBlocked('WAL append/fsync failed (transaction)');
       return { status: 'rejected', code: ERR.PERSISTENCE_FAULT, message: 'persistence fault: transaction not committed', commandId: tx.transactionId };
     }
@@ -776,6 +818,13 @@ export class CommandExecutor {
     this.history[record.revision - 1] = { revision: record.revision, write: mergedWrite, read: mergedRead, commandId: tx.transactionId, actor: tx.actor };
     this.indexDelta(record.revision, record.delta);
     this.invalidateRedos(record);
+    // Fence #3 (P2-R1), same contract as commitRecord.
+    try {
+      this.fenceCheck?.();
+    } catch {
+      this.enterWriteBlocked('authority lock lost after WAL commit (fence #3, transaction)');
+      return { status: 'rejected', code: ERR.LOCK_LOST, message: 'authority lock lost after WAL commit; frame durable, retry after recovery returns committed', commandId: tx.transactionId };
+    }
     const result: SubmitResult = { status: 'committed', revision: record.revision, commandId: tx.transactionId };
     this.txTerminal.set(tx.transactionId, { fingerprint, result });
     for (const c of canonicalCommands) this.terminal.set(c.commandId, { fingerprint: c.fingerprint, result: { status: 'committed', revision: record.revision, commandId: c.commandId } });
@@ -912,6 +961,9 @@ export class CommandExecutor {
     return this.enqueue(async () => {
       const rec: PermissionRecord = { kind: 'permission', action: 'grant', actor, capability, epoch: this.permissions.epoch + 1 };
       await this.persistence.append(rec);
+      // Fence #3 (P2-R1): do not apply/ACK a permission change after
+      // losing authority; the record is durable and recovery replays it.
+      this.fenceCheck?.();
       const epoch = this.permissions.grant(actor, capability);
       this.onAudit?.({ event: 'permission-grant', actor, capability, epoch });
       return { epoch };
@@ -922,6 +974,7 @@ export class CommandExecutor {
     return this.enqueue(async () => {
       const rec: PermissionRecord = { kind: 'permission', action: 'revoke', actor, capability, epoch: this.permissions.epoch + 1 };
       await this.persistence.append(rec);
+      this.fenceCheck?.();
       const epoch = this.permissions.revoke(actor, capability);
       this.onAudit?.({ event: 'permission-revoke', actor, capability, epoch });
       return { epoch };

@@ -65,3 +65,14 @@
 - 所有者 07:08 指示「P2 让我看干嘛，去问 GPT」：桥接为本次审查重开，07:11 发出第 3 条（P2 报告+RC-P1-01 整改+M3/M6 证据），07:14 收到回复，存档 docs/reviews/P2_REVIEW_BRIDGE_003.md。
 - 裁决：M3/M6 PASS WITH ACTIONS；RC-P1-01 维持 BLOCKED（L11 修正 PASS；剩余线性化证明、WAL 互斥、LOCK-T14 根因、Windows 声明）；P2 BLOCKED，暂不批准进入 Phase 3。
 - 整改清单 P2-R1..R5 已入 NEXT_ACTIONS；LOCK-T14 标记 FLAKY/INVESTIGATING。Phase 3 顺序与架构约束获认可，暂不启动。
+
+## 2026-12-04 P2 整改 R1/R3 设计核对（与任务设计假设的差异，实施前记录）
+
+核对 lock.ts/main.ts/executor.ts/store.ts/wal.ts/checkpoint.ts 后，差异与调整（安全目标不降）：
+
+1. **terminal 重建已存在**：executor.restoreFromRecords 已从 WAL commit/decision 记录重建 terminal 表（checkpoint 前的由 executor-state.json 补），R1「核实并保证」以 LOCK-T15 实测证明，不需补代码。
+2. **maybeCheckpoint 是 ACK 前的外部副作用**：main 在 executor 返回后、IPC 响应写出前调用 checkpoint（写 snapshot/manifest/executor-state 并退役 WAL 段）。整改：checkpoint 全程加 fence（executor-state rename 前、manifest 发布前各检一次）；fence #3 已通过后 checkpoint 失败不撤销 ACK（帧已耐久，checkpoint 仅快照优化），改为 exit 4 清洁重启。
+3. **资产写未入 fence 列表**：stageAsset/publishAsset/importAsset 不在 isWrite 列表、未 assertOwned。整改：纳入写路径 fence。
+4. **fence #2 回滚存在 ACKed-loss 隐患（安全升级，偏离任务「保留回滚语义」字面要求）**：旧 Host 在 fence #2 失败时 ftruncate 回滚自身帧；若接管 Host 已在恢复扫描中读到该帧（writeSync 后字节已可见，不待 fsync）并据此重建 terminal、ACK 了同 commandId 重试，随后旧 Host 回滚删帧 → 已 ACK 提交从 WAL 消失（接管 Host 下次 append 虽会因 size 不符 exit 4，但 ACK 已发出）。「epoch 仍为 mine 才回滚」亦不可证：接管者 epoch++ 与其恢复扫描读帧可落在旧 Host 检查与 truncate 之间。整改：**取消回滚**，fence #2 失败保留耐久帧、抛 WAL_EXTERNAL_CHANGE、exit 4；接管恢复包含该帧，terminal 重建使重试恰好一次。短写不完整帧仍由恢复 INCOMPLETE_TAIL 截断（未 ACK，无损）。rollbackLastFrame 删除。
+5. **LOCK-T14 钩子时序**：旧钩子 Atomics.wait(1200ms) 阻塞事件循环，flockChild exit 事件/exitCode 滞后，fence #2 可能在接管 epoch++ 前通过 → 偶发误 ACK。整改：改为轮询 epoch 文件等待接管就绪（带超时），断言不变（R2 详查）。
+6. **epoch 恢复下限**：scanWal 以 manifest.authorityEpoch 为带 epoch 帧的下限；无 epoch 旧帧为前缀豁免（升级前 WAL 不因下限被截断），带 epoch 帧出现后旧格式帧视为回退。epoch 回退帧（CRC+哈希有效）分类 STALE_EPOCH_TAIL 截断；哈希无效仍 CORRUPTED_RECORD 阻塞写（不静默截断可疑数据）。
