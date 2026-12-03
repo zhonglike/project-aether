@@ -79,4 +79,4 @@ editor-ui：深/浅双主题 tokens、20+ 组件（按钮/输入/选择/滑杆/�
 
 ## 7. Next Phase
 
-Phase 2：M1（世界/地形）→ M3（脚本系统）→ M6（运行时/玩法框架），P2 检查点停。依赖：M1 依赖 M31 渲染与 M2 资产；M3 依赖 M0 命令管线；M6 依赖 M31 物理/动画与 M3。
+Phase 2：M1（Terrain System）→ M3（World Builder）→ M6（Game Runtime），P2 检查点停。依赖：M1 依赖 M31 渲染与 M33 材质；M3 依赖 M1/M2/M31；M6 依赖 M31 与 M1/M3。（RC-P1-02 更正：M3 是 World Builder，Visual Scripting 是 M14，属 Phase 3。）

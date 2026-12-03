@@ -26,7 +26,7 @@ beforeEach(() => {
 
 afterEach(async () => {
   for (const p of procs.splice(0)) {
-    try { p.kill('SIGKILL'); } catch { /* gone */ }
+    try { if (p.pid) process.kill(-p.pid, 'SIGKILL'); } catch { try { p.kill('SIGKILL'); } catch { /* gone */ } }
   }
   await new Promise((r) => setTimeout(r, 100));
   fs.rmSync(dir, { recursive: true, force: true });
@@ -35,9 +35,15 @@ afterEach(async () => {
 function startHost(): ChildProcess {
   const p = spawn('npx', ['tsx', path.join(repoRoot, 'services/core-host/src/main.ts'),
     '--scene-dir', sceneDir, '--socket', socketPath, '--token-file', tokenFile,
-    '--scene-id', 'scene1', '--scene-name', 'Host Test'], { cwd: repoRoot, stdio: ['ignore', 'pipe', 'pipe'] });
+    '--scene-id', 'scene1', '--scene-name', 'Host Test'], { cwd: repoRoot, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
   procs.push(p);
   return p;
+}
+
+function killGroup(p: ChildProcess): void {
+  // Crash simulation must kill the whole tree (npx -> tsx -> node host);
+  // killing only the wrapper leaves the real host holding the flock.
+  try { if (p.pid) process.kill(-p.pid, 'SIGKILL'); } catch { try { p.kill('SIGKILL'); } catch { /* gone */ } }
 }
 
 async function waitFor(pred: () => boolean, timeoutMs = 15000): Promise<void> {
@@ -158,10 +164,10 @@ describe('core host IPC + authority lock', () => {
     const p1 = startHost();
     await waitReady(p1);
     const disc1 = readDiscovery();
-    p1.kill('SIGKILL');
+    killGroup(p1);
     await new Promise((r) => setTimeout(r, 300));
     // Age the lock heartbeat beyond staleness by backdating mtime.
-    const lockPath = path.join(sceneDir, 'authority.lock');
+    const lockPath = path.join(sceneDir, 'authority.lock.json');
     const past = new Date(Date.now() - 60000);
     fs.utimesSync(lockPath, past, past);
     const p2 = startHost();
@@ -173,10 +179,10 @@ describe('core host IPC + authority lock', () => {
   it('CP-T51: PID reuse does not block takeover (start-time mismatch)', async () => {
     const p1 = startHost();
     await waitReady(p1);
-    p1.kill('SIGKILL');
+    killGroup(p1);
     await new Promise((r) => setTimeout(r, 300));
     // Forge lock with a LIVE pid (this test process) but wrong start time.
-    const lockPath = path.join(sceneDir, 'authority.lock');
+    const lockPath = path.join(sceneDir, 'authority.lock.json');
     const lock = JSON.parse(fs.readFileSync(lockPath, 'utf8')) as Record<string, unknown>;
     lock['pid'] = process.pid;
     lock['processStartTime'] = '1'; // mismatched
@@ -196,7 +202,7 @@ describe('core host IPC + authority lock', () => {
     const client = await IpcClient.connect(socketPath);
     await client.handshake();
     // Simulate lock takeover by another host: replace lock content.
-    const lockPath = path.join(sceneDir, 'authority.lock');
+    const lockPath = path.join(sceneDir, 'authority.lock.json');
     const lock = JSON.parse(fs.readFileSync(lockPath, 'utf8')) as Record<string, unknown>;
     lock['hostInstanceId'] = 'someone-else';
     lock['fencingEpoch'] = 99;

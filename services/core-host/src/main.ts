@@ -79,7 +79,10 @@ async function main(): Promise<void> {
   const expectedToken = fs.readFileSync(args.tokenFile, 'utf8').trim();
 
   const lock = AuthorityLock.acquire(args.sceneDir);
-  const store = new SceneStore(args.sceneDir, { authorityEpoch: lock.info.fencingEpoch });
+  const store = new SceneStore(args.sceneDir, {
+    authorityEpoch: lock.info.fencingEpoch,
+    fenceCheck: () => lock.assertOwned(),
+  });
   const sceneId = args.sceneId ?? path.basename(args.sceneDir);
   if (!store.exists()) {
     store.create(emptyScene(sceneId, args.sceneName ?? sceneId));
@@ -122,7 +125,7 @@ async function main(): Promise<void> {
     switch (method) {
       case 'status':
         return {
-          hostInstanceId: lock.info.hostInstanceId, fencingEpoch: lock.info.fencingEpoch,
+          hostInstanceId: lock.info.hostInstanceId, fencingEpoch: lock.info.fencingEpoch, lockMechanism: lock.info.mechanism, lockMechanism: lock.info.mechanism,
           revision: executor.currentRevision, stateHash: executor.getStateHash(),
           writeBlocked: executor.writeBlocked, writeBlockedReason: executor.writeBlockedReason,
           permissions: executor.permissions.snapshot(), sceneId,
@@ -256,7 +259,7 @@ async function main(): Promise<void> {
 
   const discoveryPath = path.join(args.sceneDir, 'core-host.json');
   fs.writeFileSync(discoveryPath, JSON.stringify({
-    hostInstanceId: lock.info.hostInstanceId, fencingEpoch: lock.info.fencingEpoch,
+    hostInstanceId: lock.info.hostInstanceId, fencingEpoch: lock.info.fencingEpoch, lockMechanism: lock.info.mechanism,
     pid: process.pid, socketPath: args.socketPath, sceneId, startedAt: new Date().toISOString(),
   }, null, 2));
   console.log(`core-host ready scene=${sceneId} epoch=${lock.info.fencingEpoch} revision=${executor.currentRevision}`);

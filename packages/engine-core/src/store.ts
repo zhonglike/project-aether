@@ -36,12 +36,14 @@ export class SceneStore implements PersistenceAdapter {
   private wal: WalWriter | null = null;
   private hooks: StoreHooks;
   private authorityEpoch: number;
+  private fenceCheck?: () => void;
   manifest: CheckpointManifest | null = null;
 
-  constructor(sceneDir: string, opts: { hooks?: StoreHooks; authorityEpoch?: number } = {}) {
+  constructor(sceneDir: string, opts: { hooks?: StoreHooks; authorityEpoch?: number; fenceCheck?: () => void } = {}) {
     this.sceneDir = sceneDir;
     this.hooks = opts.hooks ?? {};
     this.authorityEpoch = opts.authorityEpoch ?? 0;
+    this.fenceCheck = opts.fenceCheck;
     fs.mkdirSync(path.join(sceneDir, 'wal'), { recursive: true });
     this.checkpoints = new CheckpointManager(sceneDir, this.hooks.checkpoint);
     this.assets = new AssetRegistry(sceneDir);
@@ -64,6 +66,9 @@ export class SceneStore implements PersistenceAdapter {
 
   async append(record: WalRecord): Promise<void> {
     if (!this.wal) throw new AetherError(ERR.PERSISTENCE_FAULT, 'store not opened (call load() or create() first)');
+    // Fencing at the durable layer (RC-P1-01): a superseded authority must
+    // not commit even if it passed an earlier ownership check.
+    this.fenceCheck?.();
     this.wal.append(record);
   }
 
@@ -73,6 +78,7 @@ export class SceneStore implements PersistenceAdapter {
   }
 
   checkpoint(state: SceneData, revision: number, permissionEpoch: number, executorState?: CheckpointExecutorState): CheckpointManifest {
+    this.fenceCheck?.();
     const pos = this.walPosition();
     if (executorState) {
       // Persist idempotency/undo summaries before manifest publication;

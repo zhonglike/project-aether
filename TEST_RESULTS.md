@@ -34,3 +34,4 @@
 - `npx tsx tests/e2e-editor.mts`：12 断言全过（编辑器 store→后端→Core Host 全链路，含关闭重开）。
 - 性能基线（docs/evidence/m0/perf-baseline.txt）：提交 p50 3.45ms / p95 6.08ms / max 26.7ms；1000 WAL 记录恢复 77ms；检查点后恢复 15ms；1000 实体序列化 8ms/反序列化 4ms/哈希 18ms。
 - 截图：docs/evidence/m0/editor-skeleton.png。
+- RC-P1-01（2026-12-03）：单写者锁升级为内核 flock（看门狗子进程持有，主机死亡 ~200ms 内释放）+ fencing epoch 每提交校验（IPC 层 assertOwned + SceneStore WAL append 前 fenceCheck 双层）。新测试 LOCK-T01 并发启动竞态 3 轮（恰一胜、败者 exit 3）、LOCK-T02 SIGKILL 崩溃恢复（epoch+1、已提交状态保留）、LOCK-T03 僵尸 Host 接管后写被拒（AUTHORITY_LOCK_LOST，胜者状态不受影响）、LOCK-T04 epoch 文件被推进后写被拒、LOCK-T05 陈旧残留文件不阻塞启动、LOCK-T06 tmpfs 正常/不可用目录干净失败。验证中发现并修复真实缺陷：flock 目标文件被 rename 替换 inode 导致锁失效（CP-T49 复现：第二 Host 曾成功夺权 epoch 2）→ 锁信息移至 authority.lock.json，flock 目标永不替换。结果：core-host 14/14、engine-core 74/74、backend 3/3、e2e-editor PASS、e2e-assets PASS。Windows 路径为 O_EXCL 降级回退（mechanism=oxcl-fallback 显式标注），LockFileEx 辅助进程为 [WIN] 待办——Linux 上单写者不变量由内核保证，Windows 上尚未达到同等保证，如实记录。

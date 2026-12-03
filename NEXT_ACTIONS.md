@@ -1,24 +1,18 @@
 # NEXT_ACTIONS.md — 下一步动作（精确）
 
-更新：2026-12-03（P0 报告已出）
+更新：2026-12-03 21:09（P1 有条件批准，Phase 2 授权）
 
-## 立即（等用户 P0 审查）
+## 立即
 
-1. 用户审查 docs/P0_REPORT.md（可转交 ChatGPT 联合审查，PART 8.6）。
-2. 用户批准 P0（或给出修改意见）→ 记录批准到 P_CHECKPOINTS.md → 开始 M0。
+1. RC-P1-01：Core Host 单写者锁加固（OS 级 flock + fencing epoch 每提交校验）+ 真实进程验证（并发启动/崩溃恢复/僵尸写拒绝/epoch 强制/文件系统行为），证据入 P2 报告。
+2. RC-P1-03：M31/M6 边界文档 docs/M31_M6_BOUNDARY.md（已写）。
+3. M1 地形系统：高度图地形（真实网格）、程序化生成、雕刻/平滑/切割笔刷（走命令管线）、多层材质混合、分块 LOD、Biome、植被/岩石分布、河湖适配、高度场碰撞、导入导出、预设。
+4. M3 世界构建：道路/河流贴合生成、桥梁/隧道、建筑/植被/岩石放置、城镇布局、空间约束、碰撞检查、场景蓝图、自动空间质量检测（无漂浮、桥端落地面、道路不穿山）。
+5. M6 游戏运行时：第一/三人称控制器、相机、交互、物品、基础任务、NPC 行为组装（复用 M31 原语，不重复实现）、存档/读档、输入映射、游戏 UI、场景切换、启停；完整 Demo 在 player 外壳独立运行。
+6. P2 报告（含 RC-P1-01 证据、测试 ID/命令/失败证据、真实截图、可复现项目状态、性能测量标注环境、M0/M2 回归）→ 停等审查。
 
-## P0 批准后 M0 的精确起步顺序
+## 悬而未决（不阻塞 Phase 2）
 
-1. pnpm workspace 初始化：根 package.json、pnpm-workspace.yaml、tsconfig 基座、.gitignore。
-2. packages/engine-core：组件注册表、ECS（实体/组件/查询/系统）、场景序列化+迁移、Command 管线（apply/undo/redo）、事件总线；Vitest 单元测试（序列化往返、未知字段保留、命令撤销）。
-3. services/backend：Python venv + FastAPI + SQLite；projects/scenes/assets/tasks/snapshots/permissions/audit 表与迁移；项目 CRUD API；任务队列骨架；权限检查中间件；pytest。
-4. apps/editor：Vite+React 骨架，能连后端、建项目、开场景、显示实体列表（M30 完整 UI 在 Phase 1）。
-5. 接口预留落地：Provider Adapter 接口、Agent Gateway 工具注册表、快照接口、文件抽象接口、插件注册接口（类型+空实现+测试）。
-6. 验收：创建项目→保存→关闭→重开数据一致（自动化测试）；更新状态文件；进 M30。
-
-## 悬而未决（不阻塞 M0）
-
-- Blender 本机安装方式（M38 前实测 snap/tarball）。
-- E2E 框架选型（M0/M9 评估）。
-- AI Provider 凭据（M4 前向用户索取）。
-- 用户 PC Host Bridge 配对（M12 前）。
+- A3 Provider 凭据（M4 时）、A4 规划 LLM、A5 PC 配对（未授权）、A6 Blender、A7 资产源顺序、A8 发布分期。
+- WebGPU/光追/Windows 导出真机验证（待用户 PC）。
+- 3D 渲染缩略图（可基于 M31 渲染器补，小工作量）。

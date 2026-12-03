@@ -11,7 +11,11 @@
 | M30 UI 设计系统 | IMPLEMENTED（tokens/组件/图标/i18n/布局持久化/命令面板，编辑器已迁移） | docs/evidence/m0/editor-m30.png | P1 检查点停 |
 | M2 资产管线 | IMPLEMENTED（格式检测/验证/元数据/去重/缺失依赖/批量/热重载/缩略图 + Host/后端/编辑器全链） | asset-pipeline 19/19 + M2 E2E PASS | P1 检查点停 |
 | M31 渲染/物理/动画/音频/NPC/模板 | PARTIALLY VERIFIED（WebGL2 渲染+物理+动画状态机+NPC+模板已验证；WebGPU/光追待真机，音频真机播放待浏览器实测） | docs/evidence/m31/ + physics 5/5 + runtime 11/11 + renderer 3/3 | P1 检查点停 |
-| M33 材质系统 | IMPLEMENTED（场景材质/编辑器/Shader Graph/诊断/导入导出/程序化生成） | renderer 12/12 + M33 E2E PASS + 截图对比 | P1 检查点停 |
+| M33 材质系统 | IMPLEMENTED（P1 已接受） | renderer 12/12 + M33 E2E PASS + 截图对比 | — |
+| RC-P1-01 单写者锁加固 | VERIFIED（flock+fencing，LOCK-T01..T06；Windows 降级回退如实标注） | Phase 2 前置 | 证据入 P2 报告 |
+| M1 地形系统 | IN PROGRESS（RC-P1-01 后） | Phase 2 | P2 检查点停 |
+| M3 世界构建 | NOT STARTED | Phase 2 | P2 检查点停 |
+| M6 游戏运行时 | NOT STARTED | Phase 2 | P2 检查点停 |
 | P1 引擎基础 | NOT STARTED | — | — |
 | P2 世界与运行时 | NOT STARTED | — | — |
 | P3 开发环境 | NOT STARTED | — | — |
