@@ -41,8 +41,8 @@
 | M1 Terrain | Phase 2 | NOT STARTED | — |
 | M3 World Builder | Phase 2 | NOT STARTED | — |
 | M6 Game Runtime | Phase 2 | NOT STARTED | — |
-| M9 Editor | Phase 3 | IN_PROGRESS | 九单元全部完成（验收：跨模块闭环+全量回归+6 截图+M9_REPORT）；待 GPT 桥接审查裁决（PASS 即进 M14） |
-| M14 Visual Scripting | Phase 3 | NOT STARTED | — |
+| M9 Editor | Phase 3 | VERIFIED | 审查 #8 PASS WITH ACTIONS（2026-12-04）；行动项 M9-T36 已闭环（批量删除五规则，commit dfac301） |
+| M14 Visual Scripting | Phase 3 | IMPLEMENTED | 八单元完成（scripting 35 测试/runtime 36/e2e-editor-m14/e2e-m14-gameplay/截图）；TD-015 闭环；NL PARTIALLY VERIFIED；待 GPT 桥接审查裁决（docs/M14_REPORT.md） |
 | M15 Live Preview | Phase 3 | NOT STARTED | — |
 | M13 AI Visual Debugger | Phase 3 | NOT STARTED | — |
 | M16 Asset Library | Phase 4 | NOT STARTED | — |

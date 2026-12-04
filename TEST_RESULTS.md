@@ -67,3 +67,14 @@
 - `npx tsx tests/unit-batch-delete.mts` → PASS（9 项）
 - `npx tsx tests/e2e-editor-m9.mts`（后端 127.0.0.1:8000）→ E2E M9 PASS（含 T36 报告/字节一致/locked-descendant 断言）
 - editor tsc → 绿
+
+## 2026-12-04 M14 Visual Scripting
+
+- `pnpm --filter @aether/scripting test` → 35/35（M14-T01..T37：graph/compiler/executor/adapter/m0-sink）
+- `pnpm --filter @aether/engine-core test` → 144/144（含 M14-T33/T34 graph.save/delete、M9-T36a..d）
+- `pnpm --filter @aether/runtime test` → 36/36（含 M14-T38..T44：玩法链/TD-015/存档/原子回滚/错误隔离/tick）
+- 全仓：`pnpm -r run typecheck` 全绿；`pnpm -r run test`：physics 10、terrain 15、asset-pipeline 19、renderer 12、core-host 30；backend pytest 5/5
+- `npx tsx tests/unit-script-graph.mts` → PASS（13 项）；unit-batch-delete / unit-transform-math → PASS
+- E2E（后端 127.0.0.1:8000）：e2e-editor、e2e-editor-m9、e2e-editor-m14、e2e-m14-gameplay、e2e-m9-crossmodule、e2e-terrain、e2e-world、e2e-materials、e2e-assets 全 PASS
+- IT-01（AETHER_DATA_DIR=/tmp/aether-m14-data）→ IT01_PASS；IT-03+IT-04 → IT04_PASS；Player build 成功
+- 截图：docs/evidence/m14/m14-01..03（headless Chrome CDP，tests/screenshot-m14.mts）；诊断样例 docs/evidence/m14/trace-sample.json

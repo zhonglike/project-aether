@@ -208,3 +208,13 @@
 - 核查差距：旧批量删除把锁定/子级/缺失混为一计数、拒绝路径丢跳过信息、锁定子孙未处理（删根会重挂载锁定子级）。
 - 修正：新增纯计划函数 planBatchDelete（逐 id 原因：locked/missing/descendant-of-selected/locked-descendant；根含锁定子孙则整根跳过）；deleteSelected 统一单事务提交；结构化报告 lastBatchDelete 区分已删/跳过/失败，失败保留选择与跳过信息。
 - 测试：M9-T36a（事务含锁定目标整单拒绝零变化）、T36b（缺失目标整单拒绝）、T36c（一事务删除+Undo 只恢复实删、锁定字节一致）、T36d（删父 Undo 精确恢复锁定子级）；unit-batch-delete 9 项；e2e-editor-m9 T36 断言。engine-core 142/142、editor tsc 绿、e2e PASS。
+
+## 2026-12-04 M14 Visual Scripting 完成（待桥接审查裁决）
+
+- 段 0 M9-T36 已闭环（见上条，commit dfac301）。
+- 单元 1–5 核心（commit 080530b）：新包 @aether/scripting——GraphDocument v1 + 55 节点注册表（网络仅本地回环明示）；确定性编译器→版本化 ExecutionPlan（sha256 planHash，源序无关）；异步执行器（预算/循环上限/eventId 幂等/原子块/函数帧/种子随机/错误隔离/traceHash/snapshot）；CommandAdapter（能力校验/幂等去重/组事务）+ m0-sink 单桥（架构断言：仅该文件可引用 CommandExecutor）；graph.save/graph.delete M0 命令；NL 接口+不可信输入管线（规则夹具标注非 NL 证据）。测试 scripting 35/35、engine-core 144/144。
+- 运行时集成（commit 91ec6d3）：GameRuntime load 编译 settings.graphs（非法图禁用+诊断）；事件稳定 ID 派发 + input/tick；确定性模拟时钟（墙钟预算曾致 M14-T39 间歇失败，已修）；RuntimeCommandSink 快照事务（场景/物理/NPC 回滚）；scriptState 入存档（vars/seenEvents/变换覆写重放）；TD-015 运行时级闭环（M14-T40/T41）。runtime 36/36。
+- 单元 6–7（commit 77960dd）：编辑器脚本图面板（画布/连线/参数/变量/权限/注释组/实时诊断/导入导出，保存走 graph.save 可 Undo）；unit-script-graph 13 项；e2e-editor-m14（v1/v2/Undo/Redo/畸形拒绝/重开持久化）；e2e-m14-gameplay（M0 创作→实玩全链+图编辑/Undo 运行时生效）；截图 docs/evidence/m14/m14-01..03 + trace-sample.json。
+- 全量回归（2026-12-04）：tsc 全仓绿；engine-core 144、scripting 35、physics 10、terrain 15、asset-pipeline 19、renderer 12、runtime 36、core-host 30、backend 5；E2E 九件套 + unit 三件 + IT-01/03/04 全 PASS；Player 构建成功。
+- 修复真 bug（记录保留）：可选输入零值语义（PortDef.default 定版）、buildIntent 漏 await 致 Promise 入命令参数、原子回滚轨迹状态、墙钟预算不确定性、变量 initial null 填充。
+- 状态：M14 IMPLEMENTED，docs/M14_REPORT.md 为桥接审查待发稿；NL 子路径 PARTIALLY VERIFIED（待所有者凭据，本段未索取）；未启动 M15。

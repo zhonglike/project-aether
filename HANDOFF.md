@@ -1,12 +1,12 @@
 # HANDOFF.md — 交接文件
 
-更新：2026-12-04（P2 已批准，Phase 3 进行中：M9 单元 1 完成，差距表 docs/evidence/m9/GAP_ANALYSIS.md；桥接 #7 进行中）
+更新：2026-12-04（Phase 3：M9 已批准、M9-T36 已闭环、M14 已完成待桥接审查裁决；下一步由主 Agent 送桥接审查，PASS 后进 M15）
 
 ## A. 项目身份
 
 - 项目：Project Aether 2.0（AI 原生 3D 游戏开发平台，localhost 网页运行，AI 能做出完整游戏并打包导出）
 - 仓库：~/workspace/project-aether（git，pnpm monorepo）
-- 当前阶段：P2 检查点（Phase 2 完成，停等批准；批准后 Phase 3：M9→M14→M15→M13）
+- 当前阶段：Phase 3 进行中（M9 已批准、M14 已完成待审查；顺序 M9→M14→M15→M13→P3）
 - P 检查点状态：P0 APPROVED；P1 CONDITIONALLY APPROVED；P2 审查 #6 裁决 **PASS WITH ACTIONS**（RC-P1-01 PASS，Linux python-fcntl 路径；flock-cli NOT VERIFIED TD-019；Windows 未验证 TD-010）→ 待所有者批准；批准后 Phase 3：M9 Editor → M14 Visual Scripting → M15 Live Preview → M13 AI Visual Debugger → P3（口径与开工单元见 docs/PHASE3_KICKOFF.md）
 - 治理：PART 13 自主持续开发 + Chrome ChatGPT 审查桥（对话「AI游戏引擎功能规划 (3)」，https://chatgpt.com/c/6b1169c0-fcf0-83ec-a2d4-a0c70574b7b0）；P 检查点必须停等所有者批准，永不自批；ChatGPT 审查不等于所有者批准
 
@@ -42,7 +42,8 @@
 
 ## M9 交接（2026-12-04）
 
-- M9 Customization Editor 九单元全部完成（commit 3b7fac9），报告 docs/M9_REPORT.md 已就绪，待 GPT 桥接审查裁决（所有者授权：PASS 即进 M14，BLOCKED 按清单整改；不自批）。
+- M9 Customization Editor：审查 #8 PASS WITH ACTIONS（2026-12-04），行动项 M9-T36 已闭环（commit dfac301）。
+- M14 Visual Scripting 八单元完成（commits 080530b/91ec6d3/77960dd）：scripting 包（Graph/Compiler/Executor/Adapter/诊断）、运行时集成（TD-015 闭环）、节点编辑器 UI、真实玩法 E2E；报告 docs/M14_REPORT.md（桥接审查待发稿），证据 docs/evidence/m14/；NL 子路径 PARTIALLY VERIFIED（待所有者凭据）。待 GPT 桥接审查裁决（PASS 进 M15，BLOCKED 整改；不自批；M15 未启动）。
 - 证据：docs/evidence/m9/（差距表、6 张真实截图、regression-2026-12-04.log）；测试 M9-T01..T35、RT-T17/T18、unit-transform-math、e2e-editor-m9、e2e-m9-crossmodule。
 - 语义定版（后续模块须遵守）：世界几何实体几何在组件坐标（Gizmo 平移几何）；删父=子节点提升；Prefab 覆写冲突策略（覆写胜出/被删组件覆写保留/版本冲突拒绝）；运行时参数仅开发者模式可写；导入守卫（版本/原型污染/深度/冒号 ID）；桥连接审计 BRIDGE_DISCONNECTED（有路场景启用）。
 - M14 前置：NL 生成需 LLM 凭据（所有者例外事项）；核心先行、NL 路径标 PARTIALLY VERIFIED；LLM 生成 Graph 按不可信输入全量校验（桥接 #7）。

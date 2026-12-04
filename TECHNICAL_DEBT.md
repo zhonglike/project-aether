@@ -18,7 +18,7 @@
 | TD-012 | M3 空间审计器合法接触误报未专项测（桥墩-地面、建筑地基-地形、道路-桥梁合法接触不得判重叠）；大规模实体审计复杂度未测（现基线 318 实体） | M3 | 误报噪声/大世界审计变慢 | OBB SAT + 接近区豁免（桥引道 4m） | 补合法接触误报测试 + 实体规模性能测量 | MEDIUM | NOT STARTED |
 | TD-013 | M3 自动修复事务原子性 | M3 | 修复中途失败留半成品 | 一键修复改单事务（WorldPanel fixIssue→submitTransaction）；M9-T07 失败注入全回滚、M9-T08 Undo 恢复修复前状态逐字节 | 已闭环（M9 U5，2026-12-04） | MEDIUM | CLOSED |
 | TD-014 | M6 生命周期边界未补：快速连续场景切换、sceneSwitch 中途失败半切换、restart 监听器/物理对象清理、暂停期 NPC/触发器/计时器全冻结专项断言（桥接审查 #3 M6 行动项） | M6 | 重复创建 Player/NPC、半切换状态 | RT-T08/T10 基础覆盖 | 补生命周期边界测试集 | MEDIUM | NOT STARTED |
-| TD-015 | M6 重复事件幂等未专项测：talk/pickup/questComplete 重复触发、已完成任务重复交互不重复发奖（现 pickup once + 任务状态机部分覆盖） | M6 | 重复发奖/重复副作用（M14 脚本化后风险放大） | once 标记 + 任务 complete 终态 | 补事件幂等测试；M14 执行预算/幂等策略前置 | MEDIUM | NOT STARTED |
+| TD-015 | M6 重复事件幂等未专项测：talk/pickup/questComplete 重复触发、已完成任务重复交互不重复发奖（现 pickup once + 任务状态机部分覆盖） | M6 | 重复发奖/重复副作用（M14 脚本化后风险放大） | once 标记 + 任务 complete 终态 | 补事件幂等测试；M14 执行预算/幂等策略前置 | MEDIUM | CLOSED（2026-12-04 M14：执行器 eventId 去重+适配器幂等键+运行时稳定 ID 派发与存档持久化；M14-T17/T30/T40/T41；seenEvents 有界 10000 为已知限制） |
 | TD-016 | M6 玩家物理边界未补：斜坡/台阶/窄门洞/低天花板/悬崖边缘、动态刚体堆叠/移动平台、站立地形被抬高/降低时碰撞更新（与 TD-006 关联）（桥接审查 #3 M6 行动项） | M6 | 穿透/悬空/陷入地面 | 扇形射线+扫掠钳制（CC-T01/T02） | 补玩家物理边界测试集 | MEDIUM | NOT STARTED |
 | TD-017 | M6 NPC 边界未补：寻路目标不可达/动态阻挡/场景切换后目标消失、追击中暂停-恢复-存档-读档（桥接审查 #3 M6 行动项） | M6 | NPC 卡死/状态不一致 | A* 无路径时停留（未专项断言） | 补 NPC 边界测试集 | LOW | NOT STARTED |
 | TD-018 | M6 双 Player 实例同写一存档未处理：localStorage 后写覆盖先写，无跨实例协调 | M6 | 存档互相覆盖 | 单实例假设（桌面单窗口） | 评估 BroadcastChannel/存储事件协调或明确单实例声明 | LOW | NOT STARTED |

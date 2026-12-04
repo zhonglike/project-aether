@@ -1,0 +1,90 @@
+{
+  "compileDiagnostics": [
+    {
+      "code": "PERMISSION_NOT_GRANTED",
+      "severity": "error",
+      "message": "node give (game.giveItem) requires capability \"game.inventory\" not declared in graph permissions",
+      "nodeId": "give"
+    },
+    {
+      "code": "PERMISSION_NOT_GRANTED",
+      "severity": "error",
+      "message": "node flag (game.setFlag) requires capability \"game.flags\" not declared in graph permissions",
+      "nodeId": "flag"
+    },
+    {
+      "code": "TYPE_MISMATCH",
+      "severity": "error",
+      "message": "cannot connect number output \"value\" to bool input \"value\"",
+      "nodeId": "flag",
+      "edgeId": "e2",
+      "port": "value"
+    },
+    {
+      "code": "MISSING_INPUT",
+      "severity": "error",
+      "message": "node flag (game.setFlag) required input \"value\" is not connected",
+      "nodeId": "flag",
+      "port": "value"
+    }
+  ],
+  "faultReport": {
+    "status": "error",
+    "errors": [
+      {
+        "nodeId": "boom",
+        "stage": "execute",
+        "code": "INJECTED_FAILURE",
+        "message": "injected fault"
+      }
+    ],
+    "effects": [
+      {
+        "nodeId": "give",
+        "capability": "game.inventory",
+        "type": "game.giveItem",
+        "idempotencyKey": "fault:ev-1:give:1",
+        "deduped": false
+      }
+    ],
+    "trace": [
+      {
+        "seq": 0,
+        "nodeId": "ev",
+        "type": "event.onQuestComplete",
+        "kind": "event",
+        "inputs": "{\"questId\":\"q1\",\"title\":\"Q\"}",
+        "outputs": "",
+        "status": "ok"
+      },
+      {
+        "seq": 1,
+        "nodeId": "give",
+        "type": "game.giveItem",
+        "kind": "effect",
+        "inputs": "{\"itemId\":\"gem\",\"count\":1}",
+        "outputs": "{}",
+        "status": "ok"
+      },
+      {
+        "seq": 2,
+        "nodeId": "boom",
+        "type": "debug.fail",
+        "kind": "effect",
+        "inputs": "",
+        "outputs": "injected fault",
+        "status": "error"
+      }
+    ],
+    "traceHash": "9200c642f4a8944d22573603a17401a0c35e4daeff6a5dc0b4e3b874ff5482ea",
+    "budgetUsed": 2,
+    "budgetMax": 1000
+  },
+  "duplicateReport": {
+    "status": "halted",
+    "effects": []
+  },
+  "sinkItems": {
+    "gem": 1
+  }
+}
