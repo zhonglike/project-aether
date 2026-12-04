@@ -201,3 +201,6 @@
 
 ## F3 快捷键速查表（2026-12-04）
 - 单元 unit-shortcuts 13/13；E2E e2e-f3-shortcuts PASS（真实按键验证）。
+
+## F9 Player 截图导出（2026-12-04）
+- 单元 unit-screenshot 14/14；E2E e2e-f9-screenshot PASS（真实下载 PNG 校验）。

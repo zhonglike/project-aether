@@ -221,3 +221,21 @@
 - 实现：`apps/editor/src/shortcutsCatalog.ts` 单一事实源（VIEWPORT_KEY_ACTIONS/PREVIEW_BINDINGS/PALETTE/SELECTION + 全局注册表实时枚举）；Viewport 与 PreviewPanel 改为消费目录常量（行为不变）；editor-ui 导出 normalizeShortcut/findCommandForCombo；「快捷键」速查面板按模式展示。
 - 测试：单元 `tests/unit-shortcuts.mts` 13/13（全局条目全部可解析+组合分发模拟、视口/预览目录与分发常量同源、模式过滤、无重复 id）。E2E `tests/e2e-f3-shortcuts.mts` PASS（速查表三类条目、真实按键 E/W 切换 Gizmo 模式、Ctrl+Z 真实撤销实体创建；证据 `docs/evidence/features/f3-01-shortcut-cheatsheet.png`）。
 - 状态：IMPLEMENTED + TESTED + VERIFIED。
+
+---
+
+## 10. F9 — Player 截图导出（apps/player）
+
+### 设计与验收标准
+
+- 捕获：复用 ThreeBackend.screenshot()（preserveDrawingBuffer 已开 + render-then-capture，尺寸/颜色与当前帧一致）；PNG 字节校验（签名 + IHDR 尺寸解析）后经 Blob + 临时 `<a download>` 受控下载（无任意文件系统访问）。
+- 文件名：`aether-<scene>-YYYYMMDD-HHmmss.png`，同秒冲突自动追加 `-2/-3…`（会话内已用名集合）。
+- 失败反馈：捕获为空/校验失败/下载异常 → HUD toast 明示失败原因；成功 toast 显示文件名与尺寸。
+- 入口：暂停菜单「保存截图」按钮 + F2 快捷键；帮助文案同步。
+- 验收：纯函数单测（文件名冲突、PNG 校验、IHDR 解析、dataURL 解码）；E2E 真实下载落盘校验 PNG 签名与尺寸，失败路径 toast 可见。
+
+### 实施记录（2026-12-04）
+
+- 实现：`apps/player/src/screenshot.ts`（PNG 校验/IHDR 解析/时间戳文件名冲突后缀/受控 Blob 下载）；暂停菜单「保存截图（F2）」+ F2 快捷键；成功/失败 toast。
+- 测试：单元 `tests/unit-screenshot.mts` 14/14；E2E `tests/e2e-f9-screenshot.mts` PASS（真实下载落盘 362KB、PNG 签名与 IHDR 尺寸与画布一致 1280×520、二次捕获文件名不冲突、失败 toast 可见；证据 `docs/evidence/features/f9-01-player-screenshot.png`，SwiftShader 渲染帧目检正常）。
+- 状态：IMPLEMENTED + TESTED + VERIFIED。

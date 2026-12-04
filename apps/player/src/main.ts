@@ -7,6 +7,7 @@ import {
   type InputFrame, type SaveStorage,
 } from '@aether/runtime';
 import type { SceneData } from '@aether/engine-core';
+import { captureScreenshot, downloadBytes, type ScreenshotResult } from './screenshot.js';
 
 const ITEM_NAMES: Record<string, string> = { crystal: '水晶', medal: '徽章' };
 
@@ -120,6 +121,26 @@ async function main(): Promise<void> {
     showPause(false);
     toast('已重新开始');
   });
+
+  // F9 screenshot export (pause menu button + F2).
+  const takenNames = new Set<string>();
+  let lastScreenshot: ScreenshotResult | null = null;
+  const takeScreenshot = (capture: () => string = () => backend.screenshot()): ScreenshotResult => {
+    const result = captureScreenshot(capture, runtime.sceneId, takenNames, downloadBytes);
+    lastScreenshot = result;
+    if (result.ok) toast(`截图已保存：${result.filename}（${result.width}×${result.height}）`);
+    else toast(`截图失败：${result.error}`);
+    return result;
+  };
+  $('btn-screenshot').addEventListener('click', () => takeScreenshot());
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'F2') { e.preventDefault(); takeScreenshot(); }
+  });
+  (window as unknown as Record<string, unknown>)['__aetherPlayerScreenshot'] = {
+    capture: () => takeScreenshot(),
+    captureBroken: () => takeScreenshot(() => ''),
+    last: () => lastScreenshot,
+  };
 
   let toastTimer = 0;
   function toast(text: string): void {
