@@ -43,6 +43,7 @@
 
 ## M32-ACTION-01 — Clean-Environment Matrix Timing Verification（审查 #21 新增，2026-12-05）
 
-- 状态：OPEN（不阻塞 M8，可并行补证据；M32 归档保留未补齐状态直至证据提交）。
+- 状态：EVIDENCE SUBMITTED（2026-12-05；关闭待桥接 #22 确认）。v1 两次安静重跑全 CONTAMINATED 的根因已定位：v1 门复用 perf-lab 可用率分类，测的是矩阵 runner 自身（availability 0.00），套件 CPU 被算作外部负载——对子进程套件永不可过。已实施 qa-matrix-v2-external-load：/proc/stat steal 门（<3%）+ 外部 CPU 份额门（套件树 cgroup 精确计量，/proc 轮询交叉校验；采样失败 INVALID）；阈值经标定 external <15%（安静带 ≤10.9%、双 burner 带 ≥24.9%，标定见 docs/evidence/m32/action01-calibration.md）。最终安静运行 7/7 VALID（matrix-report.json，sha256 f8f4c4a1…）；burner 正对照 7/7 CONTAMINATED（24.6–29.9%）。v1 两份 CONTAMINATED 报告与 10% 门标定运行全部保留。
 - 内容：安静环境重跑七套件矩阵取 VALID 计时：每套件独立有效计时；环境指纹/CPU 可用率/内存/并行任务/执行时间/报告哈希齐全；正确性与计时分开记录；仍污染标 CONTAMINATED 不强行升级；不得靠提高超时/删测试/放宽断言过关；重跑出现正确性失败必须重开相关问题。
-- 关闭条件：VALID 计时证据提交并经桥接确认。
+- 关闭条件：VALID 计时证据提交并经桥接确认（证据已提交，待 #22）。
+- 附带发现：perf-lab M26-T11 单样本计时断言（patchMs<legacyReloadMs，~70ms 量级）在污染环境下失败一次、VALID 环境三次全过——判定负载敏感抖动非正确性回归；断言硬化（中位数采样）属 perf-lab 范围，已在标定文档 §6 标记待 #22 定夺，未在本行动项内改动。

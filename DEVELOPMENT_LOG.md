@@ -479,3 +479,12 @@
 - TD-010：LockFileEx 持有器+W1–W5 验证夹具入仓 tools/winlock/；Windows 并发 fail-closed；仍 NOT VERIFIED 待所有者 PC。
 - M8-FX 路线 C：CSR 归一化 G1、资产哈希 G2、真实 SDK 0.5.1 check/build/package G3、行为等价 G4（关键事件顺序+1e-6 容差）、G5 宿主桥桩未宣称；demo 世界 138/138、6/6、图覆盖计数 83.3%/重要性 90.6%、降级 1（math.vec3）、重复转换稳定、SDK 失败零污染。环境教训：SDK check 失败根因为 TMPDIR 目录不存在（E2E 建删顺序），转换器已自建 TMPDIR+解析持久 pnpm。
 - 编辑器「构建导出」面板 + IPC（scene.admin 门控）+ 后端 3 路由；面板 E2E PASS。报告 docs/M8_REPORT.md，证据 docs/evidence/m8/；完成停点待桥接 #22，未启动 M17。
+
+## 2026-12-05 — M32-ACTION-01 矩阵计时方法修复
+
+- 根因：v1 矩阵门复用 perf-lab 可用率分类，测矩阵 runner 自身 CPU 可用率（子进程套件下恒 ~0.00），两次安静重跑全 CONTAMINATED（证据保留 matrix-report-contaminated-2026-12-04/05.json）。
+- v2 方法 qa-matrix-v2-external-load（packages/qa-lab/src/external-load.ts）：/proc/stat steal 门 + 外部 CPU 份额门（busy−套件树 CPU）/容量；采样失败 INVALID；evaluateRun 判定语义不变；perf-lab 正式基准方法与 methodologyHash 未动。
+- 树计量两轮标定：/proc 250ms 轮询漏计短命 vitest worker ~0.3 核（诊断：647 外部 ticks 中 594 无进程归属）→ 改 cgroup v2 cpu.stat 精确计量（sh 自停包装无竞态入组，轮询作交叉校验与回退，方法逐运行记录）；cgroup 读失败 INVALID 不静默降级。
+- 阈值标定：安静带 ext 4.1–10.9%（21 样本）、双 burner 带 24.9–35.9%（时长 ~2x）→ external 门 10%→15%（安静余量 +4.1pt、burner 余量 −9.9pt），steal 3% 不变。最终安静运行 7/7 VALID，burner 正对照 7/7 CONTAMINATED。标定全文 docs/evidence/m32/action01-calibration.md。
+- perf-lab M26-T11 单样本计时断言污染运行失败 1 次、VALID 运行 3/3 通过，判定负载抖动；断言硬化属 perf-lab 范围，标记待桥接 #22。
+- M32-ACTION-01 状态：证据已提交，关闭待桥接 #22 确认。未推送、未发桥接、未动 M8 文件。

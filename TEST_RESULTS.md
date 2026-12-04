@@ -252,3 +252,18 @@
 | `pnpm -r --no-bail typecheck` | exit 0 全包 | — |
 | `services/backend pytest -q` | 8 passed | — |
 | SDK check 历史失败（3 次） | 根因 TMPDIR 目录不存在 mkdtemp ENOENT；修复后 attempt 1 pass | docs/M8_REPORT.md §6 |
+
+## 2026-12-05 — M32-ACTION-01 矩阵计时方法修复（qa-matrix-v2-external-load）
+
+| 命令 | 结果 | 证据 |
+|---|---|---|
+| `pnpm --filter @aether/qa-lab test` | 23/23（既有 7 + external-load 16：解析/树累计/分类数学边界/INVALID/cgroup 计量/回退） | packages/qa-lab/test/external-load.test.ts |
+| `pnpm --filter @aether/qa-lab typecheck` | exit 0 | — |
+| v1 安静重跑 ×2（2026-12-04/05） | 7/7 CONTAMINATED（availability 0.00，门测错进程） | matrix-report-contaminated-2026-12-04/05.json（保留） |
+| v2 轮询计量安静运行 | 3 VALID / 4 CONTAMINATED（ext 10.5–19.9%）；诊断：轮询漏计 ~0.3 核短命进程 | action01-calibration.md §2 |
+| v2 cgroup 计量标定 run1（10% 门） | 7/7 VALID（ext 5.7–9.6%，steal ≤1.88%） | matrix-report-calibration-run1.json |
+| v2 cgroup 计量标定 run2（10% 门） | 6/7（perf-lab ext 10.9% CONTAMINATED，时长与 run1 差 ≤5%） | matrix-report-calibration-run2.json |
+| burner 正对照（10% 门） | 7/7 CONTAMINATED（ext 24.9–35.9%，时长 ~2x） | action01-calibration.md §3 |
+| 最终安静运行（15% 门） | 7/7 pass 全 VALID（ext 6.1–10.1%，steal 0.68–1.23%，cgroup 全套件） | matrix-report.json（sha256 f8f4c4a1…） |
+| burner 正对照（15% 门） | 7/7 CONTAMINATED（ext 24.6–29.9%）POSITIVE CONTROL OK | matrix-report-burner-control.json（sha256 2fe11eb0…） |
+| perf-lab M26-T11 | 污染运行失败 1 次（75.7<68.4ms 不成立）；VALID 运行 3/3 通过 → 负载抖动非回归 | action01-calibration.md §6 |

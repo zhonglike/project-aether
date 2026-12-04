@@ -1,0 +1,78 @@
+{
+  "purpose": "M32-ACTION-01 positive control: 2 external CPU burners (node busy loops) running during the full 7-suite matrix; suites must classify CONTAMINATED under qa-matrix-v2-external-load",
+  "burnerPids": [
+    37672,
+    37673
+  ],
+  "burnerCommand": "node -e \"while (true) {}\"",
+  "preRunBusyRatio": 0.4144,
+  "repoHead": "5f41149",
+  "matrixStartedAt": "2026-12-04T19:37:28.934Z",
+  "matrixFinishedAt": "2026-12-04T19:43:42.721Z",
+  "summary": {
+    "total": 7,
+    "pass": 0,
+    "correctness": 0,
+    "performance": 0,
+    "contamination": 7,
+    "infra": 0
+  },
+  "perSuite": [
+    {
+      "suite": "@aether/engine-core",
+      "verdict": "contamination",
+      "environmentClass": "CONTAMINATED",
+      "stealPct": 0.8345,
+      "externalShare": 0.2455,
+      "durationMs": 32465
+    },
+    {
+      "suite": "@aether/runtime",
+      "verdict": "contamination",
+      "environmentClass": "CONTAMINATED",
+      "stealPct": 0.7281,
+      "externalShare": 0.2629,
+      "durationMs": 43325
+    },
+    {
+      "suite": "@aether/scripting",
+      "verdict": "contamination",
+      "environmentClass": "CONTAMINATED",
+      "stealPct": 0.7133,
+      "externalShare": 0.2653,
+      "durationMs": 8742
+    },
+    {
+      "suite": "@aether/preview",
+      "verdict": "contamination",
+      "environmentClass": "CONTAMINATED",
+      "stealPct": 0.6495,
+      "externalShare": 0.2526,
+      "durationMs": 24858
+    },
+    {
+      "suite": "@aether/perf-lab",
+      "verdict": "contamination",
+      "environmentClass": "CONTAMINATED",
+      "stealPct": 0.6462,
+      "externalShare": 0.2559,
+      "durationMs": 66491
+    },
+    {
+      "suite": "@aether/qa-lab",
+      "verdict": "contamination",
+      "environmentClass": "CONTAMINATED",
+      "stealPct": 0.8458,
+      "externalShare": 0.2993,
+      "durationMs": 9104
+    },
+    {
+      "suite": "@aether/core-host",
+      "verdict": "contamination",
+      "environmentClass": "CONTAMINATED",
+      "stealPct": 0.7551,
+      "externalShare": 0.2935,
+      "durationMs": 188690
+    }
+  ]
+}

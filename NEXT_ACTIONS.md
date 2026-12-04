@@ -63,3 +63,9 @@ ForgeAX 转换器归 Phase 5 M8 子模块 M8-FX — ForgeAX Export Adapter，顺
 - Windows 部署包完成（提交 4d63c9e + 本状态提交）；待主 Agent 快照推送 GitHub。
 - 所有者 PC 验证：按 docs/DEPLOY_WINDOWS.md 10 项清单逐项跑并回报（第 6 项场景全链路为关键门：Core Host IPC + 文件锁行为）；结果决定 Windows 支持等级表述。
 - 若场景打开失败：优先查 Core Host IPC 传输（当前 Unix socket 路径 + 后端以 npx 拉起宿主）在 Windows 上的兼容性，再决定是否做传输层移植（属多平台工作，不在本包范围）。
+
+## M32-ACTION-01 交接（2026-12-05）
+
+- 证据已提交：docs/evidence/m32/action01-calibration.md + matrix-report.json（7/7 VALID，15% 门）+ matrix-report-burner-control.json（7/7 CONTAMINATED）+ 标定运行与 v1 污染报告全保留。
+- 主 Agent 送桥接 #22 时一并提交 ACTION-01 关闭确认；GPT 另需定夺 perf-lab M26-T11 计时断言硬化（单样本 ~70ms 比较，负载抖动已证）。
+- 本地提交 1f93784/ce4b6ac/5f41149 及证据提交待主 Agent 快照推送 GitHub。
