@@ -1,7 +1,9 @@
 #!/usr/bin/env node
-// aether CLI entry. Commands: doctor (F10 read-only health check).
+// aether CLI entry. Commands: doctor (read-only health check),
+// update-check (startup GitHub update check; always exits 0).
 import * as path from 'node:path';
 import { renderDoctorReport, runDoctor } from './doctor.js';
+import { checkForUpdate, renderUpdateStatus, writeUpdateStatus } from './update-check.js';
 
 function usage(): string {
   return [
@@ -9,38 +11,83 @@ function usage(): string {
     '',
     '用法 Usage:',
     '  aether doctor [--project <dir>] [--json] [--strict]',
+    '  aether update-check [--project <dir>] [--data-dir <dir>] [--json] [--timeout-ms <n>]',
     '',
     'doctor 只读检查项目健康（环境/结构/依赖/配置/资产引用/许可/测试清单），',
     '只打印修复建议、永不自动执行。退出码：0 健康 / 1 有问题 / 2 检查失败。',
+    '',
+    'update-check 检查 GitHub 上是否有新版本（引擎每次启动都应运行，见 AGENTS.md）。',
+    '检查失败（离线/超时）不影响启动，退出码恒为 0；结果写入 <data-dir>/update-status.json。',
+    'Update check always exits 0; a failed check never blocks startup.',
   ].join('\n');
 }
 
-function main(argv: string[]): number {
+async function main(argv: string[]): Promise<number> {
   const [cmd, ...rest] = argv;
   if (!cmd || cmd === '--help' || cmd === '-h') {
     console.log(usage());
     return cmd ? 0 : 2;
   }
-  if (cmd !== 'doctor') {
-    console.error(`unknown command: ${cmd}\n\n${usage()}`);
-    return 2;
+  if (cmd === 'doctor') {
+    let projectDir = process.cwd();
+    let json = false;
+    let strict = false;
+    for (let i = 0; i < rest.length; i++) {
+      const a = rest[i]!;
+      if (a === '--project') {
+        const v = rest[++i];
+        if (!v) { console.error('--project requires a directory'); return 2; }
+        projectDir = path.resolve(v);
+      } else if (a === '--json') json = true;
+      else if (a === '--strict') strict = true;
+      else { console.error(`unknown option: ${a}`); return 2; }
+    }
+    const report = runDoctor({ projectDir, strict });
+    console.log(json ? JSON.stringify(report, null, 2) : renderDoctorReport(report));
+    return report.exitCode;
   }
-  let projectDir = process.cwd();
-  let json = false;
-  let strict = false;
-  for (let i = 0; i < rest.length; i++) {
-    const a = rest[i]!;
-    if (a === '--project') {
-      const v = rest[++i];
-      if (!v) { console.error('--project requires a directory'); return 2; }
-      projectDir = path.resolve(v);
-    } else if (a === '--json') json = true;
-    else if (a === '--strict') strict = true;
-    else { console.error(`unknown option: ${a}`); return 2; }
+  if (cmd === 'update-check') {
+    let projectDir = process.cwd();
+    let dataDir: string | null = process.env['AETHER_DATA_DIR'] ?? null;
+    let json = false;
+    let timeoutMs: number | undefined;
+    for (let i = 0; i < rest.length; i++) {
+      const a = rest[i]!;
+      if (a === '--project') {
+        const v = rest[++i];
+        if (!v) { console.error('--project requires a directory'); return 2; }
+        projectDir = path.resolve(v);
+      } else if (a === '--data-dir') {
+        const v = rest[++i];
+        if (!v) { console.error('--data-dir requires a directory'); return 2; }
+        dataDir = path.resolve(v);
+      } else if (a === '--json') json = true;
+      else if (a === '--timeout-ms') {
+        const v = rest[++i];
+        const n = v ? Number.parseInt(v, 10) : NaN;
+        if (!Number.isFinite(n) || n <= 0) { console.error('--timeout-ms requires a positive number'); return 2; }
+        timeoutMs = n;
+      } else { console.error(`unknown option: ${a}`); return 2; }
+    }
+    const status = await checkForUpdate(timeoutMs === undefined ? { projectDir } : { projectDir, timeoutMs });
+    try {
+      writeUpdateStatus(dataDir ?? path.join(projectDir, 'data'), status);
+    } catch {
+      // Writing the status file must never fail startup either.
+    }
+    console.log(json ? JSON.stringify(status, null, 2) : renderUpdateStatus(status));
+    return 0;
   }
-  const report = runDoctor({ projectDir, strict });
-  console.log(json ? JSON.stringify(report, null, 2) : renderDoctorReport(report));
-  return report.exitCode;
+  console.error(`unknown command: ${cmd}\n\n${usage()}`);
+  return 2;
 }
 
-process.exit(main(process.argv.slice(2)));
+main(process.argv.slice(2)).then(
+  (code) => process.exit(code),
+  (e: unknown) => {
+    // update-check path never reaches here (it catches internally); keep a
+    // hard floor so a CLI crash is visible rather than silent.
+    console.error(e instanceof Error ? e.message : String(e));
+    process.exit(2);
+  },
+);

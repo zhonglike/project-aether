@@ -1,0 +1,17 @@
+$ aether update-check (real network, 2026-12-05)
+有新版本可用：当前 0.1.0 → 最新 0.1.0-p4（main 分支有比当前检出更新的提交）。可以不更新，但建议查看：https://github.com/zhonglike/project-aether/releases/tag/v0.1.0-p4
+Update available: current 0.1.0 -> latest 0.1.0-p4 (main has newer commits than this checkout). Updating is optional; see https://github.com/zhonglike/project-aether/releases/tag/v0.1.0-p4
+exit=0
+
+--- update-status.json ---
+{
+  "checkedAt": "2026-12-04T17:08:45.445Z",
+  "current": "0.1.0",
+  "latest": "0.1.0-p4",
+  "updateAvailable": true,
+  "url": "https://github.com/zhonglike/project-aether/releases/tag/v0.1.0-p4",
+  "source": "commit",
+  "currentCommit": "f4545edb2822cf0da0a6e3d5466ae85fd5bfc6a0",
+  "latestCommit": "66ced0041da5c70f8dbedf81baad734e4e93fccd",
+  "note": "main branch has newer commits than this checkout"
+}
