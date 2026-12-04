@@ -394,3 +394,239 @@ describe('M9 unit 8: JSON config import/export + MOD interface', () => {
     expect(ex.getState().entities['turret1']).toBeDefined(); // instantiated entities remain
   });
 });
+
+describe('M9 bridge#7 gates: hierarchy semantics', () => {
+  it('M9-T23: self-parent and A->B->C->A cycles rejected with zero change', async () => {
+    const { ex } = makeExecutor();
+    await create(ex, 'a'); await create(ex, 'b', { parentId: 'a' }); await create(ex, 'c', { parentId: 'b' });
+    const before = JSON.stringify(ex.getState());
+    const r1 = await ex.submit(cmdAt(ex, { type: 'entity.setParent', params: { entityId: 'a', parentId: 'a' } }));
+    expect(r1.status).toBe('rejected');
+    const r2 = await ex.submit(cmdAt(ex, { type: 'entity.setParent', params: { entityId: 'a', parentId: 'c' } }));
+    expect(r2.status).toBe('rejected');
+    expect(JSON.stringify(ex.getState())).toBe(before);
+  });
+
+  it('M9-T24: delete-parent policy = children promoted to grandparent; undo restores links', async () => {
+    const { ex } = makeExecutor();
+    await create(ex, 'gp'); await create(ex, 'p', { parentId: 'gp' }); await create(ex, 'kid', { parentId: 'p' });
+    const r = await ex.submit(cmdAt(ex, { type: 'entity.delete', params: { entityId: 'p' } }));
+    expect(r.status).toBe('committed');
+    expect(ex.getState().entities['p']).toBeUndefined();
+    expect(ex.getState().entities['kid']!.parentId).toBe('gp');
+    const u = await ex.undo('owner');
+    expect(u.status).toBe('committed');
+    expect(ex.getState().entities['p']).toBeDefined();
+    expect(ex.getState().entities['kid']!.parentId).toBe('p');
+  });
+
+  it('M9-T25: reparent into own descendant rejected; multi cross-parent move is one transaction', async () => {
+    const { ex } = makeExecutor();
+    await create(ex, 'a'); await create(ex, 'b', { parentId: 'a' }); await create(ex, 'c'); await create(ex, 'd');
+    const before = JSON.stringify(ex.getState());
+    const bad = await ex.submit(cmdAt(ex, { type: 'entity.setParent', params: { entityId: 'a', parentId: 'b' } }));
+    expect(bad.status).toBe('rejected');
+    expect(JSON.stringify(ex.getState())).toBe(before);
+    const rev0 = ex.currentRevision;
+    const r = await tx(ex, [
+      { type: 'entity.setParent', params: { entityId: 'b', parentId: 'c' } },
+      { type: 'entity.setParent', params: { entityId: 'd', parentId: 'c' } },
+    ]);
+    expect(r.status).toBe('committed');
+    expect(ex.currentRevision).toBe(rev0 + 1);
+    expect(ex.getState().entities['b']!.parentId).toBe('c');
+    expect(ex.getState().entities['d']!.parentId).toBe('c');
+    await ex.undo('owner');
+    expect(ex.getState().entities['b']!.parentId).toBe('a');
+    expect(ex.getState().entities['d']!.parentId).toBeNull();
+  });
+});
+
+describe('M9 bridge#7 gates: inspector + version conflicts', () => {
+  it('M9-T26: stale baseRevision on a conflicting field -> CONFLICT, zero change; non-conflicting rebases', async () => {
+    const { ex } = makeExecutor();
+    await create(ex, 'e1'); await create(ex, 'e2');
+    const staleBase = ex.currentRevision;
+    await ex.submit(cmdAt(ex, { type: 'component.set', params: { entityId: 'e1', componentType: 'Transform', fields: { position: { x: 5, y: 0, z: 0 } } } }));
+    const before = JSON.stringify(ex.getState());
+    const conflict = await ex.submit({ commandId: 'm9-conflict', actor: 'owner', baseRevision: staleBase, type: 'component.set', params: { entityId: 'e1', componentType: 'Transform', fields: { position: { x: 9, y: 0, z: 0 } } } });
+    expect(conflict).toMatchObject({ status: 'rejected', code: ERR.CONFLICT });
+    expect(JSON.stringify(ex.getState())).toBe(before);
+    const ok = await ex.submit({ commandId: 'm9-rebase', actor: 'owner', baseRevision: staleBase, type: 'component.set', params: { entityId: 'e2', componentType: 'Transform', fields: { position: { x: 3, y: 0, z: 0 } } } });
+    expect(ok.status).toBe('committed');
+  });
+
+  it('M9-T27: component add/set/remove undo-redo restores component data completely', async () => {
+    const { ex } = makeExecutor();
+    await create(ex, 'e1');
+    await ex.submit(cmdAt(ex, { type: 'component.set', params: { entityId: 'e1', componentType: 'Camera', fields: { fov: 70 } } }));
+    await ex.submit(cmdAt(ex, { type: 'component.set', params: { entityId: 'e1', componentType: 'Camera', fields: { fov: 80 } } }));
+    await ex.undo('owner');
+    expect(ex.getState().entities['e1']!.components['Camera']!['fov']).toBe(70);
+    await ex.undo('owner');
+    expect(ex.getState().entities['e1']!.components['Camera']).toBeUndefined();
+    await ex.redo('owner');
+    expect(ex.getState().entities['e1']!.components['Camera']!['fov']).toBe(70);
+    await ex.redo('owner');
+    expect(ex.getState().entities['e1']!.components['Camera']!['fov']).toBe(80);
+    await ex.submit(cmdAt(ex, { type: 'component.remove', params: { entityId: 'e1', componentType: 'Camera' } }));
+    expect(ex.getState().entities['e1']!.components['Camera']).toBeUndefined();
+    await ex.undo('owner');
+    expect(ex.getState().entities['e1']!.components['Camera']!['fov']).toBe(80);
+  });
+
+  it('M9-T28: invalid field value rejected with revision and state unchanged', async () => {
+    const { ex } = makeExecutor();
+    await create(ex, 'e1');
+    const rev = ex.currentRevision;
+    const before = JSON.stringify(ex.getState());
+    const r = await ex.submit(cmdAt(ex, { type: 'component.set', params: { entityId: 'e1', componentType: 'Camera', fields: { fov: 999 } } }));
+    expect(r.status).toBe('rejected');
+    expect(ex.currentRevision).toBe(rev);
+    expect(JSON.stringify(ex.getState())).toBe(before);
+  });
+});
+
+describe('M9 bridge#7 gates: global transaction semantics', () => {
+  it('M9-T29: duplicate commandId has no duplicate side effect; payload mismatch rejected', async () => {
+    const { ex } = makeExecutor();
+    const cmd = { commandId: 'm9-dup', actor: 'owner', baseRevision: 0, type: 'entity.create', params: { entityId: 'e1', name: 'e1' } };
+    const r1 = await ex.submit(cmd);
+    expect(r1.status).toBe('committed');
+    const rev = ex.currentRevision;
+    const r2 = await ex.submit(cmd);
+    expect(r2.status).toBe('committed');
+    expect(ex.currentRevision).toBe(rev);
+    expect(Object.keys(ex.getState().entities)).toEqual(['e1']);
+    const r3 = await ex.submit({ ...cmd, params: { entityId: 'e2', name: 'e2' } });
+    expect(r3).toMatchObject({ status: 'rejected', code: ERR.IDEMPOTENCY_KEY_REUSE });
+    expect(ex.getState().entities['e2']).toBeUndefined();
+  });
+
+  it('M9-T30: long-run 60 edits, undo-all returns to initial state, redo-all to final', async () => {
+    const { ex } = makeExecutor();
+    await create(ex, 'e1');
+    const initial = JSON.stringify(ex.getState());
+    for (let i = 1; i <= 60; i++) {
+      const r = await ex.submit(cmdAt(ex, { type: 'component.set', params: { entityId: 'e1', componentType: 'Transform', fields: { position: { x: i, y: i / 2, z: -i } } } }));
+      expect(r.status).toBe('committed');
+    }
+    const final = JSON.stringify(ex.getState());
+    for (let i = 0; i < 60; i++) expect((await ex.undo('owner')).status).toBe('committed');
+    expect(JSON.stringify(ex.getState())).toBe(initial);
+    for (let i = 0; i < 60; i++) expect((await ex.redo('owner')).status).toBe('committed');
+    expect(JSON.stringify(ex.getState())).toBe(final);
+  });
+
+  it('M9-T31: undo/redo restores hierarchy links and prefab metadata', async () => {
+    const { ex } = makeExecutor();
+    await create(ex, 'a'); await create(ex, 'b');
+    await tx(ex, [
+      { type: 'entity.create', params: { entityId: 'g', name: 'G' } },
+      { type: 'entity.setParent', params: { entityId: 'a', parentId: 'g' } },
+      { type: 'entity.setParent', params: { entityId: 'b', parentId: 'g' } },
+    ]);
+    await ex.undo('owner');
+    expect(ex.getState().entities['g']).toBeUndefined();
+    expect(ex.getState().entities['a']!.parentId).toBeNull();
+    await ex.redo('owner');
+    expect(ex.getState().entities['a']!.parentId).toBe('g');
+    await ex.submit(cmdAt(ex, { type: 'prefab.define', params: { prefabId: 'pf', name: 'PF', sourceEntityId: 'a' } }));
+    await ex.submit(cmdAt(ex, { type: 'prefab.instantiate', params: { prefabId: 'pf', instanceId: 'inst' } }));
+    await ex.submit(cmdAt(ex, { type: 'prefab.setOverride', params: { instanceId: 'inst', localId: 'a', componentType: 'Transform', field: 'position', value: { x: 7, y: 0, z: 0 } } }));
+    await ex.undo('owner'); await ex.undo('owner'); await ex.undo('owner');
+    expect(((ex.getState().settings['prefabs'] ?? {}) as Record<string, unknown>)['pf']).toBeUndefined();
+    expect(ex.getState().entities['inst']).toBeUndefined();
+    await ex.redo('owner'); await ex.redo('owner'); await ex.redo('owner');
+    const inst = ex.getState().entities['inst']!;
+    const pi = inst.components['PrefabInstance']! as { overrides: Record<string, Record<string, Record<string, unknown>>> };
+    expect((pi.overrides['a']!['Transform']!['position'] as { x: number }).x).toBe(7);
+  });
+});
+
+describe('M9 bridge#7 gates: prefab conflict policy', () => {
+  it('M9-T32: template change propagates to non-overridden, override wins; removed component with overrides retained', async () => {
+    const { ex } = makeExecutor();
+    await create(ex, 'src');
+    await ex.submit(cmdAt(ex, { type: 'component.set', params: { entityId: 'src', componentType: 'MeshRenderer', fields: { primitive: 'box', material: 'stone' } } }));
+    await ex.submit(cmdAt(ex, { type: 'component.set', params: { entityId: 'src', componentType: 'Collider', fields: { shape: 'box' } } }));
+    await ex.submit(cmdAt(ex, { type: 'prefab.define', params: { prefabId: 'pf', name: 'PF', sourceEntityId: 'src' } }));
+    await ex.submit(cmdAt(ex, { type: 'prefab.instantiate', params: { prefabId: 'pf', instanceId: 'i1' } }));
+    await ex.submit(cmdAt(ex, { type: 'prefab.instantiate', params: { prefabId: 'pf', instanceId: 'i2' } }));
+    await ex.submit(cmdAt(ex, { type: 'prefab.setOverride', params: { instanceId: 'i1', localId: 'src', componentType: 'MeshRenderer', field: 'material', value: 'wood' } }));
+    await ex.submit(cmdAt(ex, { type: 'prefab.setOverride', params: { instanceId: 'i1', localId: 'src', componentType: 'Collider', field: 'shape', value: 'sphere' } }));
+    // Template evolves: material stone->metal, Collider removed.
+    await ex.submit(cmdAt(ex, { type: 'component.set', params: { entityId: 'src', componentType: 'MeshRenderer', fields: { material: 'metal' } } }));
+    await ex.submit(cmdAt(ex, { type: 'component.remove', params: { entityId: 'src', componentType: 'Collider' } }));
+    const u = await ex.submit(cmdAt(ex, { type: 'prefab.update', params: { prefabId: 'pf', sourceEntityId: 'src', expectedVersion: 1 } }));
+    expect(u.status).toBe('committed');
+    const s = ex.getState();
+    expect(s.entities['i2']!.components['MeshRenderer']!['material']).toBe('metal');
+    expect(s.entities['i2']!.components['Collider']).toBeUndefined();
+    expect(s.entities['i1']!.components['MeshRenderer']!['material']).toBe('wood');
+    expect(s.entities['i1']!.components['Collider']!['shape']).toBe('sphere'); // retained, not silently dropped
+    // Undo restores template version + instance data + overrides.
+    await ex.undo('owner');
+    const s2 = ex.getState();
+    expect(((s2.settings['prefabs'] as Record<string, { version: number }>)['pf']!).version).toBe(1);
+    expect(s2.entities['i2']!.components['MeshRenderer']!['material']).toBe('stone');
+    expect(s2.entities['i1']!.components['Collider']!['shape']).toBe('sphere');
+  });
+
+  it('M9-T33: prefab version conflict and wrong-type override rejected with zero change', async () => {
+    const { ex } = makeExecutor();
+    await create(ex, 'src');
+    await ex.submit(cmdAt(ex, { type: 'prefab.define', params: { prefabId: 'pf', name: 'PF', sourceEntityId: 'src' } }));
+    await ex.submit(cmdAt(ex, { type: 'prefab.instantiate', params: { prefabId: 'pf', instanceId: 'i1' } }));
+    const before = JSON.stringify(ex.getState());
+    const vc = await ex.submit(cmdAt(ex, { type: 'prefab.update', params: { prefabId: 'pf', sourceEntityId: 'src', expectedVersion: 99 } }));
+    expect(vc.status).toBe('rejected');
+    const wt = await ex.submit(cmdAt(ex, { type: 'prefab.setOverride', params: { instanceId: 'i1', localId: 'src', componentType: 'Transform', field: 'position', value: 'not-a-vec3' } }));
+    expect(wt.status).toBe('rejected');
+    expect(JSON.stringify(ex.getState())).toBe(before);
+  });
+});
+
+describe('M9 bridge#7 gates: JSON/MOD hostile inputs', () => {
+  it('M9-T34: config version/format/proto/depth/colon-id guards reject with zero change; v0/v1 accepted', async () => {
+    const { ex } = makeExecutor();
+    await create(ex, 'e1');
+    const before = JSON.stringify(ex.getState());
+    const badConfigs: Record<string, unknown>[] = [
+      { version: 2, settings: {} },
+      { format: 'other-format', settings: {} },
+      { settings: JSON.parse('{"__proto__":{"polluted":true}}') as Record<string, unknown> },
+      { entities: [{ id: 'a:b', name: 'x' }] },
+      { settings: { deep: (() => { let o: Record<string, unknown> = {}; let cur = o; for (let i = 0; i < 50; i++) { cur['n'] = {}; cur = cur['n'] as Record<string, unknown>; } return o; })() } },
+    ];
+    for (const config of badConfigs) {
+      const r = await ex.submit(cmdAt(ex, { type: 'scene.importConfig', params: { config } }));
+      expect(r.status).toBe('rejected');
+    }
+    expect(JSON.stringify(ex.getState())).toBe(before);
+    expect(({} as Record<string, unknown>)['polluted']).toBeUndefined();
+    const v0 = await ex.submit(cmdAt(ex, { type: 'scene.importConfig', params: { config: { version: 0, settings: { runtime: { walkSpeed: 3 } } } } }));
+    expect(v0.status).toBe('committed');
+    const v1 = await ex.submit(cmdAt(ex, { type: 'scene.importConfig', params: { config: { format: 'aether-scene-config', version: 1, settings: { runtime: { walkSpeed: 4 } } } } }));
+    expect(v1.status).toBe('committed');
+  });
+});
+
+describe('M9 bridge#7 gates: M3 bridge connectivity audit', () => {
+  it('M9-T35: gizmo-style bridge move breaks connectivity in audit; moving back restores', async () => {
+    const { ex } = makeExecutor();
+    await ex.submit(cmdAt(ex, { type: 'terrain.generate', params: { seed: 3, preset: 'hills', width: 65, depth: 65, cellSize: 2, amplitude: 0, originX: -64, originZ: -64, waterLevel: -2 } }));
+    await ex.submit(cmdAt(ex, { type: 'world.buildRoad', params: { entityId: 'road-w', points: [{ x: -40, z: 0 }, { x: -8, z: 0 }], width: 4, surface: 'stone' } }));
+    await ex.submit(cmdAt(ex, { type: 'world.buildRoad', params: { entityId: 'road-e', points: [{ x: 8, z: 0 }, { x: 40, z: 0 }], width: 4, surface: 'stone' } }));
+    await ex.submit(cmdAt(ex, { type: 'world.buildBridge', params: { entityId: 'bridge', from: { x: -8, z: 0 }, to: { x: 8, z: 0 }, width: 4 } }));
+    const { auditWorld } = await import('../src/index.js');
+    expect(auditWorld(ex.getState()).issues.filter((i) => i.type === 'BRIDGE_DISCONNECTED')).toEqual([]);
+    // Gizmo move of a bridge translates its component geometry (store semantics).
+    await ex.submit(cmdAt(ex, { type: 'component.set', params: { entityId: 'bridge', componentType: 'Bridge', fields: { from: { x: -8, z: 14 }, to: { x: 8, z: 14 } } } }));
+    const flagged = auditWorld(ex.getState()).issues.filter((i) => i.type === 'BRIDGE_DISCONNECTED');
+    expect(flagged.length).toBeGreaterThan(0);
+    expect(flagged[0]!.objectId).toBe('bridge');
+    await ex.undo('owner');
+    expect(auditWorld(ex.getState()).issues.filter((i) => i.type === 'BRIDGE_DISCONNECTED')).toEqual([]);
+  });
+});

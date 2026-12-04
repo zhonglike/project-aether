@@ -3,7 +3,7 @@
 import { create } from 'zustand';
 import { applyDelta, builtinRegistry, emptyScene, newUuid, type SceneData } from '@aether/engine-core';
 import { apiClient, currentActor, type AssetInfo, type Project, type SceneInfo, type SubmitResult } from './api.js';
-import { compose, decompose, invert, multiply, snapValue, worldMatrixOf } from './transformMath.js';
+import { applyToPoint, compose, decompose, hasShear, invert, multiply, snapValue, worldMatrixOf } from './transformMath.js';
 
 export type WorldTool = 'road' | 'river' | 'bridge' | 'lake' | null;
 export type GizmoMode = 'translate' | 'rotate' | 'scale';
@@ -34,6 +34,9 @@ interface EditorState {
   selectedIds: string[];
   mode: EditorMode;
   gizmoMode: GizmoMode;
+  gizmoSpace: 'world' | 'local';
+  gizmoPivot: 'center' | 'pivot';
+  gizmoWarning: string | null;
   snap: { enabled: boolean; grid: number; angle: number; scale: number };
   gizmoPreview: Record<string, TransformValue> | null;
   hiddenLayers: string[];
@@ -55,6 +58,8 @@ interface EditorState {
   setSelection: (ids: string[]) => void;
   setMode: (m: EditorMode) => void;
   setGizmoMode: (m: GizmoMode) => void;
+  setGizmoSpace: (s: 'world' | 'local') => void;
+  setGizmoPivot: (p: 'center' | 'pivot') => void;
   setSnap: (patch: Partial<EditorState['snap']>) => void;
   submitTransaction: (commands: { type: string; params: Record<string, unknown> }[]) => Promise<SubmitResult>;
   commitTransforms: (items: { entityId: string; transform: TransformValue }[]) => Promise<SubmitResult>;
@@ -112,6 +117,9 @@ export const useEditor = create<EditorState>((set, get) => ({
   selectedIds: [],
   mode: 'developer',
   gizmoMode: 'translate',
+  gizmoSpace: 'world',
+  gizmoPivot: 'center',
+  gizmoWarning: null,
   snap: { enabled: true, grid: 0.5, angle: 15, scale: 0.1 },
   gizmoPreview: null,
   hiddenLayers: [],
@@ -188,7 +196,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     }
     const command = { commandId: newUuid(), actor: currentActor(), baseRevision: revision, type, params };
     let result = await apiClient.submit(sceneId, command);
-    if (result.status === 'rejected' && result.code === 'RESYNC_REQUIRED') {
+    if (result.status === 'rejected' && result.code === 'RESYNC_REQUIRED' || result.code === 'CONFLICT') {
       await get().syncMirror();
       result = await apiClient.submit(sceneId, { ...command, baseRevision: get().revision });
     }
@@ -197,6 +205,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     return result;
   },
   undo: async () => {
+    if (get().mode === 'player') { set({ lastResult: '玩家模式不可撤销' }); return; }
     const { sceneId } = get();
     if (!sceneId) return;
     const r = await apiClient.undo(sceneId);
@@ -204,6 +213,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     await get().syncMirror();
   },
   redo: async () => {
+    if (get().mode === 'player') { set({ lastResult: '玩家模式不可重做' }); return; }
     const { sceneId } = get();
     if (!sceneId) return;
     const r = await apiClient.redo(sceneId);
@@ -223,6 +233,8 @@ export const useEditor = create<EditorState>((set, get) => ({
   setSelection: (ids) => set({ selectedIds: [...ids], selectedEntityId: ids.length > 0 ? ids[ids.length - 1]! : null }),
   setMode: (m) => set({ mode: m, gizmoPreview: null, lastResult: m === 'player' ? '已切换到玩家模式（编辑命令不可达）' : '已切换到开发者模式' }),
   setGizmoMode: (m) => set({ gizmoMode: m }),
+  setGizmoSpace: (gizmoSpace) => set({ gizmoSpace }),
+  setGizmoPivot: (gizmoPivot) => set({ gizmoPivot }),
   setSnap: (patch) => set({ snap: { ...get().snap, ...patch } }),
   submitTransaction: async (commands) => {
     const { sceneId, revision } = get();
@@ -235,7 +247,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     let result = await apiClient.submitTransaction(sceneId, {
       transactionId: newUuid(), actor: currentActor(), baseRevision: revision, commands,
     });
-    if (result.status === 'rejected' && result.code === 'RESYNC_REQUIRED') {
+    if (result.status === 'rejected' && result.code === 'RESYNC_REQUIRED' || result.code === 'CONFLICT') {
       await get().syncMirror();
       result = await apiClient.submitTransaction(sceneId, {
         transactionId: newUuid(), actor: currentActor(), baseRevision: get().revision, commands,
@@ -254,10 +266,37 @@ export const useEditor = create<EditorState>((set, get) => ({
       set({ lastResult: '已拒绝：所选实体均已锁定或不存在' });
       return rejected;
     }
-    const r = await get().submitTransaction(usable.map((i) => ({
-      type: 'component.set',
-      params: { entityId: i.entityId, componentType: 'Transform', fields: { position: i.transform.position, rotation: i.transform.rotation, scale: i.transform.scale } },
-    })));
+    // World-geometry entities (Road/River/Bridge) keep geometry in component
+    // world coordinates; Transform is an anchor. A gizmo/align move therefore
+    // translates the component geometry by the world delta (same transaction),
+    // keeping renderer, audit and terrain pads consistent.
+    const cmds: { type: string; params: Record<string, unknown> }[] = [];
+    for (const i of usable) {
+      const e = mirror!.entities[i.entityId]!;
+      const pathComp = e.components['Bridge'] ? 'Bridge' : e.components['Road'] ? 'Road' : e.components['River'] ? 'River' : null;
+      if (!pathComp) {
+        cmds.push({ type: 'component.set', params: { entityId: i.entityId, componentType: 'Transform', fields: { position: i.transform.position, rotation: i.transform.rotation, scale: i.transform.scale } } });
+        continue;
+      }
+      const oldWorld = worldMatrixOf(i.entityId, mirror!.entities, entityTransform);
+      const parentWorld = e.parentId ? worldMatrixOf(e.parentId, mirror!.entities, entityTransform) : null;
+      const newWorld = parentWorld ? multiply(parentWorld, compose(i.transform)) : compose(i.transform);
+      const delta = multiply(newWorld, invert(oldWorld));
+      const movePt = (p: { x: number; z: number }) => { const w = applyToPoint(delta, { x: p.x, y: 0, z: p.z }); return { x: w.x, z: w.z }; };
+      const comp = e.components[pathComp]!;
+      if (pathComp === 'Bridge') {
+        const from = comp['from'] as { x: number; z: number };
+        const to = comp['to'] as { x: number; z: number };
+        const deck = comp['deckHeight'] as number;
+        const deckY = applyToPoint(delta, { x: from.x, y: deck, z: from.z }).y;
+        cmds.push({ type: 'component.set', params: { entityId: i.entityId, componentType: 'Bridge', fields: { from: movePt(from), to: movePt(to), deckHeight: deckY } } });
+      } else {
+        const pts = (comp['points'] ?? []) as { x: number; z: number }[];
+        cmds.push({ type: 'component.set', params: { entityId: i.entityId, componentType: pathComp, fields: { points: pts.map(movePt) } } });
+      }
+      cmds.push({ type: 'component.set', params: { entityId: i.entityId, componentType: 'Transform', fields: { position: i.transform.position, rotation: i.transform.rotation, scale: i.transform.scale } } });
+    }
+    const r = await get().submitTransaction(cmds);
     if (skipped > 0 && r.status === 'committed') set({ lastResult: `已提交变换（跳过 ${skipped} 个锁定实体，修订 ${r.revision}）` });
     return r;
   },

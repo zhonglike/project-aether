@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
+import { compose, hasShear } from './transformMath.js';
 import { entityTransform, type TransformValue } from './store.js';
 import { ThreeBackend, type RenderStats } from '@aether/renderer';
 import { useEditor } from './store.js';
@@ -115,6 +116,8 @@ export function Viewport() {
         const preview = computePreview();
         if (!preview) return;
         useEditor.getState().updateGizmo(preview);
+        const sheared = Object.values(preview).some((tv) => hasShear(compose(tv)));
+        useEditor.setState({ gizmoWarning: sheared ? '父级旋转+非均匀缩放含剪切：已按 TRS 近似（位置精确）' : null });
         backend.setPreviewTransforms(new Map(Object.entries(preview)));
       });
       const resize = () => {
@@ -176,6 +179,9 @@ export function Viewport() {
   const hiddenLayers = useEditor((s) => s.hiddenLayers);
   useEffect(() => { backendRef.current?.setHiddenLayers(hiddenLayers); }, [hiddenLayers, mirror]);
   const gizmoMode = useEditor((s) => s.gizmoMode);
+  const gizmoSpace = useEditor((s) => s.gizmoSpace);
+  const gizmoPivot = useEditor((s) => s.gizmoPivot);
+  const gizmoWarning = useEditor((s) => s.gizmoWarning);
   const snap = useEditor((s) => s.snap);
   const mode = useEditor((s) => s.mode);
   useEffect(() => {
@@ -193,6 +199,11 @@ export function Viewport() {
     }
     if (n === 0) { gizmo.detach(); return; }
     center.divideScalar(n);
+    if (gizmoPivot === 'pivot') {
+      const primary = selectedIds[selectedIds.length - 1];
+      const obj = primary ? backend.entityObject(primary) : null;
+      if (obj) obj.getWorldPosition(center);
+    }
     proxy.position.copy(center);
     proxy.quaternion.identity();
     proxy.scale.set(1, 1, 1);
@@ -200,9 +211,10 @@ export function Viewport() {
     gizmo.attach(proxy);
     gizmo.setMode(gizmoMode);
     gizmo.translationSnap = snap.enabled ? snap.grid : null;
+    gizmo.space = gizmoSpace;
     gizmo.rotationSnap = snap.enabled ? THREE.MathUtils.degToRad(snap.angle) : null;
     gizmo.scaleSnap = snap.enabled ? snap.scale : null;
-  }, [selectedIds, gizmoMode, snap, mode, mirror]);
+  }, [selectedIds, gizmoMode, gizmoSpace, gizmoPivot, snap, mode, mirror]);
 
   // Keyboard: W/E/R gizmo mode, Esc cancel drag, F focus selection.
   useEffect(() => {

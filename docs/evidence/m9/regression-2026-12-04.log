@@ -1,0 +1,92 @@
+=== M9 full regression 2026-12-04 ===
+--- test @aether/engine-core
+      Tests  138 passed (138)
+   Start at  04:45:40
+   Duration  11.21s (transform 1.88s, setup 0ms, collect 4.39s, tests 15.50s, environment 2ms, prepare 2.20s)
+
+--- test @aether/terrain
+      Tests  15 passed (15)
+   Start at  04:45:52
+   Duration  3.75s (transform 632ms, setup 0ms, collect 712ms, tests 2.29s, environment 0ms, prepare 152ms)
+
+--- test @aether/asset-pipeline
+      Tests  19 passed (19)
+   Start at  04:45:57
+   Duration  6.70s (transform 1.09s, setup 0ms, collect 1.25s, tests 4.61s, environment 0ms, prepare 193ms)
+
+--- test @aether/physics
+      Tests  10 passed (10)
+   Start at  04:46:05
+   Duration  6.57s (transform 1.24s, setup 0ms, collect 2.93s, tests 10.46s, environment 1ms, prepare 1.15s)
+
+--- test @aether/runtime
+      Tests  29 passed (29)
+   Start at  04:46:12
+   Duration  5.93s (transform 1.60s, setup 0ms, collect 2.67s, tests 3.96s, environment 1ms, prepare 448ms)
+
+--- test @aether/renderer
+      Tests  12 passed (12)
+   Start at  04:46:19
+   Duration  1.82s (transform 1.02s, setup 0ms, collect 2.06s, tests 31ms, environment 1ms, prepare 411ms)
+
+--- test @aether/core-host
+      Tests  30 passed (30)
+   Start at  04:46:22
+   Duration  87.08s (transform 515ms, setup 0ms, collect 733ms, tests 85.24s, environment 1ms, prepare 360ms)
+
+--- test @aether/editor
+--- test @aether/editor-ui
+--- backend pytest
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+5 passed, 1 warning in 10.58s
+--- tsc all
+tsc engine-core OK
+tsc terrain OK
+tsc asset-pipeline OK
+tsc physics OK
+tsc runtime OK
+tsc renderer OK
+tsc core-host OK
+tsc editor OK
+tsc editor-ui OK
+--- player build
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 5.15s
+--- e2e suite
+== e2e-editor
+  ok: revision preserved across reopen
+E2E PASS
+== e2e-assets
+  ok: placement persists after reopen
+M2 E2E PASS
+== e2e-materials
+  ok: entity material survives reopen
+M33 E2E PASS
+== e2e-terrain
+E2E_TERRAIN_PROJECT=f967d1358cfc E2E_TERRAIN_SCENE=3708b6158f99
+E2E_TERRAIN_PASS
+== e2e-world
+    at main (/home/hatch/workspace/project-aether/tests/e2e-world.mts:62:3)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+== e2e-editor-m9
+  ok: reopen preserves committed transforms
+E2E M9 PASS
+== e2e-m9-crossmodule
+  ok: audit still clean after restart
+E2E M9 CROSSMODULE PASS
+== unit-transform-math
+  ok: snap angle step
+TRANSFORM MATH PASS
+== it01-terrain-recovery
+  path: '/tmp/aether-m1-data/projects'
+}
+== it03-it04-game
+ok - far-shore crystal collected
+IT04_PASS
+--- e2e rerun after fixes
+ok - audit still clean after reopen
+E2E WORLD PASS (scene 56c985e9ade7, revision 13, hash bf18b44f1b4e)
+  ok: undo restored exact pre-crash terrain hash
+IT01_PASS

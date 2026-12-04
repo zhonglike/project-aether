@@ -1,5 +1,6 @@
 // World Builder panel (M3): roads/rivers/bridges/buildings/town + spatial
 // audit. Path tools collect points from viewport clicks (store.worldTool).
+import { buildFixCommands } from './worldFix.js';
 import { useState } from 'react';
 import { Button, NumberInput, SectionTitle, Select, Slider, useToast } from '@aether/editor-ui';
 import { auditWorld, type AuditIssue } from '@aether/engine-core';
@@ -70,49 +71,17 @@ export function WorldPanel() {
   };
 
   const fixIssue = async (issue: AuditIssue) => {
-    // TD-013: one-click fix is a SINGLE transaction (delete + rebuild commit
-    // atomically; a failed rebuild leaves the original entity untouched and
-    // one Undo restores the pre-fix state).
-    const e = mirror?.entities[issue.objectId];
-    if (!e) return;
+    // TD-013: one-click fix is a SINGLE transaction via buildFixCommands
+    // (delete + rebuild commit atomically; one Undo restores pre-fix state).
+    if (!mirror) return;
+    const cmds = buildFixCommands(issue, mirror);
+    if (!cmds) return;
     setBusy(true);
-    const tx = useEditor.getState().submitTransaction;
-    if (e.components['Road'] && (issue.type === 'ROAD_PIERCED' || issue.type === 'ROAD_STEEP' || issue.type === 'ROAD_TILT')) {
-      const road = e.components['Road'];
-      await tx([
-        { type: 'entity.delete', params: { entityId: e.id } },
-        { type: 'world.buildRoad', params: { entityId: e.id, points: road['points'], width: road['width'], surface: road['surface'] } },
-      ]);
-    } else if (e.components['River']) {
-      const river = e.components['River'];
-      await tx([
-        { type: 'entity.delete', params: { entityId: e.id } },
-        { type: 'world.buildRiver', params: { entityId: e.id, points: river['points'], width: river['width'] } },
-      ]);
-    } else if (e.components['Bridge']) {
-      const bridge = e.components['Bridge'];
-      await tx([
-        { type: 'entity.delete', params: { entityId: e.id } },
-        { type: 'world.buildBridge', params: { entityId: e.id, from: bridge['from'], to: bridge['to'], width: bridge['width'] } },
-      ]);
-    } else if (e.components['Building']) {
-      const b = e.components['Building'];
-      const pos = (e.components['Transform']?.['position'] ?? { x: 0, z: 0 }) as { x: number; z: number };
-      const rot = ((e.components['Transform']?.['rotation'] as { y: number } | undefined)?.y ?? 0);
-      await tx([
-        { type: 'entity.delete', params: { entityId: e.id } },
-        { type: 'world.placeBuilding', params: {
-          entityId: e.id, x: pos.x, z: pos.z, rotationY: rot,
-          width: b['width'], depth: b['depth'], height: b['height'],
-          roofStyle: b['roofStyle'], wallColor: b['wallColor'], roofColor: b['roofColor'],
-        } },
-      ]);
-    } else {
-      const pos = (e.components['Transform']?.['position'] ?? { x: 0, z: 0 }) as { x: number; z: number };
-      await submit('entity.placeOnTerrain', { entityId: e.id, x: pos.x, z: pos.z });
-    }
+    if (cmds.length === 1) await submit(cmds[0]!.type, cmds[0]!.params);
+    else await useEditor.getState().submitTransaction(cmds);
     setBusy(false);
   };
+
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 10, overflowY: 'auto' }}>

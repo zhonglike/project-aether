@@ -59,3 +59,5 @@
 - 2026-12-04 M9 U7：engine-core 121/121（M9-T16..T18）；runtime 28/28（RT-T17 参数位移）；e2e-editor-m9 U7 断言 PASS。
 
 - 2026-12-04 M9 U8：engine-core 125/125（M9-T19..T22）；e2e-editor-m9 U8 断言 PASS。
+
+- 2026-12-04 M9 U9 验收：engine-core 138/138（M9-T23..T35）；runtime 29/29（RT-T18）；unit-transform-math 15 项 PASS；e2e-editor-m9 + e2e-m9-crossmodule PASS；全量回归见 docs/evidence/m9/regression-2026-12-04.log。

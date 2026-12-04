@@ -55,6 +55,12 @@ async function main(): Promise<void> {
     entityId: 'road-east', points: [{ x: -10, z: 0 }, { x: 30, z: 0 }], width: 5, surface: 'stone',
   });
   assert(r.status === 'committed', `world.buildRoad committed (${r.code ?? ''})`);
+  // Far-bank road so the bridge span actually connects at both ends
+  // (M9 BRIDGE_DISCONNECTED audit check).
+  r = await useEditor.getState().submit('world.buildRoad', {
+    entityId: 'road-far', points: [{ x: 81, z: 0 }, { x: 110, z: 0 }], width: 5, surface: 'stone',
+  });
+  assert(r.status === 'committed', `world.buildRoad far-bank committed (${r.code ?? ''})`);
 
   mirror = useEditor.getState().mirror!;
   let report = auditWorld(mirror);

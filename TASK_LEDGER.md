@@ -41,7 +41,7 @@
 | M1 Terrain | Phase 2 | NOT STARTED | — |
 | M3 World Builder | Phase 2 | NOT STARTED | — |
 | M6 Game Runtime | Phase 2 | NOT STARTED | — |
-| M9 Editor | Phase 3 | IN_PROGRESS | 单元 1–8 完成（盘点、Gizmo、Hierarchy、Inspector、变换、Prefab、预设/模式、JSON/MOD 配置级定版）；单元 9 M9 验收进行中 |
+| M9 Editor | Phase 3 | IN_PROGRESS | 九单元全部完成（验收：跨模块闭环+全量回归+6 截图+M9_REPORT）；待 GPT 桥接审查裁决（PASS 即进 M14） |
 | M14 Visual Scripting | Phase 3 | NOT STARTED | — |
 | M15 Live Preview | Phase 3 | NOT STARTED | — |
 | M13 AI Visual Debugger | Phase 3 | NOT STARTED | — |

@@ -188,3 +188,11 @@
 - 运行时扩展点真实消费：playerConfigFromScene 合并启用 MOD 的 settings.runtime。
 - 编辑器：ConfigPanel（导出下载、文件/粘贴导入、MOD 安装/启停/卸载/模板放置）；MOD 接口定版 docs/MOD_INTERFACE.md（配置级、无代码执行，M27 前置兼容）。
 - 验证：M9-T19..T22（engine-core 125/125，含导出→导入往返、原子拒绝、MOD 生命周期）；e2e-editor-m9 U8 断言全过。
+
+## 2026-12-04 M9 单元 9：验收（桥接 #7 验收门全量落实）
+
+- Gizmo：World/Local 空间、Center/Pivot 枢轴、剪切检测+警告（位置精确/近似明示）；修复 transformMath.invert() 真 bug（余子式重写+单测 15 项）。
+- 语义定版：删父=子节点提升重挂载；世界几何实体（路/河/桥）几何在组件坐标、Gizmo 平移几何；Prefab 冲突策略（覆写胜出、被删组件覆写保留、expectedVersion 冲突拒绝）；运行时参数仅开发者模式可写；导入版本/恶意输入守卫（v0/v1、原型污染键、深度、冒号 ID）。
+- M3 新增 BRIDGE_DISCONNECTED 审计检查（桥端距路 >4m）；一键修复抽取 buildFixCommands（桥吸附路端重建）；跨模块专项 e2e-m9-crossmodule 全过（Gizmo→M0→审计→单事务修复→双 Undo→重启哈希一致），TD-013 闭环证据。
+- 测试：M9-T23..T35（engine-core 138/138）、RT-T18 隔离、unit-transform-math、e2e 全套+IT-01/03/04 全绿；截图 6 张目检；全量回归日志 docs/evidence/m9/regression-2026-12-04.log。
+- 报告：docs/M9_REPORT.md（逐项回应桥接 #7）。M9 九单元完成，待桥接审查裁决后进 M14（不自批）。

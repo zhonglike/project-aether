@@ -1103,7 +1103,11 @@ export const BUILTIN_COMMANDS: CommandDef[] = [
     determinism: 'DETERMINISTIC',
     footprint: (params, state) => prefabFootprint(params, state),
     validate: (params, state) => {
-      mustPrefab(state, str(params, 'prefabId'));
+      const pf = mustPrefab(state, str(params, 'prefabId'));
+      const expected = params['expectedVersion'];
+      if (expected !== undefined && expected !== pf.version) {
+        throw new AetherError(ERR.VALIDATION, `prefab version conflict: expected ${String(expected)}, current ${pf.version}`, { reason: 'VERSION_CONFLICT', currentVersion: pf.version });
+      }
       mustEntity(state, str(params, 'sourceEntityId'));
       // Atomic propagation refuses to touch locked members.
       for (const e of Object.values(state.entities)) {
@@ -1272,8 +1276,31 @@ export const BUILTIN_COMMANDS: CommandDef[] = [
       return { read: [], write };
     },
     validate: (params, state, ctx) => {
-      const config = params['config'] as { settings?: unknown; entities?: unknown } | undefined;
+      const config = params['config'] as { settings?: unknown; entities?: unknown; version?: unknown; format?: unknown } | undefined;
       if (!config || typeof config !== 'object') throw new AetherError(ERR.VALIDATION, 'config object required');
+      if (config.format !== undefined && config.format !== 'aether-scene-config') {
+        throw new AetherError(ERR.VALIDATION, `unsupported config format: ${String(config.format)}`);
+      }
+      if (config.version !== undefined) {
+        if (typeof config.version !== 'number' || !Number.isInteger(config.version) || config.version < 0) {
+          throw new AetherError(ERR.VALIDATION, 'config.version must be a non-negative integer');
+        }
+        if (config.version > 1) throw new AetherError(ERR.VALIDATION, `config version ${config.version} newer than supported 1 (migration unavailable)`);
+      }
+      // Hostile-input guards: bounded depth + prototype-pollution keys.
+      const scan = (v: unknown, depth: number): void => {
+        if (depth > 40) throw new AetherError(ERR.VALIDATION, 'config nesting too deep (>40)');
+        if (Array.isArray(v)) { for (const x of v) scan(x, depth + 1); return; }
+        if (v && typeof v === 'object') {
+          for (const [k, x] of Object.entries(v as Record<string, unknown>)) {
+            if (k === '__proto__' || k === 'constructor' || k === 'prototype') {
+              throw new AetherError(ERR.VALIDATION, `forbidden key in config: ${k}`);
+            }
+            scan(x, depth + 1);
+          }
+        }
+      };
+      scan(config, 0);
       if (config.settings !== undefined && (typeof config.settings !== 'object' || config.settings === null || Array.isArray(config.settings))) {
         throw new AetherError(ERR.VALIDATION, 'config.settings must be an object');
       }
@@ -1284,6 +1311,7 @@ export const BUILTIN_COMMANDS: CommandDef[] = [
           if (!raw || typeof raw !== 'object') throw new AetherError(ERR.VALIDATION, 'entity entries must be objects');
           const id = raw['id'];
           if (typeof id !== 'string' || id.length === 0) throw new AetherError(ERR.VALIDATION, 'entity.id must be a non-empty string');
+          if (id.includes(':')) throw new AetherError(ERR.VALIDATION, `entity.id must not contain ":": ${id}`);
           if (ids.has(id)) throw new AetherError(ERR.VALIDATION, `duplicate entity id in import: ${id}`);
           ids.add(id);
           if (state.entities[id]?.locked === true) throw new AetherError(ERR.VALIDATION, `entity ${id} is locked; import refused`, { entityId: id });

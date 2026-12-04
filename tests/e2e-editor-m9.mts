@@ -230,6 +230,58 @@ await st().uninstallMod('m9-speed');
 assert((st().mirror!.settings['mods'] as Record<string, unknown>)['m9-speed'] === undefined, 'mod uninstalled');
 void exported;
 
+// --- Bridge#7 gates: relative transform, rotated-parent align, player undo --
+{
+  const stt = { get mirror() { return st().mirror; }, get revision() { return st().revision; } };
+  const posOf = (id: string) => (st().mirror!.entities[id]!.components['Transform']!['position'] as { x: number; y: number; z: number });
+  const beforeA = { ...posOf(ids[0]!) };
+  const beforeB = { ...posOf(ids[1]!) };
+  st().setSelection([ids[0]!, ids[1]!]);
+  st().beginGizmo();
+  const preview: Record<string, { position: { x: number; y: number; z: number }; rotation: { x: number; y: number; z: number }; scale: { x: number; y: number; z: number } }> = {};
+  for (const id of [ids[0]!, ids[1]!]) {
+    const cur = posOf(id);
+    preview[id] = { position: { x: cur.x + 4, y: cur.y, z: cur.z - 2 }, rotation: { x: 0, y: 0, z: 0 }, scale: { x: 1, y: 1, z: 1 } };
+  }
+  st().updateGizmo(preview);
+  const gc = await st().commitGizmo();
+  assert(gc !== null && gc.status === 'committed', 'multi-select gizmo commit');
+  const offBefore = Math.hypot(beforeB.x - beforeA.x, beforeB.z - beforeA.z);
+  const offAfter = Math.hypot(posOf(ids[1]!).x - posOf(ids[0]!).x, posOf(ids[1]!).z - posOf(ids[0]!).z);
+  assert(Math.abs(offBefore - offAfter) < 1e-6, 'multi-select relative offset preserved');
+  // Rotated parent: child world X aligns with a root entity's world X.
+  const mk = async (name: string): Promise<string> => {
+    const r = await st().submit('entity.create', { name });
+    assert(r.status === 'committed', `create ${name}`);
+    return Object.values(st().mirror!.entities).find((e) => e.name === name)!.id;
+  };
+  const parent = await mk('RotParent');
+  const child = await mk('RotChild');
+  await st().setComponentField([parent], 'Transform', 'rotation', { x: 0, y: 90, z: 0 });
+  st().setSelection([child]);
+  await st().reparentSelected(parent);
+  await st().setComponentField([child], 'Transform', 'position', { x: 6, y: 0, z: 0 });
+  const anchor = await mk('AlignAnchor');
+  await st().setComponentField([anchor], 'Transform', 'position', { x: 10, y: 0, z: 0 });
+  const { worldMatrixOf, applyToPoint } = await import('../apps/editor/src/transformMath.js');
+  const worldX = (id: string) => applyToPoint(worldMatrixOf(id, st().mirror!.entities, (e) => {
+    const tr = e.components['Transform']!;
+    return { position: tr['position'] as { x: number; y: number; z: number }, rotation: tr['rotation'] as { x: number; y: number; z: number }, scale: tr['scale'] as { x: number; y: number; z: number } };
+  }), { x: 0, y: 0, z: 0 }).x;
+  assert(Math.abs(worldX(child) - 0) < 1e-6, 'rotated parent maps child local +X to world Z');
+  st().setSelection([child, anchor]);
+  const al = await st().alignSelected('x', 'max');
+  assert(al !== null && al.status === 'committed', 'align under rotated parent commits');
+  assert(Math.abs(worldX(child) - worldX(anchor)) < 1e-4, 'world X aligned under rotated parent');
+  // Player mode: undo/redo are inert.
+  st().setMode('player');
+  const revP = st().revision;
+  await st().undo();
+  await st().redo();
+  assert(st().revision === revP, 'player mode undo/redo do not change revision');
+  st().setMode('developer');
+}
+
 // Save/close/reopen consistency.
 const sceneId = st().sceneId!;
 const hashBefore = JSON.stringify(st().mirror!.entities[ids[1]!]!.components);

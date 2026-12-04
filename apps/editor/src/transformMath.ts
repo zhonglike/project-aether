@@ -41,40 +41,25 @@ export function multiply(a: Mat4, b: Mat4): Mat4 {
 }
 
 export function invert(m: Mat4): Mat4 {
-  // General 4x4 inverse via adjugate (TRS matrices are well-conditioned here).
-  const a = m;
-  const b00 = a[0]! * a[5]! - a[1]! * a[4]!;
-  const b01 = a[0]! * a[6]! - a[2]! * a[4]!;
-  const b02 = a[0]! * a[7]! - a[3]! * a[4]!;
-  const b03 = a[1]! * a[6]! - a[2]! * a[5]!;
-  const b04 = a[1]! * a[7]! - a[3]! * a[5]!;
-  const b05 = a[2]! * a[7]! - a[3]! * a[6]!;
-  const b06 = a[8]! * a[13]! - a[9]! * a[12]!;
-  const b07 = a[8]! * a[14]! - a[10]! * a[12]!;
-  const b08 = a[8]! * a[15]! - a[11]! * a[12]!;
-  const b09 = a[9]! * a[14]! - a[10]! * a[13]!;
-  const b10 = a[9]! * a[15]! - a[11]! * a[13]!;
-  const b11 = a[10]! * a[15]! - a[11]! * a[14]!;
-  let det = b00 * b11 - b01 * b10 + b02 * b09 + b03 * b08 - b04 * b07 + b05 * b06;
+  // General 4x4 inverse via cofactors (column-major storage, m[col*4+row]).
+  const at = (r: number, c: number) => m[c * 4 + r]!;
+  const det3 = (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) =>
+    a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g);
+  const cof = (r: number, c: number): number => {
+    const rows = [0, 1, 2, 3].filter((x) => x !== r);
+    const cols = [0, 1, 2, 3].filter((x) => x !== c);
+    const v = det3(
+      at(rows[0]!, cols[0]!), at(rows[0]!, cols[1]!), at(rows[0]!, cols[2]!),
+      at(rows[1]!, cols[0]!), at(rows[1]!, cols[1]!), at(rows[1]!, cols[2]!),
+      at(rows[2]!, cols[0]!), at(rows[2]!, cols[1]!), at(rows[2]!, cols[2]!),
+    );
+    return ((r + c) % 2 === 0 ? 1 : -1) * v;
+  };
+  let det = 0;
+  for (let c = 0; c < 4; c++) det += at(0, c) * cof(0, c);
   if (!det) return identity();
-  det = 1 / det;
-  const out = new Array(16);
-  out[0] = (a[5]! * b11 - a[6]! * b10 + a[7]! * b09) * det;
-  out[1] = (a[2]! * b10 - a[1]! * b11 - a[3]! * b09) * det;
-  out[2] = (a[13]! * b05 - a[14]! * b04 + a[15]! * b03) * det;
-  out[3] = (a[10]! * b04 - a[9]! * b05 - a[11]! * b03) * det;
-  out[4] = (a[6]! * b08 - a[4]! * b11 - a[7]! * b07) * det;
-  out[5] = (a[0]! * b11 - a[2]! * b08 + a[3]! * b07) * det;
-  out[6] = (a[14]! * b02 - a[12]! * b05 - a[15]! * b01) * det;
-  out[7] = (a[8]! * b05 - a[10]! * b02 + a[11]! * b01) * det;
-  out[8] = (a[4]! * b10 - a[5]! * b08 + a[7]! * b06) * det;
-  out[9] = (a[1]! * b08 - a[0]! * b10 - a[3]! * b06) * det;
-  out[10] = (a[12]! * b04 - a[13]! * b02 + a[15]! * b00) * det;
-  out[11] = (a[9]! * b02 - a[8]! * b04 - a[11]! * b00) * det;
-  out[12] = (a[7]! * b07 - a[6]! * b09 - a[5]! * b11) * det;
-  out[13] = (a[3]! * b09 - a[2]! * b07 + a[1]! * b11) * det;
-  out[14] = (a[15]! * b01 - a[14]! * b03 - a[13]! * b04) * det;
-  out[15] = (a[11]! * b03 - a[10]! * b01 + a[9]! * b00) * det;
+  const out = new Array(16).fill(0) as number[];
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) out[c * 4 + r] = cof(c, r) / det;
   return out;
 }
 
@@ -124,4 +109,36 @@ export function worldMatrixOf(
 
 export function snapValue(v: number, step: number): number {
   return step > 0 ? Math.round(v / step) * step : v;
+}
+
+/**
+ * Shear measure of a 3x3 basis: max |dot| between normalized columns.
+ * 0 = pure TRS (losslessly decomposable). Above SHEAR_EPSILON the matrix
+ * contains shear (e.g. non-uniform scale under a rotated parent) which TRS
+ * cannot represent; decompose() then drops the shear (documented policy:
+ * rotation/scale are approximated, position exact; the editor surfaces a
+ * warning instead of silently pretending losslessness).
+ */
+export const SHEAR_EPSILON = 0.01;
+export function shearAmount(m: Mat4): number {
+  const cols = [0, 1, 2].map((c) => {
+    const x = m[c * 4]!, y = m[c * 4 + 1]!, z = m[c * 4 + 2]!;
+    const len = Math.hypot(x, y, z) || 1;
+    return [x / len, y / len, z / len] as const;
+  });
+  let worst = 0;
+  for (const [a, b] of [[0, 1], [0, 2], [1, 2]] as const) {
+    const d = Math.abs(cols[a]![0] * cols[b]![0] + cols[a]![1] * cols[b]![1] + cols[a]![2] * cols[b]![2]);
+    if (d > worst) worst = d;
+  }
+  return worst;
+}
+export function hasShear(m: Mat4): boolean { return shearAmount(m) > SHEAR_EPSILON; }
+
+export function applyToPoint(m: Mat4, p: { x: number; y: number; z: number }): { x: number; y: number; z: number } {
+  return {
+    x: m[0]! * p.x + m[4]! * p.y + m[8]! * p.z + m[12]!,
+    y: m[1]! * p.x + m[5]! * p.y + m[9]! * p.z + m[13]!,
+    z: m[2]! * p.x + m[6]! * p.y + m[10]! * p.z + m[14]!,
+  };
 }

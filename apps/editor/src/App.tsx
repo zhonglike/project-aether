@@ -233,13 +233,13 @@ export function App() {
                 tabs={[{ id: 'components', label: t('panel.inspector') }, { id: 'prefab', label: 'Prefab' }, { id: 'mode', label: '预设/模式' }, { id: 'material', label: '材质' }, { id: 'terrain', label: '地形' }, { id: 'world', label: '世界' }, { id: 'config', label: '配置/MOD' }, { id: 'json', label: 'JSON' }]}
                 active={inspectorTab} onChange={setInspectorTab}
               />
-              <div style={{ display: 'flex', gap: 8, maxWidth: 520, marginTop: 12 }}>
+              {s.mode === 'developer' && (<div style={{ display: 'flex', gap: 8, maxWidth: 520, marginTop: 12 }}>
                 <TextInput value={rename} onChange={setRename} placeholder={selected.name} onEnter={() => { if (rename) void s.submit('entity.rename', { entityId: selected.id, name: rename }); }} />
                 <Button onClick={() => { if (rename) void s.submit('entity.rename', { entityId: selected.id, name: rename }); }}>{t('action.rename')}</Button>
                 <Button variant="danger" onClick={() => void s.submit('entity.delete', { entityId: selected.id })}>
                   <Icon name="trash" size={14} /> {t('action.delete')}
                 </Button>
-              </div>
+              </div>)}
               {inspectorTab === 'config' ? (
                 <div style={{ marginTop: 12 }}><ConfigPanel /></div>
               ) : inspectorTab === 'mode' ? (

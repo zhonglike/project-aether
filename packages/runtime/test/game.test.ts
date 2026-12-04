@@ -467,3 +467,21 @@ describe('M9 runtime parameters from scene settings', () => {
     expect(dFast).toBeGreaterThan(dSlow * 3);
   });
 });
+
+describe('M9 edit/run isolation (bridge#7 unit 7)', () => {
+  it('RT-T18: runtime never mutates the editor scene snapshot; saves stay separate', async () => {
+    const scene = structuredClone(scene1);
+    const before = JSON.stringify(scene);
+    const rt = new GameRuntime();
+    await rt.load(scene);
+    settle(rt);
+    for (let i = 0; i < 240; i++) rt.step(FIXED_DT, frame(['moveForward', 'sprint']));
+    rt.step(FIXED_DT, frame([], ['interact']));
+    const storage = new MemorySaveStorage();
+    rt.save(storage);
+    rt.loadSave(storage);
+    for (let i = 0; i < 60; i++) rt.step(FIXED_DT, frame(['moveBackward']));
+    expect(JSON.stringify(scene)).toBe(before);
+    rt.dispose();
+  });
+});

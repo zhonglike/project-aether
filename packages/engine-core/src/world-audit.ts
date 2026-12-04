@@ -24,6 +24,7 @@ export interface AuditReport {
   ok: boolean;
 }
 
+
 interface Obb { cx: number; cz: number; hw: number; hd: number; rot: number }
 
 function obbOf(e: EntityData): Obb | null {
@@ -232,12 +233,39 @@ export function auditWorld(scene: SceneData): AuditReport {
   }
 
   // ---- Bridges -----------------------------------------------------------
+  // Road sample points for bridge connectivity. World-geometry entities
+  // (Road/River/Bridge) store geometry in component world coordinates and
+  // their Transform is only an anchor; editor moves translate the geometry
+  // itself, so the audit evaluates component coordinates directly.
+  const roadSamples: { x: number; z: number; roadId: string }[] = [];
+  for (const r of entities.filter((x) => x.components['Road'])) {
+    const pts = (r.components['Road']!['points'] ?? []) as PathPoint[];
+    for (const s of samplePath(pts, 1)) roadSamples.push({ x: s.x, z: s.z, roadId: r.id });
+  }
   for (const e of entities.filter((x) => x.components['Bridge'])) {
     checked.bridges++;
     const bridge = e.components['Bridge']!;
     const from = bridge['from'] as PathPoint;
     const to = bridge['to'] as PathPoint;
     const deck = bridge['deckHeight'] as number;
+    // Connectivity: each end must land near a road (or another bridge end)
+    // when the scene has roads. A gizmo move that shifts the span breaks it.
+    if (roadSamples.length > 0) {
+      for (const [label, p] of [['start', from], ['end', to]] as const) {
+        let best = Infinity; let bestRoad = '';
+        for (const s of roadSamples) {
+          const d = Math.hypot(s.x - p.x, s.z - p.z);
+          if (d < best) { best = d; bestRoad = s.roadId; }
+        }
+        if (best > 4) {
+          issues.push({
+            objectId: e.id, type: 'BRIDGE_DISCONNECTED', severity: 'error', x: p.x, y: deck, z: p.z, relatedIds: bestRoad ? [bestRoad] : [],
+            evidence: `bridge ${label} end (${p.x.toFixed(1)}, ${p.z.toFixed(1)}) is ${best.toFixed(1)}m from the nearest road point (tolerance 4m) — span no longer connects`,
+            fix: 'Rebuild the bridge snapped to the nearest road endpoints (one-click fix), or move it back',
+          });
+        }
+      }
+    }
     for (const [label, p] of [['start', from], ['end', to]] as const) {
       const ground = sampleHeight(grid, p.x, p.z);
       if (deck - ground > 2.4) {
