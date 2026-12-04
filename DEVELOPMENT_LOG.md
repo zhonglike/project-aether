@@ -149,3 +149,9 @@
 - Gizmo：three TransformControls 挂质心代理（世界空间）；拖动仅本地预览（backend.setPreviewTransforms，不碰 Mirror/权威）；松手提交单事务（commitTransforms→submitTransaction，revision 恰 +1）；Esc 取消零命令；W/E/R 切模式、F 聚焦；吸附（网格 0.5/角度 15°/缩放 0.1，可开关，U5 完善 UI）。
 - 玩家模式守卫先行落地：submit/submitTransaction 在 player 模式直接拒绝 PLAYER_MODE（U7 补模式 UI 与核心权限断言）。
 - 验证：tests/e2e-editor-m9.mts 对活后端全过（取消零命令、提交恰一事务、Undo/Redo 恢复、玩家模式拒绝、保存重开一致）；editor/renderer tsc 通过。视觉截图在 U9 统一采集（深链 ?select= 已支持）。
+
+## 2026-12-04 M9 单元 3：Hierarchy
+
+- 核心：entity.setFlags 命令（visible/locked/layer，足迹字段级）；锁定守卫入 component.set/remove、entity.rename/delete/setParent 的 validate（锁定拒绝编辑，setFlags 可解锁；Undo 走 delta 直apply 不受影响）；EntityData 类型化 visible/locked/layer。
+- 编辑器：HierarchyPanel（多选树、行内双击重命名、隐藏/锁定开关、分组/解组单事务、父级下拉、图层分配+图层视图过滤芯片）；渲染器 setHiddenLayers 本地视图过滤（不改场景数据）。
+- 验证：engine-core 新增 M9-T01..T06（flags+Undo、锁定守卫、校验拒绝、分组事务原子、事务回滚、player actor PERMISSION_DENIED）全过（套件 109/109）；e2e-editor-m9 扩展分组/解组/锁定拒绝/图层断言全过。

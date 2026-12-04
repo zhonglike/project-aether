@@ -41,7 +41,7 @@
 | M1 Terrain | Phase 2 | NOT STARTED | — |
 | M3 World Builder | Phase 2 | NOT STARTED | — |
 | M6 Game Runtime | Phase 2 | NOT STARTED | — |
-| M9 Editor | Phase 3 | IN_PROGRESS | 单元 1–2 完成（盘点对齐、选择与 Gizmo：预览/提交分离、取消零命令、单事务提交，e2e-editor-m9 过）；单元 3 Hierarchy 进行中 |
+| M9 Editor | Phase 3 | IN_PROGRESS | 单元 1–3 完成（盘点、Gizmo、Hierarchy：setFlags/锁定守卫/分组事务/图层，M9-T01..T06 过）；单元 4 Inspector 进行中 |
 | M14 Visual Scripting | Phase 3 | NOT STARTED | — |
 | M15 Live Preview | Phase 3 | NOT STARTED | — |
 | M13 AI Visual Debugger | Phase 3 | NOT STARTED | — |

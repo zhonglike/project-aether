@@ -122,6 +122,7 @@ export class ThreeBackend implements IRenderBackend {
   private previewTransforms = new Map<string, { position: Vec3; rotation: Vec3; scale: Vec3 }>();
   private selectionBoxes = new Map<string, THREE.BoxHelper>();
   private lastScene: SceneData | null = null;
+  private hiddenLayers = new Set<string>();
 
   constructor() {
     this.camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.1, 1000);
@@ -189,7 +190,7 @@ export class ThreeBackend implements IRenderBackend {
       }
       this.applyTransform(group, entity);
       this.applyPreview(group, entity.id);
-      group.visible = entity.visible !== false;
+      group.visible = entity.visible !== false && !this.hiddenLayers.has(entity.layer ?? 'Default');
     }
     // Pass 2: hierarchy
     for (const entity of Object.values(scene.entities)) {
@@ -412,6 +413,16 @@ export class ThreeBackend implements IRenderBackend {
       const box = new THREE.BoxHelper(group, 0xffb020);
       this.selectionBoxes.set(id, box);
       this.scene.add(box);
+    }
+  }
+
+  /** Editor layer view filter (local only; scene data unchanged). */
+  setHiddenLayers(layers: string[]): void {
+    this.hiddenLayers = new Set(layers);
+    if (!this.lastScene) return;
+    for (const entity of Object.values(this.lastScene.entities)) {
+      const group = this.groups.get(entity.id);
+      if (group) group.visible = entity.visible !== false && !this.hiddenLayers.has(entity.layer ?? 'Default');
     }
   }
 

@@ -35,6 +35,7 @@ interface EditorState {
   gizmoMode: GizmoMode;
   snap: { enabled: boolean; grid: number; angle: number; scale: number };
   gizmoPreview: Record<string, TransformValue> | null;
+  hiddenLayers: string[];
   assets: AssetInfo[];
   brush: { enabled: boolean; mode: string; radius: number; strength: number; paintLayer: number; painting: boolean };
   worldTool: { tool: WorldTool; points: { x: number; z: number }[]; width: number; surface: string };
@@ -60,6 +61,11 @@ interface EditorState {
   updateGizmo: (preview: Record<string, TransformValue>) => void;
   cancelGizmo: () => void;
   commitGizmo: () => Promise<SubmitResult | null>;
+  setEntityFlags: (ids: string[], flags: { visible?: boolean; locked?: boolean; layer?: string }) => Promise<SubmitResult>;
+  groupSelected: (name?: string) => Promise<SubmitResult | null>;
+  ungroupSelected: () => Promise<SubmitResult | null>;
+  reparentSelected: (parentId: string | null) => Promise<SubmitResult>;
+  toggleLayerView: (layer: string) => void;
   refreshAssets: () => Promise<void>;
   importAssetFile: (file: File) => Promise<void>;
   placeAsset: (asset: AssetInfo) => Promise<void>;
@@ -87,6 +93,7 @@ export const useEditor = create<EditorState>((set, get) => ({
   gizmoMode: 'translate',
   snap: { enabled: true, grid: 0.5, angle: 15, scale: 0.1 },
   gizmoPreview: null,
+  hiddenLayers: [],
   assets: [],
   brush: { enabled: false, mode: 'raise', radius: 10, strength: 2, paintLayer: 0, painting: false },
   worldTool: { tool: null, points: [], width: 5, surface: 'dirt' },
@@ -236,6 +243,51 @@ export const useEditor = create<EditorState>((set, get) => ({
   beginGizmo: () => set({ gizmoPreview: {} }),
   updateGizmo: (preview) => set({ gizmoPreview: preview }),
   cancelGizmo: () => set({ gizmoPreview: null, lastResult: '已取消变换（未提交命令）' }),
+  setEntityFlags: async (ids, flags) => {
+    const usable = ids.filter((id) => get().mirror?.entities[id]);
+    if (usable.length === 0) return { status: 'rejected', code: 'VALIDATION', message: 'no entities', commandId: '' };
+    if (usable.length === 1) return get().submit('entity.setFlags', { entityId: usable[0], ...flags });
+    return get().submitTransaction(usable.map((id) => ({ type: 'entity.setFlags', params: { entityId: id, ...flags } })));
+  },
+  groupSelected: async (name = 'Group') => {
+    const { selectedIds, mirror } = get();
+    if (!mirror || selectedIds.length === 0) return null;
+    const groupId = newUuid();
+    const parentId = mirror.entities[selectedIds[0]!]?.parentId ?? null;
+    const commands: { type: string; params: Record<string, unknown> }[] = [
+      { type: 'entity.create', params: { entityId: groupId, name, parentId, tags: ['group'] } },
+      ...selectedIds.map((id) => ({ type: 'entity.setParent', params: { entityId: id, parentId: groupId } })),
+    ];
+    const r = await get().submitTransaction(commands);
+    if (r.status === 'committed') get().setSelection([groupId]);
+    return r;
+  },
+  ungroupSelected: async () => {
+    const { selectedIds, mirror } = get();
+    if (!mirror || selectedIds.length === 0) return null;
+    const commands: { type: string; params: Record<string, unknown> }[] = [];
+    for (const id of selectedIds) {
+      const e = mirror.entities[id];
+      if (!e) continue;
+      const children = Object.values(mirror.entities).filter((c) => c.parentId === id);
+      for (const c of children) commands.push({ type: 'entity.setParent', params: { entityId: c.id, parentId: e.parentId } });
+      commands.push({ type: 'entity.delete', params: { entityId: id } });
+    }
+    if (commands.length === 0) return null;
+    const r = await get().submitTransaction(commands);
+    if (r.status === 'committed') get().setSelection([]);
+    return r;
+  },
+  reparentSelected: async (parentId) => {
+    const { selectedIds } = get();
+    if (selectedIds.length === 0) return { status: 'rejected', code: 'VALIDATION', message: 'no selection', commandId: '' };
+    if (selectedIds.length === 1) return get().submit('entity.setParent', { entityId: selectedIds[0], parentId });
+    return get().submitTransaction(selectedIds.map((id) => ({ type: 'entity.setParent', params: { entityId: id, parentId } })));
+  },
+  toggleLayerView: (layer) => {
+    const cur = get().hiddenLayers;
+    set({ hiddenLayers: cur.includes(layer) ? cur.filter((l) => l !== layer) : [...cur, layer] });
+  },
   commitGizmo: async () => {
     const preview = get().gizmoPreview;
     if (!preview || Object.keys(preview).length === 0) { set({ gizmoPreview: null }); return null; }

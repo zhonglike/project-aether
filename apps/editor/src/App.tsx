@@ -10,6 +10,7 @@ import { Viewport } from './Viewport.js';
 import { MaterialPanel } from './MaterialPanel.js';
 import { TerrainPanel } from './TerrainPanel.js';
 import { WorldPanel } from './WorldPanel.js';
+import { HierarchyPanel } from './HierarchyPanel.js';
 import type { EntityData } from '@aether/engine-core';
 
 function AssetCard({ asset, sceneId, onPlace }: { asset: AssetInfo; sceneId: string; onPlace: () => void }) {
@@ -167,7 +168,7 @@ export function App() {
       {s.sceneId && (
         <>
           <SectionTitle>{t('panel.hierarchy')} ({entityCount})</SectionTitle>
-          <TreeView nodes={tree} selectedId={s.selectedEntityId} onSelect={(id) => s.selectEntity(id)} />
+          <HierarchyPanel />
           <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
             <TextInput value={entityName} onChange={setEntityName} placeholder={t('placeholder.entityName')} onEnter={() => { if (entityName) void s.submit('entity.create', { name: entityName }); }} />
             <Button onClick={() => { if (entityName) void s.submit('entity.create', { name: entityName }); }}>

@@ -66,6 +66,12 @@ function mustEntity(state: SceneData, id: string): EntityData {
   return e;
 }
 
+/** M9 lock guard: locked entities reject edits (Undo applies deltas directly, unaffected). */
+function mustUnlocked(state: SceneData, id: string): void {
+  const e = mustEntity(state, id);
+  if (e.locked === true) throw new AetherError(ERR.VALIDATION, `entity ${id} is locked`, { entityId: id });
+}
+
 function str(params: Record<string, unknown>, key: string): string {
   const v = params[key];
   if (typeof v !== 'string' || v.length === 0) throw new AetherError(ERR.VALIDATION, `param ${key} must be a non-empty string`);
@@ -189,7 +195,7 @@ export const BUILTIN_COMMANDS: CommandDef[] = [
       }
       return { read: [{ kind: 'existence', entityId: id }], write };
     },
-    validate: (params, state) => { mustEntity(state, str(params, 'entityId')); },
+    validate: (params, state) => { mustUnlocked(state, str(params, 'entityId')); },
     apply: (params, state) => {
       const id = str(params, 'entityId');
       const e = mustEntity(state, id);
@@ -211,7 +217,7 @@ export const BUILTIN_COMMANDS: CommandDef[] = [
         write: [{ kind: 'field', entityId: id, componentType: '@entity', field: 'name' }],
       };
     },
-    validate: (params, state) => { mustEntity(state, str(params, 'entityId')); str(params, 'name'); },
+    validate: (params, state) => { mustUnlocked(state, str(params, 'entityId')); str(params, 'name'); },
     apply: (params, state) => { mustEntity(state, str(params, 'entityId')).name = str(params, 'name'); },
   },
   {
@@ -232,7 +238,7 @@ export const BUILTIN_COMMANDS: CommandDef[] = [
     },
     validate: (params, state) => {
       const id = str(params, 'entityId');
-      mustEntity(state, id);
+      mustUnlocked(state, id);
       const parentId = params['parentId'];
       if (parentId !== null && typeof parentId !== 'string') throw new AetherError(ERR.VALIDATION, 'parentId must be string|null');
       if (typeof parentId === 'string') {
@@ -270,6 +276,32 @@ export const BUILTIN_COMMANDS: CommandDef[] = [
     apply: (params, state) => { mustEntity(state, str(params, 'entityId')).tags = [...(params['tags'] as string[])]; },
   },
   {
+    type: 'entity.setFlags',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params) => {
+      const id = str(params, 'entityId');
+      const write: Scope[] = [];
+      if (typeof params['visible'] === 'boolean') write.push({ kind: 'field', entityId: id, componentType: '@entity', field: 'visible' });
+      if (typeof params['locked'] === 'boolean') write.push({ kind: 'field', entityId: id, componentType: '@entity', field: 'locked' });
+      if (typeof params['layer'] === 'string') write.push({ kind: 'field', entityId: id, componentType: '@entity', field: 'layer' });
+      return { read: [{ kind: 'existence', entityId: id }], write };
+    },
+    validate: (params, state) => {
+      mustEntity(state, str(params, 'entityId'));
+      if (params['visible'] !== undefined && typeof params['visible'] !== 'boolean') throw new AetherError(ERR.VALIDATION, 'visible must be boolean');
+      if (params['locked'] !== undefined && typeof params['locked'] !== 'boolean') throw new AetherError(ERR.VALIDATION, 'locked must be boolean');
+      if (params['layer'] !== undefined && (typeof params['layer'] !== 'string' || (params['layer'] as string).length === 0)) throw new AetherError(ERR.VALIDATION, 'layer must be a non-empty string');
+      if (params['visible'] === undefined && params['locked'] === undefined && params['layer'] === undefined) throw new AetherError(ERR.VALIDATION, 'setFlags requires at least one of visible/locked/layer');
+    },
+    apply: (params, state) => {
+      const e = mustEntity(state, str(params, 'entityId'));
+      if (typeof params['visible'] === 'boolean') e.visible = params['visible'];
+      if (typeof params['locked'] === 'boolean') e.locked = params['locked'];
+      if (typeof params['layer'] === 'string') e.layer = params['layer'];
+    },
+  },
+  {
     type: 'component.set',
     capability: 'scene.edit',
     determinism: 'DETERMINISTIC',
@@ -285,7 +317,7 @@ export const BUILTIN_COMMANDS: CommandDef[] = [
       };
     },
     validate: (params, state, ctx) => {
-      mustEntity(state, str(params, 'entityId'));
+      mustUnlocked(state, str(params, 'entityId'));
       const type = str(params, 'componentType');
       const fields = params['fields'];
       if (!fields || typeof fields !== 'object' || Array.isArray(fields)) throw new AetherError(ERR.VALIDATION, 'fields must be an object');
@@ -310,7 +342,7 @@ export const BUILTIN_COMMANDS: CommandDef[] = [
         write: [{ kind: 'component', entityId: id, componentType: str(params, 'componentType') }],
       };
     },
-    validate: (params, state) => { mustEntity(state, str(params, 'entityId')); str(params, 'componentType'); },
+    validate: (params, state) => { mustUnlocked(state, str(params, 'entityId')); str(params, 'componentType'); },
     apply: (params, state) => {
       const e = mustEntity(state, str(params, 'entityId'));
       delete e.components[str(params, 'componentType')];

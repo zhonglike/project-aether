@@ -173,6 +173,8 @@ export function Viewport() {
   }, [mirror, sceneId]);
 
   const selectedIds = useEditor((s) => s.selectedIds);
+  const hiddenLayers = useEditor((s) => s.hiddenLayers);
+  useEffect(() => { backendRef.current?.setHiddenLayers(hiddenLayers); }, [hiddenLayers, mirror]);
   const gizmoMode = useEditor((s) => s.gizmoMode);
   const snap = useEditor((s) => s.snap);
   const mode = useEditor((s) => s.mode);

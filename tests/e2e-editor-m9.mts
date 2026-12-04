@@ -66,6 +66,24 @@ assert(pr.status === 'rejected' && pr.code === 'PLAYER_MODE', 'player mode rejec
 assert(st().revision === revP, 'player mode attempt leaves revision unchanged');
 st().setMode('developer');
 
+// --- Unit 3: hierarchy flags/group/lock ----------------------------------
+const g = await st().groupSelected('M9 Group');
+assert(g?.status === 'committed', 'group selected committed as one transaction');
+const groupId = st().selectedIds[0]!;
+assert(st().mirror!.entities[ids[0]!]!.parentId === groupId, 'children reparented into group');
+const ug = await st().ungroupSelected();
+assert(ug?.status === 'committed', 'ungroup committed');
+assert(st().mirror!.entities[ids[0]!]!.parentId === null, 'ungroup restores root parenting');
+
+const fr = await st().setEntityFlags([ids[0]!], { locked: true, layer: 'Props', visible: false });
+assert(fr.status === 'committed', 'setFlags committed');
+const lr = await st().submit('entity.rename', { entityId: ids[0]!, name: 'LockedRename' });
+assert(lr.status === 'rejected', 'locked entity rejects rename via pipeline');
+const cr = await st().commitTransforms([{ entityId: ids[0]!, transform: { position: { x: 7, y: 0, z: 0 }, rotation: { x: 0, y: 0, z: 0 }, scale: { x: 1, y: 1, z: 1 } } }]);
+assert(cr.status === 'rejected', 'locked entity rejects gizmo commit');
+await st().setEntityFlags([ids[0]!], { locked: false, visible: true });
+assert(st().mirror!.entities[ids[0]!]!.layer === 'Props', 'layer assignment persisted in mirror');
+
 // Save/close/reopen consistency.
 const sceneId = st().sceneId!;
 const hashBefore = JSON.stringify(st().mirror!.entities[ids[1]!]!.components);

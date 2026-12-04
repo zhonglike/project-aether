@@ -9,6 +9,12 @@ export interface EntityData {
   name: string;
   parentId: string | null;
   tags: string[];
+  /** M9 editor flags (entity.setFlags). visible=false hides in renderers. */
+  visible?: boolean;
+  /** locked=true rejects edit commands (component/rename/delete/reparent). */
+  locked?: boolean;
+  /** Editor layer name (default 'Default'); view filtering is editor-local. */
+  layer?: string;
   components: Record<string, Record<string, unknown>>;
   [unknownKey: string]: unknown;
 }
