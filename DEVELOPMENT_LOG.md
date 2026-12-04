@@ -397,3 +397,10 @@
 - 失败记录：E2E 首跑 UI 生成超时——IPC 10s 默认超时小于生成耗时且 socket.timeout 未捕获致 500+响应流失步；修复 IPC 超时关 socket+IPC_TIMEOUT 502、世界长操作显式预算（生成/修复 300s）；生成延迟登记 TD-032。并行 pnpm test 一次 scripting M14-T35 负载抖动（单独 43/43）。
 - 测试：world-builder 20/20；全量逐包 528 通过（engine-core 179、external-tools 38、modeling 54 等）；typecheck 全仓绿；backend 5/5；E2E m5/world/m13/m14-gameplay/m38 全 PASS。截图 docs/evidence/m5/（SwiftShader）。
 - 状态：M5 IMPLEMENTED；docs/M5_REPORT.md + docs/P4_REPORT.md 待桥接第 17 条裁决（#16 为 ForgeAX 提案）；P4 通过后按所有者指令存 GitHub 私人仓库，再启动 Phase 5（M26→M32→M8→M17，含 M8-FX）。
+
+## 2026-12-04 18:18 审查 #17：P4 PASS WITH ACTIONS — Phase 4 收官，Phase 5 有条件开工
+
+- M5 PASS WITH ACTIONS 批准；P4 PASS WITH ACTIONS，Phase 4 正式收官（M16/M4/M36/M38 APPROVED，M5 PASS WITH ACTIONS）。裁决存档 docs/reviews/P4_REVIEW_BRIDGE_017.md。
+- Phase 5 批准，固定顺序：GitHub 私人仓库存储与恢复验证 → M26 Perf Lab → M32 QA Lab → M8 Build & Export（含 M8-FX）→ M17 Multi-Platform。不得跳过/并行。
+- 保留边界：Provider/LLM 端到端 PARTIALLY VERIFIED、TD-028/030、GPU NOT VERIFIED、TD-010 HIGH、TD-019；TD-032 交 M26 建基线；IPC 超时 502 语义持续回归。
+- 立即执行：GitHub 私人仓库 zhonglike/project-aether 一次性快照存储（所有者指令）+ 恢复验证；通过后启动 M26。
