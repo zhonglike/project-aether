@@ -36,3 +36,28 @@
 - 正式证据：`tests/m26-benchmark.mts` → formalPass=true（3 VALID、两两全绿、methodologyHash 0a749b99d441）；E2E `tests/e2e-m26-perf.mts` PASS，面板对节流运行正确显示 CONTAMINATED+原因（证据 `docs/evidence/features/action01-panel-contaminated.png`，SwiftShader）。
 - 变更文件：packages/perf-lab/src/{load-monitor,formal-benchmark,formal-child}.ts（新）、{frame-collector,benchmark,report,stats,index,preview-metrics}.ts、test/load-control.test.ts（新）；apps/editor/src/{PerfPanel.tsx,api.ts}；services/core-host/src/main.ts；tests/m26-benchmark.mts；docs/M26_PERF_LAB.md、docs/evidence/m26/*。
 - 状态：IMPLEMENTED + TESTED + VERIFIED（正式运行与 E2E 均实测）。GPU 性能仍 NOT VERIFIED（不变）。
+
+---
+
+## 1. F10 — aether doctor（tools/cli）
+
+### 设计与验收标准
+
+- `runDoctor({projectDir, runVersion?})` 只读健康检查，永不写文件、永不执行修复（只打印建议）。检查项（id 稳定）：
+  - `env.node`（≥20）、`env.pnpm`（存在+版本）、`env.python`（项目含 services/backend 时要求 ≥3.10）。
+  - `structure.root`（package.json 可解析）、`structure.workspace`（pnpm-workspace.yaml 声明目录存在）、`structure.packages`（各 workspace 包 package.json 可解析）。
+  - `deps.installed`（node_modules 存在）、`deps.workspace-links`（每个 workspace:* 依赖可解析到真实包）。
+  - `config.tsconfig`（tsconfig.base.json 与各包 tsconfig 按 JSONC 可解析）。
+  - `assets.library`（资产库 index.json 可解析、条目完整性标记）、`assets.refs`（场景 JSON 中 assetRef 的 assetId 均存在于库、contentHash 一致）、`assets.license`（judgeLicense 汇总：commercial/non-commercial/quarantine 计数，隔离资产逐项报告）。
+  - `tests.inventory`（packages/*/test、tests/*.mts、backend pytest 计数；总数为 0 报错）。
+- 严重度 error/warning/info；退出码：0 健康、1 有 error、2 doctor 自身失败（参数/目录不可读）；`--strict` 时 warning 也失败。修复建议只打印（如 `pnpm install`），绝不自动执行。
+- CLI：`aether doctor [--project <dir>] [--json] [--strict]`，双语输出。
+- 验收：健康 fixture 退出 0；破损 fixture（缺失依赖、坏配置、悬空资产引用、隔离许可）逐项报告；fixture 树哈希前后不变（只读证明）；对真实仓库运行并记录输出为证据。
+
+### 实施记录（2026-12-04）
+
+- 实现：`tools/cli/src/doctor.ts`（runDoctor + renderDoctorReport）、`cli.ts`（`aether doctor [--project] [--json] [--strict]`）；资产/许可检查复用 engine-core 的 judgeLicense/validateLicenseRecord（真实治理判定，非自创口径）；场景引用收集 assetRef{assetId,contentHash} 并校验库内存在性与哈希一致性。
+- 测试：`pnpm --filter @aether/cli test` 8/8——健康 fixture 退出 0、缺失 workspace 依赖/坏 package.json+tsconfig/悬空引用+过期哈希/隔离许可逐项报告、只读树哈希不变、缺失目录退出 2、缺 pnpm 报错带建议。
+- 真实验证：对真实仓库运行退出 0（20 包、21 tsconfig、unit 48/e2e 38/python 2，证据 `docs/evidence/features/f10-doctor-real-repo.txt`）；CLI 入口实测破损目录退出 1、缺失目录退出 2。
+- 变更文件：tools/cli/src/{doctor.ts,cli.ts,index.ts}、tools/cli/test/doctor.test.ts、tools/cli/package.json（+engine-core 依赖、test/doctor 脚本）。
+- 状态：IMPLEMENTED + TESTED + VERIFIED。

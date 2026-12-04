@@ -544,6 +544,13 @@ importers:
       '@aether/agent-tools':
         specifier: workspace:*
         version: link:../../packages/agent-tools
+      '@aether/engine-core':
+        specifier: workspace:*
+        version: link:../../packages/engine-core
+    devDependencies:
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.19.4
 
 packages:
 

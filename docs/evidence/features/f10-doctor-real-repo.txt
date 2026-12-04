@@ -1,0 +1,15 @@
+aether doctor — 项目健康检查 /home/hatch/workspace/project-aether
+✓ [env.node] Node.js runtime — node v24.22.1
+✓ [env.pnpm] pnpm package manager — pnpm 12.25.1
+✓ [env.python] Python runtime — python 3.12.3
+✓ [structure.root] Project root — package project-aether
+✓ [structure.workspace] Workspace layout — 20 workspace packages
+✓ [deps.installed] Dependencies installed
+✓ [deps.workspace-links] Workspace dependency links — 20 packages linked
+✓ [config.tsconfig] TypeScript config validity — 21 tsconfig files
+✓ [assets.library] Asset library index — 0 assets
+    info: no asset library index found (library/index.json)
+✓ [assets.refs] Scene asset references — 0 references in 2 scene files
+✓ [assets.license] License governance summary — commercial 0 / non-commercial 0 / unverified 0 of 0
+✓ [tests.inventory] Runnable test inventory — unit 48 / e2e 38 / python 2
+结果：健康（0 条警告）

@@ -7,9 +7,15 @@
   "main": "src/index.ts",
   "types": "src/index.ts",
   "scripts": {
-    "typecheck": "tsc --noEmit -p tsconfig.json"
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "doctor": "tsx src/cli.ts doctor"
   },
   "dependencies": {
-    "@aether/agent-tools": "workspace:*"
+    "@aether/agent-tools": "workspace:*",
+    "@aether/engine-core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0"
   }
 }
