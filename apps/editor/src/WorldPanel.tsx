@@ -70,38 +70,48 @@ export function WorldPanel() {
   };
 
   const fixIssue = async (issue: AuditIssue) => {
-    // One-click fixes for the common rebuildable defects.
+    // TD-013: one-click fix is a SINGLE transaction (delete + rebuild commit
+    // atomically; a failed rebuild leaves the original entity untouched and
+    // one Undo restores the pre-fix state).
     const e = mirror?.entities[issue.objectId];
     if (!e) return;
     setBusy(true);
+    const tx = useEditor.getState().submitTransaction;
     if (e.components['Road'] && (issue.type === 'ROAD_PIERCED' || issue.type === 'ROAD_STEEP' || issue.type === 'ROAD_TILT')) {
       const road = e.components['Road'];
-      await submit('entity.delete', { entityId: e.id });
-      await submit('world.buildRoad', { entityId: e.id, points: road['points'], width: road['width'], surface: road['surface'] });
+      await tx([
+        { type: 'entity.delete', params: { entityId: e.id } },
+        { type: 'world.buildRoad', params: { entityId: e.id, points: road['points'], width: road['width'], surface: road['surface'] } },
+      ]);
     } else if (e.components['River']) {
       const river = e.components['River'];
-      await submit('entity.delete', { entityId: e.id });
-      await submit('world.buildRiver', { entityId: e.id, points: river['points'], width: river['width'] });
+      await tx([
+        { type: 'entity.delete', params: { entityId: e.id } },
+        { type: 'world.buildRiver', params: { entityId: e.id, points: river['points'], width: river['width'] } },
+      ]);
     } else if (e.components['Bridge']) {
       const bridge = e.components['Bridge'];
-      await submit('entity.delete', { entityId: e.id });
-      await submit('world.buildBridge', { entityId: e.id, from: bridge['from'], to: bridge['to'], width: bridge['width'] });
+      await tx([
+        { type: 'entity.delete', params: { entityId: e.id } },
+        { type: 'world.buildBridge', params: { entityId: e.id, from: bridge['from'], to: bridge['to'], width: bridge['width'] } },
+      ]);
     } else if (e.components['Building']) {
       const b = e.components['Building'];
       const pos = (e.components['Transform']?.['position'] ?? { x: 0, z: 0 }) as { x: number; z: number };
       const rot = ((e.components['Transform']?.['rotation'] as { y: number } | undefined)?.y ?? 0);
-      await submit('entity.delete', { entityId: e.id });
-      await submit('world.placeBuilding', {
-        entityId: e.id, x: pos.x, z: pos.z, rotationY: rot,
-        width: b['width'], depth: b['depth'], height: b['height'],
-        roofStyle: b['roofStyle'], wallColor: b['wallColor'], roofColor: b['roofColor'],
-      });
-    } else if (issue.type === 'OBJECT_FLOATING' || issue.type === 'OBJECT_BURIED') {
+      await tx([
+        { type: 'entity.delete', params: { entityId: e.id } },
+        { type: 'world.placeBuilding', params: {
+          entityId: e.id, x: pos.x, z: pos.z, rotationY: rot,
+          width: b['width'], depth: b['depth'], height: b['height'],
+          roofStyle: b['roofStyle'], wallColor: b['wallColor'], roofColor: b['roofColor'],
+        } },
+      ]);
+    } else {
       const pos = (e.components['Transform']?.['position'] ?? { x: 0, z: 0 }) as { x: number; z: number };
       await submit('entity.placeOnTerrain', { entityId: e.id, x: pos.x, z: pos.z });
     }
     setBusy(false);
-    runAudit();
   };
 
   return (

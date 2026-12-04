@@ -3,6 +3,7 @@
 import { create } from 'zustand';
 import { applyDelta, builtinRegistry, emptyScene, newUuid, type SceneData } from '@aether/engine-core';
 import { apiClient, currentActor, type AssetInfo, type Project, type SceneInfo, type SubmitResult } from './api.js';
+import { compose, decompose, invert, multiply, snapValue, worldMatrixOf } from './transformMath.js';
 
 export type WorldTool = 'road' | 'river' | 'bridge' | 'lake' | null;
 export type GizmoMode = 'translate' | 'rotate' | 'scale';
@@ -69,6 +70,9 @@ interface EditorState {
   setComponentField: (ids: string[], componentType: string, field: string, value: unknown) => Promise<SubmitResult>;
   addComponent: (ids: string[], componentType: string) => Promise<SubmitResult>;
   removeComponent: (ids: string[], componentType: string) => Promise<SubmitResult>;
+  duplicateSelected: () => Promise<SubmitResult | null>;
+  deleteSelected: () => Promise<SubmitResult | null>;
+  alignSelected: (axis: 'x' | 'y' | 'z', mode: 'min' | 'center' | 'max') => Promise<SubmitResult | null>;
   refreshAssets: () => Promise<void>;
   importAssetFile: (file: File) => Promise<void>;
   placeAsset: (asset: AssetInfo) => Promise<void>;
@@ -312,6 +316,93 @@ export const useEditor = create<EditorState>((set, get) => ({
     if (usable.length === 0) return { status: 'rejected', code: 'VALIDATION', message: 'component absent', commandId: '' };
     if (usable.length === 1) return get().submit('component.remove', { entityId: usable[0], componentType });
     return get().submitTransaction(usable.map((id) => ({ type: 'component.remove', params: { entityId: id, componentType } })));
+  },
+  duplicateSelected: async () => {
+    const { selectedIds, mirror } = get();
+    if (!mirror || selectedIds.length === 0) return null;
+    const selected = new Set(selectedIds);
+    // Roots only: skip entities whose ancestor is also selected.
+    const isDescendantOfSelected = (id: string): boolean => {
+      let cur = mirror.entities[id]?.parentId ?? null;
+      while (cur) { if (selected.has(cur)) return true; cur = mirror.entities[cur]?.parentId ?? null; }
+      return false;
+    };
+    const roots = selectedIds.filter((id) => mirror.entities[id] && !isDescendantOfSelected(id));
+    const commands: { type: string; params: Record<string, unknown> }[] = [];
+    const newRoots: string[] = [];
+    const cloneSubtree = (srcId: string, newParentId: string | null, isRoot: boolean) => {
+      const src = mirror.entities[srcId]!;
+      const newId = newUuid();
+      if (isRoot) newRoots.push(newId);
+      const components = structuredClone(src.components);
+      if (isRoot && components['Transform']) {
+        const tr = components['Transform'] as { position?: { x: number; y: number; z: number } };
+        if (tr.position) tr.position = { ...tr.position, x: tr.position.x + 1 };
+      }
+      commands.push({
+        type: 'entity.create',
+        params: { entityId: newId, name: isRoot ? `${src.name} 副本` : src.name, parentId: newParentId, tags: [...src.tags], components },
+      });
+      for (const child of Object.values(mirror.entities)) {
+        if (child.parentId === srcId) cloneSubtree(child.id, newId, false);
+      }
+    };
+    for (const id of roots) cloneSubtree(id, mirror.entities[id]!.parentId, true);
+    const r = await get().submitTransaction(commands);
+    if (r.status === 'committed') get().setSelection(newRoots);
+    return r;
+  },
+  deleteSelected: async () => {
+    const { selectedIds, mirror } = get();
+    if (!mirror || selectedIds.length === 0) return null;
+    const selected = new Set(selectedIds);
+    const roots = selectedIds.filter((id) => {
+      const e = mirror.entities[id];
+      if (!e || e.locked === true) return false;
+      let cur = e.parentId;
+      while (cur) { if (selected.has(cur)) return false; cur = mirror.entities[cur]?.parentId ?? null; }
+      return true;
+    });
+    const skipped = selectedIds.length - roots.length;
+    if (roots.length === 0) {
+      set({ lastResult: '已拒绝：所选实体均已锁定' });
+      return { status: 'rejected', code: 'VALIDATION', message: 'all selected locked', commandId: '' };
+    }
+    const r = roots.length === 1
+      ? await get().submit('entity.delete', { entityId: roots[0] })
+      : await get().submitTransaction(roots.map((id) => ({ type: 'entity.delete', params: { entityId: id } })));
+    if (r.status === 'committed') {
+      get().setSelection([]);
+      if (skipped > 0) set({ lastResult: `已删除 ${roots.length} 个实体（跳过 ${skipped} 个锁定/子级）` });
+    }
+    return r;
+  },
+  alignSelected: async (axis, mode) => {
+    const { selectedIds, mirror, snap } = get();
+    if (!mirror || selectedIds.length < 2) return null;
+    const usable = selectedIds.filter((id) => mirror.entities[id] && mirror.entities[id]!['locked'] !== true);
+    if (usable.length < 2) return null;
+    const worldPos = new Map<string, { x: number; y: number; z: number }>();
+    for (const id of usable) {
+      const m = worldMatrixOf(id, mirror.entities, entityTransform);
+      worldPos.set(id, { x: m[12]!, y: m[13]!, z: m[14]! });
+    }
+    const values = usable.map((id) => worldPos.get(id)![axis]);
+    const target = mode === 'min' ? Math.min(...values) : mode === 'max' ? Math.max(...values)
+      : values.reduce((a, b) => a + b, 0) / values.length;
+    const snapped = snap.enabled ? snapValue(target, snap.grid) : target;
+    const items = usable.map((id) => {
+      const e = mirror.entities[id]!;
+      const world = worldMatrixOf(id, mirror.entities, entityTransform);
+      const delta = snapped - worldPos.get(id)![axis];
+      const shifted = [...world];
+      const idx = axis === 'x' ? 12 : axis === 'y' ? 13 : 14;
+      shifted[idx] = shifted[idx]! + delta;
+      const parentWorld = e.parentId ? worldMatrixOf(e.parentId, mirror.entities, entityTransform) : null;
+      const local = parentWorld ? decompose(multiply(invert(parentWorld), shifted)) : decompose(shifted);
+      return { entityId: id, transform: local };
+    });
+    return get().commitTransforms(items);
   },
   toggleLayerView: (layer) => {
     const cur = get().hiddenLayers;

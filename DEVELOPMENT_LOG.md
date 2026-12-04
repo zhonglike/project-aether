@@ -161,3 +161,10 @@
 - InspectorPanel：schema 驱动字段编辑器（number/vec3/boolean/color/string/assetRef 只读/any JSON），Enter/失焦提交 component.set；本地 schema 校验先行（非法值拒绝且不提交、revision 不变，核心注册表服务端复验）；增删组件（默认值/移除，Transform 不可移除）；多选共同组件批量编辑单事务、混合值显示 —；玩家模式只读展示。
 - store：setComponentField/addComponent/removeComponent（单实体直提交、多实体单事务）。
 - 验证：e2e-editor-m9 U4 断言全过（vec3 提交、fov 越界/非法颜色本地拒绝零提交、增删组件、Undo 恢复、多选单事务）；editor tsc 通过。
+
+## 2026-12-04 M9 单元 5：变换操作 + TD-013
+
+- 复制（子树克隆单事务、根 +1x 偏移、自动选中副本）、多选删除（单事务、锁定跳过并报告）、对齐（世界空间轴向 min/center/max，父级逆变换回本地，吸附网格取整）、吸附 UI（网格/角度数值 + 开关，Gizmo 已接）；快捷键 Ctrl+D/Ctrl+G/Delete 多选。
+- transformMath.ts：纯 TS TRS 矩阵（compose/multiply/invert/decompose/worldMatrixOf/snap）。
+- TD-013：WorldPanel 一键修复改单事务（delete+rebuild 原子提交）；核心测试 M9-T07（重建失败全回滚、原路与地形不变）、M9-T08（有效修复单事务、Undo 恢复修复前状态逐字节）、M9-T09（批量变换一员非法全回滚）全过（engine-core 112/112）。
+- 验证：e2e-editor-m9 U5 断言全过（复制子树、对齐吸附 2.5、删除锁定跳过、Undo 恢复）。

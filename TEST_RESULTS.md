@@ -51,3 +51,5 @@
 - 2026-12-04 M9 U3：engine-core 109/109（新增 M9-T01..T06）；e2e-editor-m9 扩展断言 PASS（分组/解组/锁定拒绝/图层）。
 
 - 2026-12-04 M9 U4：e2e-editor-m9 U4 断言 PASS（本地校验拒绝零提交、多选字段单事务）；editor tsc 通过。
+
+- 2026-12-04 M9 U5：engine-core 112/112（M9-T07..T09 TD-013/批量回滚）；e2e-editor-m9 U5 断言 PASS。

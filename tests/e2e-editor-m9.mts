@@ -111,6 +111,41 @@ const multi = await st().setComponentField(ids, 'MeshRenderer', 'material', 'sto
 assert(multi.status === 'committed', 'multi-select field edit committed');
 assert(st().revision === revM + 1, 'multi-select field edit is one transaction');
 
+// --- Unit 5: duplicate/delete/align ---------------------------------------
+st().setSelection([ids[0]!]);
+const dup = await st().duplicateSelected();
+assert(dup?.status === 'committed', 'duplicate committed');
+const dupId = st().selectedIds[0]!;
+assert(dupId !== ids[0] && st().mirror!.entities[dupId]!.name.endsWith('副本'), 'duplicate created copy and selected it');
+assert(entityTransform(st().mirror!.entities[dupId]!).position.x === entityTransform(st().mirror!.entities[ids[0]!]!).position.x + 1, 'duplicate offset by +1 x');
+// Parent + duplicate subtree.
+await st().submit('entity.setParent', { entityId: ids[2]!, parentId: ids[1]! });
+st().setSelection([ids[1]!]);
+await st().duplicateSelected();
+const dupRoot = st().selectedIds[0]!;
+const dupChildren = Object.values(st().mirror!.entities).filter((e) => e.parentId === dupRoot);
+assert(dupChildren.length === 1, 'duplicate clones subtree children');
+// Align: three entities at x=1,4,3 -> align x center => all x=8/3 snapped to grid 0.5 => 2.5
+await st().submit('entity.setParent', { entityId: ids[2]!, parentId: null });
+st().setSelection(ids);
+await st().commitTransforms(ids.map((id, i) => ({ entityId: id, transform: { position: { x: [1, 4, 3][i]!, y: 0, z: 0 }, rotation: { x: 0, y: 0, z: 0 }, scale: { x: 1, y: 1, z: 1 } } })));
+const revA = st().revision;
+const al = await st().alignSelected('x', 'center');
+assert(al?.status === 'committed', 'align committed');
+assert(st().revision === revA + 1, 'align is one transaction');
+const xs = ids.map((id) => entityTransform(st().mirror!.entities[id]!).position.x);
+assert(xs.every((x) => Math.abs(x - 2.5) < 1e-9), `align center snapped to grid (xs=${xs.join(',')})`);
+// Delete multi with locked skip.
+await st().setEntityFlags([ids[0]!], { locked: true });
+st().setSelection(ids);
+const del = await st().deleteSelected();
+assert(del?.status === 'committed', 'delete selected committed');
+assert(st().mirror!.entities[ids[0]!] !== undefined, 'locked entity survives delete');
+assert(st().mirror!.entities[ids[1]!] === undefined && st().mirror!.entities[ids[2]!] === undefined, 'unlocked selected deleted');
+await st().undo();
+assert(st().mirror!.entities[ids[1]!] !== undefined, 'undo restores deleted entities');
+await st().setEntityFlags([ids[0]!], { locked: false });
+
 // Save/close/reopen consistency.
 const sceneId = st().sceneId!;
 const hashBefore = JSON.stringify(st().mirror!.entities[ids[1]!]!.components);

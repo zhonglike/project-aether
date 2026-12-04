@@ -115,10 +115,15 @@ export function App() {
       registerCommand({ id: 'palette.open', title: t('placeholder.searchCommands'), shortcut: 'ctrl+k', run: () => setPaletteOpen(true) }),
       registerCommand({
         id: 'entity.delete', title: t('action.delete'), shortcut: 'delete',
-        run: () => {
-          const st = useEditor.getState();
-          if (st.selectedEntityId) void st.submit('entity.delete', { entityId: st.selectedEntityId });
-        },
+        run: () => void useEditor.getState().deleteSelected(),
+      }),
+      registerCommand({
+        id: 'entity.duplicate', title: '复制所选', shortcut: 'ctrl+d',
+        run: () => void useEditor.getState().duplicateSelected(),
+      }),
+      registerCommand({
+        id: 'entity.group', title: '分组所选', shortcut: 'ctrl+g',
+        run: () => void useEditor.getState().groupSelected(),
       }),
       registerCommand({ id: 'theme.toggle', title: theme === 'dark' ? t('theme.light') : t('theme.dark'), run: toggle }),
     ];

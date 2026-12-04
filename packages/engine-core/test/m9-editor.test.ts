@@ -115,3 +115,54 @@ describe('M9 unit 3: entity flags + lock guard', () => {
     expect(r3).toMatchObject({ status: 'rejected', code: ERR.PERMISSION_DENIED });
   });
 });
+
+describe('M9 unit 5: transform ops + TD-013 fix transaction', () => {
+  it('M9-T07: TD-013 fix transaction rolls back on rebuild failure (original road intact)', async () => {
+    const { ex } = makeExecutor();
+    await ex.submit(cmdAt(ex, { type: 'terrain.generate', params: { seed: 5, preset: 'hills', width: 65, depth: 65, cellSize: 2, amplitude: 10, originX: -64, originZ: -64, waterLevel: 1 } }));
+    const pts = [{ x: -40, z: -20 }, { x: 0, z: 0 }, { x: 40, z: 20 }];
+    await ex.submit(cmdAt(ex, { type: 'world.buildRoad', params: { entityId: 'road1', points: pts, width: 5 } }));
+    const roadBefore = JSON.stringify(ex.getState().entities['road1']);
+    const terrainBefore = JSON.stringify(ex.getState().terrain);
+    // Fix attempt with an invalid rebuild (single point road) must fail atomically.
+    const bad = await tx(ex, [
+      { type: 'entity.delete', params: { entityId: 'road1' } },
+      { type: 'world.buildRoad', params: { entityId: 'road1', points: [{ x: 0, z: 0 }], width: 5 } },
+    ]);
+    expect(bad.status).toBe('rejected');
+    expect(JSON.stringify(ex.getState().entities['road1'])).toBe(roadBefore);
+    expect(JSON.stringify(ex.getState().terrain)).toBe(terrainBefore);
+  });
+
+  it('M9-T08: TD-013 valid fix transaction commits once; Undo restores pre-fix state', async () => {
+    const { ex } = makeExecutor();
+    await ex.submit(cmdAt(ex, { type: 'terrain.generate', params: { seed: 5, preset: 'hills', width: 65, depth: 65, cellSize: 2, amplitude: 10, originX: -64, originZ: -64, waterLevel: 1 } }));
+    const pts = [{ x: -40, z: -20 }, { x: 0, z: 0 }, { x: 40, z: 20 }];
+    await ex.submit(cmdAt(ex, { type: 'world.buildRoad', params: { entityId: 'road1', points: pts, width: 5 } }));
+    const stateBefore = JSON.stringify(ex.getState());
+    const revBefore = ex.currentRevision;
+    const fix = await tx(ex, [
+      { type: 'entity.delete', params: { entityId: 'road1' } },
+      { type: 'world.buildRoad', params: { entityId: 'road1', points: pts, width: 7 } },
+    ]);
+    expect(fix.status).toBe('committed');
+    expect(ex.currentRevision).toBe(revBefore + 1);
+    expect(ex.getState().entities['road1']!.components['Road']!['width']).toBe(7);
+    const u = await ex.undo('owner');
+    expect(u.status).toBe('committed');
+    expect(JSON.stringify(ex.getState())).toBe(stateBefore);
+  });
+
+  it('M9-T09: batch transform transaction with one invalid member rolls back all', async () => {
+    const { ex } = makeExecutor();
+    await create(ex, 'a');
+    await create(ex, 'b');
+    const hashBefore = JSON.stringify(ex.getState().entities);
+    const r = await tx(ex, [
+      { type: 'component.set', params: { entityId: 'a', componentType: 'Transform', fields: { position: { x: 3, y: 0, z: 0 } } } },
+      { type: 'component.set', params: { entityId: 'b', componentType: 'Transform', fields: { position: { x: 'bad', y: 0, z: 0 } } } },
+    ]);
+    expect(r.status).toBe('rejected');
+    expect(JSON.stringify(ex.getState().entities)).toBe(hashBefore);
+  });
+});

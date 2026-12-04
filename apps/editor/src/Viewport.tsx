@@ -369,6 +369,39 @@ export function Viewport() {
           </span>
         </div>
       )}
+      {mode === 'developer' && mirror && selectedIds.length > 0 && (
+        <div style={{
+          position: 'absolute', right: 8, bottom: 8, display: 'flex', gap: 4, alignItems: 'center', flexWrap: 'wrap',
+          background: 'rgba(10,10,10,0.65)', padding: 4, borderRadius: 6, maxWidth: 460,
+        }}>
+          <button style={{ fontSize: 11, padding: '3px 8px', borderRadius: 4, cursor: 'pointer', border: '1px solid #444', background: 'transparent', color: '#e8e8e8' }}
+            onClick={() => void useEditor.getState().duplicateSelected()}>复制</button>
+          <button style={{ fontSize: 11, padding: '3px 8px', borderRadius: 4, cursor: 'pointer', border: '1px solid #444', background: 'transparent', color: '#e8e8e8' }}
+            onClick={() => void useEditor.getState().deleteSelected()}>删除</button>
+          {(['x', 'y', 'z'] as const).map((axis) => (
+            <span key={axis} style={{ display: 'flex', gap: 2, alignItems: 'center' }}>
+              <span style={{ fontSize: 11, color: '#a3a3a3' }}>{axis.toUpperCase()}</span>
+              {(['min', 'center', 'max'] as const).map((m) => (
+                <button key={m} title={`对齐 ${axis} ${m}`} disabled={selectedIds.length < 2}
+                  style={{ fontSize: 11, padding: '3px 5px', borderRadius: 4, cursor: 'pointer', border: '1px solid #444', background: 'transparent', color: '#e8e8e8' }}
+                  onClick={() => void useEditor.getState().alignSelected(axis, m)}>
+                  {m === 'min' ? '◧' : m === 'center' ? '◩' : '◨'}
+                </button>
+              ))}
+            </span>
+          ))}
+          <label style={{ fontSize: 11, color: '#e8e8e8', display: 'flex', gap: 3, alignItems: 'center' }}>
+            <input type="checkbox" checked={snap.enabled} onChange={(e) => useEditor.getState().setSnap({ enabled: e.target.checked })} />
+            吸附
+          </label>
+          <input type="number" step="0.1" min="0.05" value={snap.grid} title="网格吸附 (m)"
+            style={{ width: 52, fontSize: 11, background: 'rgba(255,255,255,0.08)', color: '#e8e8e8', border: '1px solid #444', borderRadius: 4, padding: '2px 4px' }}
+            onChange={(e) => useEditor.getState().setSnap({ grid: Math.max(0.05, Number(e.target.value) || 0.5) })} />
+          <input type="number" step="1" min="1" value={snap.angle} title="角度吸附 (°)"
+            style={{ width: 44, fontSize: 11, background: 'rgba(255,255,255,0.08)', color: '#e8e8e8', border: '1px solid #444', borderRadius: 4, padding: '2px 4px' }}
+            onChange={(e) => useEditor.getState().setSnap({ angle: Math.max(1, Number(e.target.value) || 15) })} />
+        </div>
+      )}
       {brush.enabled && (
         <div style={{
           position: 'absolute', right: 8, top: 8, fontSize: 11, color: '#d8d8d8',
