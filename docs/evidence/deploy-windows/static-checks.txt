@@ -1,0 +1,28 @@
+PowerShell static checks (pwsh unavailable in this VM; parser substitute = static review)
+pwsh: NOT FOUND (command -v pwsh -> empty); real parse must run on the owner PC: [System.Management.Automation.Language.Parser]::ParseFile
+
+aether-common.ps1: braces 66/66 OK; parens 123/123 OK; brackets 64/64 OK; PS7-only ops: none; unix-isms: none; Join-Path x11; #Requires 5.1: no
+install-service.ps1: braces 2/2 OK; parens 13/13 OK; brackets 4/4 OK; PS7-only ops: none; unix-isms: none; Join-Path x5; dot-sources common: yes; #Requires 5.1: yes
+install.ps1: braces 57/57 OK; parens 85/85 OK; brackets 33/33 OK; PS7-only ops: none; unix-isms: none; Join-Path x7; dot-sources common: yes; #Requires 5.1: yes
+start.ps1: braces 21/21 OK; parens 45/45 OK; brackets 9/9 OK; PS7-only ops: none; unix-isms: none; Join-Path x15; dot-sources common: yes; #Requires 5.1: yes
+status.ps1: braces 21/21 OK; parens 26/26 OK; brackets 15/15 OK; PS7-only ops: none; unix-isms: none; Join-Path x3; dot-sources common: yes; #Requires 5.1: yes
+stop.ps1: braces 14/14 OK; parens 26/26 OK; brackets 9/9 OK; PS7-only ops: none; unix-isms: none; Join-Path x1; dot-sources common: yes; #Requires 5.1: yes
+uninstall-service.ps1: braces 3/3 OK; parens 6/6 OK; brackets 3/3 OK; PS7-only ops: none; unix-isms: none; Join-Path x2; dot-sources common: yes; #Requires 5.1: yes
+update.ps1: braces 20/20 OK; parens 49/49 OK; brackets 15/15 OK; PS7-only ops: none; unix-isms: none; Join-Path x5; dot-sources common: yes; #Requires 5.1: yes
+
+PASS: execution-policy guidance (Bypass)
+PASS: execution-policy guidance (RemoteSigned)
+PASS: update check on startup path (start.ps1)
+PASS: update check on install path
+PASS: winget opt-in only (-InstallDeps)
+PASS: download links for missing prereqs
+PASS: PID files
+PASS: process-tree stop (taskkill /T)
+PASS: Scheduled Task registration
+PASS: rollback point recording
+PASS: localhost default bind
+PASS: timeouts on native commands
+PASS: child-process script invocation (exit isolation)
+PASS: no hardcoded C:\aether install path
+
+ALL STATIC CHECKS PASS (syntax parse still pending owner PC pwsh/Windows PowerShell)

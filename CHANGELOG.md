@@ -2,6 +2,12 @@
 
 All notable changes to Project Aether 2.0 are recorded here. Versioning follows development checkpoints (P0–P8) until the first stable release.
 
+## Unreleased — Windows deployment package (2026-12-05)
+
+- **Windows deployment package** (`deploy/windows/`) — script-based (PowerShell 5.1+), not an NSIS/MSI installer: idempotent `install.ps1` (prerequisite checks with download links, winget only via explicit `-InstallDeps`, `-DryRun` preview), `start.ps1`/`stop.ps1`/`status.ps1` (PID files, logs, process-tree stop), Scheduled Task service mode with supervised restarts (`install-service.ps1`; NSSM documented as an alternative), `update.ps1` with recorded rollback points, and a dependency-free Node static server (`serve.mjs`: editor at `/`, player at `/player/`, `/api` proxy). Guide: `docs/DEPLOY_WINDOWS.md`.
+- **Startup update check on Windows** — `start.ps1` runs `aether update-check` on every start (non-blocking, writes `data/update-status.json`, editor notice as on Ubuntu).
+- **Verification status**: static review passed (balance/PS5.1-compatibility/Unix-ism scans; pwsh unavailable in the dev VM) and `serve.mjs` + the update-check invocation were exercised on Linux; real Windows install/boot/service/scene-IPC verification is pending the owner's PC checklist. Windows file-lock concurrency stays fail-closed until verified on real hardware.
+
 ## Unreleased — Ubuntu deployment + startup update check (2026-12-05)
 
 - **Ubuntu deployment package** (`deploy/ubuntu/`) — idempotent `install.sh` (Node 20+/pnpm/Python venv, builds, data dir, `.env`, systemd units; `--dry-run` previews), `update.sh` with recorded rollback point, `aether-host` preflight + `aether-backend` units (localhost binding, dedicated user), nginx example (static editor/player + `/api/` proxy, TLS/auth guidance). Guide: `docs/DEPLOY_UBUNTU.md`.

@@ -116,6 +116,18 @@ sudo bash deploy/ubuntu/install.sh
 
 Aether is local-first and single-writer by design: services bind to localhost by default. For public exposure put them behind a reverse proxy with TLS and authentication; there is no multi-user account system yet.
 
+## Deploy on Windows
+
+A script-based Windows deployment package (PowerShell installer, start/stop/status scripts, Scheduled Task service mode, update script with rollback points) lives in `deploy/windows/`; see [docs/DEPLOY_WINDOWS.md](docs/DEPLOY_WINDOWS.md). The same startup update check runs on every start.
+
+```powershell
+git clone https://github.com/zhonglike/project-aether.git
+cd project-aether
+powershell -ExecutionPolicy Bypass -File deploy\windows\install.ps1
+```
+
+Honest status: this is a script package, not an NSIS/MSI installer, and it has not yet been verified on a real Windows PC — the guide includes a verification checklist (including the scene-open gate) to run on your machine. Windows file-lock concurrency stays fail-closed until verified on real hardware.
+
 ## Project status
 
 Aether is developed in stages with hard review checkpoints; each subsystem ships with test evidence and an explicit verification status. Current state:

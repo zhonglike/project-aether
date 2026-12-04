@@ -1,0 +1,18 @@
+--- GET / (editor index) ---
+200
+--- GET /player/ ---
+200
+--- GET /api/health (proxied) ---
+{"ok":true,"service":"aether-backend"}
+200
+--- GET /api/update-status (proxied) ---
+{"available":false,"status":{"checkedAt":"2026-12-04T17:29:24.948Z","current":"0.1.0","latest":"0.1.0-p4","updateAvailable":false,"url":"https://github.com/zhonglike/project-aether/releases/tag/v0.1.0-p4","source":"release","currentCommit":"0d8f2a696a4d4c08032f5e33867d267bebfcf484","latestCommit":"e9d89c8d7f601f6cb451da3cb2b24f0321f60214","note":null}}
+--- traversal guard /../package.json ---
+403
+--- SPA fallback /some/route ---
+200
+--- web log ---
+[aether-web] 2026-12-04T17:29:30.248Z serving editor=/home/hatch/workspace/project-aether/apps/editor/dist
+[aether-web] 2026-12-04T17:29:30.249Z serving player=/home/hatch/workspace/project-aether/apps/player/dist at /player/
+[aether-web] 2026-12-04T17:29:30.249Z proxying /api to http://127.0.0.1:18000
+[aether-web] 2026-12-04T17:29:30.249Z listening on http://127.0.0.1:18080/

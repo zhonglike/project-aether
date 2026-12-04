@@ -1,0 +1,17 @@
+$ ./node_modules/.bin/tsx tools/cli/src/cli.ts update-check --project . --data-dir /tmp/aether-win-evidence-data
+已是最新版本：当前 0.1.0（最新 0.1.0-p4）。
+Up to date: current 0.1.0 (latest 0.1.0-p4).
+exit=0
+
+--- update-status.json ---
+{
+  "checkedAt": "2026-12-04T17:29:24.948Z",
+  "current": "0.1.0",
+  "latest": "0.1.0-p4",
+  "updateAvailable": false,
+  "url": "https://github.com/zhonglike/project-aether/releases/tag/v0.1.0-p4",
+  "source": "release",
+  "currentCommit": "0d8f2a696a4d4c08032f5e33867d267bebfcf484",
+  "latestCommit": "e9d89c8d7f601f6cb451da3cb2b24f0321f60214",
+  "note": null
+}

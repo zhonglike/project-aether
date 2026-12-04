@@ -114,6 +114,18 @@ sudo bash deploy/ubuntu/install.sh
 
 Aether 是本地优先、单写者设计：服务默认只绑本机回环。如需公网访问，请放在带 TLS 与认证的反向代理之后；目前还没有多用户账号系统。
 
+## 在 Windows 上部署
+
+脚本式 Windows 部署包（PowerShell 安装脚本、启停/状态脚本、计划任务服务模式、带回滚点的更新脚本）在 `deploy/windows/`；见 [docs/DEPLOY_WINDOWS.md](docs/DEPLOY_WINDOWS.md)。每次启动同样运行更新检查。
+
+```powershell
+git clone https://github.com/zhonglike/project-aether.git
+cd project-aether
+powershell -ExecutionPolicy Bypass -File deploy\windows\install.ps1
+```
+
+如实说明：这是脚本包，不是 NSIS/MSI 安装器，且尚未在真实 Windows PC 上验证——指南内含真机验证清单（含打开场景的关键门），请在你的机器上逐项跑。Windows 文件锁并发行为在真机验证通过前保持 fail-closed。
+
 ## 项目状态
 
 Aether 按阶段带硬审查检查点开发；每个子系统都带测试证据与明确的验证状态。当前状态：
