@@ -305,6 +305,25 @@ importers:
         specifier: ^26.6.11
         version: 26.6.11
 
+  packages/modeling:
+    dependencies:
+      '@aether/asset-pipeline':
+        specifier: workspace:*
+        version: link:../asset-pipeline
+      '@aether/engine-core':
+        specifier: workspace:*
+        version: link:../engine-core
+      '@aether/providers':
+        specifier: workspace:*
+        version: link:../providers
+    devDependencies:
+      '@aether/physics':
+        specifier: workspace:*
+        version: link:../physics
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.19.4
+
   packages/physics:
     dependencies:
       '@aether/engine-core':
