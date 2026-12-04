@@ -1,0 +1,18 @@
+[aether-install] target dir: /tmp/aether-dryrun, service user: aether, repo: https://github.com/zhonglike/project-aether.git
+[aether-install] OS: Ubuntu 24.04.5 LTS
+[aether-install] node: v24.22.1
+[aether-install] python3: Python 3.12.3
+[aether-install] git: git version 2.43.0
+[aether-install] no checkout at /tmp/aether-dryrun (will clone)
+[aether-install] no .env yet (will create from .env.example)
+[aether-install] dry-run: no changes made. Steps that would run:
+[aether-install]   1. apt-get update; install git, python3, python3-venv, curl (if missing)
+[aether-install]   2. Node 20 via NodeSource (if node missing or < 20); corepack pnpm
+[aether-install]   3. create system user 'aether' (if missing)
+[aether-install]   4. clone or update https://github.com/zhonglike/project-aether.git -> /tmp/aether-dryrun
+[aether-install]   5. pnpm install --frozen-lockfile; build editor + player
+[aether-install]   6. python venv at services/backend/.venv; pip install backend deps
+[aether-install]   7. mkdir /tmp/aether-dryrun/data; write .env from example (if absent)
+[aether-install]   8. install systemd units aether-host + aether-backend; daemon-reload; enable
+[aether-install]   9. install nginx site example (if nginx present)
+[aether-install]  10. start services; run update-check; print access URLs

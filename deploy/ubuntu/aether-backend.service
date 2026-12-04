@@ -1,0 +1,31 @@
+# Project Aether 2.0 — backend service (FastAPI + SQLite + Core Host spawner).
+#
+# Binds 127.0.0.1 only. Public access goes through nginx (see
+# nginx-aether.conf) with TLS + auth in front — the engine itself is
+# single-writer local-first and has no multi-user auth yet.
+#
+# ExecStartPre runs the startup update check on EVERY start/restart
+# (owner rule). The leading '-' makes it non-fatal: offline or a failed
+# check never blocks the engine.
+[Unit]
+Description=Project Aether backend (FastAPI + Core Host orchestration)
+After=network-online.target aether-host.service
+Wants=aether-host.service
+
+[Service]
+Type=simple
+User=aether
+WorkingDirectory=/opt/aether
+EnvironmentFile=/opt/aether/.env
+ExecStartPre=-/opt/aether/node_modules/.bin/tsx tools/cli/src/cli.ts update-check --project /opt/aether
+ExecStart=/opt/aether/services/backend/.venv/bin/uvicorn app.main:app --app-dir services/backend --host 127.0.0.1 --port 8000
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=20
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ReadWritePaths=/opt/aether/data
+
+[Install]
+WantedBy=multi-user.target

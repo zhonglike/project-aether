@@ -1,0 +1,18 @@
+$ systemd-analyze verify deploy/ubuntu/aether-host.service deploy/ubuntu/aether-backend.service
+motd-news.timer: Timer unit lacks value setting. Refusing.
+apt-daily.timer: Timer unit lacks value setting. Refusing.
+apt-daily-upgrade.timer: Timer unit lacks value setting. Refusing.
+aether-host.service: Command /opt/aether/node_modules/.bin/tsx is not executable: No such file or directory
+aether-backend.service: Command /opt/aether/services/backend/.venv/bin/uvicorn is not executable: No such file or directory
+exit=1
+
+$ nginx -t (example site, syntax only if nginx present)
+nginx not installed in this VM
+
+Interpretation: systemd-analyze parsed both units; the only findings for
+our units are "command not executable: No such file" for /opt/aether
+paths, which is expected before install.sh runs on the target machine
+(the VM has no /opt/aether install). The motd/apt timer warnings are
+pre-existing VM unit issues, unrelated. nginx is not installed in this
+VM, so the site example is syntax-reviewed only; install.sh runs
+`nginx -t` on the target when nginx is present.

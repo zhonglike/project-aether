@@ -1,0 +1,27 @@
+# Project Aether 2.0 — host preflight unit.
+#
+# Core Host processes are spawned per-scene by the backend (single-writer
+# authority per scene), so there is no long-running host daemon to keep
+# alive. This oneshot unit runs before the backend on every boot/start:
+# it verifies the runtime toolchain and performs the mandatory startup
+# update check (owner rule: check on every startup, tell the human when
+# an update exists; updating itself stays optional and manual).
+# The update check is non-fatal by design (exit 0 even offline).
+[Unit]
+Description=Project Aether host preflight + startup update check
+After=network-online.target
+Wants=network-online.target
+Before=aether-backend.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+User=aether
+WorkingDirectory=/opt/aether
+EnvironmentFile=/opt/aether/.env
+ExecStart=/opt/aether/node_modules/.bin/tsx tools/cli/src/cli.ts update-check --project /opt/aether
+# A failed check must never block the engine (offline is fine).
+SuccessExitStatus=0 1 2
+
+[Install]
+WantedBy=multi-user.target
