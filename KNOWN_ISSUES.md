@@ -29,3 +29,4 @@
 - KI-2026-12-04-M9：Gizmo 旋转/缩放于旋转父级+非均匀缩放组合含剪切近似（位置精确、界面警告，hasShear 检测）；框选为中心投影判定；Mirror 1s 轮询未升级 WebSocket；Prefab 嵌套 define 时拍平；桥连接审计仅有路场景启用。均为定版策略或已标注限制，非缺陷待修项（详见 docs/M9_REPORT.md 已知限制）。
 - KI-2026-12-04-M15：预览限制（如实标注，非缺陷）：帧全量实体变换（TD-020）、地形变更保状态全量重载（TD-021）、预览内 sceneSwitch 只上报不跨场景加载、预览音频静默（宿主未初始化 AudioEngine）、Worker 死循环靠 30s 请求超时兜底、SwiftShader 双画布帧率低（真机 GPU 未测）、StrictMode 开发双挂载多 spawn 一个 Worker 后终止。详见 docs/M15_REPORT.md 已知限制。
 - KI-2026-12-04-M13：诊断限制（如实标注，非缺陷）：资产网格无 Collider 时单位盒近似包围盒；支撑者互穿不在五类检测内（建筑重叠由 M3 audit 覆盖）；道路/桥梁越界为手动修复；桥端吸附修复限 40m 内道路采样；支撑判定 AABB+3×3 足迹采样（极窄支撑可能漏报，阈值可配）；LLM 解释层 PARTIALLY VERIFIED（无凭据，模板解释为交付形态）；无地形网格场景跳过穿地/越界/桥-地形检查并明示。详见 docs/M13_REPORT.md 已知限制。
+- KI-2026-12-04-M36：M36 限制（如实标注，非缺陷）：参数化生成非神经 text-to-3D（提示词仅溯源、参数驱动几何）；自动绑骨/权重绘制/面部动画/重定向不在范围；球面 UV 极点拉伸为警告级；部件穿插警告不阻断（solid 内自交阻断）；SwiftShader 帧率非 GPU 性能证据，真机验收待所有者 PC；神经 3D Provider（tripo/meshy）PARTIALLY VERIFIED 待凭据。详见 docs/M36_REPORT.md 已知限制。

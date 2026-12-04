@@ -119,3 +119,9 @@
 - E2E：e2e-m4-generation PASS（test-double 隔离链/失败注入/CREDENTIALS_MISSING/Agent 真实样本/面板截图）；e2e-m16-library PASS；IT-03/04 PASS。
 - 全量：tsc 全仓绿；engine-core 177、scripting 43、runtime 39、preview 23、physics 10、terrain 15、asset-pipeline 19、renderer 12、core-host 30、backend 5/5；editor/player build 绿。
 - 一键验收脚本 tests/m4-provider-acceptance.mts：无凭据 BLOCKED 退出码 2（实测）。
+
+## 2026-12-04 M36 全量回归
+
+- modeling M36-T01..T55 39/39（夹具/真实生成/Rapier/管线全链）；全包 pnpm -r test：engine-core 177、scripting 43、physics 10、terrain 15、asset-pipeline 19、renderer 12、asset-library 24（3 跳过）、providers 17、runtime 39、preview 23、core-host 30；backend 5/5；tsc 全仓绿。
+- E2E：e2e-m36-modeling PASS（新）、e2e-m4-generation PASS、e2e-m16-library PASS。
+- 验收脚本 tests/m36-provider-acceptance.mts：程序化 Provider PASS（退出 0）；tripo 无凭据 BLOCKED 退出码 2（实测）。

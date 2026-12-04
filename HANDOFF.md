@@ -1,12 +1,12 @@
 # HANDOFF.md — 交接文件
 
-更新：2026-12-04（Phase 4：M16 APPROVED 审查 #12；M4 第一层+Agent 中介路径 IMPLEMENTED 待桥接第 13 条裁决，docs/M4_REPORT.md；桥接对话「AI游戏引擎功能规划 (4)」https://chatgpt.com/c/6b125493-4e2c-83ec-a98c-fc9d1f7fc7bc）
+更新：2026-12-04（Phase 4：M16 APPROVED 审查 #12；M4 APPROVED 审查 #13；M36 IMPLEMENTED 待桥接第 13 条裁决，docs/M36_REPORT.md；桥接对话「AI游戏引擎功能规划 (4)」https://chatgpt.com/c/6b125493-4e2c-83ec-a98c-fc9d1f7fc7bc）
 
 ## A. 项目身份
 
 - 项目：Project Aether 2.0（AI 原生 3D 游戏开发平台，localhost 网页运行，AI 能做出完整游戏并打包导出）
 - 仓库：~/workspace/project-aether（git，pnpm monorepo）
-- 当前阶段：Phase 4 进行中（P3 PASS 审查 #11；M16 APPROVED 审查 #12；M4 第一层 IMPLEMENTED 待裁决，docs/M4_REPORT.md；M4 第二层 PARTIALLY VERIFIED 待所有者凭据）
+- 当前阶段：Phase 4 进行中（P3 PASS 审查 #11；M16 APPROVED 审查 #12；M4 APPROVED 审查 #13；M36 IMPLEMENTED 待裁决，docs/M36_REPORT.md；神经 3D/API Provider PARTIALLY VERIFIED 待所有者凭据）
 - P 检查点状态：P0/P1/P2/P3 已批准（P3 审查 #11 PASS，Phase 3 收官；flock-cli NOT VERIFIED TD-019；Windows 未验证 TD-010）；M16 裁决前不启动 M4
 - 治理：PART 13 自主持续开发 + Chrome ChatGPT 审查桥（对话「AI游戏引擎功能规划 (4)」https://chatgpt.com/c/6b125493-4e2c-83ec-a98c-fc9d1f7fc7bc）；所有者 2026-12-04 授权 P 检查点批准与技术 go/no-go 由 GPT 裁决代行（例外：凭据/花钱/PC 配对/公开发布/删数据归所有者）；永不自批
 
@@ -20,9 +20,9 @@
 
 ## C. 当前工作
 
-1. P3 待裁决：docs/P3_REPORT.md + docs/M13_REPORT.md 待主 Agent 送桥接第 11 条（GPT 裁决）；裁决前不启动 Phase 4
-2. 裁决 PASS 后：Phase 4 拟序 M16 → M4 → M36 → M38 → M5（M4/M5 需所有者 Provider 凭据，凭据前 PARTIALLY VERIFIED）；PASS WITH ACTIONS/BLOCKED 按清单整改复审
-3. M13 要点：五类确定性几何检测（@aether/engine-core diagnostics）、问题绑定 revision+对象版本、误报反例零误报、授权批量修复单 M0 事务（过期/锁定拒绝、整批回滚、Undo 恢复）、模板解释数字溯源校验、编辑器「诊断」页签；限制见 docs/M13_REPORT.md 已知限制与 KI-2026-12-04-M13。M15-T50 已闭环（commit record 判定 generation）
+1. M36 待裁决：docs/M36_REPORT.md 待主 Agent 送桥接第 13 条（GPT 裁决）；裁决前不启动 M38
+2. 裁决 PASS 后：Phase 4 拟序 M38 → M5 → P4（M5 需所有者 Provider 凭据，凭据前 PARTIALLY VERIFIED）；PASS WITH ACTIONS/BLOCKED 按清单整改复审
+3. M36 要点：@aether/modeling 质量套件（拓扑/法线/UV/自交/内部面/生产规范）+ 7 个参数化生成器 + PBR/程序化纹理 + LOD/碰撞（Rapier 验证）+ GLB 往返 + 骨骼/CPU 蒙皮 + 程序化 Provider + M4 管线质量门（全量过门后入库、零污染）+ 编辑器「3D 生成」面板；程序化资产许可 Aether-Procedural-1.0 四层 verified（代码在本仓库，待审点）；神经 3D Provider 声明槽位 PARTIALLY VERIFIED。限制见 docs/M36_REPORT.md 与 KI-2026-12-04-M36。
 
 ## D. 恢复协议
 

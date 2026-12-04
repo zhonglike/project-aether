@@ -335,3 +335,12 @@
 
 - GPT 裁决（存档 docs/reviews/M4_REVIEW_BRIDGE_013.md）：M16-ACTION-01/02 关闭、TD-023 关闭（TD-022 跟踪）；M4 第一层 PASS WITH ACTIONS；Agent 中介图片模态 VERIFIED（限定通道与样本），API/3D 仍 PARTIALLY VERIFIED；纹理样本隔离正确、不得擅自解除。
 - M36 批准：强制验收含拓扑/法线/UV/PBR、单位一致性、几何质量检测、LOD/碰撞体/预算、GLB 往返、M16/M2/M0 集成、失败零污染；「GLB 能加载」不算通过。
+
+## 2026-12-04 M36（Professional 3D Generation）
+
+- 单元 1：@aether/modeling 网格模型 + 几何质量套件（流形/边界边/退化/重复/法线翻转/UV 覆盖重叠拉伸/自交/内部面/部件穿插/生产规范/孤儿顶点），合成缺陷夹具 M36-T01..T15。
+- 单元 2/3：参数化生成器 7 个（house/furniture/prop/vegetation/rock/banner/door，5 类），PBR 材质规范 + 程序化纹理（确定性 PNG），按材质 UV 重叠判定。
+- 单元 4/5：LOD 顶点聚类（误差界+面数预算）、碰撞代理（盒/球/胶囊/凸包点集/简化网格，Rapier 真实验证）、GLB 写/读往返哈希相等、骨骼校验/CPU 蒙皮/程序化动画。
+- 单元 6：程序化 3D Provider（aether-procedural-3d，VERIFIED 限定生成器范围）+ M4 管线质量门（两遍式全量过门后入库）+ Aether-Procedural-1.0 许可层（权重/代码核验标记）+ 编辑器「3D 生成」面板 + E2E 全链 PASS（双角度截图 docs/evidence/m36/）。
+- 失败记录保留：自交相邻跳过/内部面奇偶性/圆柱绕序/桶箍开口/岩石噪声翻转/PNG 签名少字节/GLB reader 共享缓冲重复/weld 孤儿顶点/E2E 球滚落坡顶（物理正确）/测试预算抖动（显式 60s 预算）。
+- 状态：M36 IMPLEMENTED，docs/M36_REPORT.md 待桥接第 13 条裁决；裁决前不启动 M38。神经 3D Provider PARTIALLY VERIFIED（接入清单 docs/M36_PROVIDER_ONBOARDING.md）。

@@ -19,7 +19,8 @@
 | IT-03 M3+M6 集成 | VERIFIED（tests/it03-it04-game.mts IT03_PASS + RT-T06：生成世界中移动/过桥/拾取/任务完成） | Phase 2 | 玩家在生成世界移动/碰撞/交互 |
 | IT-04 垂直切片 | VERIFIED（IT04_PASS：地形生成→世界构建→游玩→存档→重启运行时→读档验证→场景切换→继续收集） | Phase 2 | 生成世界→构建→游玩→存档→重启验证（P2 核心） |
 | M16 资产库 | APPROVED（审查 #12 PASS WITH ACTIONS；行动项 ACTION-01 真实网络集成与 ACTION-02 ZIP 治理已在 M4 段 0 闭环，TD-023 关闭） | Phase 4 | docs/M16_REPORT.md、docs/reviews/M16_REVIEW_BRIDGE_012.md |
-| M4 AI 资产生成 | IMPLEMENTED（第一层完成待桥接裁决；第二层 API 端到端 PARTIALLY VERIFIED 待所有者凭据；Agent 中介真实图片生成已跑通样本链，口径交裁决） | Phase 4 | docs/M4_REPORT.md |
+| M4 AI 资产生成 | APPROVED（审查 #13 PASS WITH ACTIONS；Agent 中介图片生成 VERIFIED 限定通道与样本；API/3D PARTIALLY VERIFIED） | Phase 4 | docs/M4_REPORT.md、docs/reviews/M4_REVIEW_BRIDGE_013.md |
+| M36 Professional 3D Generation | IMPLEMENTED 待桥接第 13 条裁决（质量套件/参数化生成器/PBR/LOD/碰撞/GLB 往返/骨骼动画/程序化 Provider/质量门管线/编辑器面板；modeling 39/39 + E2E PASS；神经 3D Provider PARTIALLY VERIFIED 待凭据） | Phase 4 | docs/M36_REPORT.md |
 | M3 世界构建 | VERIFIED（WB-T01..T10 10/10、WB-P01 桥面碰撞、e2e-world PASS：城镇+河流+桥+路→审计干净→注入悬空建筑被检出→一键修复→Undo/Redo→保存重开哈希一致；三视角截图 docs/evidence/m3/；编辑器「世界」面板+视口路径工具已接线） | Phase 2 | 限制：建筑为程序化盒体（M16 资产库后替换）；道路无纹理贴图（纯色带）；桥梁无拱形/缆索结构；坡度双阈值规格见 docs/WORLD_BUILDER_SPEC.md；审查 #3 后续项 TD-011..TD-013 |
 | M6 游戏运行时 | VERIFIED（RT-T01..T12 + CC-T01/T02：移动/疾跑/跳跃/墙体碰撞/双视角相机/拾取/任务/触发器/场景切换/NPC 巡逻-追击-对话-返回/存档往返/暂停重启/刚体；IT-03/IT-04 PASS；独立 Player 外壳构建+静态托管实玩截图 docs/evidence/m6/，不依赖编辑器/后端/Vite） | Phase 2 | 限制：角色为程序化胶囊化身（骨骼动画需 GLTF 资产，M16/M31 样本后）；音效为程序化提示音（真实音频资产 M16）；NPC 导航为 2D 网格 A*+地形贴高（非完整 3D 导航网格）；存档健壮性 RT-T13..T16（损坏/版本/缺字段拒绝、两阶段写中断保旧档）；审查 #3 后续项 TD-014..TD-018 |
 | P1 引擎基础 | NOT STARTED | — | — |
@@ -49,7 +50,7 @@
 | M13 AI Visual Debugger | Phase 3 | IMPLEMENTED | 五类确定性几何检测+结构化诊断+受控批量修复（单 M0 事务/过期锁定拒绝/Undo 恢复）+模板解释契约+编辑器诊断面板；engine-core 161/161、e2e-m13-diagnostics PASS；报告 docs/M13_REPORT.md，P3 报告 docs/P3_REPORT.md 待 GPT 裁决 |
 | M16 Asset Library | Phase 4 | APPROVED（审查 #12） | — |
 | M4 AI Asset Generator | Phase 4 | IMPLEMENTED（第一层；第二层 PARTIALLY VERIFIED） | — |
-| M36 AI 3D Studio | Phase 4 | NOT STARTED | — |
+| M36 AI 3D Studio | Phase 4 | IMPLEMENTED（待裁决） | — |
 | M38 External Tools | Phase 4 | NOT STARTED | — |
 | M5 AI World Builder | Phase 4 | NOT STARTED | — |
 | M7 One-Prompt Game（复合） | Phase 4–5 | NOT STARTED | — |

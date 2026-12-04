@@ -1,13 +1,13 @@
 # PROJECT_STATE.md — 当前项目状态
 
-更新：2026-12-04（**M4 APPROVED（审查 #13 PASS WITH ACTIONS，Agent 图片生成 VERIFIED 限定）；M36 Professional 3D 实施中；Phase 4：M36 → M38 → M5 → P4**）
+更新：2026-12-04（**M36 IMPLEMENTED 待桥接第 13 条裁决（docs/M36_REPORT.md）；M4 APPROVED（审查 #13 PASS WITH ACTIONS，Agent 图片生成 VERIFIED 限定）；Phase 4：M36 → M38 → M5 → P4**）
 
 ## 当前位置
 
-- 阶段：**Phase 4 进行中**（P3 PASS 审查 #11，Phase 3 收官）；**M16 APPROVED**（审查 #12，行动项已闭环）；**M4 第一层 IMPLEMENTED 待裁决**（任务模型/队列/Provider 框架/test-double/入库许可链/Agent 中介真实图片路径/编辑器面板；docs/M4_REPORT.md）
+- 阶段：**Phase 4 进行中**（P3 PASS 审查 #11，Phase 3 收官）；**M16 APPROVED**（审查 #12，行动项已闭环）；**M4 APPROVED**（审查 #13）；**M36 IMPLEMENTED**（@aether/modeling：质量套件/参数化生成器/PBR/LOD/碰撞/GLB 往返/骨骼动画/程序化 Provider/质量门管线/编辑器「3D 生成」面板；modeling 39/39、E2E PASS；神经 3D Provider PARTIALLY VERIFIED 待凭据）
 - P3 报告：docs/P3_REPORT.md；M13 报告：docs/M13_REPORT.md；M15 报告：docs/M15_REPORT.md；审查 #7–#10：docs/reviews/
 - RC-P1-01：**PASS（Linux python-fcntl 路径，审查 #6 裁决）**——WAL 持锁写入（持锁者==写入者）+ epoch++ 入 WAL 临界区 + 恢复运行最大值判过期 + excision 纵深；LOCK-T17..T20 全过。剩余标注：flock-cli 回退 **NOT VERIFIED**（未同等故障注入，TD-019）；Windows LockFileEx 未验证（TD-010）；全部失败/审查记录保留
-- 下一步：M16 桥接裁决后进 M4（需所有者 Provider 凭据，凭据前核心管线标 PARTIALLY VERIFIED）
+- 下一步：M36 桥接裁决（第 13 条）后按裁决进 M38 或整改复审；裁决前不启动 M38
 
 ## 已完成（有证据）
 
@@ -21,8 +21,8 @@
 
 ## 未完成 / 待办
 
-- **P3 桥接审查裁决**：docs/P3_REPORT.md + docs/M13_REPORT.md 待主 Agent 经对话「AI游戏引擎功能规划 (4)」送 GPT（桥接第 11 条）；裁决前不启动 Phase 4
-- M14 NL 真生成与 M13 LLM 解释待所有者凭据（A4），凭据到达后另行验收
+- **M36 桥接审查裁决**：docs/M36_REPORT.md 待主 Agent 经对话「AI游戏引擎功能规划 (4)」送 GPT（桥接第 13 条）；裁决前不启动 M38
+- M14 NL 真生成、M13 LLM 解释、M4/M36 API Provider 真实端到端待所有者凭据，凭据到达后按 docs/M4_PROVIDER_ONBOARDING.md / docs/M36_PROVIDER_ONBOARDING.md 验收
 - LOCK-T14 已标记 RESOLVED—TEST HARNESS SYNCHRONIZATION DEFECT（审查 #4 裁决），历史失败记录保留，见 KI-2026-12-03-D
 - 技术债务：TD-004..021（M1 LOD 接缝等、调色、程序化建筑、Windows LockFileEx、审查 #3 M3/M6 后续项、flock-cli 同等故障注入、预览帧全量变换/地形全量重载 LOW 两项）
 - 外部条件：Provider 凭据（M4）、PC 配对（未授权）、Blender（未装）、WebGPU/光追真机验证
