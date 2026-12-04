@@ -443,3 +443,27 @@ describe('M6 save robustness (P2 review #3 actions)', () => {
     rt3.dispose();
   });
 });
+
+describe('M9 runtime parameters from scene settings', () => {
+  it('RT-T17: settings.runtime walkSpeed changes player displacement', async () => {
+    const slow = structuredClone(scene1);
+    slow.settings['runtime'] = { walkSpeed: 1 };
+    const fast = structuredClone(scene1);
+    fast.settings['runtime'] = { walkSpeed: 9 };
+    const run = async (scene: SceneData) => {
+      const rt = new GameRuntime();
+      await rt.load(structuredClone(scene));
+      settle(rt);
+      const start = { ...rt.player!.position };
+      for (let i = 0; i < 120; i++) rt.step(FIXED_DT, frame(['moveForward']));
+      const end = rt.player!.position;
+      const d = Math.hypot(end.x - start.x, end.z - start.z);
+      rt.dispose();
+      return d;
+    };
+    const dSlow = await run(slow);
+    const dFast = await run(fast);
+    expect(dSlow).toBeGreaterThan(0.5);
+    expect(dFast).toBeGreaterThan(dSlow * 3);
+  });
+});

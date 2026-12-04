@@ -172,6 +172,35 @@ const rv = await st().revertPrefabOverride(instId, srcId, 'MeshRenderer', 'mater
 assert(rv.status === 'committed', 'revert override committed');
 assert(st().mirror!.entities[instId]!.components['MeshRenderer']!['material'] === 'brick', 'revert restores updated template value');
 
+// --- Unit 7: presets + runtime params + modes ------------------------------
+await st().setSceneSetting('runtime', { walkSpeed: 6.5, sprintMultiplier: 2 });
+const ps = await st().savePreset('M9 Fast');
+assert(ps.status === 'committed', 'preset saved');
+const presetId = Object.keys(st().mirror!.settings['presets'] as Record<string, unknown>)[0]!;
+await st().setSceneSetting('runtime', { walkSpeed: 1 });
+assert((st().mirror!.settings['runtime'] as { walkSpeed: number }).walkSpeed === 1, 'runtime param changed');
+const pa = await st().applyPreset(presetId);
+assert(pa.status === 'committed', 'preset applied');
+assert((st().mirror!.settings['runtime'] as { walkSpeed: number }).walkSpeed === 6.5, 'preset restores runtime params');
+await st().setSceneSetting('playerConfig', { sensitivity: 1.4, quality: 'medium', showHud: true });
+assert((st().mirror!.settings['playerConfig'] as { quality: string }).quality === 'medium', 'player config authored');
+// Player mode: every edit path rejected, revision frozen.
+st().setMode('player');
+const revMode = st().revision;
+for (const attempt of [
+  () => st().submit('entity.create', { name: 'Nope' }),
+  () => st().setComponentField([ids[0]!], 'Transform', 'position', { x: 0, y: 0, z: 0 }),
+  () => st().applyPreset(presetId),
+  () => st().deleteSelected(),
+]) {
+  const r = await attempt();
+  assert(r !== null && r.status === 'rejected', 'player mode rejects edit attempt');
+}
+assert(st().revision === revMode, 'player mode leaves revision frozen across all edit paths');
+st().setMode('developer');
+const pd = await st().deletePreset(presetId);
+assert(pd.status === 'committed', 'preset deleted');
+
 // Save/close/reopen consistency.
 const sceneId = st().sceneId!;
 const hashBefore = JSON.stringify(st().mirror!.entities[ids[1]!]!.components);

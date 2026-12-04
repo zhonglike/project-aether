@@ -265,3 +265,43 @@ describe('M9 unit 6: prefab lifecycle', () => {
     expect(r.status).toBe('rejected');
   });
 });
+
+describe('M9 unit 7: presets', () => {
+  it('M9-T16: preset save/apply restores settings + transforms; undo returns', async () => {
+    const { ex } = makeExecutor();
+    await create(ex, 'e1');
+    await ex.submit(cmdAt(ex, { type: 'scene.setSetting', params: { key: 'runtime', value: { walkSpeed: 6 } } }));
+    await ex.submit(cmdAt(ex, { type: 'component.set', params: { entityId: 'e1', componentType: 'Transform', fields: { position: { x: 3, y: 0, z: 0 } } } }));
+    await ex.submit(cmdAt(ex, { type: 'preset.save', params: { presetId: 'p1', name: 'Fast' } }));
+    await ex.submit(cmdAt(ex, { type: 'scene.setSetting', params: { key: 'runtime', value: { walkSpeed: 1 } } }));
+    await ex.submit(cmdAt(ex, { type: 'component.set', params: { entityId: 'e1', componentType: 'Transform', fields: { position: { x: 0, y: 0, z: 0 } } } }));
+    const a = await ex.submit(cmdAt(ex, { type: 'preset.apply', params: { presetId: 'p1' } }));
+    expect(a.status).toBe('committed');
+    expect((ex.getState().settings['runtime'] as { walkSpeed: number }).walkSpeed).toBe(6);
+    expect((ex.getState().entities['e1']!.components['Transform']!['position'] as { x: number }).x).toBe(3);
+    const u = await ex.undo('owner');
+    expect(u.status).toBe('committed');
+    expect((ex.getState().settings['runtime'] as { walkSpeed: number }).walkSpeed).toBe(1);
+  });
+
+  it('M9-T17: preset.apply refused when a target entity is locked', async () => {
+    const { ex } = makeExecutor();
+    await create(ex, 'e1');
+    await ex.submit(cmdAt(ex, { type: 'preset.save', params: { presetId: 'p1', name: 'P' } }));
+    await ex.submit(cmdAt(ex, { type: 'entity.setFlags', params: { entityId: 'e1', locked: true } }));
+    const before = JSON.stringify(ex.getState());
+    const a = await ex.submit(cmdAt(ex, { type: 'preset.apply', params: { presetId: 'p1' } }));
+    expect(a.status).toBe('rejected');
+    expect(JSON.stringify(ex.getState())).toBe(before);
+  });
+
+  it('M9-T18: preset snapshot excludes prefabs/presets/mods definitions', async () => {
+    const { ex } = makeExecutor();
+    await create(ex, 'e1');
+    await ex.submit(cmdAt(ex, { type: 'prefab.define', params: { prefabId: 'pf1', name: 'PF', sourceEntityId: 'e1' } }));
+    await ex.submit(cmdAt(ex, { type: 'preset.save', params: { presetId: 'p1', name: 'P' } }));
+    const preset = (ex.getState().settings['presets'] as Record<string, { settings: Record<string, unknown> }>)['p1']!;
+    expect(preset.settings['prefabs']).toBeUndefined();
+    expect(preset.settings['presets']).toBeUndefined();
+  });
+});

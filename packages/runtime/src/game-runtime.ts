@@ -16,7 +16,7 @@
 import type { EntityData, SceneData } from '@aether/engine-core';
 import { sampleHeight } from '@aether/engine-core';
 import { PhysicsWorld } from '@aether/physics';
-import { PlayerController } from './player.js';
+import { PlayerController, playerConfigFromScene } from './player.js';
 import { GameState, parseSave, type QuestDef, type SaveData, type SaveStorage } from './game-state.js';
 import { NpcAgent, buildNavGrid, type NpcConfig } from './npc-agent.js';
 import type { InputFrame } from './input.js';
@@ -144,7 +144,7 @@ export class GameRuntime {
     };
     this.renderScene.entities[CAMERA_ENTITY_ID] = camera;
 
-    this.player = new PlayerController(this.world, PLAYER_ENTITY_ID, spawn.position);
+    this.player = new PlayerController(this.world, PLAYER_ENTITY_ID, spawn.position, playerConfigFromScene(scene.settings));
     this.player.yaw = (spawn.yawDeg * Math.PI) / 180;
 
     // Interactables + triggers.

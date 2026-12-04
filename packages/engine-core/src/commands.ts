@@ -1184,6 +1184,82 @@ export const BUILTIN_COMMANDS: CommandDef[] = [
       }
     },
   },
+  {
+    type: 'preset.save',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: () => ({ read: [], write: [{ kind: 'sceneSetting', key: 'presets' }] }),
+    validate: (params, state) => {
+      const presetId = str(params, 'presetId');
+      const presets = (state.settings['presets'] ?? {}) as Record<string, unknown>;
+      if (presets[presetId]) throw new AetherError(ERR.VALIDATION, `preset ${presetId} already exists`, { presetId });
+    },
+    apply: (params, state, ctx) => {
+      const presetId = str(params, 'presetId');
+      const settings: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(state.settings)) {
+        if (k === 'presets' || k === 'prefabs' || k === 'mods') continue;
+        settings[k] = structuredClone(v);
+      }
+      const transforms: Record<string, unknown> = {};
+      for (const e of Object.values(state.entities)) {
+        if (e.components['Transform']) transforms[e.id] = structuredClone(e.components['Transform']);
+      }
+      const presets = { ...((state.settings['presets'] ?? {}) as Record<string, unknown>) };
+      presets[presetId] = {
+        name: typeof params['name'] === 'string' ? params['name'] : presetId,
+        settings, transforms,
+      };
+      state.settings['presets'] = presets;
+      void ctx;
+    },
+  },
+  {
+    type: 'preset.apply',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params, state) => {
+      const write: Scope[] = [{ kind: 'sceneSetting', key: 'presets' }];
+      const preset = ((state.settings['presets'] ?? {}) as Record<string, { settings?: Record<string, unknown>; transforms?: Record<string, unknown> }>)[typeof params['presetId'] === 'string' ? params['presetId'] : ''];
+      if (preset) {
+        for (const k of Object.keys(preset.settings ?? {})) write.push({ kind: 'sceneSetting', key: k });
+        for (const id of Object.keys(preset.transforms ?? {})) write.push({ kind: 'component', entityId: id, componentType: 'Transform' });
+      }
+      return { read: [{ kind: 'sceneSetting', key: 'presets' }], write };
+    },
+    validate: (params, state) => {
+      const presetId = str(params, 'presetId');
+      const preset = ((state.settings['presets'] ?? {}) as Record<string, { transforms?: Record<string, unknown> }>)[presetId];
+      if (!preset) throw new AetherError(ERR.VALIDATION, `preset ${presetId} not found`, { presetId });
+      for (const id of Object.keys(preset.transforms ?? {})) {
+        if (state.entities[id]?.locked === true) throw new AetherError(ERR.VALIDATION, `entity ${id} is locked; preset apply refused`, { entityId: id });
+      }
+    },
+    apply: (params, state, ctx) => {
+      const preset = ((state.settings['presets'] ?? {}) as Record<string, { settings: Record<string, unknown>; transforms: Record<string, Record<string, unknown>> }>)[str(params, 'presetId')]!;
+      for (const [k, v] of Object.entries(preset.settings ?? {})) state.settings[k] = structuredClone(v);
+      for (const [id, transform] of Object.entries(preset.transforms ?? {})) {
+        const e = state.entities[id];
+        if (!e) continue;
+        e.components['Transform'] = ctx.registry.create('Transform', structuredClone(transform));
+      }
+    },
+  },
+  {
+    type: 'preset.delete',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: () => ({ read: [], write: [{ kind: 'sceneSetting', key: 'presets' }] }),
+    validate: (params, state) => {
+      const presetId = str(params, 'presetId');
+      if (!((state.settings['presets'] ?? {}) as Record<string, unknown>)[presetId]) throw new AetherError(ERR.VALIDATION, `preset ${presetId} not found`, { presetId });
+    },
+    apply: (params, state) => {
+      const presets = { ...((state.settings['presets'] ?? {}) as Record<string, unknown>) };
+      delete presets[str(params, 'presetId')];
+      state.settings['presets'] = presets;
+    },
+  },
 ];
 
 export class CommandRegistry {

@@ -78,6 +78,10 @@ interface EditorState {
   updatePrefab: (prefabId: string, sourceEntityId: string) => Promise<SubmitResult>;
   deletePrefab: (prefabId: string) => Promise<SubmitResult>;
   revertPrefabOverride: (instanceId: string, localId: string, componentType?: string, field?: string) => Promise<SubmitResult>;
+  setSceneSetting: (key: string, value: unknown) => Promise<SubmitResult>;
+  savePreset: (name: string) => Promise<SubmitResult>;
+  applyPreset: (presetId: string) => Promise<SubmitResult>;
+  deletePreset: (presetId: string) => Promise<SubmitResult>;
   refreshAssets: () => Promise<void>;
   importAssetFile: (file: File) => Promise<void>;
   placeAsset: (asset: AssetInfo) => Promise<void>;
@@ -431,6 +435,10 @@ export const useEditor = create<EditorState>((set, get) => ({
   deletePrefab: async (prefabId) => get().submit('prefab.delete', { prefabId }),
   revertPrefabOverride: async (instanceId, localId, componentType, field) =>
     get().submit('prefab.revertOverride', { instanceId, localId, ...(componentType ? { componentType } : {}), ...(field ? { field } : {}) }),
+  setSceneSetting: async (key, value) => get().submit('scene.setSetting', { key, value }),
+  savePreset: async (name) => get().submit('preset.save', { presetId: `preset-${newUuid().slice(0, 8)}`, name }),
+  applyPreset: async (presetId) => get().submit('preset.apply', { presetId }),
+  deletePreset: async (presetId) => get().submit('preset.delete', { presetId }),
   toggleLayerView: (layer) => {
     const cur = get().hiddenLayers;
     set({ hiddenLayers: cur.includes(layer) ? cur.filter((l) => l !== layer) : [...cur, layer] });

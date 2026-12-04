@@ -174,3 +174,10 @@
 - 核心命令：prefab.define（子树快照入 settings.prefabs，嵌套实例展平）、instantiate（确定性成员 id、位置记为覆写）、setOverride/revertOverride（字段级）、update（单命令原子传播：新成员创建/删除成员移除/覆写保留/版本+1，成员锁定则整单拒绝）、delete（实例分离保留实体）。组件 PrefabInstance/PrefabMember 入注册表。
 - 编辑器：PrefabPanel（建/实例化/以所选更新/删除/覆写列表+还原）；Inspector 改成员字段自动路由 prefab.setOverride。
 - 验证：M9-T10..T15 全过（实例化、覆写/还原、传播保覆写+Undo、锁定拒绝原子、删除分离、id 冲突拒绝；engine-core 118/118）；e2e-editor-m9 U6 断言全过。
+
+## 2026-12-04 M9 单元 7：预设与模式
+
+- 核心：preset.save/apply/delete（快照 settings[除 prefabs/presets/mods]+全部 Transform；apply 单命令原子、目标锁定整单拒绝）。
+- 运行时参数：settings.runtime 经 playerConfigFromScene 接入 GameRuntime 玩家控制器（walkSpeed/sprintMultiplier/eyeHeight/thirdPersonDistance）；RT-T17 实测位移随参数变化（runtime 28/28）。
+- 模式：ModePanel（预设管理、运行时参数、玩家默认配置、模式切换）；玩家模式编辑器全路径守卫（submit/事务/字段/预设/删除均 PLAYER_MODE 拒绝、revision 冻结，e2e 断言）；核心权限断言 M9-T06（无 grant actor PERMISSION_DENIED）；玩家模式 UI 隐藏创建/导入、Inspector 只读、Gizmo 分离、玩家配置为本地预览（不写场景）。
+- 验证：M9-T16..T18（engine-core 121/121）、RT-T17、e2e-editor-m9 U7 断言全过。

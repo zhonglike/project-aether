@@ -16,6 +16,18 @@ export interface PlayerConfig {
   thirdPersonDistance: number;
 }
 
+/** M9: scene-authored runtime parameters (settings.runtime) override defaults. */
+export function playerConfigFromScene(settings: Record<string, unknown> | undefined): PlayerConfig {
+  const r = (settings?.['runtime'] ?? {}) as Record<string, unknown>;
+  const num = (k: string, d: number) => (typeof r[k] === 'number' && Number.isFinite(r[k] as number) ? (r[k] as number) : d);
+  return {
+    walkSpeed: num('walkSpeed', DEFAULT_PLAYER_CONFIG.walkSpeed),
+    sprintMultiplier: num('sprintMultiplier', DEFAULT_PLAYER_CONFIG.sprintMultiplier),
+    eyeHeight: num('eyeHeight', DEFAULT_PLAYER_CONFIG.eyeHeight),
+    thirdPersonDistance: num('thirdPersonDistance', DEFAULT_PLAYER_CONFIG.thirdPersonDistance),
+  };
+}
+
 export const DEFAULT_PLAYER_CONFIG: PlayerConfig = {
   walkSpeed: 4.5,
   sprintMultiplier: 1.8,

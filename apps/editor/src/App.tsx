@@ -13,6 +13,7 @@ import { WorldPanel } from './WorldPanel.js';
 import { HierarchyPanel } from './HierarchyPanel.js';
 import { InspectorPanel } from './InspectorPanel.js';
 import { PrefabPanel } from './PrefabPanel.js';
+import { ModePanel } from './ModePanel.js';
 import type { EntityData } from '@aether/engine-core';
 
 function AssetCard({ asset, sceneId, onPlace }: { asset: AssetInfo; sceneId: string; onPlace: () => void }) {
@@ -176,14 +177,17 @@ export function App() {
         <>
           <SectionTitle>{t('panel.hierarchy')} ({entityCount})</SectionTitle>
           <HierarchyPanel />
+          {s.mode === 'developer' && (
           <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
             <TextInput value={entityName} onChange={setEntityName} placeholder={t('placeholder.entityName')} onEnter={() => { if (entityName) void s.submit('entity.create', { name: entityName }); }} />
             <Button onClick={() => { if (entityName) void s.submit('entity.create', { name: entityName }); }}>
               <Icon name="plus" size={14} /> {t('action.addEntity')}
             </Button>
           </div>
+          )}
 
           <SectionTitle>{t('panel.assets')} ({s.assets.length})</SectionTitle>
+          {s.mode === 'developer' && (
           <label style={{ display: 'block', border: '1px dashed var(--aether-border-strong)', borderRadius: 8, padding: 10, textAlign: 'center', cursor: 'pointer', color: 'var(--aether-text-muted)', fontSize: 13 }}>
             导入资产（GLB / OBJ / STL / PNG / WAV…）
             <input
@@ -195,6 +199,7 @@ export function App() {
               }}
             />
           </label>
+          )}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 10 }}>
             {s.assets.map((a) => (
               <AssetCard key={a.assetId} asset={a} sceneId={s.sceneId!} onPlace={() => void s.placeAsset(a)} />
@@ -223,7 +228,7 @@ export function App() {
           {selected ? (
             <div style={{ marginTop: 16 }}>
               <Tabs
-                tabs={[{ id: 'components', label: t('panel.inspector') }, { id: 'prefab', label: 'Prefab' }, { id: 'material', label: '材质' }, { id: 'terrain', label: '地形' }, { id: 'world', label: '世界' }, { id: 'json', label: 'JSON' }]}
+                tabs={[{ id: 'components', label: t('panel.inspector') }, { id: 'prefab', label: 'Prefab' }, { id: 'mode', label: '预设/模式' }, { id: 'material', label: '材质' }, { id: 'terrain', label: '地形' }, { id: 'world', label: '世界' }, { id: 'json', label: 'JSON' }]}
                 active={inspectorTab} onChange={setInspectorTab}
               />
               <div style={{ display: 'flex', gap: 8, maxWidth: 520, marginTop: 12 }}>
@@ -233,7 +238,9 @@ export function App() {
                   <Icon name="trash" size={14} /> {t('action.delete')}
                 </Button>
               </div>
-              {inspectorTab === 'prefab' ? (
+              {inspectorTab === 'mode' ? (
+                <div style={{ marginTop: 12 }}><ModePanel /></div>
+              ) : inspectorTab === 'prefab' ? (
                 <div style={{ marginTop: 12 }}><PrefabPanel /></div>
               ) : inspectorTab === 'material' ? (
                 <MaterialPanel />
@@ -270,6 +277,7 @@ export function App() {
     <>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 12px', borderBottom: '1px solid var(--aether-border)', background: 'var(--aether-bg-elevated)' }}>
         <strong style={{ fontSize: 14 }}>{t('app.title')}</strong>
+        <Badge tone={s.mode === 'player' ? 'warning' : 'default'}>{s.mode === 'player' ? '玩家模式' : '开发者模式'}</Badge>
         <span style={{ flex: 1 }} />
         <IconButton icon="search" title={t('placeholder.searchCommands')} onClick={() => setPaletteOpen(true)} />
         <DropdownMenu
