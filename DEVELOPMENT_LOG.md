@@ -112,3 +112,10 @@
 - 测试（commit 2a0748e）：LOCK-T19a/b/c、LOCK-T20、WL-T04..T07、EP-T11/T12 全过；证据 docs/evidence/p2-remediation/LOCK-T19a/b/c.log、LOCK-T20.log。本轮真实缺陷：辅助进程存活检查对僵尸误判致 WL-T05 首跑超时 → /proc 状态感知修复（失败过程保留）。
 - 最终回归 FAIL=0（docs/evidence/p2-remediation/regression-final-006.log）：engine-core 103、terrain 15、asset-pipeline 19、physics 10、runtime 27、renderer 12、core-host 30、backend 5；IT-02 与 LOCK-T17..T20 显式重跑 PASS；tsc 9 包、player build、e2e 五件套、IT-01/03/04 全 PASS。
 - 最终报告 docs/P2_FINAL_REPORT_006.md（桥接 #6 待发稿，发送由主 Agent 执行）；FENCING_CHAIN 与 PLATFORM_SUPPORT 已更新；状态文档同步。RC-P1-01 不自称 VERIFIED，P2 不自批，Phase 3 未启动。
+
+## 2026-12-04 08:19 审查 #6 裁决：RC-P1-01 PASS、P2 PASS WITH ACTIONS
+
+- LOCK-T20/T19a/b/c 均 PASS（按报告证据）；RC-P1-01 PASS（Linux python-fcntl 路径）；P2 PASS WITH ACTIONS，审查者建议所有者批准 Phase 3（明确非代替签字）。
+- 剩余行动：flock-cli 回退标 NOT VERIFIED（shell 持锁父进程与写入子进程关系未同等故障注入，不得作受支持路径）；Windows LockFileEx 未验证；保留全部失败/审查记录。PLATFORM_SUPPORT 已同步标注。
+- Phase 3 约束（审查 #3/#4/#6）：M9→M14→M15→M13；命令管线/预览提交分离/Mirror 只读；Graph→Compile→Validate→Plan→Executor、执行预算与幂等；插件权限 M0 统一+崩溃注入测试；M13 只出结构化建议；新增：视觉脚本可诊断（节点错误/轨迹/资源/日志）、AI 批量修改事务化可撤销。
+- 状态：待所有者批准 P2；批准前不启动 Phase 3。
