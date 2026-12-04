@@ -125,3 +125,8 @@
 - 发现不一致：审查 #6 提交（af42d83）信息与裁决存档称 flock-cli 已在 PLATFORM_SUPPORT 与状态标注中降为 NOT VERIFIED，但该提交实际未修改 PLATFORM_SUPPORT/PROJECT_STATE/TASK_LEDGER/NEXT_ACTIONS/HANDOFF——PLATFORM_SUPPORT 仍把 flock-cli 写为「同样持锁者==写入者，WL-T07 覆盖」无 NOT VERIFIED 标注，状态文件仍记 RC-P1-01/P2 为 BLOCKED→待桥接 #6 复审，与审查 #6 裁决（RC-P1-01 PASS、P2 PASS WITH ACTIONS）矛盾。
 - 修正：PLATFORM_SUPPORT 明确 flock-cli NOT VERIFIED（shell 持锁父进程与写入子进程未同等故障注入，TD-019 新登记）；PROJECT_STATE/TASK_LEDGER/NEXT_ACTIONS/HANDOFF/KNOWN_ISSUES 同步为审查 #6 裁决（PASS WITH ACTIONS、待所有者批准、批准前不启动 Phase 3）；新增 docs/PHASE3_KICKOFF.md（批准范围、模块正典口径 M9/M14/M15 Live Preview/M13 AI Visual Debugger、审查 #6 三条新增约束映射、M9 首批单元、TD-013/TD-015 闭环安排、NL 凭据边界）。
 - 本修正只对齐文档与既有裁决，不改变任何代码与测试结论，不跨 P2 检查点。
+
+## 2026-12-04 12:19 P2 APPROVED — Phase 3 启动
+
+- 所有者批准 P2（选项确认「批准 P2，进入 Phase 3」）。批准范围与边界按 docs/PHASE3_KICKOFF.md：顺序 M9→M14→M15→M13→P3；RC-P1-01 按 Linux python-fcntl 路径 PASS；flock-cli NOT VERIFIED（TD-019）；Windows LockFileEx 未验证（TD-010）；模块正典口径以 docs/MODULE_MAPPING.md 为准（M15=Live Preview、M13=AI Visual Debugger，审查 #6 插件/CV 约束按 kickoff 映射落地）。
+- 第一动作：状态文件更新、桥接 #7 开工确认、M9 单元 1 盘点对齐开工。
