@@ -146,6 +146,10 @@ export class PhysicsWorld {
       shapeDesc = RAPIER.ColliderDesc.cuboid((size.x * scale.x) / 2, (size.y * scale.y) / 2, (size.z * scale.z) / 2);
     }
     if (collider['isTrigger'] === true) shapeDesc.setSensor(true);
+    const offset = vec3(collider['offset'], { x: 0, y: 0, z: 0 });
+    if (offset.x !== 0 || offset.y !== 0 || offset.z !== 0) {
+      shapeDesc.setTranslation(offset.x * scale.x, offset.y * scale.y, offset.z * scale.z);
+    }
     shapeDesc.setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS);
     if (rb && !kinematic) shapeDesc.setMass(mass);
     const col = this.world.createCollider(shapeDesc, body);

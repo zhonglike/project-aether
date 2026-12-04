@@ -200,16 +200,17 @@ function localBounds(e: EntityData): { min: Vec3; max: Vec3 } | null {
   const col = e.components['Collider'];
   if (col) {
     const size = vec3Of(col['size'], { x: 1, y: 1, z: 1 });
+    const off = vec3Of(col['offset'], { x: 0, y: 0, z: 0 });
     const shape = typeof col['shape'] === 'string' ? col['shape'] : 'box';
     if (shape === 'sphere') {
       const r = size.x / 2;
-      return { min: { x: -r, y: -r, z: -r }, max: { x: r, y: r, z: r } };
+      return { min: { x: off.x - r, y: off.y - r, z: off.z - r }, max: { x: off.x + r, y: off.y + r, z: off.z + r } };
     }
     if (shape === 'capsule') {
       const r = size.x / 2;
-      return { min: { x: -r, y: -size.y / 2, z: -r }, max: { x: r, y: size.y / 2, z: r } };
+      return { min: { x: off.x - r, y: off.y - size.y / 2, z: off.z - r }, max: { x: off.x + r, y: off.y + size.y / 2, z: off.z + r } };
     }
-    return { min: { x: -size.x / 2, y: -size.y / 2, z: -size.z / 2 }, max: { x: size.x / 2, y: size.y / 2, z: size.z / 2 } };
+    return { min: { x: off.x - size.x / 2, y: off.y - size.y / 2, z: off.z - size.z / 2 }, max: { x: off.x + size.x / 2, y: off.y + size.y / 2, z: off.z + size.z / 2 } };
   }
   const mr = e.components['MeshRenderer'];
   if (mr) {

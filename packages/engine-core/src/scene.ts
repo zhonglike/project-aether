@@ -195,6 +195,10 @@ export function builtinRegistry(): ComponentRegistry {
     fields: {
       shape: { type: 'string', default: 'box' }, // box|sphere|capsule|mesh
       size: { type: 'vec3', default: { x: 1, y: 1, z: 1 } },
+      // Local offset of the collider center from the entity origin. Bottom-
+      // origin meshes (M36 production spec) use offset.y = height/2 so the
+      // collider rests on the ground while the mesh origin sits on it (M5).
+      offset: { type: 'vec3', default: { x: 0, y: 0, z: 0 } },
       isTrigger: { type: 'boolean', default: false },
     },
   });
