@@ -23,3 +23,10 @@
 ## M8-FX 登记（审查 #16，2026-12-04）
 
 ForgeAX 转换器归 Phase 5 M8 子模块 M8-FX — ForgeAX Export Adapter，顺序 M26 → M32 → M8（含 M8-FX）→ M17。实施前置：M5 完成、P4 通过、GitHub 私人仓库存储完成。裁决细节见 docs/reviews/FORGEAX_PROPOSAL_BRIDGE_016.md。
+
+## M5/P4 后续（2026-12-04）
+
+- 主 Agent 送 docs/P4_REPORT.md + docs/M5_REPORT.md 经桥接第 17 条裁决（#16 为 ForgeAX 提案，CONCEPT APPROVED — IMPLEMENTATION DEFERRED）。
+- 桥接验收时主 Agent 实际经 Agent 通道提交一个世界需求走通（API: POST /world/agent/requirement → 在场景目录 world-agent/ 履约 Blueprint 文件 → POST /world/agent/collect → 生成），作为 Agent 通道真实验收证据（E2E 已以测试进程履约全链）。
+- P4 PASS 后：① 按所有者指令存 GitHub 私人仓库 zhonglike/project-aether（快照推送，见下节细则）；② 启动 Phase 5：M26→M32→M8（含 M8-FX）→M17。
+- P4 BLOCKED/PASS WITH ACTIONS：按清单整改复审，不启动 Phase 5。

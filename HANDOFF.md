@@ -1,6 +1,6 @@
 # HANDOFF.md — 交接文件
 
-更新：2026-12-04（Phase 4：M16 APPROVED 审查 #12；M4 APPROVED 审查 #13；M36 APPROVED 审查 #14；M38 IMPLEMENTED 待桥接裁决（docs/M38_REPORT.md 桥接第 15 条待发稿）；桥接对话「AI游戏引擎功能规划 (4)」https://chatgpt.com/c/6b125493-4e2c-83ec-a98c-fc9d1f7fc7bc）
+更新：2026-12-04（Phase 4 五模块齐备：M16 APPROVED 审查 #12；M4 APPROVED 审查 #13；M36 APPROVED 审查 #14；M38 APPROVED 审查 #15；M5 IMPLEMENTED 待 P4 裁决（docs/P4_REPORT.md + docs/M5_REPORT.md 桥接第 17 条待发稿；#16 为 ForgeAX 提案裁决）；桥接对话「AI游戏引擎功能规划 (4)」https://chatgpt.com/c/6b125493-4e2c-83ec-a98c-fc9d1f7fc7bc）
 
 ## A. 项目身份
 
@@ -20,9 +20,10 @@
 
 ## C. 当前工作
 
-1. M38 待裁决：docs/M38_REPORT.md 待主 Agent 送桥接第 15 条（GPT 裁决）；裁决前不启动 M5
-2. 裁决 PASS 后：Phase 4 拟序 M5 → P4（M5 需所有者 Provider 凭据，凭据前 PARTIALLY VERIFIED）；PASS WITH ACTIONS/BLOCKED 按清单整改复审
-3. M38 要点：@aether/external-tools（注册表+真实探测、CLI/HTTP/文件/MCP 四通道、任务幂等/重试/恢复、M2→M36→M16 治理链导入、工具产物默认隔离、建议命令永不执行、架构断言无 SceneStore 写路径）+ 前置段质量门行动项（UV 意图/豁免/警告可见/哈希含规则，TD-026/027 关闭、TD-025 部分关闭）+ 编辑器「外部工具」面板 + 真实本地工具 E2E PASS（截图 docs/evidence/m38/）。Blender 未装 PARTIALLY VERIFIED（TD-028）；远程工具/第三方 MCP 待端点（TD-030）。限制见 docs/M38_REPORT.md。
+1. P4 待裁决：docs/P4_REPORT.md + docs/M5_REPORT.md 待主 Agent 送桥接第 17 条；裁决前不启动 Phase 5。桥接验收时主 Agent 经 Agent 通道实际提交一个世界需求走通（见 NEXT_ACTIONS）。
+2. P4 PASS 后：先按所有者指令存 GitHub 私人仓库 zhonglike/project-aether（快照推送细则见 NEXT_ACTIONS），再启动 Phase 5：M26→M32→M8（含 M8-FX ForgeAX 转换器，审查 #16 定版）→M17。
+3. M5 要点：@aether/world-builder——Blueprint 是数据（规划模块无写路径架构断言）；生成=预演零污染+单 M0 事务（整世界 Undo、哈希派生 ID 幂等）；地形镜像+足迹接地使生成世界 M13 基线零问题；资产全经 M16+M36 门（商用排除报告）；玩法经 M14 图；演示世界实玩全链+重开哈希一致+M15 预览运行（E2E PASS，证据 docs/evidence/m5/）。LLM 规划 PARTIALLY VERIFIED 待凭据；生成延迟 TD-032。IPC 超时失步已修（关 socket+长预算）。限制见 docs/M5_REPORT.md。
+4. M38 要点：@aether/external-tools（注册表+真实探测、CLI/HTTP/文件/MCP 四通道、任务幂等/重试/恢复、M2→M36→M16 治理链导入、工具产物默认隔离、建议命令永不执行、架构断言无 SceneStore 写路径）+ 前置段质量门行动项（UV 意图/豁免/警告可见/哈希含规则，TD-026/027 关闭、TD-025 部分关闭）+ 编辑器「外部工具」面板 + 真实本地工具 E2E PASS（截图 docs/evidence/m38/）。Blender 未装 PARTIALLY VERIFIED（TD-028）；远程工具/第三方 MCP 待端点（TD-030）。限制见 docs/M38_REPORT.md。
 
 ## D. 恢复协议
 

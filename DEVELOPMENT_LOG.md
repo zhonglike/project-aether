@@ -388,3 +388,12 @@
 
 - GPT 裁决（存档 docs/reviews/FORGEAX_PROPOSAL_BRIDGE_016.md）：路线 C 混合转换（静态原生化+M14 编译 TS/兼容解释器，路线 B 禁冒充原生）；等价性五道门 G1–G5（规范化语义表示）；事务式导出治理；路径 <SystemDrive>:\aether_game_build\gameN 单调递增不复用不覆盖；安装包分转换器/游戏两件、先便携后安装程序；归 Phase 5 M8 子模块 M8-FX（顺序 M26→M32→M8→M17）；zaohua-platform-sdk 宿主目标强制。
 - 实施前置：M5 完成 → P4 通过 → GitHub 私人仓库存储 → Phase 5 顺序内启动。不得提前启动 M8-FX。
+
+## 2026-12-04 M5 AI World Building 完成（IMPLEMENTED，待 P4 裁决）
+
+- 前置段 12dcef7（审查 #15 行动项）后，M5 主体三提交：e2925f6 Collider.offset（底面原点网格碰撞体偏移：schema+物理+M13 边界）；e2131c6 @aether/world-builder（Blueprint 模型/两层校验/版本存储、规则规划器+LLM 适配器+Agent 通道、确定性单事务生成执行器、许可门控资产来源、M13 质量闭环、演示世界）；1dd0a3c 编辑器面板+Core Host IPC+后端 12 路由+E2E。
+- 核心设计：规划与执行分离（Blueprint 是数据，规划模块无写路径架构断言）；生成先草稿执行器预演（零污染）再单 M0 事务提交（整世界 Undo）；实体/事务 ID 由 Blueprint 哈希派生（确定性+幂等）；地形镜像同序复演变异+足迹最高点接地（生成世界 M13 基线零问题）；显式桥消费道路交叉；资产全经 M16+M36 门（商用排除逐项报告）；玩法经 M14 图（拉杆开门、任务奖励一次）。
+- 演示世界：256m 丘陵、村庄 6 栋、河流+桥+道路网、东森林、北岩石山地、9 兴趣点；真实 GameRuntime 实玩全链（门阻挡→拉杆→过桥→3 水晶→任务完成→奖励一次→TD-015 去重）；M15 预览运行；保存→关闭→重开哈希一致。Blueprint 归档 docs/evidence/m5/demo-blueprint.json。
+- 失败记录：E2E 首跑 UI 生成超时——IPC 10s 默认超时小于生成耗时且 socket.timeout 未捕获致 500+响应流失步；修复 IPC 超时关 socket+IPC_TIMEOUT 502、世界长操作显式预算（生成/修复 300s）；生成延迟登记 TD-032。并行 pnpm test 一次 scripting M14-T35 负载抖动（单独 43/43）。
+- 测试：world-builder 20/20；全量逐包 528 通过（engine-core 179、external-tools 38、modeling 54 等）；typecheck 全仓绿；backend 5/5；E2E m5/world/m13/m14-gameplay/m38 全 PASS。截图 docs/evidence/m5/（SwiftShader）。
+- 状态：M5 IMPLEMENTED；docs/M5_REPORT.md + docs/P4_REPORT.md 待桥接第 17 条裁决（#16 为 ForgeAX 提案）；P4 通过后按所有者指令存 GitHub 私人仓库，再启动 Phase 5（M26→M32→M8→M17，含 M8-FX）。

@@ -142,3 +142,11 @@
 - backend pytest 5/5；`pnpm typecheck` 全仓 exit 0。
 - E2E：e2e-m38-external-tools PASS（新；真实本地工具全链+故障注入+面板，截图 docs/evidence/m38/）、e2e-m36-modeling PASS、e2e-m4-generation PASS、e2e-m16-library PASS。
 - 偶发记录：并行负载下 M38-T11 单次计时超 8s 预算一次；改两次取最小（预算与断言不变，算法回归仍抬升最小值）后全绿。
+
+## 2026-12-04 M5 AI World Building
+
+- `pnpm --filter @aether/world-builder test`：20/20（M5-T01..T07，含真实 GameRuntime 实玩与 M14 图编译）。
+- `npx tsx tests/e2e-m5-world.mts`：PASS（35 检查；NL 规划→版本→生成→M13 零问题→重开哈希一致→整世界 Undo/Redo→破坏/未授权零命令/授权修复→商用排除→Agent 通道→Runtime 实玩→面板 UI 生成→M15 预览运行）。证据 docs/evidence/m5/（SwiftShader）。
+- 全量逐包串行：engine-core 179、asset-pipeline 19、asset-library 24（3 跳过）、physics 10、runtime 39、scripting 43、preview 23、providers 17、modeling 54、external-tools 38、world-builder 20、terrain 15、renderer 12、core-host 30、backend 5，合计 528 通过；`pnpm typecheck` 全仓绿。
+- E2E 回归：e2e-world PASS、e2e-m13-diagnostics PASS、e2e-m14-gameplay PASS、e2e-m38-external-tools PASS。
+- 失败记录：并行 pnpm test 一次 scripting M14-T35 'timeout'（单独重跑 43/43，负载抖动）；E2E 首跑 UI 生成 IPC 超时 500（已修：超时关 socket+长操作预算，见 M5 报告）。
