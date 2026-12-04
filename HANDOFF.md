@@ -39,3 +39,11 @@
 ## F. 铁律（摘要，详见 AGENTS.md）
 
 所有等待带超时；不许沉默；不许假完成（IMPLEMENTED≠VERIFIED）；不许伪造；做不到直说并给真实原因；保护用户数据；安全边界不可绕过；不改产品愿景。失败测试不得靠弱化断言转绿。
+
+## M9 交接（2026-12-04）
+
+- M9 Customization Editor 九单元全部完成（commit 3b7fac9），报告 docs/M9_REPORT.md 已就绪，待 GPT 桥接审查裁决（所有者授权：PASS 即进 M14，BLOCKED 按清单整改；不自批）。
+- 证据：docs/evidence/m9/（差距表、6 张真实截图、regression-2026-12-04.log）；测试 M9-T01..T35、RT-T17/T18、unit-transform-math、e2e-editor-m9、e2e-m9-crossmodule。
+- 语义定版（后续模块须遵守）：世界几何实体几何在组件坐标（Gizmo 平移几何）；删父=子节点提升；Prefab 覆写冲突策略（覆写胜出/被删组件覆写保留/版本冲突拒绝）；运行时参数仅开发者模式可写；导入守卫（版本/原型污染/深度/冒号 ID）；桥连接审计 BRIDGE_DISCONNECTED（有路场景启用）。
+- M14 前置：NL 生成需 LLM 凭据（所有者例外事项）；核心先行、NL 路径标 PARTIALLY VERIFIED；LLM 生成 Graph 按不可信输入全量校验（桥接 #7）。
+- 环境：后端/编辑器 dev 进程为临时启动（超时自停）；IT-01 需 AETHER_DATA_DIR 与后端一致（KI-2026-12-03-C）。
