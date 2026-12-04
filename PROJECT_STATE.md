@@ -1,10 +1,10 @@
 # PROJECT_STATE.md — 当前项目状态
 
-更新：2026-12-04（**Phase 3：M15 Live Preview 已完成待桥接审查（IMPLEMENTED）**）
+更新：2026-12-04（**M15 APPROVED（审查 #10 PASS WITH ACTIONS）；M13 实施中；Phase 3：M13 → P3 停等裁决**）
 
 ## 当前位置
 
-- 阶段：**Phase 3 进行中**；M9 已批准（审查 #8）、M9-T36 已闭环；M14 已批准（审查 #9 PASS WITH ACTIONS，行动项 T42/ACTION-03/外部副作用规则已于 M15 段 0 闭环）；**M15 Live Preview & Hot Reload 已完成（IMPLEMENTED，待 GPT 桥接审查裁决，报告 docs/M15_REPORT.md）**；顺序 M15 裁决→M13→P3 停 GPT 裁决批准
+- 阶段：**Phase 3 进行中**；M9 已批准（审查 #8）、M9-T36 已闭环；M14 已批准（审查 #9 PASS WITH ACTIONS，行动项 T42/ACTION-03/外部副作用规则已于 M15 段 0 闭环）；**M15 已批准（审查 #10 PASS WITH ACTIONS，行动项 M15-T50 跟踪中）**；**M13 AI Visual Debugger 实施中**，完成后出 P3 报告停等 GPT 裁决
 - P2 报告：docs/P2_REPORT.md；审查 #3–#6：docs/reviews/P2_REVIEW_BRIDGE_003.md … P2_REVIEW_BRIDGE_006.md；最终报告 docs/P2_FINAL_REPORT_006.md
 - RC-P1-01：**PASS（Linux python-fcntl 路径，审查 #6 裁决）**——WAL 持锁写入（持锁者==写入者）+ epoch++ 入 WAL 临界区 + 恢复运行最大值判过期 + excision 纵深；LOCK-T17..T20 全过。剩余标注：flock-cli 回退 **NOT VERIFIED**（未同等故障注入，TD-019）；Windows LockFileEx 未验证（TD-010）；全部失败/审查记录保留
 - 下一阶段（批准后）：Phase 3：M9 Editor → M14 Visual Scripting → M15 Live Preview → M13 AI Visual Debugger → P3（模块口径以 docs/MODULE_MAPPING.md 为准；审查 #6 三条新增约束已映射入 docs/PHASE3_KICKOFF.md）
