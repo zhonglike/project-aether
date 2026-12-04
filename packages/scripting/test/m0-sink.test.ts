@@ -67,7 +67,15 @@ function doorGraph(perms: string[], atomic = false): GraphDocument {
   };
 }
 
-const host: ScriptHost = { now: () => performance.now(), query: () => undefined };
+// M32 M14-T35 isolation ruling: the executor time budget reads
+// host.now(); a wall-clock host makes the 50ms budget load-sensitive
+// (parallel-suite flake: TIMEOUT under CPU contention, pass in
+// isolation). Production runtime uses the deterministic sim clock
+// (playTimeSec), so tests must too: virtual clock advancing 1ms per
+// now() call. Budget semantics are unchanged and remain covered by
+// the deterministic TIMEOUT test in executor.test.ts (M32-T35a).
+let virtualT = 0;
+const host: ScriptHost = { now: () => virtualT++, query: () => undefined };
 
 describe('M14 unit 4 integration: graph -> M0 pipeline', () => {
   it('M14-T35: script effect commits as an M0 command; Undo restores', async () => {

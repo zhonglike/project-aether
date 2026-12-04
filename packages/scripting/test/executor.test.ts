@@ -169,6 +169,25 @@ describe('M14 unit 3: runtime executor', async () => {
     expect(ex.halted).toBe(false); // budget abort does not halt the instance
   });
 
+  it('M32-T35a: time budget aborts deterministically under a virtual clock (M14-T35 ruling)', async () => {
+    // Virtual clock advances 1ms per now() call; with maxTimeMs=10 the
+    // dispatch must time out after ~10 node executions regardless of
+    // wall-clock load. This is the deterministic counterpart of the
+    // M14-T35 wall-clock flake (see m0-sink.test.ts host ruling).
+    const g = emptyGraph('time-budget', 'TimeBudget');
+    g.variables = [{ id: 'v-n', name: 'n', type: 'number', initial: 0 }];
+    g.nodes = [
+      node('ev', 'event.onStart'), node('lp', 'flow.forLoop', { maxIterations: 10000 }),
+      node('inc', 'var.increment', { variableId: 'v-n' }), node('end', 'math.constNumber', { value: 5000 }),
+    ];
+    g.edges = [edge('e1', 'ev', 'out', 'lp', 'in'), edge('e2', 'lp', 'body', 'inc', 'in'), edge('e3', 'end', 'value', 'lp', 'end')];
+    const { ex } = buildExecutor(g, new RecordingSink(), { maxTimeMs: 10, maxNodeExecutions: 100000 });
+    const r = await ex.dispatch({ eventId: 's1', type: 'start' });
+    expect(r.status).toBe('timeout');
+    expect(r.errors.some((e) => e.code === 'TIMEOUT' && e.stage === 'budget')).toBe(true);
+    expect(ex.halted).toBe(false);
+  });
+
   it('M14-T22: node error halts instance; other instances unaffected (error isolation)', async () => {
     const g = emptyGraph('failer', 'Failer');
     g.permissions = ['game.flags'];
