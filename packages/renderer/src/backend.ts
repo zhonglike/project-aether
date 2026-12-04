@@ -8,6 +8,29 @@ export interface RenderStats {
   drawCalls: number;
   triangles: number;
   entities: number;
+  /** M26: live renderer.info counters (0 when no GL context yet). */
+  textures: number;
+  geometries: number;
+  programs: number;
+  /** M26: estimated GPU texture memory in bytes (from texture image
+   * dimensions + shadow map); estimate, labeled as such. */
+  textureMemoryBytes: number;
+  pixelRatio: number;
+  shadowMapSize: number;
+  shadowsEnabled: boolean;
+  qualityPreset: string;
+}
+
+/** M26 quality settings (mirrors @aether/perf-lab QualitySettings;
+ * duplicated here so renderer stays dependency-light). */
+export interface QualitySettings {
+  pixelRatio: number;
+  shadows: boolean;
+  shadowType: 'basic' | 'pcf' | 'pcf-soft';
+  shadowMapSize: number;
+  terrainLodDistanceScale: number;
+  anisotropy: number;
+  toneExposure: number;
 }
 
 export interface BackendCapabilities {
@@ -37,6 +60,9 @@ export interface IRenderBackend {
   /** PNG data URL of the current frame. */
   screenshot(): string;
   stats(): RenderStats;
+  /** M26: apply quality settings (pixel ratio, shadows, terrain LOD,
+   * anisotropy, exposure). Returns the settings actually applied. */
+  applyQuality(settings: QualitySettings, presetId?: string): QualitySettings;
   capabilities(): BackendCapabilities;
   dispose(): void;
 }

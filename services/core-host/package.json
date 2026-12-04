@@ -16,7 +16,8 @@
     "@aether/modeling": "workspace:*",
     "@aether/providers": "workspace:*",
     "@aether/external-tools": "workspace:*",
-    "@aether/world-builder": "workspace:*"
+    "@aether/world-builder": "workspace:*",
+    "@aether/perf-lab": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^26.6.11"

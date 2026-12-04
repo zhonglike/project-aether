@@ -423,11 +423,12 @@ export function Viewport() {
         </div>
       )}
       {stats && (
-        <div style={{
+        <div data-testid="viewport-stats" style={{
           position: 'absolute', left: 8, top: 8, fontSize: 11, color: '#a3a3a3',
           background: 'rgba(10,10,10,0.65)', padding: '4px 8px', borderRadius: 6, fontFamily: 'ui-monospace, monospace',
         }}>
           {stats.fps} fps · {stats.frameMs} ms · {stats.drawCalls} draws · {stats.triangles} tris · {stats.entities} entities
+          <br />quality {stats.qualityPreset} · pr {stats.pixelRatio} · shadow {stats.shadowsEnabled ? stats.shadowMapSize : 'off'} · tex {(stats.textureMemoryBytes / 1048576).toFixed(1)} MiB · {stats.textures} textures
         </div>
       )}
       {!mirror && (

@@ -11,7 +11,7 @@
     "demo world generated via API",
     "world contains buildings, bridge, vegetation",
     "all generated assets passed the M36 quality gate",
-    "generated world is M13-clean (report d98b39b86543)",
+    "generated world is M13-clean (report 94547c0e0f42)",
     "quality report records its thresholds",
     "save -> close -> reopen reproduces the identical world hash",
     "one undo removes the whole world",
@@ -40,7 +40,7 @@
   ],
   "generation": {
     "blueprintHash": "b55d0a5d783dc91e83e61353c322743e42919b9f60588c8dfc06220bb541a9fc",
-    "sceneHash": "853d4cd545fdc9ec7224b82bc204033f514ac4aa7df4fee6be6613981e1e4990",
+    "sceneHash": "127788418bb43624fdd4d16db5f51f2c8314574403a52fb25ff895d20764297e",
     "entityCount": 138
   },
   "screenshots": [

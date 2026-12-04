@@ -352,6 +352,37 @@ importers:
         specifier: ^24.0.0
         version: 24.19.4
 
+  packages/perf-lab:
+    dependencies:
+      '@aether/engine-core':
+        specifier: workspace:*
+        version: link:../engine-core
+      '@aether/physics':
+        specifier: workspace:*
+        version: link:../physics
+      '@aether/preview':
+        specifier: workspace:*
+        version: link:../preview
+      '@aether/renderer':
+        specifier: workspace:*
+        version: link:../renderer
+      '@aether/runtime':
+        specifier: workspace:*
+        version: link:../runtime
+      '@aether/terrain':
+        specifier: workspace:*
+        version: link:../terrain
+      '@aether/world-builder':
+        specifier: workspace:*
+        version: link:../world-builder
+    devDependencies:
+      '@aether/asset-library':
+        specifier: workspace:*
+        version: link:../asset-library
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.19.4
+
   packages/physics:
     dependencies:
       '@aether/engine-core':
@@ -494,6 +525,9 @@ importers:
       '@aether/modeling':
         specifier: workspace:*
         version: link:../../packages/modeling
+      '@aether/perf-lab':
+        specifier: workspace:*
+        version: link:../../packages/perf-lab
       '@aether/providers':
         specifier: workspace:*
         version: link:../../packages/providers

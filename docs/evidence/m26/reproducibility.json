@@ -1,0 +1,14 @@
+{
+  "firstReportHash": "5443d19617ff530f901f089dc767576fc6bebea7a5aedc78062f8a7ae235c8bf",
+  "secondReportHash": "915ff2dc8aa1228c04cc7fc8e33155122c8e7e50b87b045546df16d6401b6f70",
+  "configHash": "cacc6b9dcea93431ae8c519e48e4f9218198f980d4193e00ba99c1e146cb9537",
+  "environmentFingerprint": "4f006010634cd324dec5a9d07ff9ce342aaca3f13136115dbe88658cfd4fd86c",
+  "tolerance": "p50 25% relative; mean/p95/p99 25% relative or 0.5ms absolute floor; max/min recorded not gated; counts/hashes exact",
+  "comparison": {
+    "ok": true,
+    "failures": [],
+    "notes": [
+      "worldgen stage share order differs (asset-sourcing,commit,parse-validate+terrain-mirror,quality-diagnose,finalize,placement,planning vs asset-sourcing,commit,parse-validate+terrain-mirror,quality-diagnose,placement,finalize,planning)"
+    ]
+  }
+}

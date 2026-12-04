@@ -64,6 +64,12 @@ export class PreviewClient {
   private assetHash = '';
   private lastSentScene: SceneData | null = null;
   private frame: PreviewFrame | null = null;
+  /** M26/TD-020: merged entity set for incremental frames. */
+  private mergedEntities = new Map<string, PreviewFrame['entities'][number]>();
+  /** M26: wire size (JSON bytes) of the most recent raw frame. */
+  lastWireFrameBytes = 0;
+  /** M26: cumulative wire bytes of all frames received. */
+  totalWireFrameBytes = 0;
   private lastSwap: ScriptSwapReport | null = null;
   private crashInfo: PreviewStatus['crashInfo'] = null;
   private reloadSeq = 0;
@@ -277,6 +283,17 @@ export class PreviewClient {
     // Frames carry host-local plan versions (restart at 1 per Worker
     // incarnation); translate to the client's monotonic generation.
     if (this.planVersionOffset !== 0) frame = { ...frame, planVersion: frame.planVersion + this.planVersionOffset };
+    // M26/TD-020: merge incremental frames into a complete entity set so
+    // consumers always see full frames. Wire size tracked for metrics.
+    this.lastWireFrameBytes = JSON.stringify(frame).length;
+    this.totalWireFrameBytes += this.lastWireFrameBytes;
+    if (frame.full) {
+      this.mergedEntities = new Map(frame.entities.map((e) => [e.id, e]));
+    } else {
+      for (const e of frame.entities) this.mergedEntities.set(e.id, e);
+      for (const id of frame.removedEntityIds) this.mergedEntities.delete(id);
+      frame = { ...frame, full: true, entities: [...this.mergedEntities.values()], removedEntityIds: [] };
+    }
     this.frame = frame;
     this.framesReceived++;
     for (const cb of this.frameHandlers) cb(frame);

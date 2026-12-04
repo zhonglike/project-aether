@@ -37,6 +37,9 @@ export class PreviewHostCore {
   private stepsSinceCheckpoint = 0;
   private sentEvents = 0;
   private sentReports = 0;
+  /** M26/TD-020: last-sent entity states for incremental frame diffing. */
+  private lastFrameEntities = new Map<string, PreviewFrame['entities'][number]>();
+  private forceFullFrame = true;
   private queue: Promise<void> = Promise.resolve();
   private disposed = false;
   /** Commit-record ack waiters, resolved OUTSIDE the serial queue (M15-T50). */
@@ -115,6 +118,8 @@ export class PreviewHostCore {
     this.tick = 0;
     this.sentEvents = 0;
     this.sentReports = 0;
+    this.forceFullFrame = true;
+    this.lastFrameEntities.clear();
     this.opts.send({
       kind: 'ready',
       protocol: PREVIEW_PROTOCOL_VERSION,
@@ -147,6 +152,7 @@ export class PreviewHostCore {
 
   private async scenePatch(scene: SceneData, changedIds: string[], removedIds: string[]): Promise<void> {
     this.counters.patches++;
+    this.forceFullFrame = true;
     const patchScene = structuredClone(scene);
     patchScene.settings['graphs'] = structuredClone(this.graphs);
     const result = this.rt.patchScene(patchScene, changedIds, removedIds);
@@ -160,11 +166,12 @@ export class PreviewHostCore {
       await this.rt.flushScripts();
     }
     this.scene = patchScene;
-    this.opts.send({ kind: 'patchApplied', applied: result.applied, removed: result.removed, fullReload: result.fullReload, frame: this.buildFrame() });
+    this.opts.send({ kind: 'patchApplied', applied: result.applied, removed: result.removed, fullReload: result.fullReload, terrainPatched: result.terrainPatched, frame: this.buildFrame() });
   }
 
   private async hotReload(requestId: number, graphs: Record<string, unknown>, crashAt?: PreviewSwapCrashPoint): Promise<void> {
     this.counters.hotReloads++;
+    this.forceFullFrame = true;
     const prepared = this.rt.prepareScriptSwap(structuredClone(graphs));
     if (!prepared.ok) {
       // Prepare failed: old instances untouched (M15-T01).
@@ -265,6 +272,8 @@ export class PreviewHostCore {
     await this.rt.flushScripts();
     this.sentEvents = 0;
     this.sentReports = 0;
+    this.forceFullFrame = true;
+    this.lastFrameEntities.clear();
     this.opts.send({
       kind: 'ready',
       protocol: PREVIEW_PROTOCOL_VERSION,
@@ -311,11 +320,11 @@ export class PreviewHostCore {
 
   private buildFrame(): PreviewFrame {
     const rt = this.rt;
-    const entities: PreviewFrame['entities'] = [];
+    const current: PreviewFrame['entities'] = [];
     if (rt.renderScene) {
       for (const e of Object.values(rt.renderScene.entities)) {
         const t = e.components['Transform'] ?? {};
-        entities.push({
+        current.push({
           id: e.id,
           position: vec(t['position'], { x: 0, y: 0, z: 0 }),
           rotation: vec(t['rotation'], { x: 0, y: 0, z: 0 }),
@@ -324,6 +333,27 @@ export class PreviewHostCore {
         });
       }
     }
+    // M26/TD-020 incremental diff: exact value comparison (no drift —
+    // a changed float always ships; unchanged entities cost 0 bytes).
+    const full = this.forceFullFrame;
+    let entities: PreviewFrame['entities'];
+    let removedEntityIds: string[] = [];
+    if (full) {
+      entities = current;
+    } else {
+      entities = current.filter((e) => {
+        const prev = this.lastFrameEntities.get(e.id);
+        return !prev
+          || prev.visible !== e.visible
+          || prev.position.x !== e.position.x || prev.position.y !== e.position.y || prev.position.z !== e.position.z
+          || prev.rotation.x !== e.rotation.x || prev.rotation.y !== e.rotation.y || prev.rotation.z !== e.rotation.z
+          || prev.scale.x !== e.scale.x || prev.scale.y !== e.scale.y || prev.scale.z !== e.scale.z;
+      });
+      const currentIds = new Set(current.map((e) => e.id));
+      removedEntityIds = [...this.lastFrameEntities.keys()].filter((id) => !currentIds.has(id));
+    }
+    this.lastFrameEntities = new Map(current.map((e) => [e.id, e]));
+    this.forceFullFrame = false;
     const events = rt.events.slice(this.sentEvents).map((e) => ({ ...e } as { type: string } & Record<string, unknown>));
     this.sentEvents = rt.events.length;
     const reports = rt.scriptReports.slice(this.sentReports);
@@ -333,6 +363,8 @@ export class PreviewHostCore {
       tick: this.tick,
       planVersion: rt.currentScriptPlanVersion,
       phase: rt.phase,
+      full,
+      removedEntityIds,
       player: rt.player
         ? { position: { ...rt.player.position }, yaw: rt.player.yaw, pitch: rt.player.pitch, cameraMode: rt.player.cameraMode }
         : null,

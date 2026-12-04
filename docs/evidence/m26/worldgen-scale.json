@@ -1,0 +1,29 @@
+{
+  "blueprintId": "m26-scale-world",
+  "entityCount": 842,
+  "commandCount": 1675,
+  "firstGeneration": {
+    "totalMs": 2789,
+    "timings": {
+      "parse-validate+terrain-mirror": 345.92261600000006,
+      "asset-sourcing": 1429.0290450000005,
+      "placement": 90.41186799999946,
+      "commit": 795.3948030000001,
+      "finalize": 125.770982
+    },
+    "sceneHash": "9001b5c0a324219f24723ac5554e34ddca9328e8a86cb43497efe608a7cd6240"
+  },
+  "libraryReuseGeneration": {
+    "totalMs": 1838,
+    "timings": {
+      "parse-validate+terrain-mirror": 282.17849000000024,
+      "asset-sourcing": 811.4008240000003,
+      "placement": 30.25079699999924,
+      "commit": 633.8051680000008,
+      "finalize": 80.29117099999985
+    },
+    "sceneHash": "9001b5c0a324219f24723ac5554e34ddca9328e8a86cb43497efe608a7cd6240"
+  },
+  "deterministic": true,
+  "budgetNote": "TD-032 budget: first generation is asset-generation bound (M36 procedural generation, one-time per library); steady-state regeneration reuses library assets. Both measured on the 1.5-core VM without browser load; browser-load inflation is CPU contention, recorded in the M26 report."
+}

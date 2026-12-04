@@ -26,6 +26,10 @@ import {
   writeWorldRequirement, type WorldRequirementManifest,
 } from '@aether/world-builder';
 import { generateTerrain } from '@aether/engine-core';
+import {
+  QUALITY_PRESETS, qualityFromSceneSettings, resolveQuality, runBenchmark,
+  type PerfReport, type QualityPresetId, type QualitySettings,
+} from '@aether/perf-lab';
 import { fileURLToPath } from 'node:url';
 import { AuthorityLock } from './lock.js';
 
@@ -287,6 +291,9 @@ async function main(): Promise<void> {
     if (e instanceof BlueprintStoreError) return { ok: false, errorCode: e.code, error: e.message };
     throw e;
   };
+  // M26 Perf Lab: last benchmark report held in host memory (reports are
+  // measurements, not scene state; they do not enter the WAL).
+  let lastPerfReport: PerfReport | null = null;
 
   let commitsSinceCheckpoint = 0;
   const maybeCheckpoint = (): void => {
@@ -325,7 +332,7 @@ async function main(): Promise<void> {
       throw new AetherError(ERR.IPC_ACTOR, `actor ${req.actor} does not match session-bound actor ${boundActor}`);
     }
     const actor = boundActor;
-    const isWrite = ['submit', 'submitTransaction', 'undo', 'redo', 'grant', 'revoke', 'checkpoint', 'stageAsset', 'publishAsset', 'importAsset', 'libraryImport', 'librarySetLicense', 'libraryRecoverStaging', 'libraryDownload', 'generationCreate', 'generationCancel', 'generationRetry', 'toolsDiscover', 'toolsRegister', 'toolsProbe', 'toolsSetEnabled', 'toolTaskCreate', 'toolTaskCancel', 'toolTaskRetry', 'toolTaskApproveSuggestion', 'toolScriptRegister', 'toolScriptAuthorize', 'worldBlueprintSave', 'worldBlueprintRollback', 'worldGenerate', 'worldRepair', 'worldAgentRequirement'].includes(method);
+    const isWrite = ['submit', 'submitTransaction', 'undo', 'redo', 'grant', 'revoke', 'checkpoint', 'stageAsset', 'publishAsset', 'importAsset', 'libraryImport', 'librarySetLicense', 'libraryRecoverStaging', 'libraryDownload', 'generationCreate', 'generationCancel', 'generationRetry', 'toolsDiscover', 'toolsRegister', 'toolsProbe', 'toolsSetEnabled', 'toolTaskCreate', 'toolTaskCancel', 'toolTaskRetry', 'toolTaskApproveSuggestion', 'toolScriptRegister', 'toolScriptAuthorize', 'worldBlueprintSave', 'worldBlueprintRollback', 'worldGenerate', 'worldRepair', 'worldAgentRequirement', 'perfSetPreset'].includes(method);
     if (isWrite) lock.assertOwned();
     const requireCap = (capability: string): void => {
       if (!executor.permissions.has(actor, capability)) {
@@ -836,6 +843,51 @@ async function main(): Promise<void> {
           const plan = collectWorldBlueprint(worldAgentDir, manifest);
           return { ok: true, blueprint: plan.blueprint, trace: plan.trace, warnings: plan.warnings, planner: plan.planner };
         } catch (e) { return worldError(e); }
+      }
+      case 'perfPresets': {
+        const current = qualityFromSceneSettings(executor.getState().settings as Record<string, unknown>);
+        return { ok: true, presets: QUALITY_PRESETS, current };
+      }
+      case 'perfSetPreset': {
+        requireCap('scene.edit');
+        const presetRaw = String(params['preset'] ?? 'medium');
+        const preset: QualityPresetId = (['low', 'medium', 'high', 'ultra', 'custom'] as const).includes(presetRaw as QualityPresetId)
+          ? (presetRaw as QualityPresetId) : 'medium';
+        const custom = params['custom'] as Partial<QualitySettings> | undefined;
+        const resolved = resolveQuality(preset === 'custom' ? { preset, custom: custom as QualitySettings } : { preset });
+        const value = { preset: resolved.preset, settings: resolved.settings };
+        const result = await executor.submit({
+          commandId: `perf-preset-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e9).toString(36)}`,
+          type: 'scene.setSetting',
+          params: { key: 'quality', value },
+          actor,
+          baseRevision: executor.currentRevision,
+        } as CommandEnvelope);
+        if (result.status === 'committed') maybeCheckpoint();
+        exitIfAuthorityLost(result);
+        audits.push({ event: 'perf.set-preset', preset: resolved.preset, status: result.status });
+        return { ok: result.status === 'committed', result, current: resolved };
+      }
+      case 'perfRun': {
+        // Read-only measurement: benchmarks run on isolated scenes and
+        // never write to this scene (worldgen profile uses its own
+        // throwaway executor/library). Long-running; bounded by deadline.
+        const report = await runBenchmark({
+          includeWorldgen: params['worldgen'] !== false,
+          measureLegacyDryRun: params['legacyDryRun'] === true,
+          includePreviewMetrics: params['preview'] !== false,
+          includeTerrainMetrics: params['terrain'] !== false,
+          ...(typeof params['measuredFrames'] === 'number' ? { measuredFrames: params['measuredFrames'] } : {}),
+          ...(typeof params['warmupFrames'] === 'number' ? { warmupFrames: params['warmupFrames'] } : {}),
+          ...(Array.isArray(params['scaleTierIds']) ? { scaleTierIds: params['scaleTierIds'] as string[] } : {}),
+          deadlineMs: 900_000,
+        });
+        lastPerfReport = report;
+        audits.push({ event: 'perf.run', reportHash: report.reportHash, evidence: report.environment.evidenceClass });
+        return { ok: true, report };
+      }
+      case 'perfReport': {
+        return { ok: true, report: lastPerfReport };
       }
       default:
         throw new AetherError(ERR.VALIDATION, `unknown method ${method}`);

@@ -1,2 +1,2 @@
-LOCK-T14 evidence 2026-12-04T10:03:57.010Z
-{"commandId":"t14-race","hookPhase":"afterWriteBeforeFsync","hostA":{"pid":58123,"epoch":1},"takeoverEpoch":2,"finalRevision":1,"walOffset":781,"walTailHash":"b3f8d90333f138cef3476a2c9dbe694948da5e115844a4c8765d1215ec9002af","commitFrames":1,"result":"PASS exactly-once"}
+LOCK-T14 evidence 2026-12-04T11:32:14.697Z
+{"commandId":"t14-race","hookPhase":"afterWriteBeforeFsync","hostA":{"pid":1124764,"epoch":1},"takeoverEpoch":2,"finalRevision":1,"walOffset":781,"walTailHash":"b3f8d90333f138cef3476a2c9dbe694948da5e115844a4c8765d1215ec9002af","commitFrames":1,"result":"PASS exactly-once"}

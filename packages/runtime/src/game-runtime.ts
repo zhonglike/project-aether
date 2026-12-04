@@ -537,12 +537,39 @@ export class GameRuntime {
    * state and script instances are preserved. Terrain changes report
    * fullReload (caller does a state-preserving reload).
    */
-  patchScene(scene: SceneData, changedIds: string[], removedIds: string[]): { applied: string[]; removed: string[]; fullReload: boolean } {
+  patchScene(scene: SceneData, changedIds: string[], removedIds: string[]): { applied: string[]; removed: string[]; fullReload: boolean; terrainPatched: boolean } {
     if (!this.sourceScene || !this.renderScene || !this.world || !this.player) {
-      return { applied: [], removed: [], fullReload: true };
+      return { applied: [], removed: [], fullReload: true, terrainPatched: false };
     }
-    if (JSON.stringify(scene.terrain ?? null) !== JSON.stringify(this.sourceScene.terrain ?? null)) {
-      return { applied: [], removed: [], fullReload: true };
+    // M26/TD-021: terrain changes patch incrementally when the grid
+    // topology is unchanged (same dimensions/cellSize/origin): replace
+    // the heightfield collider in place and keep all runtime state.
+    // Topology changes (grid added/removed/resized) still fullReload —
+    // the heightfield shape itself changed.
+    let terrainPatched = false;
+    if (terrainChangeHash(scene.terrain) !== terrainChangeHash(this.sourceScene.terrain)) {
+      const oldGrid = this.sourceScene.terrain?.grid;
+      const newGrid = scene.terrain?.grid;
+      const sameTopology = !!oldGrid && !!newGrid
+        && oldGrid.width === newGrid.width && oldGrid.depth === newGrid.depth
+        && oldGrid.cellSize === newGrid.cellSize
+        && oldGrid.originX === newGrid.originX && oldGrid.originZ === newGrid.originZ;
+      if (!sameTopology) {
+        return { applied: [], removed: [], fullReload: true, terrainPatched: false };
+      }
+      this.sourceScene.terrain = structuredClone(scene.terrain);
+      this.renderScene.terrain = structuredClone(scene.terrain);
+      this.world.addHeightfield(newGrid!);
+      // Lift the player out of the raised terrain: a heightfield swap
+      // that buries the capsule defeats character depenetration (the
+      // capsule tunnels through). NPCs re-ground via sampleHeight.
+      const pp = this.player.position;
+      const groundY = sampleHeight(newGrid!, pp.x, pp.z);
+      const minCenterY = groundY + 0.9; // capsule half-height (1.8m body)
+      if (pp.y < minCenterY) {
+        this.player.teleport({ x: pp.x, y: minCenterY + 0.05, z: pp.z }, this.player.yaw, this.player.pitch);
+      }
+      terrainPatched = true;
     }
     const applied: string[] = [];
     const removed: string[] = [];
@@ -629,7 +656,7 @@ export class GameRuntime {
     }
     this.hideConsumed();
     this.syncRenderScene();
-    return { applied, removed, fullReload: false };
+    return { applied, removed, fullReload: false, terrainPatched };
   }
 
   /** Queue a script event for all instances (ordered, async-safe). */
@@ -1185,8 +1212,48 @@ export class GameRuntime {
   }
 }
 
-function entityPosition(e: EntityData): { x: number; y: number; z: number } {
-  const p = (e.components['Transform']?.['position'] ?? { x: 0, y: 0, z: 0 }) as { x: number; y: number; z: number };
+/** M26: numeric change hash for terrain data (FNV-1a over topology +
+ * exact float bits of every tile value + legacy heights). Replaces a
+ * JSON.stringify comparison that built multi-MB strings per patch on
+ * large grids. Unknown extra terrain keys fall back to a JSON digest
+ * of the non-grid remainder (small). */
+const _f32 = new Float32Array(1);
+const _u32 = new Uint32Array(_f32.buffer);
+function terrainChangeHash(terrain: SceneData['terrain'] | undefined): number {
+  if (!terrain) return 0;
+  let h = 0x811c9dc5;
+  const mix = (n: number) => { h ^= n & 0xffffffff; h = Math.imul(h, 0x01000193); };
+  const mixFloat = (v: number) => { _f32[0] = v; mix(_u32[0]!); };
+  const grid = terrain.grid;
+  if (grid) {
+    mix(grid.width); mix(grid.depth); mix(grid.tileSize);
+    mixFloat(grid.cellSize); mixFloat(grid.originX); mixFloat(grid.originZ);
+    const keys = Object.keys(grid.tiles).sort();
+    mix(keys.length);
+    for (const k of keys) {
+      for (let i = 0; i < k.length; i++) mix(k.charCodeAt(i));
+      const tile = grid.tiles[k]!;
+      mix(tile.length);
+      for (let i = 0; i < tile.length; i++) mixFloat(tile[i]!);
+    }
+  }
+  const heights = terrain.heights ?? {};
+  const hKeys = Object.keys(heights).sort();
+  mix(hKeys.length);
+  for (const k of hKeys) {
+    for (let i = 0; i < k.length; i++) mix(k.charCodeAt(i));
+    mixFloat(heights[k]!);
+  }
+  const rest: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(terrain)) {
+    if (k !== 'grid' && k !== 'heights') rest[k] = v;
+  }
+  const restJson = JSON.stringify(rest);
+  for (let i = 0; i < restJson.length; i++) mix(restJson.charCodeAt(i));
+  return h >>> 0;
+}
+
+function entityPosition(e: EntityData): { x: number; y: number; z: number } {  const p = (e.components['Transform']?.['position'] ?? { x: 0, y: 0, z: 0 }) as { x: number; y: number; z: number };
   return { x: p.x ?? 0, y: p.y ?? 0, z: p.z ?? 0 };
 }
 

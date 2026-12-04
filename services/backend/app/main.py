@@ -219,6 +219,21 @@ class WorldAgentCollect(BaseModel):
     requirementId: str
 
 
+class PerfRun(BaseModel):
+    worldgen: bool = True
+    legacyDryRun: bool = False
+    preview: bool = True
+    terrain: bool = True
+    measuredFrames: int | None = None
+    warmupFrames: int | None = None
+    scaleTierIds: list[str] | None = None
+
+
+class PerfPreset(BaseModel):
+    preset: str
+    custom: dict | None = None
+
+
 class ToolApproveSuggestion(BaseModel):
     index: int = 0
 
@@ -692,6 +707,47 @@ def world_agent_collect(scene_id: str, body: WorldAgentCollect, x_aether_token: 
     scene = scene_or_404(scene_id)
     client = host_client(scene, actor)
     return ipc_or_502(lambda: client.call("worldAgentCollect", body.model_dump(exclude_none=True)))
+
+
+# ---- M26 Perf Lab ------------------------------------------------------------
+
+
+@app.get("/api/scenes/{scene_id}/perf/presets")
+def perf_presets(scene_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    return ipc_or_502(lambda: client.call("perfPresets", {}))
+
+
+@app.post("/api/scenes/{scene_id}/perf/preset")
+def perf_preset_set(scene_id: str, body: PerfPreset, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.call("perfSetPreset", body.model_dump(exclude_none=True)))
+    db.audit(actor, scene_id, "perf.set-preset", {"preset": body.preset, "ok": result.get("ok")})
+    return result
+
+
+@app.post("/api/scenes/{scene_id}/perf/run")
+def perf_run(scene_id: str, body: PerfRun, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.call("perfRun", body.model_dump(exclude_none=True), timeout=960.0))
+    report = result.get("report") or {}
+    env = report.get("environment") or {}
+    db.audit(actor, scene_id, "perf.run", {"reportHash": report.get("reportHash"), "evidenceClass": env.get("evidenceClass"), "ok": result.get("ok")})
+    return result
+
+
+@app.get("/api/scenes/{scene_id}/perf/report")
+def perf_report(scene_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    return ipc_or_502(lambda: client.call("perfReport", {}))
 
 
 # ---- M38 external tools -----------------------------------------------------

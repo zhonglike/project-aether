@@ -136,7 +136,93 @@ export const apiClient = {
     api<{ ok: boolean }>(`/api/scenes/${sceneId}/external-tools/tasks/${taskId}/retry`, { method: 'POST', body: '{}' }),
   externalToolApproveSuggestion: (sceneId: string, taskId: string, index: number) =>
     api<{ ok: boolean; error?: string; errorCode?: string }>(`/api/scenes/${sceneId}/external-tools/tasks/${taskId}/approve-suggestion`, { method: 'POST', body: JSON.stringify({ index }) }),
+  perfPresets: (sceneId: string) =>
+    api<PerfPresetsResult>(`/api/scenes/${sceneId}/perf/presets`),
+  perfSetPreset: (sceneId: string, preset: string, custom?: Partial<QualitySettingsInfo>) =>
+    api<PerfPresetSetResult>(`/api/scenes/${sceneId}/perf/preset`, { method: 'POST', body: JSON.stringify(custom ? { preset, custom } : { preset }) }),
+  perfRun: (sceneId: string, body: PerfRunBody = {}) =>
+    api<PerfRunResult>(`/api/scenes/${sceneId}/perf/run`, { method: 'POST', body: JSON.stringify(body) }),
+  perfReport: (sceneId: string) =>
+    api<PerfRunResult>(`/api/scenes/${sceneId}/perf/report`),
 };
+
+export interface QualitySettingsInfo {
+  pixelRatio: number;
+  shadows: boolean;
+  shadowType: 'basic' | 'pcf' | 'pcf-soft';
+  shadowMapSize: number;
+  terrainLodDistanceScale: number;
+  anisotropy: number;
+  toneExposure: number;
+}
+
+export interface PerfPresetsResult {
+  ok: boolean;
+  presets: Record<string, QualitySettingsInfo>;
+  current: { preset: string; settings: QualitySettingsInfo };
+}
+
+export interface PerfPresetSetResult {
+  ok: boolean;
+  current?: { preset: string; settings: QualitySettingsInfo };
+  error?: string;
+}
+
+export interface PerfRunBody {
+  worldgen?: boolean;
+  legacyDryRun?: boolean;
+  preview?: boolean;
+  terrain?: boolean;
+  measuredFrames?: number;
+  warmupFrames?: number;
+  scaleTierIds?: string[];
+}
+
+export interface PerfFrameStatsInfo {
+  count: number; min: number; max: number; mean: number;
+  p50: number; p95: number; p99: number; fpsFromMean: number; fpsFromP95: number;
+}
+
+export interface PerfReportInfo {
+  reportVersion: number;
+  createdAt: string;
+  reportHash: string;
+  configHash: string;
+  environment: {
+    fingerprintHash: string;
+    evidenceClass: string;
+    gpuStatus: string;
+    gpuNote: string;
+    cpuModel: string;
+    cpuCount: number;
+    totalMemoryMiB: number;
+    nodeVersion: string;
+    platform: string;
+    arch: string;
+    renderer: { backend: string; api: string; rendererString?: string; softwareRenderer: boolean };
+  };
+  config: { warmupFrames: number; measuredFrames: number; scaleTiers: string[]; presetsCompared: string[] };
+  scenes: {
+    sceneId: string; sceneName: string; sceneHash: string; entityCount: number;
+    terrainCells: number | null; loadMs: number;
+    coldFrame: PerfFrameStatsInfo; warmFrame: PerfFrameStatsInfo;
+    memoryDeltaMiB: number; playerTravelMeters: number;
+    renderEstimate: { drawCalls: number; triangles: number; textureMemoryBytes: number; kind: string };
+  }[];
+  scaling: { tier: string; entities: number; terrainCells: number; loadMs: number; frame: PerfFrameStatsInfo; memoryDeltaMiB: number; drawCallsEstimate: number; trianglesEstimate: number }[];
+  presets: { preset: string; drawCallsEstimate: number; trianglesEstimate: number; shadowMapBytes: number; framebufferBytes: number; textureMemoryBytes: number }[];
+  worldgen: { blueprintId: string; entityCount: number; commandCount: number; totalMs: number; stagesMs: Record<string, number>; stageShares: { stage: string; ms: number; sharePct: number }[]; qualityIssues: number } | null;
+  previewFrames: { entityCount: number; framesMeasured: number; fullFrameBytes: number; deltaFrameBytes: PerfFrameStatsInfo; legacyFullBytesPerFrame: number; meanSavingPct: number; frameBuildMs: PerfFrameStatsInfo } | null;
+  terrainPatch: { gridCells: number; patchMs: number; terrainPatched: boolean; fullReload: boolean; legacyReloadMs: number; speedup: number; playerYBefore: number; playerYAfter: number; expectedGroundY: number; statePreserved: boolean } | null;
+  terrainScale: { cells: number; vertices: number; gridBytes: number; chunkCount: number; chunkTriangles: number; chunkBuildMs: number; heightfieldBuildMs: number; runtimeLoadMs: number; frameStats: PerfFrameStatsInfo }[];
+  bottlenecks: { id: string; title: string; method: string; evidence: string; disposition: string }[];
+}
+
+export interface PerfRunResult {
+  ok: boolean;
+  report?: PerfReportInfo | null;
+  error?: string;
+}
 
 export interface ExternalToolInfo {
   definition: {

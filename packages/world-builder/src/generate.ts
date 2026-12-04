@@ -2,9 +2,11 @@
 //
 // Hard rules (review #15):
 // - Generation is ONE M0 command transaction: all-or-nothing, one undo
-//   removes the whole world. A dry-run on a scratch executor validates the
-//   full command list before the real executor sees anything (zero
-//   pollution on failure).
+//   removes the whole world. Zero pollution on failure is guaranteed by
+//   the M0 transaction itself (precompute on a cloned view; state swaps
+//   only after the WAL append succeeds). A legacy scratch dry-run is
+//   available via deps.dryRun for diagnostics (M26/TD-032: it duplicated
+//   the full command execution, so it is no longer the default).
 // - Deterministic: same blueprint + seed -> same commands -> same scene
 //   hash. Entity ids and the transaction id derive from the blueprint hash
 //   (re-submitting the same blueprint is idempotent, not duplicated).
@@ -38,6 +40,15 @@ export interface WorldGenerationDeps {
   library: LibraryStore;
   readAssetBytes: (assetId: string) => Uint8Array | null;
   actor: string;
+  /** M26: stage timing sink (stage name, elapsed ms). Called once per stage. */
+  onStage?: (stage: string, ms: number) => void;
+  /** M26/TD-032: run the legacy scratch dry-run before the real submit.
+   * Default false: the M0 transaction is atomic (precompute on a cloned
+   * view, state swaps only after WAL append), so a rejected submit
+   * already leaves the scene untouched; the dry-run re-executed every
+   * command a second time (and without asset-ref validation, i.e.
+   * weaker than the real submit). Kept as an opt-in diagnostic. */
+  dryRun?: boolean;
 }
 
 export interface WorldGenerationReport {
@@ -52,6 +63,9 @@ export interface WorldGenerationReport {
   counts: { buildings: number; vegetation: number; rocks: number; roads: number; bridges: number; pois: number };
   assetReport: AssetSourcingReport;
   warnings: string[];
+  /** M26: per-stage wall times in ms (parse-validate, terrain-mirror,
+   * asset-sourcing, placement, dry-run, commit, finalize). */
+  timings: Record<string, number>;
 }
 
 interface Cmd { type: string; params: Record<string, unknown> }
@@ -126,6 +140,16 @@ function splitRoadAtRivers(
 }
 
 export async function generateWorld(deps: WorldGenerationDeps, input: WorldBlueprint | unknown): Promise<WorldGenerationReport> {
+  // M26 stage timing: cumulative per-stage wall time, reported in the
+  // generation report and streamed to deps.onStage when provided.
+  const timings: Record<string, number> = {};
+  let stageStart = performance.now();
+  const stage = (name: string) => {
+    const now = performance.now();
+    timings[name] = (timings[name] ?? 0) + (now - stageStart);
+    deps.onStage?.(name, timings[name]!);
+    stageStart = now;
+  };
   const parsed = parseBlueprint(input);
   if (!parsed.ok || !parsed.blueprint) {
     throw new WorldGenerationError('BLUEPRINT_INVALID', `blueprint rejected: ${parsed.errors.join('; ')}`);
@@ -151,8 +175,18 @@ export async function generateWorld(deps: WorldGenerationDeps, input: WorldBluep
   }
   warnings.push(...terrainIssues.filter((i) => i.severity === 'warning').map((i) => `${i.code}: ${i.message}`));
   const waterLevel = bp.world.waterLevel ?? grid.waterLevel ?? -Infinity;
+  stage('parse-validate+terrain-mirror');
 
   const sourcer = new WorldAssetSourcer(deps.library, deps.readAssetBytes, bp.assetPolicy.mode);
+  // M26: attribute time spent inside asset sourcing (M36 generation +
+  // quality gate + library lookup) separately from placement math.
+  let assetMs = 0;
+  const timedAsset = <T>(fn: () => T): T => {
+    const s = performance.now();
+    const out = fn();
+    assetMs += performance.now() - s;
+    return out;
+  };
   const cmds: Cmd[] = [];
   const counts = { buildings: 0, vegetation: 0, rocks: 0, roads: 0, bridges: 0, pois: 0 };
 
@@ -234,17 +268,17 @@ export async function generateWorld(deps: WorldGenerationDeps, input: WorldBluep
   const houseVariants: SourcedAsset[] = [];
   if (bp.assetPolicy.useGeneratedBuildings) {
     for (let v = 0; v < 3; v++) {
-      const asset = sourcer.generateAsset('house', {
+      const asset = timedAsset(() => sourcer.generateAsset('house', {
         width: 5 + v, depth: 4.5 + v * 0.5, wallHeight: 2.8 + v * 0.3,
         roofHeight: 1.6 + v * 0.3, roofStyle: v === 2 ? 'flat' : 'gable',
         windows: 2 + v, seed: bp.seed * 10 + v,
-      }, `world-house-v${v + 1}`);
+      }, `world-house-v${v + 1}`));
       if (asset) houseVariants.push(asset);
     }
   }
   let libraryHouse: SourcedAsset | null = null;
   if (bp.assetPolicy.allowLibraryAssets) {
-    libraryHouse = sourcer.findLibraryAsset({ category: 'architecture' });
+    libraryHouse = timedAsset(() => sourcer.findLibraryAsset({ category: 'architecture' }));
     if (!libraryHouse && houseVariants.length > 0) {
       sourcer.report.fallbacks.push('no eligible library building asset; used M36 generated houses');
     }
@@ -298,9 +332,9 @@ export async function generateWorld(deps: WorldGenerationDeps, input: WorldBluep
   }
 
   // 6) Vegetation / rock scatter (terrain-aware, deterministic).
-  const treeAsset = sourcer.generateAsset('vegetation', { variant: 'tree', height: 4.2, seed: bp.seed * 3 + 1 }, 'world-tree');
-  const bushAsset = sourcer.generateAsset('vegetation', { variant: 'bush', height: 1.2, seed: bp.seed * 3 + 2 }, 'world-bush');
-  const rockAsset = sourcer.generateAsset('rock', { size: 1.4, seed: bp.seed * 5 + 1 }, 'world-rock');
+  const treeAsset = timedAsset(() => sourcer.generateAsset('vegetation', { variant: 'tree', height: 4.2, seed: bp.seed * 3 + 1 }, 'world-tree'));
+  const bushAsset = timedAsset(() => sourcer.generateAsset('vegetation', { variant: 'bush', height: 1.2, seed: bp.seed * 3 + 2 }, 'world-bush'));
+  const rockAsset = timedAsset(() => sourcer.generateAsset('rock', { size: 1.4, seed: bp.seed * 5 + 1 }, 'world-rock'));
   const roadDistance = (p: BlueprintPoint): number => {
     let best = Infinity;
     for (const r of bp.roads) best = Math.min(best, distToPath(p, r.points));
@@ -487,6 +521,17 @@ export async function generateWorld(deps: WorldGenerationDeps, input: WorldBluep
     params: { key: 'worldBlueprint', value: { blueprintId: bp.blueprintId, version: bp.version, hash, seed: bp.seed } },
   });
 
+  // M26: close the command-build stage, splitting asset sourcing out.
+  {
+    const now = performance.now();
+    const buildMs = now - stageStart;
+    timings['asset-sourcing'] = assetMs;
+    timings['placement'] = Math.max(0, buildMs - assetMs);
+    deps.onStage?.('asset-sourcing', assetMs);
+    deps.onStage?.('placement', timings['placement']!);
+    stageStart = now;
+  }
+
   // Idempotent re-submit: this exact blueprint already built the current
   // scene (provenance setting matches) -> the M0 transaction dedupe
   // returns the prior commit instead of duplicating the world.
@@ -500,30 +545,39 @@ export async function generateWorld(deps: WorldGenerationDeps, input: WorldBluep
     if (prior.status !== 'committed') {
       throw new WorldGenerationError('GENERATION_REJECTED', `world re-submit rejected: ${prior.code} ${prior.message}`);
     }
-    return {
+    stage('commit');
+    const report: WorldGenerationReport = {
       blueprintId: bp.blueprintId, blueprintVersion: bp.version, blueprintHash: hash,
       transactionId: txId, revision: prior.revision, sceneHash: deps.executor.getStateHash(),
       commandCount: cmds.length, entityCount: Object.keys(deps.executor.getState().entities).length,
-      counts, assetReport: sourcer.report, warnings,
+      counts, assetReport: sourcer.report, warnings, timings,
     };
+    stage('finalize');
+    report.timings = timings;
+    return report;
   }
 
-  // Dry-run on a scratch executor cloned from the current scene: any
-  // rejection leaves the real executor untouched.
-  const scratch = new CommandExecutor({
-    initialScene: structuredClone(state),
-    registry: builtinRegistry(),
-    commands: new CommandRegistry(BUILTIN_COMMANDS),
-    persistence: new MemoryPersistence(structuredClone(state)),
-  });
-  scratch.permissions.grant(deps.actor, 'scene.edit');
-  scratch.permissions.grant(deps.actor, 'scene.admin');
-  const envelopes = cmds.map((c, i) => ({ commandId: `${txId}-${i}`, type: c.type, params: c.params }));
-  const dry = await scratch.submitTransaction({ transactionId: txId, actor: deps.actor, baseRevision: scratch.currentRevision, commands: envelopes });
-  if (dry.status !== 'committed') {
-    throw new WorldGenerationError('GENERATION_REJECTED', `world generation dry-run rejected: ${dry.code} ${dry.message}`);
+  // M26/TD-032: the M0 transaction is atomic — processTransaction
+  // precomputes on a cloned view and swaps state only after the WAL
+  // append succeeds, so a rejected submit leaves the scene untouched.
+  // The legacy scratch dry-run therefore duplicated the full command
+  // execution (and skipped asset-ref validation). It is now opt-in.
+  if (deps.dryRun) {
+    const scratch = new CommandExecutor({
+      initialScene: structuredClone(state),
+      registry: builtinRegistry(),
+      commands: new CommandRegistry(BUILTIN_COMMANDS),
+      persistence: new MemoryPersistence(structuredClone(state)),
+    });
+    scratch.permissions.grant(deps.actor, 'scene.edit');
+    scratch.permissions.grant(deps.actor, 'scene.admin');
+    const envelopes = cmds.map((c, i) => ({ commandId: `${txId}-${i}`, type: c.type, params: c.params }));
+    const dry = await scratch.submitTransaction({ transactionId: txId, actor: deps.actor, baseRevision: scratch.currentRevision, commands: envelopes });
+    if (dry.status !== 'committed') {
+      throw new WorldGenerationError('GENERATION_REJECTED', `world generation dry-run rejected: ${dry.code} ${dry.message}`);
+    }
+    stage('dry-run');
   }
-
   const realEnvelopes = cmds.map((c, i) => ({ commandId: `${txId}-${i}`, type: c.type, params: c.params }));
   const result = await deps.executor.submitTransaction({
     transactionId: txId, actor: deps.actor, baseRevision: deps.executor.currentRevision, commands: realEnvelopes,
@@ -531,8 +585,9 @@ export async function generateWorld(deps: WorldGenerationDeps, input: WorldBluep
   if (result.status !== 'committed') {
     throw new WorldGenerationError('GENERATION_REJECTED', `world generation rejected: ${result.code} ${result.message}`);
   }
+  stage('commit');
 
-  return {
+  const report: WorldGenerationReport = {
     blueprintId: bp.blueprintId,
     blueprintVersion: bp.version,
     blueprintHash: hash,
@@ -544,5 +599,9 @@ export async function generateWorld(deps: WorldGenerationDeps, input: WorldBluep
     counts,
     assetReport: sourcer.report,
     warnings,
+    timings,
   };
+  stage('finalize');
+  report.timings = timings;
+  return report;
 }

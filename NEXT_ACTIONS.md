@@ -1,11 +1,11 @@
 # NEXT_ACTIONS.md
 
-更新：2026-12-04（Phase 4：M36 APPROVED 审查 #14；M38 IMPLEMENTED 待桥接裁决）
+更新：2026-12-04 晚（Phase 5：P4 PASS WITH ACTIONS 审查 #17；GitHub 开源存储完成；M26 IMPLEMENTED 待桥接 #19 裁决）
 
-1. M38 已完成（0245fd2/8ac5539/1e53218）：docs/M38_REPORT.md 送桥接第 15 条裁决；PASS 后按 Phase 4 序进 M5（需所有者 Provider 凭据，凭据前 PARTIALLY VERIFIED）；PASS WITH ACTIONS/BLOCKED 按清单整改复审。**裁决前不启动 M5。**
+1. M26 Perf Lab 已完成：docs/M26_REPORT.md 送桥接 #19 裁决；PASS 后按 Phase 5 序进 M32 QA Lab，并按审查 #18 定序启动 F1–F10 功能增补（F10→F4→F5→F6→F7→F8→F1→F2→F3→F9，docs/FEATURE_ROADMAP.md）；PASS WITH ACTIONS/BLOCKED 按清单整改复审。**裁决前不启动 M32。**
 2. M36 审查 #14 行动项已在前置段闭环（7454e33）：UV 意图/豁免/警告可见/哈希入阈值/TD-025·026·027 回归。
 3. 神经 3D Provider（tripo/meshy）真实集成待所有者凭据：接入清单 docs/M36_PROVIDER_ONBOARDING.md，一键验收 tests/m36-provider-acceptance.mts（无凭据 BLOCKED 退出码 2）。M4 API Provider 同理（docs/M4_PROVIDER_ONBOARDING.md）。
-4. 悬置：TD-019 flock-cli（NOT VERIFIED）、TD-010 Windows LockFileEx、TD-020/021/022/024（LOW）、TD-025 PARTIALLY CLOSED（QEM/真机视觉开放）、TD-028 Blender 真实执行待安装、TD-029 MTL 参数、TD-030 第三方 MCP/远程工具待端点；TD-026/027 已关闭。A 类待决（A3 凭据/A4 规划 LLM/A5 PC 配对/A6 Blender/A7 资产源/A8 发布分期）。
+4. 悬置：TD-019 flock-cli（NOT VERIFIED）、TD-010 Windows LockFileEx、TD-007 地形流式（M26 基线已测）、TD-022/024（LOW）、TD-025 PARTIALLY CLOSED（QEM/真机视觉开放）、TD-028 Blender 真实执行待安装、TD-029 MTL 参数、TD-030 第三方 MCP/远程工具待端点；TD-020/021/032 已于 M26 关闭。GPU/真机性能待用户 PC 验收（编辑器「性能」面板基准）。A 类待决（A3 凭据/A4 规划 LLM/A5 PC 配对/A6 Blender/A7 资产源/A8 发布分期）。
 
 ## 所有者指令（2026-12-04 17:23）：Phase 4 做完后存 GitHub 私人仓库
 

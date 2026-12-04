@@ -484,4 +484,39 @@ describe('M15 preview host + client (loopback)', () => {
     const transport = readFileSync(new URL('../../../apps/editor/src/previewTransport.ts', import.meta.url), 'utf8');
     expect(transport).toMatch(/new Worker\(/);
   });
+
+  it('M26-T16: incremental frames — steady-state deltas omit unchanged entities; client merge stays complete', async () => {
+    const { client, sent } = loopback();
+    await client.start(buildScene({ 'door-quest': doorGraph(4.5, 'star', 1) }));
+    const ready = sent.find((m) => m.kind === 'ready') as Extract<PreviewHostMessage, { kind: 'ready' }>;
+    expect(ready.frame.full).toBe(true);
+    const fullCount = ready.frame.entities.length;
+    expect(fullCount).toBeGreaterThan(3);
+    // Idle steps: nothing moves except the player settling; delta frames
+    // must carry strictly fewer entities than the full frame.
+    let sawDelta = false;
+    for (let i = 0; i < 30; i++) {
+      const f = await client.stepAndWait({ held: [], pressed: [], lookYaw: 0, lookPitch: 0 });
+      // Consumer-visible frame is always complete (client-merged).
+      expect(f.entities.length).toBe(fullCount);
+      expect(f.full).toBe(true);
+    }
+    const wireFrames = sent.filter((m) => m.kind === 'frame') as Extract<PreviewHostMessage, { kind: 'frame' }>[];
+    for (const wf of wireFrames) {
+      if (!wf.frame.full) {
+        sawDelta = true;
+        expect(wf.frame.entities.length).toBeLessThan(fullCount);
+      }
+    }
+    expect(sawDelta).toBe(true);
+    expect(client.lastWireFrameBytes).toBeLessThan(JSON.stringify(ready.frame).length);
+    // Removal via scene patch: merged frame drops the entity.
+    const patched = buildScene({ 'door-quest': doorGraph(4.5, 'star', 1) });
+    delete patched.entities['crystal'];
+    client.patchScene(patched);
+    const after = await client.stepAndWait({ held: [], pressed: [], lookYaw: 0, lookPitch: 0 });
+    expect(after.entities.find((e) => e.id === 'crystal')).toBeUndefined();
+    expect(after.entities.length).toBe(fullCount - 1);
+    client.stop();
+  }, 60000);
 });

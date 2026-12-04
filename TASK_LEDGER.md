@@ -25,8 +25,8 @@
 | M6 游戏运行时 | VERIFIED（RT-T01..T12 + CC-T01/T02：移动/疾跑/跳跃/墙体碰撞/双视角相机/拾取/任务/触发器/场景切换/NPC 巡逻-追击-对话-返回/存档往返/暂停重启/刚体；IT-03/IT-04 PASS；独立 Player 外壳构建+静态托管实玩截图 docs/evidence/m6/，不依赖编辑器/后端/Vite） | Phase 2 | 限制：角色为程序化胶囊化身（骨骼动画需 GLTF 资产，M16/M31 样本后）；音效为程序化提示音（真实音频资产 M16）；NPC 导航为 2D 网格 A*+地形贴高（非完整 3D 导航网格）；存档健壮性 RT-T13..T16（损坏/版本/缺字段拒绝、两阶段写中断保旧档）；审查 #3 后续项 TD-014..TD-018 |
 | P1 引擎基础 | NOT STARTED | — | — |
 | P2 世界与运行时 | PASS WITH ACTIONS（审查 #6 裁决：技术阻塞关闭，建议所有者批准进入 Phase 3，明确非代替签字；批准前不启动 Phase 3） | docs/P2_REPORT.md、docs/reviews/P2_REVIEW_BRIDGE_006.md、docs/P2_FINAL_REPORT_006.md、docs/PHASE3_KICKOFF.md | 所有者批准 |
-| P3 开发环境 | NOT STARTED | — | — |
-| P4 资产生态 | NOT STARTED | — | — |
+| P3 开发环境 | PASS（审查 #11，2026-12-04） | docs/P3_REPORT.md、docs/reviews/ | — |
+| P4 资产生态 | PASS WITH ACTIONS（审查 #17，2026-12-04）；GitHub 开源存储+恢复验证完成（docs/GITHUB_STORAGE_REPORT.md） | docs/P4_REPORT.md、docs/reviews/P4_REVIEW_BRIDGE_017.md | Phase 5 已启动 |
 | P5 QA 与导出 | NOT STARTED | — | — |
 | P6 高级系统 | NOT STARTED | — | — |
 | P7 自动化平台 | NOT STARTED | — | — |
@@ -52,9 +52,9 @@
 | M4 AI Asset Generator | Phase 4 | IMPLEMENTED（第一层；第二层 PARTIALLY VERIFIED） | — |
 | M36 AI 3D Studio | Phase 4 | IMPLEMENTED（待裁决） | — |
 | M38 External Tools | Phase 4 | APPROVED（审查 #15 PASS WITH ACTIONS；行动项已在 M5 前置段闭环：脚本哈希登记/许可三状态/TD-031+TD-024 补全；Blender 真实执行 PARTIALLY VERIFIED 待安装；远程工具/MCP 第三方 PARTIALLY VERIFIED） | docs/M38_REPORT.md |
-| M5 AI World Builder | Phase 4 | IMPLEMENTED（待 P4 裁决：Blueprint 模型/校验/版本、规则规划器、Agent 通道、单事务确定性生成、许可门控资产、M13 质量闭环、演示世界实玩、编辑器面板全链 E2E PASS；LLM 规划 PARTIALLY VERIFIED 待凭据；TD-032 生成延迟） | docs/M5_REPORT.md |
+| M5 AI World Builder | Phase 4 | APPROVED（审查 #17 PASS WITH ACTIONS；LLM 规划 PARTIALLY VERIFIED 待凭据；TD-032 已于 M26 关闭） | docs/M5_REPORT.md |
 | M7 One-Prompt Game（复合） | Phase 4–5 | NOT STARTED | — |
-| M26 Perf Lab | Phase 5 | NOT STARTED | — |
+| M26 Perf Lab | Phase 5 | IMPLEMENTED（待桥接 #19 裁决：@aether/perf-lab 可复现基准/五档预设/瓶颈分析；TD-032/020/021 关闭、TD-007 基线保留；GPU 与真机 NOT VERIFIED） | docs/M26_REPORT.md、docs/evidence/m26/ |
 | M32 QA Lab | Phase 5 | NOT STARTED | — |
 | M8 Export | Phase 5 | NOT STARTED | — |
 | M17 Multi-Platform | Phase 5 | NOT STARTED | — |

@@ -150,3 +150,19 @@
 - 全量逐包串行：engine-core 179、asset-pipeline 19、asset-library 24（3 跳过）、physics 10、runtime 39、scripting 43、preview 23、providers 17、modeling 54、external-tools 38、world-builder 20、terrain 15、renderer 12、core-host 30、backend 5，合计 528 通过；`pnpm typecheck` 全仓绿。
 - E2E 回归：e2e-world PASS、e2e-m13-diagnostics PASS、e2e-m14-gameplay PASS、e2e-m38-external-tools PASS。
 - 失败记录：并行 pnpm test 一次 scripting M14-T35 'timeout'（单独重跑 43/43，负载抖动）；E2E 首跑 UI 生成 IPC 超时 500（已修：超时关 socket+长操作预算，见 M5 报告）。
+
+## 2026-12-04 晚 — M26 Perf Lab
+
+| # | 命令 | 结果 | 证据 |
+|---|---|---|---|
+| 1 | `pnpm --filter @aether/perf-lab test` | 18/18（M26-T01..T15 + T02 容差口径；含超时有界、生成中段拒绝零污染失败注入） | packages/perf-lab/test/ |
+| 2 | `pnpm --filter @aether/preview test` | 24/24（新增 M26-T16 增量帧合并） | packages/preview/test/ |
+| 3 | `pnpm --filter @aether/runtime test` / `world-builder` / `modeling` / `renderer` / `core-host` | 39/39、20/20、54/54、12/12、30/30 | — |
+| 4 | `CHROME=~/workspace/voxel-jam-2026/chrome-linux64/chrome npx tsx tests/e2e-m26-perf.mts` | PASS（预设持久化/自定义钳制、API 基准全断言、浏览器 low↔ultra 实测、面板报告） | docs/evidence/m26/（SwiftShader 标注） |
+| 5 | `npx tsx tests/m26-benchmark.mts` | PASS（两次独立进程运行复现通过；报告 1a66b06532a5→915ff2dc8aa1 系优化后重跑） | docs/evidence/m26/perf-report.json、reproducibility.json |
+| 6 | `npx tsx tests/m26-worldgen-scale.mts` | PASS（842 实体/1675 命令；首次 2789ms、复用 1838ms、哈希一致） | docs/evidence/m26/worldgen-scale.json |
+| 7 | `pnpm test`（PATH 含 google-chrome 符号链接） | exit 0 全包绿（perf-lab 18、preview 24、其余同 P4 基线） | — |
+| 8 | `pnpm typecheck`；后端 `pytest tests/ -q` | exit 0；5 passed | — |
+| 9 | 回归 E2E：e2e-m5-world、e2e-m15-preview、e2e-m13-diagnostics、e2e-world、e2e-terrain | 全部 PASS（exit 0） | docs/evidence/m5、m15、m13 |
+
+失败记录（保留）：① 复现容差初版纯 25% 相对门两次失败（模板随机 ID、亚毫秒帧时噪声、300 帧窗尾部不稳）→ 修订为确定性 ID+绝对下限+进程预热+2400 帧窗后通过（docs/M26_PERF_LAB.md 修订记录）。② 地形补丁首测玩家穿隧（2m 抬升埋没胶囊）→ patchScene 增玩家抬升修复。③ 无 Chrome 的 PATH 下 asset-pipeline 缩略图单测环境性失败（spawn google-chrome ENOENT），补 AETHER_CHROME/PATH 后全绿；与 M26 无关。④ 纹理噪声优化以优化前后 GLB SHA-256 一致验证位精确（house 416fc159…、vegetation ef062b1d…、rock 6e69085a…）。

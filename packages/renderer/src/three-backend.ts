@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import type { EntityData, SceneData } from '@aether/engine-core';
-import type { AssetResolver, BackendCapabilities, IRenderBackend, RenderStats } from './backend.js';
+import type { AssetResolver, BackendCapabilities, IRenderBackend, QualitySettings, RenderStats } from './backend.js';
 import { makeMaterial } from './materials.js';
 import { buildMaterial, captureShaderDiagnostics, resolveMaterialDef, sceneMaterials, type BuiltMaterial } from './material-def.js';
 import type { ShaderDiagnostic } from './shader-graph.js';
@@ -123,6 +123,14 @@ export class ThreeBackend implements IRenderBackend {
   private selectionBoxes = new Map<string, THREE.BoxHelper>();
   private lastScene: SceneData | null = null;
   private hiddenLayers = new Set<string>();
+  /** M26: currently applied quality settings + preset id. */
+  private quality: QualitySettings = {
+    pixelRatio: 1, shadows: true, shadowType: 'pcf', shadowMapSize: 1024,
+    terrainLodDistanceScale: 1, anisotropy: 4, toneExposure: 1.1,
+  };
+  private qualityPresetId = 'medium';
+  private viewWidth = 960;
+  private viewHeight = 540;
 
   constructor() {
     this.camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.1, 1000);
@@ -156,6 +164,12 @@ export class ThreeBackend implements IRenderBackend {
   async syncScene(scene: SceneData, resolveAsset: AssetResolver): Promise<void> {
     this.lastScene = scene;
     this.sceneSettings = scene.settings ?? {};
+    // M26: scene quality setting ({preset, settings} resolved by
+    // perf-lab/core-host) drives the live renderer.
+    const q = (scene.settings?.['quality'] ?? null) as { preset?: string; settings?: QualitySettings } | null;
+    if (q?.settings && JSON.stringify(q.settings) !== JSON.stringify(this.quality)) {
+      this.applyQuality(q.settings, q.preset ?? 'custom');
+    }
     const cam = this.editorCamera ?? this.camera;
     this.terrain.sync(scene.terrain?.grid ?? null, { x: cam.position.x, z: cam.position.z });
     this.world.sync(scene);
@@ -363,6 +377,9 @@ export class ThreeBackend implements IRenderBackend {
 
   resize(width: number, height: number): void {
     if (!this.renderer || width === 0 || height === 0) return;
+    this.viewWidth = width;
+    this.viewHeight = height;
+    this.renderer.setPixelRatio(this.quality.pixelRatio);
     this.renderer.setSize(width, height, false);
     const aspect = width / height;
     this.camera.aspect = aspect;
@@ -484,14 +501,82 @@ export class ThreeBackend implements IRenderBackend {
     return this.renderer.domElement.toDataURL('image/png');
   }
 
+  /** M26: apply quality settings to the live renderer. Shadow-map size
+   * changes dispose the existing shadow maps so the new size takes
+   * effect on the next frame; terrain LOD scale forces a chunk rebuild. */
+  applyQuality(settings: QualitySettings, presetId = 'custom'): QualitySettings {
+    this.quality = { ...settings };
+    this.qualityPresetId = presetId;
+    this.terrain.lodDistanceScale = settings.terrainLodDistanceScale;
+    if (this.renderer) {
+      this.renderer.setPixelRatio(settings.pixelRatio);
+      this.renderer.setSize(this.viewWidth, this.viewHeight, false);
+      this.renderer.shadowMap.enabled = settings.shadows;
+      this.renderer.shadowMap.type =
+        settings.shadowType === 'basic' ? THREE.BasicShadowMap
+        : settings.shadowType === 'pcf' ? THREE.PCFShadowMap
+        : THREE.PCFSoftShadowMap;
+      this.renderer.toneMappingExposure = settings.toneExposure;
+      this.scene.traverse((o) => {
+        if (o instanceof THREE.DirectionalLight && o.castShadow) {
+          o.shadow.mapSize.set(settings.shadowMapSize, settings.shadowMapSize);
+          if (o.shadow.map) { o.shadow.map.dispose(); o.shadow.map = null; }
+        }
+        const mesh = o as THREE.Mesh;
+        const mats = Array.isArray(mesh.material) ? mesh.material : mesh.material ? [mesh.material] : [];
+        for (const m of mats) {
+          const std = m as THREE.MeshStandardMaterial;
+          for (const key of ['map', 'normalMap', 'roughnessMap', 'metalnessMap'] as const) {
+            const tex = std[key];
+            if (tex) { tex.anisotropy = settings.anisotropy; tex.needsUpdate = true; }
+          }
+          std.needsUpdate = true;
+        }
+      });
+      if (this.lastScene) {
+        const cam = this.editorCamera ?? this.camera;
+        this.terrain.sync(this.lastScene.terrain?.grid ?? null, { x: cam.position.x, z: cam.position.z });
+      }
+    }
+    return { ...this.quality };
+  }
+
   stats(): RenderStats {
     const info = this.renderer?.info;
+    // Texture memory estimate: sum known texture image sizes + shadow map.
+    let textureMemoryBytes = this.quality.shadows ? this.quality.shadowMapSize * this.quality.shadowMapSize * 4 : 0;
+    if (this.renderer) {
+      const seen = new Set<THREE.Texture>();
+      this.scene.traverse((o) => {
+        const mesh = o as THREE.Mesh;
+        const mats = Array.isArray(mesh.material) ? mesh.material : mesh.material ? [mesh.material] : [];
+        for (const m of mats) {
+          const std = m as THREE.MeshStandardMaterial;
+          for (const key of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap'] as const) {
+            const tex = std[key];
+            if (tex && !seen.has(tex)) {
+              seen.add(tex);
+              const img = tex.image as { width?: number; height?: number } | undefined;
+              if (img?.width && img?.height) textureMemoryBytes += img.width * img.height * 4;
+            }
+          }
+        }
+      });
+    }
     return {
       fps: Math.round(this.fpsEma),
       frameMs: Math.round(this.lastFrameMs * 100) / 100,
       drawCalls: info?.render.calls ?? 0,
       triangles: info?.render.triangles ?? 0,
       entities: this.groups.size,
+      textures: info?.memory.textures ?? 0,
+      geometries: info?.memory.geometries ?? 0,
+      programs: info?.programs?.length ?? 0,
+      textureMemoryBytes,
+      pixelRatio: this.renderer?.getPixelRatio() ?? this.quality.pixelRatio,
+      shadowMapSize: this.quality.shadowMapSize,
+      shadowsEnabled: this.quality.shadows,
+      qualityPreset: this.qualityPresetId,
     };
   }
 

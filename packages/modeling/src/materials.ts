@@ -121,8 +121,12 @@ function sampleLattice(lat: Float32Array, cells: number, u: number, v: number): 
   const x0 = Math.floor(x), y0 = Math.floor(y);
   const fx = x - x0, fy = y - y0;
   const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
-  const at = (cx: number, cy: number) => lat[((cy % cells) * cells + (cx % cells))]!;
-  const v00 = at(x0, y0), v10 = at(x0 + 1, y0), v01 = at(x0, y0 + 1), v11 = at(x0 + 1, y0 + 1);
+  // M26: corner fetch inlined. x0/y0 lie in [0, cells), so the modulo
+  // wraps reduce to exact integer ternaries — bit-identical results.
+  const x1 = x0 + 1 === cells ? 0 : x0 + 1;
+  const y1 = y0 + 1 === cells ? 0 : y0 + 1;
+  const row0 = y0 * cells, row1 = y1 * cells;
+  const v00 = lat[row0 + x0]!, v10 = lat[row0 + x1]!, v01 = lat[row1 + x0]!, v11 = lat[row1 + x1]!;
   return v00 + (v10 - v00) * sx + (v01 - v00) * sy + (v00 - v10 - v01 + v11) * sx * sy;
 }
 
@@ -135,6 +139,27 @@ function fbm(seed: string, u: number, v: number, octaves = 4): number {
     amp *= 0.5;
   }
   return sum / total;
+}
+
+/** M26 optimization: precompute octave lattices once, then sample with
+ * direct array references. The per-pixel fbm() above rebuilt a string
+ * cache key + Map lookup for every pixel×octave (≈3.3M lookups per
+ * house texture set, ~1.4 s). Values are bit-identical: same lattices,
+ * same sampleLattice math, same accumulation order. */
+function makeFbm(seed: string, octaves = 4): (u: number, v: number) => number {
+  const lats: { lat: Float32Array; cells: number; amp: number }[] = [];
+  let amp = 0.5, total = 0;
+  for (let o = 0; o < octaves; o++) {
+    const cells = 4 << o;
+    lats.push({ lat: latticeFor(`${seed}:${o}`, cells), cells, amp });
+    total += amp;
+    amp *= 0.5;
+  }
+  return (u: number, v: number): number => {
+    let sum = 0;
+    for (const { lat, cells, amp: a } of lats) sum += a * sampleLattice(lat, cells, u, v);
+    return sum / total;
+  };
 }
 
 const latticeCache = new Map<string, Float32Array>();
@@ -164,41 +189,54 @@ export function proceduralTexture(kind: ProceduralTextureKind, opts: ProceduralT
   const tint = opts.tint ?? [1, 1, 1];
   const rgba = new Uint8Array(size * size * 4);
   const clamp255 = (v: number) => Math.max(0, Math.min(255, Math.round(v * 255)));
+  // Noise fields are resolved once (M26); the pixel loop only samples.
+  const fields = {
+    wood: makeFbm(`${seed}:wood`, 3),
+    grain: makeFbm(`${seed}:grain`, 2),
+    stone: makeFbm(`${seed}:stone`, 5),
+    crack: makeFbm(`${seed}:crack`, 3),
+    plaster: makeFbm(`${seed}:plaster`, 4),
+    brush: makeFbm(`${seed}:brush`, 2),
+    metal: makeFbm(`${seed}:metal`, 3),
+    leaf: makeFbm(`${seed}:leaf`, 5),
+    leaf2: makeFbm(`${seed}:leaf2`, 3),
+    height: makeFbm(`${seed}:height`, 4),
+  };
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const u = x / size, v = y / size;
       let r = 0, g = 0, b = 0;
       switch (kind) {
         case 'wood': {
-          const rings = 0.5 + 0.5 * Math.sin((u * 6 + fbm(`${seed}:wood`, u, v, 3) * 1.6) * Math.PI * 2);
-          const grain = fbm(`${seed}:grain`, u * 3, v * 24, 2);
+          const rings = 0.5 + 0.5 * Math.sin((u * 6 + fields.wood(u, v) * 1.6) * Math.PI * 2);
+          const grain = fields.grain(u * 3, v * 24);
           const t = 0.55 + rings * 0.3 + grain * 0.15;
           r = 0.62 * t; g = 0.42 * t; b = 0.24 * t;
           break;
         }
         case 'stone': {
-          const n = fbm(`${seed}:stone`, u, v, 5);
-          const crack = Math.abs(fbm(`${seed}:crack`, u, v, 3) - 0.5) < 0.02 ? 0.55 : 1;
+          const n = fields.stone(u, v);
+          const crack = Math.abs(fields.crack(u, v) - 0.5) < 0.02 ? 0.55 : 1;
           const t = (0.45 + n * 0.4) * crack;
           r = t; g = t * 0.98; b = t * 0.95;
           break;
         }
         case 'plaster': {
-          const n = fbm(`${seed}:plaster`, u, v, 4);
+          const n = fields.plaster(u, v);
           const t = 0.82 + n * 0.14;
           r = t; g = t * 0.97; b = t * 0.9;
           break;
         }
         case 'metal': {
-          const brush = fbm(`${seed}:brush`, u * 2, v * 48, 2);
-          const n = fbm(`${seed}:metal`, u, v, 3);
+          const brush = fields.brush(u * 2, v * 48);
+          const n = fields.metal(u, v);
           const t = 0.55 + brush * 0.15 + n * 0.2;
           r = t * 0.95; g = t * 0.97; b = t;
           break;
         }
         case 'foliage': {
-          const n = fbm(`${seed}:leaf`, u, v, 5);
-          const leaf = fbm(`${seed}:leaf2`, u * 2, v * 2, 3);
+          const n = fields.leaf(u, v);
+          const leaf = fields.leaf2(u * 2, v * 2);
           r = 0.16 + n * 0.14; g = 0.34 + leaf * 0.3; b = 0.12 + n * 0.08;
           break;
         }
@@ -210,9 +248,9 @@ export function proceduralTexture(kind: ProceduralTextureKind, opts: ProceduralT
         case 'noise-normal': {
           // Height -> tangent-space normal (central differences, periodic).
           const e = 1 / size;
-          const hC = fbm(`${seed}:height`, u, v, 4);
-          const hX = fbm(`${seed}:height`, u + e, v, 4);
-          const hY = fbm(`${seed}:height`, u, v + e, 4);
+          const hC = fields.height(u, v);
+          const hX = fields.height(u + e, v);
+          const hY = fields.height(u, v + e);
           const strength = 2.2;
           let nx = (hC - hX) * strength, ny = (hY - hC) * strength, nz = 1;
           const l = Math.hypot(nx, ny, nz);

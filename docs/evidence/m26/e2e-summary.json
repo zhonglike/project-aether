@@ -1,0 +1,66 @@
+{
+  "evidenceClass": "local-real",
+  "checks": [
+    "perf presets listed",
+    "default preset is medium",
+    "preset low committed via M0",
+    "scene settings.quality = low (pr 0.75, shadows off)",
+    "preset ultra committed via M0",
+    "scene settings.quality = ultra (pr 2, shadow 4096)",
+    "preset persists across save -> close -> reopen",
+    "custom preset committed",
+    "custom settings sanitized to safe ranges before storage",
+    "demo world generated for viewport rendering",
+    "benchmark run via API",
+    "Core Host benchmark labeled automated-load, GPU NOT_VERIFIED",
+    "environment fingerprint + config + report hashes present",
+    "reference scenes carry cold/warm P50/P95/P99/max",
+    "scaling curve has 3 increasing tiers",
+    "preset comparison: ultra shadow memory > low",
+    "worldgen stage timed: parse-validate+terrain-mirror",
+    "worldgen stage timed: asset-sourcing",
+    "worldgen stage timed: placement",
+    "worldgen stage timed: commit",
+    "worldgen stage shares recorded (TD-032 attribution)",
+    "preview delta frames save >50% bytes at 813 entities (TD-020)",
+    "terrain patch without full reload, state preserved (TD-021)",
+    "terrain scale baseline recorded 65..513 (TD-007)",
+    "bottleneck findings include BN-WORLDGEN with method/evidence/disposition",
+    "perf/report returns the last run",
+    "browser renderer is SwiftShader (labeled, not GPU evidence): ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "low preset live: 37 fps · 2.9 ms · 62 draws · 13992 tris · 138 entitiesquality low · pr 0.75 · shadow off · tex 1.5 MiB · 9 textures",
+    "ultra preset live: 21 fps · 16.4 ms · 363 draws · 114416 tris · 138 entitiesquality ultra · pr 2 · shadow 4096 · tex 72.0 MiB · 33 textures",
+    "renderer reports real draw calls and triangles",
+    "ultra draws at least as many calls as low (shadow pass active)",
+    "panel preset switch persisted to scene settings",
+    "panel report shows GPU NOT_VERIFIED badge",
+    "panel report shows bottleneck findings",
+    "panel report covers TD-032/020/021/007"
+  ],
+  "apiBenchmark": {
+    "reportHash": "7bde67b5f06da0b7d6febb536ac39d2a161e1c91754a62b747d42917a9fa2d60",
+    "worldgenTotalMs": 7409.1873570000025,
+    "stagesMs": {
+      "planning": 1.0696769999995013,
+      "parse-validate+terrain-mirror": 159.03854099999808,
+      "asset-sourcing": 6811.088493999996,
+      "placement": 44.23633300000438,
+      "commit": 280.01251599999887,
+      "finalize": 40.90230200000224,
+      "quality-diagnose": 71.52312600000005
+    },
+    "previewSavingPct": 98.85046235860698,
+    "terrainPatchSpeedup": 1.035612134394246
+  },
+  "browserRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "browserPresetStats": {
+    "low": "37 fps · 2.9 ms · 62 draws · 13992 tris · 138 entitiesquality low · pr 0.75 · shadow off · tex 1.5 MiB · 9 textures",
+    "ultra": "21 fps · 16.4 ms · 363 draws · 114416 tris · 138 entitiesquality ultra · pr 2 · shadow 4096 · tex 72.0 MiB · 33 textures"
+  },
+  "screenshots": [
+    "m26-01-preset-low.png",
+    "m26-02-preset-ultra.png",
+    "m26-03-panel-report.png"
+  ],
+  "rendering": "SwiftShader software WebGL2 (software-rendering baseline; NOT GPU performance evidence)"
+}

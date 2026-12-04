@@ -49,3 +49,4 @@
 apps/editor、apps/player、packages/engine-core、packages/renderer、packages/physics、packages/runtime、packages/asset-pipeline、packages/editor-ui、packages/agent-tools、packages/providers、services/backend、tools/cli、tests/。
 
 - docs/COMMAND_PIPELINE.md、docs/RUNTIME_BOUNDARY.md（审查修复新增）
+- packages/perf-lab（M26 性能实验室）、docs/M26_PERF_LAB.md（设计）、docs/M26_REPORT.md（验收报告）、docs/evidence/m26/（基准报告/复现记录/截图）；tests/e2e-m26-perf.mts、tests/m26-benchmark.mts、tests/m26-worldgen-scale.mts

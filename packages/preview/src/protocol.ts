@@ -13,7 +13,7 @@ import type { SceneData } from '@aether/engine-core';
 import type { ScriptSwapReport } from '@aether/runtime';
 import type { GraphDiagnostic, ScriptEvent } from '@aether/scripting';
 
-export const PREVIEW_PROTOCOL_VERSION = 1;
+export const PREVIEW_PROTOCOL_VERSION = 2;
 
 /** Serializable input frame (Sets become arrays on the wire). */
 export interface PreviewInput {
@@ -69,6 +69,13 @@ export interface PreviewFrame {
   tick: number;
   planVersion: number;
   phase: string;
+  /** M26/TD-020 incremental frames: when full=false, `entities` carries
+   * only entities whose transform/visibility changed since the previous
+   * frame and `removedEntityIds` lists deletions. The client merges
+   * deltas into a complete entity set before handing frames to
+   * consumers, so consumer-visible frames are always complete. */
+  full: boolean;
+  removedEntityIds: string[];
   player: { position: { x: number; y: number; z: number }; yaw: number; pitch: number; cameraMode: string } | null;
   camera: { position: { x: number; y: number; z: number }; rotationDeg: { x: number; y: number; z: number } } | null;
   entities: PreviewEntityFrame[];
@@ -93,7 +100,7 @@ export type PreviewHostMessage =
       frame: PreviewFrame;
     }
   | { kind: 'frame'; frame: PreviewFrame }
-  | { kind: 'patchApplied'; applied: string[]; removed: string[]; fullReload: boolean; frame: PreviewFrame }
+  | { kind: 'patchApplied'; applied: string[]; removed: string[]; fullReload: boolean; terrainPatched: boolean; frame: PreviewFrame }
   | { kind: 'hotReloadResult'; requestId: number; report: ScriptSwapReport; frame: PreviewFrame }
   /**
    * Swap commit record (M15-T50): sent after quiesce, BEFORE the atomic

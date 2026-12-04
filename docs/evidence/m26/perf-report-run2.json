@@ -1,0 +1,654 @@
+{
+  "reportVersion": 1,
+  "environment": {
+    "platform": "linux",
+    "arch": "x64",
+    "nodeVersion": "v24.22.1",
+    "cpuModel": "AMD EPYC 9D25 126-Core Processor",
+    "cpuCount": 4,
+    "totalMemoryMiB": 7934,
+    "renderer": {
+      "backend": "none",
+      "api": "none",
+      "softwareRenderer": false
+    },
+    "evidenceClass": "automated-load",
+    "gpuStatus": "NOT_VERIFIED",
+    "gpuNote": "No renderer in this run (headless Node): CPU/physics/generation timings are real execution; GPU performance not measured. Re-run in the editor on real hardware to verify GPU metrics.",
+    "fingerprintHash": "4f006010634cd324dec5a9d07ff9ce342aaca3f13136115dbe88658cfd4fd86c"
+  },
+  "config": {
+    "warmupFrames": 120,
+    "measuredFrames": 2400,
+    "scaleTiers": [
+      "scale-small",
+      "scale-medium",
+      "scale-large",
+      "scale-xl"
+    ],
+    "presetsCompared": [
+      "low",
+      "medium",
+      "high",
+      "ultra"
+    ]
+  },
+  "scenes": [
+    {
+      "sceneId": "perf-template-rpg",
+      "sceneName": "Perf rpg",
+      "sceneHash": "021e3604e393a27ee09f2ab93f70ebe05a3db35fa700ece494159b3bf5fb831d",
+      "entityCount": 7,
+      "terrainCells": null,
+      "loadMs": 59.535261999999875,
+      "coldFrame": {
+        "count": 2400,
+        "min": 0.033,
+        "max": 62.646,
+        "mean": 0.137,
+        "p50": 0.037,
+        "p95": 0.08,
+        "p99": 0.506,
+        "fpsFromMean": 7324.503,
+        "fpsFromP95": 12425.293
+      },
+      "warmFrame": {
+        "count": 2400,
+        "min": 0.032,
+        "max": 56.915,
+        "mean": 0.095,
+        "p50": 0.035,
+        "p95": 0.086,
+        "p99": 0.17,
+        "fpsFromMean": 10573.888,
+        "fpsFromP95": 11571.396
+      },
+      "memoryDeltaMiB": 7.63,
+      "playerTravelMeters": 0.3,
+      "renderEstimate": {
+        "kind": "estimate",
+        "drawCalls": 6,
+        "shadowDrawCalls": 3,
+        "triangles": 36,
+        "terrainTriangles": 0,
+        "terrainChunks": 0,
+        "meshEntities": 3,
+        "textureMemoryBytes": 5767168,
+        "shadowMapBytes": 4194304,
+        "framebufferBytes": 16588800,
+        "notes": [
+          "Static estimate from scene graph (no GL context); browser runs report measured renderer.info values."
+        ]
+      }
+    },
+    {
+      "sceneId": "perf-template-fps",
+      "sceneName": "Perf fps",
+      "sceneHash": "666aa2116c08e90a29932646ba89ff5e24e30fbc7de23fb43f1524e469a06794",
+      "entityCount": 7,
+      "terrainCells": null,
+      "loadMs": 62.569210999999996,
+      "coldFrame": {
+        "count": 2400,
+        "min": 0.032,
+        "max": 54.976,
+        "mean": 0.093,
+        "p50": 0.036,
+        "p95": 0.069,
+        "p99": 0.241,
+        "fpsFromMean": 10719.642,
+        "fpsFromP95": 14506.63
+      },
+      "warmFrame": {
+        "count": 2400,
+        "min": 0.032,
+        "max": 58.175,
+        "mean": 0.119,
+        "p50": 0.041,
+        "p95": 0.069,
+        "p99": 0.315,
+        "fpsFromMean": 8386.024,
+        "fpsFromP95": 14587.254
+      },
+      "memoryDeltaMiB": 13.38,
+      "playerTravelMeters": 3.73,
+      "renderEstimate": {
+        "kind": "estimate",
+        "drawCalls": 10,
+        "shadowDrawCalls": 5,
+        "triangles": 60,
+        "terrainTriangles": 0,
+        "terrainChunks": 0,
+        "meshEntities": 5,
+        "textureMemoryBytes": 5767168,
+        "shadowMapBytes": 4194304,
+        "framebufferBytes": 16588800,
+        "notes": [
+          "Static estimate from scene graph (no GL context); browser runs report measured renderer.info values."
+        ]
+      }
+    },
+    {
+      "sceneId": "perf-scale-50-65",
+      "sceneName": "Perf Scale 50e/65c",
+      "sceneHash": "c2f008b457b932ebccc2b60519e8792757739d98f04538df70f2f234e8d80c61",
+      "entityCount": 59,
+      "terrainCells": 65,
+      "loadMs": 68.49281199999996,
+      "coldFrame": {
+        "count": 2400,
+        "min": 0.046,
+        "max": 58.966,
+        "mean": 0.133,
+        "p50": 0.055,
+        "p95": 0.091,
+        "p99": 0.487,
+        "fpsFromMean": 7525.649,
+        "fpsFromP95": 11010.063
+      },
+      "warmFrame": {
+        "count": 2400,
+        "min": 0.046,
+        "max": 50.137,
+        "mean": 0.093,
+        "p50": 0.055,
+        "p95": 0.079,
+        "p99": 0.166,
+        "fpsFromMean": 10749.506,
+        "fpsFromP95": 12718.116
+      },
+      "memoryDeltaMiB": 11.77,
+      "playerTravelMeters": 0.3,
+      "renderEstimate": {
+        "kind": "estimate",
+        "drawCalls": 117,
+        "shadowDrawCalls": 56,
+        "triangles": 10888,
+        "terrainTriangles": 9216,
+        "terrainChunks": 4,
+        "meshEntities": 57,
+        "textureMemoryBytes": 5767168,
+        "shadowMapBytes": 4194304,
+        "framebufferBytes": 16588800,
+        "notes": [
+          "Static estimate from scene graph (no GL context); browser runs report measured renderer.info values."
+        ]
+      }
+    },
+    {
+      "sceneId": "perf-scale-250-129",
+      "sceneName": "Perf Scale 250e/129c",
+      "sceneHash": "2f8a0e108a70b0002237662d52b6abc1ea0c48411d120bd616d7d87d952363be",
+      "entityCount": 261,
+      "terrainCells": 129,
+      "loadMs": 62.04097699999966,
+      "coldFrame": {
+        "count": 2400,
+        "min": 0.101,
+        "max": 7.42,
+        "mean": 0.19,
+        "p50": 0.148,
+        "p95": 0.538,
+        "p99": 0.77,
+        "fpsFromMean": 5250.328,
+        "fpsFromP95": 1857.186
+      },
+      "warmFrame": {
+        "count": 2400,
+        "min": 0.103,
+        "max": 36.611,
+        "mean": 0.184,
+        "p50": 0.137,
+        "p95": 0.17,
+        "p99": 0.416,
+        "fpsFromMean": 5449.14,
+        "fpsFromP95": 5885.296
+      },
+      "memoryDeltaMiB": 5.87,
+      "playerTravelMeters": 7.56,
+      "renderEstimate": {
+        "kind": "estimate",
+        "drawCalls": 545,
+        "shadowDrawCalls": 270,
+        "triangles": 36752,
+        "terrainTriangles": 30208,
+        "terrainChunks": 16,
+        "meshEntities": 259,
+        "textureMemoryBytes": 5767168,
+        "shadowMapBytes": 4194304,
+        "framebufferBytes": 16588800,
+        "notes": [
+          "Static estimate from scene graph (no GL context); browser runs report measured renderer.info values."
+        ]
+      }
+    },
+    {
+      "sceneId": "perf-scale-800-257",
+      "sceneName": "Perf Scale 800e/257c",
+      "sceneHash": "2a48ecc161d89ba6cf13b4785e1b903da96516504f982a9ac56e3779885ca84a",
+      "entityCount": 813,
+      "terrainCells": 257,
+      "loadMs": 172.98625099999936,
+      "coldFrame": {
+        "count": 2400,
+        "min": 0.261,
+        "max": 24.843,
+        "mean": 0.424,
+        "p50": 0.36,
+        "p95": 0.469,
+        "p99": 2.004,
+        "fpsFromMean": 2359.675,
+        "fpsFromP95": 2129.989
+      },
+      "warmFrame": {
+        "count": 2400,
+        "min": 0.267,
+        "max": 24.355,
+        "mean": 0.403,
+        "p50": 0.371,
+        "p95": 0.576,
+        "p99": 0.899,
+        "fpsFromMean": 2479.918,
+        "fpsFromP95": 1736.455
+      },
+      "memoryDeltaMiB": 24.11,
+      "playerTravelMeters": 4.23,
+      "renderEstimate": {
+        "kind": "estimate",
+        "drawCalls": 1745,
+        "shadowDrawCalls": 870,
+        "triangles": 74808,
+        "terrainTriangles": 55552,
+        "terrainChunks": 64,
+        "meshEntities": 811,
+        "textureMemoryBytes": 5767168,
+        "shadowMapBytes": 4194304,
+        "framebufferBytes": 16588800,
+        "notes": [
+          "Static estimate from scene graph (no GL context); browser runs report measured renderer.info values."
+        ]
+      }
+    },
+    {
+      "sceneId": "perf-scale-2000-257",
+      "sceneName": "Perf Scale 2000e/257c",
+      "sceneHash": "96919fc984fbbfb9726f7a319e42217a10d4995a96f5a8a4b142c3c5be4b1418",
+      "entityCount": 2015,
+      "terrainCells": 257,
+      "loadMs": 256.6293379999988,
+      "coldFrame": {
+        "count": 2400,
+        "min": 0.648,
+        "max": 6.743,
+        "mean": 0.905,
+        "p50": 0.871,
+        "p95": 1.317,
+        "p99": 2.02,
+        "fpsFromMean": 1105.112,
+        "fpsFromP95": 759.082
+      },
+      "warmFrame": {
+        "count": 2400,
+        "min": 0.64,
+        "max": 12.769,
+        "mean": 0.914,
+        "p50": 0.857,
+        "p95": 1.402,
+        "p99": 1.639,
+        "fpsFromMean": 1093.926,
+        "fpsFromP95": 713.111
+      },
+      "memoryDeltaMiB": 11.42,
+      "playerTravelMeters": 9.72,
+      "renderEstimate": {
+        "kind": "estimate",
+        "drawCalls": 4149,
+        "shadowDrawCalls": 2072,
+        "triangles": 102080,
+        "terrainTriangles": 55552,
+        "terrainChunks": 64,
+        "meshEntities": 2013,
+        "textureMemoryBytes": 5767168,
+        "shadowMapBytes": 4194304,
+        "framebufferBytes": 16588800,
+        "notes": [
+          "Static estimate from scene graph (no GL context); browser runs report measured renderer.info values."
+        ]
+      }
+    }
+  ],
+  "scaling": [
+    {
+      "tier": "scale-small",
+      "entities": 50,
+      "terrainCells": 65,
+      "loadMs": 68.49281199999996,
+      "frame": {
+        "count": 2400,
+        "min": 0.046,
+        "max": 50.137,
+        "mean": 0.093,
+        "p50": 0.055,
+        "p95": 0.079,
+        "p99": 0.166,
+        "fpsFromMean": 10749.506,
+        "fpsFromP95": 12718.116
+      },
+      "memoryDeltaMiB": 28.01,
+      "drawCallsEstimate": 117,
+      "trianglesEstimate": 10888
+    },
+    {
+      "tier": "scale-medium",
+      "entities": 250,
+      "terrainCells": 129,
+      "loadMs": 62.04097699999966,
+      "frame": {
+        "count": 2400,
+        "min": 0.103,
+        "max": 36.611,
+        "mean": 0.184,
+        "p50": 0.137,
+        "p95": 0.17,
+        "p99": 0.416,
+        "fpsFromMean": 5449.14,
+        "fpsFromP95": 5885.296
+      },
+      "memoryDeltaMiB": 51.73,
+      "drawCallsEstimate": 545,
+      "trianglesEstimate": 36752
+    },
+    {
+      "tier": "scale-large",
+      "entities": 800,
+      "terrainCells": 257,
+      "loadMs": 172.98625099999936,
+      "frame": {
+        "count": 2400,
+        "min": 0.267,
+        "max": 24.355,
+        "mean": 0.403,
+        "p50": 0.371,
+        "p95": 0.576,
+        "p99": 0.899,
+        "fpsFromMean": 2479.918,
+        "fpsFromP95": 1736.455
+      },
+      "memoryDeltaMiB": 73.5,
+      "drawCallsEstimate": 1745,
+      "trianglesEstimate": 74808
+    },
+    {
+      "tier": "scale-xl",
+      "entities": 2000,
+      "terrainCells": 257,
+      "loadMs": 256.6293379999988,
+      "frame": {
+        "count": 2400,
+        "min": 0.64,
+        "max": 12.769,
+        "mean": 0.914,
+        "p50": 0.857,
+        "p95": 1.402,
+        "p99": 1.639,
+        "fpsFromMean": 1093.926,
+        "fpsFromP95": 713.111
+      },
+      "memoryDeltaMiB": 49.87,
+      "drawCallsEstimate": 4149,
+      "trianglesEstimate": 102080
+    }
+  ],
+  "presets": [
+    {
+      "preset": "low",
+      "drawCallsEstimate": 275,
+      "trianglesEstimate": 36752,
+      "shadowMapBytes": 0,
+      "framebufferBytes": 9331200,
+      "textureMemoryBytes": 1572864
+    },
+    {
+      "preset": "medium",
+      "drawCallsEstimate": 545,
+      "trianglesEstimate": 36752,
+      "shadowMapBytes": 4194304,
+      "framebufferBytes": 16588800,
+      "textureMemoryBytes": 5767168
+    },
+    {
+      "preset": "high",
+      "drawCallsEstimate": 545,
+      "trianglesEstimate": 36752,
+      "shadowMapBytes": 16777216,
+      "framebufferBytes": 37324800,
+      "textureMemoryBytes": 18350080
+    },
+    {
+      "preset": "ultra",
+      "drawCallsEstimate": 545,
+      "trianglesEstimate": 36752,
+      "shadowMapBytes": 67108864,
+      "framebufferBytes": 66355200,
+      "textureMemoryBytes": 68681728
+    }
+  ],
+  "worldgen": {
+    "blueprintId": "world-7",
+    "entityCount": 124,
+    "commandCount": 245,
+    "totalMs": 2374.9997430000003,
+    "stagesMs": {
+      "planning": 2.5327760000000126,
+      "parse-validate+terrain-mirror": 206.85033699999985,
+      "asset-sourcing": 1518.9711379999953,
+      "placement": 60.646811000002344,
+      "commit": 460.56634699999995,
+      "finalize": 40.848031000001356,
+      "quality-diagnose": 78.88661999999749
+    },
+    "stageShares": [
+      {
+        "stage": "asset-sourcing",
+        "ms": 1518.9711379999953,
+        "sharePct": 63.956686415523336
+      },
+      {
+        "stage": "commit",
+        "ms": 460.56634699999995,
+        "sharePct": 19.392269340552932
+      },
+      {
+        "stage": "parse-validate+terrain-mirror",
+        "ms": 206.85033699999985,
+        "sharePct": 8.70948881614257
+      },
+      {
+        "stage": "quality-diagnose",
+        "ms": 78.88661999999749,
+        "sharePct": 3.321542254162572
+      },
+      {
+        "stage": "placement",
+        "ms": 60.646811000002344,
+        "sharePct": 2.553550213163216
+      },
+      {
+        "stage": "finalize",
+        "ms": 40.848031000001356,
+        "sharePct": 1.7199172808500534
+      },
+      {
+        "stage": "planning",
+        "ms": 2.5327760000000126,
+        "sharePct": 0.10664321153991856
+      }
+    ],
+    "qualityIssues": 0
+  },
+  "previewFrames": {
+    "entityCount": 813,
+    "framesMeasured": 120,
+    "fullFrameBytes": 158571,
+    "deltaFrameBytes": {
+      "count": 120,
+      "min": 1755,
+      "max": 1847,
+      "mean": 1822.8333333333333,
+      "p50": 1836,
+      "p95": 1844,
+      "p99": 1846
+    },
+    "legacyFullBytesPerFrame": 158571,
+    "meanSavingPct": 98.85046235860698,
+    "frameBuildMs": {
+      "count": 120,
+      "min": 0.8324409999986528,
+      "max": 41.557285999999294,
+      "mean": 2.0093777083334015,
+      "p50": 0.9206640000011248,
+      "p95": 1.9866849999998522,
+      "p99": 33.862655000000814,
+      "fpsFromMean": 497.66651429084,
+      "fpsFromP95": 503.35105967985584
+    }
+  },
+  "terrainPatch": {
+    "gridCells": 129,
+    "patchMs": 30.057576999999583,
+    "terrainPatched": true,
+    "fullReload": false,
+    "legacyReloadMs": 49.77871099999902,
+    "speedup": 1.6561119015015653,
+    "playerYBefore": 7.576668194693284,
+    "playerYAfter": 9.460001227089457,
+    "expectedGroundY": 9.576668194693283,
+    "statePreserved": true
+  },
+  "terrainScale": [
+    {
+      "cells": 65,
+      "vertices": 4225,
+      "gridBytes": 84500,
+      "chunkCount": 4,
+      "chunkTriangles": 9216,
+      "chunkBuildMs": 23.516998999999487,
+      "heightfieldBuildMs": 1.3788919999969949,
+      "runtimeLoadMs": 27.306032000000414,
+      "frameStats": {
+        "count": 120,
+        "min": 0.03601399999752175,
+        "max": 1.767496000000392,
+        "mean": 0.05496408333340999,
+        "p50": 0.038268000000243774,
+        "p95": 0.05899899999712943,
+        "p99": 0.0927190000002156,
+        "fpsFromMean": 18193.699218706857,
+        "fpsFromP95": 16949.439821838583
+      }
+    },
+    {
+      "cells": 129,
+      "vertices": 16641,
+      "gridBytes": 332820,
+      "chunkCount": 16,
+      "chunkTriangles": 30208,
+      "chunkBuildMs": 81.83023400000093,
+      "heightfieldBuildMs": 3.170384999997623,
+      "runtimeLoadMs": 43.596560999998474,
+      "frameStats": {
+        "count": 120,
+        "min": 0.03755599999931292,
+        "max": 0.12629999999990105,
+        "mean": 0.04137900833314537,
+        "p50": 0.038226999997277744,
+        "p95": 0.05295000000114669,
+        "p99": 0.09804699999949662,
+        "fpsFromMean": 24166.84305116566,
+        "fpsFromP95": 18885.741264935674
+      }
+    },
+    {
+      "cells": 257,
+      "vertices": 66049,
+      "gridBytes": 1320980,
+      "chunkCount": 64,
+      "chunkTriangles": 55552,
+      "chunkBuildMs": 124.26619999999821,
+      "heightfieldBuildMs": 29.18419399999766,
+      "runtimeLoadMs": 177.48985799999718,
+      "frameStats": {
+        "count": 120,
+        "min": 0.037046000001282664,
+        "max": 0.07692599999791128,
+        "mean": 0.03923706666667689,
+        "p50": 0.03772699999899487,
+        "p95": 0.0515880000020843,
+        "p99": 0.0632949999999255,
+        "fpsFromMean": 25486.10497556068,
+        "fpsFromP95": 19384.352949515338
+      }
+    },
+    {
+      "cells": 513,
+      "vertices": 263169,
+      "gridBytes": 5263380,
+      "chunkCount": 256,
+      "chunkTriangles": 87296,
+      "chunkBuildMs": 205.0394759999981,
+      "heightfieldBuildMs": 65.593455000002,
+      "runtimeLoadMs": 544.3763460000009,
+      "frameStats": {
+        "count": 120,
+        "min": 0.03660500000114553,
+        "max": 0.08849299999928917,
+        "mean": 0.040429633333436264,
+        "p50": 0.03931899999952293,
+        "p95": 0.051426999998511747,
+        "p99": 0.05734599999777856,
+        "fpsFromMean": 24734.332655274822,
+        "fpsFromP95": 19445.03859896434
+      }
+    }
+  ],
+  "bottlenecks": [
+    {
+      "id": "BN-WORLDGEN",
+      "title": "World generation stage attribution (TD-032)",
+      "method": "Stage timing inside generateWorld (parse-validate+terrain-mirror / asset-sourcing / placement / commit / finalize) + planner + M13 diagnose, on the demo blueprint; legacy dry-run measured separately for comparison.",
+      "evidence": "total 2375ms; top stage asset-sourcing 1518.971ms (63.957%); commit 460.566ms; legacy scratch dry-run alone 429.118ms (duplicated the full 267-command execution). Browser-load inflation (~26s observed in M5 E2E) is CPU contention with SwiftShader rendering + /changes sync on the 1.5-core VM, not generation code.",
+      "disposition": "Two optimizations applied: (1) scratch dry-run removed as default (M0 transaction atomicity already guarantees zero pollution; dry-run also skipped asset-ref validation); (2) procedural-texture noise sampling optimized bit-exactly (precomputed octave lattices + inlined corner fetch; GLB hashes unchanged) after profiling showed per-pixel string-key cache lookups dominating generator time — house generation 1370ms -> 253ms. Generation report carries per-stage timings permanently. Remaining cost: M36 generation+quality gate per distinct asset variant and M0 commit (WAL + footprint checks)."
+    },
+    {
+      "id": "BN-SCALING",
+      "title": "Frame-time scaling vs entity count",
+      "method": "Deterministic scale scenes (same seed family) at increasing entity counts; warm-frame p95 compared across tiers.",
+      "evidence": "50 -> 2000 entities (40x): warm p95 0.079ms -> 1.402ms (17.747x); load 68.493ms -> 256.629ms.",
+      "disposition": "Sub-linear to linear growth in this range; no super-linear blowup detected. Physics broadphase + fixed-step dominate at large counts."
+    },
+    {
+      "id": "BN-PREVIEW-FRAME",
+      "title": "Preview frame wire size (TD-020)",
+      "method": "Real PreviewHostCore stepping a scale scene; wire bytes = JSON length of host frames, full vs incremental.",
+      "evidence": "813 entities: full frame 158571B; delta mean 1822.833B (p95 1844B); mean saving 98.85%.",
+      "disposition": "Incremental frames implemented (exact-diff, full frame on init/patch/hot-reload). TD-020 closed subject to ≥500-entity validation in this report."
+    },
+    {
+      "id": "BN-TERRAIN-PATCH",
+      "title": "Terrain edit during preview (TD-021)",
+      "method": "Raise a +2m plateau under the player; measure incremental patch (heightfield replace) vs legacy save+load+restore; verify player re-grounds and state survives.",
+      "evidence": "patch 30.058ms vs legacy reload 49.779ms (1.656x); player Y 7.577 -> 9.46 (expected ~9.577); state preserved: true.",
+      "disposition": "Incremental terrain patch implemented for same-topology grids; topology changes (resize/add/remove) still take the state-preserving reload path (honest boundary)."
+    },
+    {
+      "id": "BN-TERRAIN-SCALE",
+      "title": "Terrain scale limits (TD-007)",
+      "method": "Grid sizes 65..513: grid bytes, chunk geometry build, Rapier heightfield build, runtime load, warm frame p95.",
+      "evidence": "65^2 -> 513^2 vertices: grid 0.081MiB -> 5.02MiB; chunk build 23.517ms -> 205.039ms; heightfield build 1.379ms -> 65.593ms; runtime load 27.306ms -> 544.376ms.",
+      "disposition": "Full-grid residency remains the design (no streaming). Measured boundary recorded; streaming stays future work with data to size it. TD-007 retained OPEN with baseline."
+    }
+  ],
+  "configHash": "cacc6b9dcea93431ae8c519e48e4f9218198f980d4193e00ba99c1e146cb9537",
+  "createdAt": "2026-12-04T11:28:25.144Z",
+  "reportHash": "915ff2dc8aa1228c04cc7fc8e33155122c8e7e50b87b045546df16d6401b6f70"
+}

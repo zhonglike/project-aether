@@ -83,6 +83,8 @@ function waterMaterial(): THREE.MeshStandardMaterial {
 }
 
 export class TerrainRenderer {
+  /** M26: quality-preset multiplier on LOD switch distances. */
+  lodDistanceScale = 1;
   readonly group = new THREE.Group();
   private chunks = new Map<string, { mesh: THREE.Mesh; lod: number }>();
   private material = splatMaterial();
@@ -133,7 +135,7 @@ export class TerrainRenderer {
         const centerX = grid.originX + (x * 32 + 16) * grid.cellSize;
         const centerZ = grid.originZ + (z * 32 + 16) * grid.cellSize;
         const dist = Math.hypot(centerX - camera.x, centerZ - camera.z);
-        const lod = lodForDistance(dist, grid.cellSize);
+        const lod = lodForDistance(dist / Math.max(0.05, this.lodDistanceScale), grid.cellSize);
         const existing = this.chunks.get(key);
         if (existing && existing.lod === lod && !forceAll) continue;
         const geo = buildChunkGeometry(grid, x, z, lod);

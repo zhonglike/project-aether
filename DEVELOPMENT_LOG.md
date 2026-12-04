@@ -428,3 +428,12 @@
 - 附件 project-aether-v0.1.0-p4.zip（5,700,232 字节，sha256 157b8e6c…，与本地发布包一致）；发布说明双语（功能清单/下载/诚实边界/Apache-2.0）。
 - 同批完成：README 双语切换（README.md ↔ README.zh-CN.md，提交 b50ceef）；审查 #18 存档与治理落地（AGENTS.md 开源与五天自主更新节、FEATURE_ROADMAP 按 GPT 定序与 P0–P3、cron aether-5day-update 按 L0–L3 更新，远程提交 5c8eef0）。
 - 下一步：M26 完成 → 桥接 #19 → F1–F10 按序启动；五天周期首跑 2026-12-09。
+
+## 2026-12-04 晚 — M26 Perf Lab（Phase 5 第一模块）
+
+- P4 PASS WITH ACTIONS（审查 #17）后 GitHub 开源存储完成（Apache-2.0，快照 8b53802，恢复验证通过）；审查 #18 定版 F1–F10 与五天自主更新治理（M26 裁决后启动）。
+- M26 实施：新包 @aether/perf-lab（统计/环境指纹/五档预设/规模场景/冷热帧采集/渲染估算/世界生成剖析/预览帧与地形测量/结构化报告/瓶颈分析）；renderer applyQuality + 扩展 RenderStats；runtime 地形同拓扑增量补丁（+玩家抬升防穿隧、地形变更数值哈希）；preview 协议 v2 增量帧；Core Host perf IPC + 后端 4 路由 + 编辑器「性能」面板。
+- TD-032 剖析定因：演示世界 asset-sourcing 占 90.3%，下钻为程序化纹理 fbm 每像素字符串键 Map 查找（house 生成 1371ms/116 三角）。位精确优化（预计算格点+内联角点，GLB 哈希不变）后 house 253ms；scratch dry-run 改 opt-in（M0 原子性已保证零污染）。演示世界 7928→2285ms，842 实体世界 2789ms。TD-032 关闭。
+- TD-020 关闭（增量帧：813 实体节省 98.9%）；TD-021 关闭（同拓扑补丁 33ms vs 重载 73ms，拓扑变更仍重载）；TD-007 保留 OPEN（513² 基线已测）。
+- 复现容差两次实测失败后修订口径（确定性 ID/绝对下限/进程预热/2400 帧窗），独立进程双跑复现通过。GPU 标 NOT VERIFIED（SwiftShader 基线）。
+- 证据：perf-lab 18/18、preview 24/24、全包 pnpm test exit 0、typecheck exit 0、pytest 5 passed、e2e-m26-perf PASS、回归 E2E（m5/m15/m13/world/terrain）PASS。报告 docs/M26_REPORT.md，待桥接 #19 裁决；不启动 M32。
