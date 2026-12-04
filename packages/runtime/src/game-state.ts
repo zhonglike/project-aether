@@ -20,6 +20,15 @@ export interface QuestState {
   progress: number;
 }
 
+/** M14: script instance state persisted with the save (backward-compatible optional field). */
+export interface ScriptSaveState {
+  instances: Record<string, { vars: Record<string, unknown>; seenEvents: string[]; halted: boolean }>;
+  /** Script-driven entity overrides reapplied on load (transform/visibility). */
+  transforms: Record<string, { position?: { x: number; y: number; z: number }; rotation?: { x: number; y: number; z: number }; scale?: { x: number; y: number; z: number }; visible?: boolean }>;
+  eventSeq: number;
+  stepCount: number;
+}
+
 export interface SaveData {
   version: 1;
   sceneId: string;
@@ -31,6 +40,8 @@ export interface SaveData {
   firedTriggers: string[];
   playTimeSec: number;
   savedAt: string;
+  /** M14 visual-script state; absent in pre-M14 saves. */
+  scriptState?: ScriptSaveState;
 }
 
 export interface SaveStorage {
@@ -171,5 +182,16 @@ export function parseSave(json: string): SaveData {
   if (!isStrArray(data.firedTriggers)) throw bad('firedTriggers invalid');
   if (typeof data.playTimeSec !== 'number' || !Number.isFinite(data.playTimeSec) || data.playTimeSec < 0) throw bad('playTimeSec invalid');
   if (typeof data.savedAt !== 'string') throw bad('savedAt invalid');
+  if (data.scriptState !== undefined) {
+    const ss = data.scriptState;
+    if (typeof ss !== 'object' || ss === null || Array.isArray(ss)) throw bad('scriptState invalid');
+    if (typeof ss.instances !== 'object' || ss.instances === null || Array.isArray(ss.instances)) throw bad('scriptState.instances invalid');
+    for (const inst of Object.values(ss.instances)) {
+      if (!inst || typeof inst !== 'object' || typeof inst.vars !== 'object' || inst.vars === null
+        || !isStrArray(inst.seenEvents) || typeof inst.halted !== 'boolean') throw bad('scriptState instance invalid');
+    }
+    if (typeof ss.transforms !== 'object' || ss.transforms === null || Array.isArray(ss.transforms)) throw bad('scriptState.transforms invalid');
+    if (!Number.isInteger(ss.eventSeq) || ss.eventSeq < 0 || !Number.isInteger(ss.stepCount) || ss.stepCount < 0) throw bad('scriptState counters invalid');
+  }
   return data;
 }

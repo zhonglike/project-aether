@@ -318,7 +318,12 @@ export function parseGraph(input: unknown): ParseGraphResult {
     name: input['name'] as string,
     version: typeof input['version'] === 'number' ? input['version'] : 1,
     permissions: Array.isArray(input['permissions']) ? (input['permissions'] as unknown[]).filter((p): p is string => typeof p === 'string') : [],
-    variables: (variables as GraphVariable[]).map((v) => ({ ...v, type: (v.type ?? 'any') as GraphVariable['type'], initial: v.initial ?? null })),
+    variables: (variables as GraphVariable[]).map((v) => {
+      const type = (v.type ?? 'any') as GraphVariable['type'];
+      // Missing initial value falls back to the type zero (never null for typed vars).
+      const zero: Record<string, unknown> = { number: 0, bool: false, string: '', entity: '', vec3: { x: 0, y: 0, z: 0 }, any: null };
+      return { ...v, type, initial: v.initial ?? zero[type] ?? null };
+    }),
     nodes: (nodes as GraphNode[]).map((n) => ({ ...n, x: typeof n.x === 'number' ? n.x : 0, y: typeof n.y === 'number' ? n.y : 0, params: isRecord(n.params) ? n.params : {} })),
     edges: edges as GraphEdge[],
     groups: Array.isArray(input['groups']) ? (input['groups'] as GraphGroup[]) : [],

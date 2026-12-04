@@ -152,6 +152,16 @@ export class PhysicsWorld {
     this.bodies.set(entity.id, { entityId: entity.id, body, collider: col, kinematic });
   }
 
+  hasBody(entityId: string): boolean { return this.bodies.has(entityId); }
+
+  /** Apply an impulse to a dynamic body. Returns false when no dynamic body exists. */
+  applyImpulse(entityId: string, impulse: Vec3): boolean {
+    const entry = this.bodies.get(entityId);
+    if (!entry || entry.kinematic) return false;
+    entry.body.applyImpulse({ x: impulse.x, y: impulse.y, z: impulse.z }, true);
+    return true;
+  }
+
   removeEntity(entityId: string): void {
     const entry = this.bodies.get(entityId);
     if (!entry || !this.world) return;

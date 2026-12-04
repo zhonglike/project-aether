@@ -8,3 +8,4 @@ export * from './game-state.js';
 export * from './player.js';
 export * from './npc-agent.js';
 export * from './game-runtime.js';
+export * from './scripting.js';

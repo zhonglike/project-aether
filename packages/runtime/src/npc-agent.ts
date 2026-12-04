@@ -107,6 +107,38 @@ export class NpcAgent {
   /** Called by the runtime each step before update. */
   observePlayer(pos: Vec2 | null): void { this.playerPos = pos; }
 
+  /** M14 script control: switch behavior (patrol/wander/idle). */
+  setBehavior(behavior: NpcConfig['behavior']): void {
+    this.config = { ...this.config, behavior };
+    if (behavior === 'idle') { this.fsm.current = 'idle'; this.mode = 'idle'; }
+    else if (this.mode === 'idle' || this.mode === 'talk') { this.fsm.current = 'patrol'; this.mode = 'patrol'; this.planPatrol(); }
+    else this.planPatrol();
+  }
+
+  /** M14 script control: walk to a point (becomes the sole patrol target). */
+  moveToPoint(x: number, z: number): void {
+    this.config = { ...this.config, behavior: 'patrol', patrolPoints: [{ x, z }] };
+    this.patrolIndex = 0;
+    this.fsm.current = 'patrol';
+    this.mode = 'patrol';
+    this.planPatrol();
+  }
+
+  get behavior(): NpcConfig['behavior'] { return this.config.behavior; }
+
+  /** Snapshot/restore for script transaction rollback. */
+  snapshotState(): { position: { x: number; y: number; z: number }; mode: NpcMode; behavior: NpcConfig['behavior']; patrolPoints: { x: number; z: number }[] } {
+    return { position: { ...this.position }, mode: this.mode, behavior: this.config.behavior, patrolPoints: structuredClone(this.config.patrolPoints) };
+  }
+
+  restoreState(s: { position: { x: number; y: number; z: number }; mode: NpcMode; behavior: NpcConfig['behavior']; patrolPoints: { x: number; z: number }[] }): void {
+    this.position = { ...s.position };
+    this.config = { ...this.config, behavior: s.behavior, patrolPoints: structuredClone(s.patrolPoints) };
+    this.fsm.current = s.mode === 'chase' || s.mode === 'return' || s.mode === 'talk' ? 'patrol' : s.mode;
+    this.mode = this.fsm.current as NpcMode;
+    if (this.mode === 'patrol') this.planPatrol();
+  }
+
   startTalk(): void {
     if (this.mode !== 'talk') {
       this.fsm.current = 'talk';

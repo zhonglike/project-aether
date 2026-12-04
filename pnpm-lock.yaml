@@ -328,6 +328,9 @@ importers:
       '@aether/renderer':
         specifier: workspace:*
         version: link:../renderer
+      '@aether/scripting':
+        specifier: workspace:*
+        version: link:../scripting
     devDependencies:
       '@types/node':
         specifier: ^24.0.0

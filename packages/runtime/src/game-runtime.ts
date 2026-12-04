@@ -21,6 +21,12 @@ import { GameState, parseSave, type QuestDef, type SaveData, type SaveStorage } 
 import { NpcAgent, buildNavGrid, type NpcConfig } from './npc-agent.js';
 import type { InputFrame } from './input.js';
 import { AudioEngine } from './audio.js';
+import {
+  CommandAdapter, ScriptExecutor, compileGraph, parseGraph,
+  type ExecutionReport, type GraphDiagnostic, type GraphDocument, type ScriptEvent,
+} from '@aether/scripting';
+import { RuntimeCommandSink, createRuntimeHost, type RuntimeScriptBridge, type Vec3Like } from './scripting.js';
+import type { ScriptSaveState } from './game-state.js';
 
 export const PLAYER_ENTITY_ID = '__player';
 export const CAMERA_ENTITY_ID = '__camera';
@@ -78,6 +84,12 @@ export class GameRuntime {
   /** Set when a sceneSwitch trigger fires; caller loads the target scene. */
   pendingSceneSwitch: string | null = null;
   audio: AudioEngine | null = null;
+  /** Current objective text set by scripts (ui.setObjective). */
+  objective = '';
+  /** M14: graphs that failed to compile at load (disabled, never executed). */
+  readonly scriptDiagnostics: { graphId: string; diagnostics: GraphDiagnostic[] }[] = [];
+  /** M14: recent script execution reports (bounded, newest last). */
+  readonly scriptReports: ExecutionReport[] = [];
 
   private world: PhysicsWorld | null = null;
   private interactables: InteractableEntry[] = [];
@@ -85,6 +97,15 @@ export class GameRuntime {
   private accumulator = 0;
   private sourceScene: SceneData | null = null;
   private sfxLog: string[] = [];
+  // M14 scripting
+  private scriptInstances = new Map<string, ScriptExecutor>();
+  private scriptChain: Promise<void> = Promise.resolve();
+  private scriptOverrides = new Map<string, NonNullable<ScriptSaveState['transforms'][string]>>();
+  private eventSeq = 0;
+  private stepCount = 0;
+  private drainedEvents = 0;
+  private loadCount = 0;
+  private lastInput: InputFrame | null = null;
 
   async load(scene: SceneData, opts?: { keepState?: boolean }): Promise<void> {
     this.disposeWorld();
@@ -199,8 +220,292 @@ export class GameRuntime {
       this.npcs.set(e.id, new NpcAgent(e.id, pos, config, nav, scene));
     }
 
+    this.initScripts(scene);
+
     this.phase = 'running';
     this.syncRenderScene();
+    this.loadCount++;
+    this.dispatchScriptEvent({ eventId: `start:${this.sceneId}:${this.loadCount}`, type: 'start', payload: {} });
+  }
+
+  // ---- M14 scripting ---------------------------------------------------------
+
+  private initScripts(scene: SceneData): void {
+    for (const ex of this.scriptInstances.values()) ex.dispose();
+    this.scriptInstances.clear();
+    this.scriptDiagnostics.length = 0;
+    this.scriptOverrides.clear();
+    this.eventSeq = 0;
+    this.stepCount = 0;
+    this.drainedEvents = this.events.length;
+    const rawGraphs = (scene.settings['graphs'] ?? {}) as Record<string, unknown>;
+    const parsed = new Map<string, GraphDocument>();
+    for (const [graphId, raw] of Object.entries(rawGraphs)) {
+      const { graph, diagnostics } = parseGraph(raw);
+      if (!graph) {
+        this.scriptDiagnostics.push({ graphId, diagnostics });
+        continue;
+      }
+      parsed.set(graphId, graph);
+    }
+    const sink = new RuntimeCommandSink(this.scriptBridge());
+    const host = createRuntimeHost(this.scriptBridge());
+    for (const [graphId, graph] of parsed) {
+      const { plan, diagnostics } = compileGraph(graph, { graphs: Object.fromEntries(parsed) });
+      if (!plan) {
+        // Illegal graph: disabled with located diagnostics, never executes.
+        this.scriptDiagnostics.push({ graphId, diagnostics });
+        continue;
+      }
+      const adapter = new CommandAdapter(sink, new Set(plan.permissions));
+      this.scriptInstances.set(graphId, new ScriptExecutor(plan, adapter, host, { instanceId: graphId }));
+    }
+  }
+
+  /** Queue a script event for all instances (ordered, async-safe). */
+  dispatchScriptEvent(event: ScriptEvent): void {
+    if (this.scriptInstances.size === 0) return;
+    this.scriptChain = this.scriptChain.then(async () => {
+      for (const ex of this.scriptInstances.values()) {
+        const report = await ex.dispatch(event);
+        if (report.status !== 'no-entry') {
+          this.scriptReports.push(report);
+          if (this.scriptReports.length > 100) this.scriptReports.splice(0, this.scriptReports.length - 100);
+        }
+      }
+    });
+  }
+
+  /** Await all queued script dispatches (tests, save points, scene switches). */
+  async flushScripts(): Promise<void> {
+    await this.scriptChain;
+  }
+
+  get scriptInstanceIds(): string[] { return [...this.scriptInstances.keys()]; }
+
+  private drainEventsToScripts(): void {
+    while (this.drainedEvents < this.events.length) {
+      const ev = this.events[this.drainedEvents++]!;
+      const id = `ev-${++this.eventSeq}`;
+      switch (ev.type) {
+        case 'pickup':
+          this.dispatchScriptEvent({ eventId: id, type: 'pickup', payload: { entityId: ev.entityId, entity: ev.entityId, itemId: ev.itemId, count: ev.count } });
+          break;
+        case 'interact':
+          this.dispatchScriptEvent({ eventId: id, type: 'interact', payload: { entityId: ev.entityId, entity: ev.entityId, kind: ev.kind } });
+          break;
+        case 'questComplete':
+          this.dispatchScriptEvent({ eventId: id, type: 'questComplete', payload: { questId: ev.questId, title: ev.title } });
+          break;
+        case 'trigger':
+          this.dispatchScriptEvent({ eventId: id, type: 'trigger', payload: { entityId: ev.entityId, entity: ev.entityId, action: ev.action, message: ev.message } });
+          break;
+        case 'npcTalk':
+          this.dispatchScriptEvent({ eventId: id, type: 'npcTalk', payload: { entityId: ev.entityId, entity: ev.entityId, displayName: ev.displayName } });
+          break;
+        case 'sceneSwitch':
+          this.dispatchScriptEvent({ eventId: id, type: 'sceneSwitch', payload: { targetScene: ev.targetScene } });
+          break;
+        case 'message':
+          break; // UI-only event; no script entry type
+      }
+    }
+  }
+
+  private scriptBridge(): RuntimeScriptBridge {
+    const rt = this;
+    return {
+      setEntityTransform(entityId, fields) {
+        const e = rt.renderScene?.entities[entityId];
+        if (!e) return false;
+        const t = (e.components['Transform'] ??= {});
+        const override = rt.scriptOverrides.get(entityId) ?? {};
+        for (const k of ['position', 'rotation', 'scale'] as const) {
+          if (fields[k]) { t[k] = { ...fields[k] }; override[k] = { ...fields[k] }; }
+        }
+        rt.scriptOverrides.set(entityId, override);
+        rt.rebuildBody(entityId);
+        rt.refreshEntryPositions(entityId);
+        return true;
+      },
+      setEntityVisible(entityId, visible) {
+        const e = rt.renderScene?.entities[entityId];
+        if (!e) return false;
+        e.visible = visible;
+        const override = rt.scriptOverrides.get(entityId) ?? {};
+        override.visible = visible;
+        rt.scriptOverrides.set(entityId, override);
+        return true;
+      },
+      setComponentField(entityId, componentType, field, value) {
+        const e = rt.renderScene?.entities[entityId];
+        if (!e) return false;
+        const comp = (e.components[componentType] ??= {});
+        comp[field] = structuredClone(value);
+        return true;
+      },
+      giveItem(itemId, count) {
+        rt.state.addItem(itemId, count);
+        rt.emitQuestCompletions(rt.state.refreshQuests());
+      },
+      setFlag(flag, value) { rt.state.flags.set(flag, value); },
+      completeQuest(questId) { rt.emitQuestCompletions(rt.state.forceCompleteQuest(questId)); },
+      switchScene(sceneId) {
+        rt.pendingSceneSwitch = sceneId;
+        rt.events.push({ type: 'sceneSwitch', targetScene: sceneId });
+      },
+      applyImpulse(entityId, impulse) { return rt.world?.applyImpulse(entityId, impulse) ?? false; },
+      setAnimation(entityId, patch) {
+        const e = rt.renderScene?.entities[entityId];
+        if (!e) return false;
+        const anim = (e.components['Animation'] ??= {});
+        if (patch.clip !== undefined) anim['clip'] = patch.clip;
+        if (patch.speed !== undefined) anim['speed'] = patch.speed;
+        if (patch.playing !== undefined) anim['playing'] = patch.playing;
+        return true;
+      },
+      npcTalk(entityId) {
+        const npc = rt.npcs.get(entityId);
+        if (!npc) return false;
+        npc.startTalk();
+        rt.events.push({ type: 'npcTalk', entityId, displayName: npcDisplayName(rt.sourceScene, entityId) });
+        rt.emitQuestCompletions(rt.state.advanceObjective('talk', entityId));
+        rt.playSfx('talk');
+        return true;
+      },
+      npcSetBehavior(entityId, behavior) {
+        const npc = rt.npcs.get(entityId);
+        if (!npc) return false;
+        if (behavior !== 'patrol' && behavior !== 'wander' && behavior !== 'idle') return false;
+        npc.setBehavior(behavior);
+        return true;
+      },
+      npcMoveTo(entityId, target) {
+        const npc = rt.npcs.get(entityId);
+        if (!npc) return false;
+        npc.moveToPoint(target.x, target.z);
+        return true;
+      },
+      showMessage(text) { rt.events.push({ type: 'message', text }); },
+      setObjective(text) { rt.objective = text; },
+      playSfx(name) { rt.playSfx(name); },
+      sendLocal(channel, payload) {
+        rt.dispatchScriptEvent({ eventId: `local-${++rt.eventSeq}`, type: 'localMessage', payload: { channel, payload } });
+      },
+      nowMs() { return rt.state.playTimeSec * 1000; },
+      getPosition(entityId) {
+        if (entityId === PLAYER_ENTITY_ID && rt.player) return { ...rt.player.position };
+        const npc = rt.npcs.get(entityId);
+        if (npc) return { ...npc.position };
+        const e = rt.renderScene?.entities[entityId];
+        if (!e) return null;
+        return entityPosition(e);
+      },
+      itemCount(itemId) { return rt.state.itemCount(itemId); },
+      getFlag(flag) { return rt.state.flags.get(flag) ?? false; },
+      questStatus(questId) { return rt.state.quests.get(questId)?.status ?? 'unknown'; },
+      isPressed(action) { return rt.lastInput?.pressed.has(action as never) ?? false; },
+      raycast(origin, direction, maxDistance) {
+        const hit = rt.world?.raycast(origin, direction, maxDistance, PLAYER_ENTITY_ID);
+        return hit ? { hit: true, entity: hit.entityId, distance: hit.distance } : { hit: false, entity: '', distance: 0 };
+      },
+      snapshot() {
+        return {
+          renderScene: rt.renderScene ? structuredClone(rt.renderScene) : null,
+          inventory: new Map(rt.state.inventory),
+          flags: new Map(rt.state.flags),
+          quests: new Map([...rt.state.quests].map(([k, q]) => [k, { status: q.status, progress: q.progress }])),
+          consumed: new Set(rt.state.consumedInteractables),
+          fired: new Set(rt.state.firedTriggers),
+          eventsLen: rt.events.length,
+          sfxLen: rt.sfxLog.length,
+          pendingSceneSwitch: rt.pendingSceneSwitch,
+          objective: rt.objective,
+          overrides: structuredClone(rt.scriptOverrides),
+          npcs: new Map([...rt.npcs].map(([k, n]) => [k, n.snapshotState()])),
+        };
+      },
+      restore(snap) {
+        const s = snap as ReturnType<RuntimeScriptBridge['snapshot']> & Record<string, never>;
+        const d = s as unknown as {
+          renderScene: SceneData | null; inventory: Map<string, number>; flags: Map<string, boolean>;
+          quests: Map<string, { status: 'active' | 'complete'; progress: number }>;
+          consumed: Set<string>; fired: Set<string>; eventsLen: number; sfxLen: number;
+          pendingSceneSwitch: string | null; objective: string;
+          overrides: Map<string, NonNullable<ScriptSaveState['transforms'][string]>>;
+          npcs: Map<string, ReturnType<NpcAgent['snapshotState']>>;
+        };
+        if (d.renderScene) rt.renderScene = d.renderScene;
+        rt.state.inventory = d.inventory;
+        rt.state.flags = d.flags;
+        for (const [k, q] of d.quests) {
+          const cur = rt.state.quests.get(k);
+          if (cur) { cur.status = q.status; cur.progress = q.progress; }
+        }
+        rt.state.consumedInteractables = d.consumed;
+        rt.state.firedTriggers = d.fired;
+        rt.events.length = d.eventsLen;
+        rt.drainedEvents = Math.min(rt.drainedEvents, d.eventsLen);
+        rt.sfxLog.length = d.sfxLen;
+        rt.pendingSceneSwitch = d.pendingSceneSwitch;
+        rt.objective = d.objective;
+        rt.scriptOverrides = d.overrides;
+        for (const [k, ns] of d.npcs) rt.npcs.get(k)?.restoreState(ns);
+        // Physics bodies follow the restored transforms.
+        if (rt.renderScene) {
+          for (const e of Object.values(rt.renderScene.entities)) {
+            if (e.id !== PLAYER_ENTITY_ID && e.id !== CAMERA_ENTITY_ID && e.components['Collider']) rt.rebuildBody(e.id);
+          }
+        }
+        for (const entry of rt.interactables) rt.refreshEntryPositions(entry.entityId);
+        for (const trig of rt.triggers) rt.refreshEntryPositions(trig.entityId);
+      },
+    };
+  }
+
+  private rebuildBody(entityId: string): void {
+    if (!this.world || !this.renderScene) return;
+    const e = this.renderScene.entities[entityId];
+    if (!e) return;
+    if (this.world.hasBody(entityId)) this.world.removeEntity(entityId);
+    if (e.components['Collider']) this.world.addEntity(e);
+  }
+
+  private refreshEntryPositions(entityId: string): void {
+    const e = this.renderScene?.entities[entityId];
+    if (!e) return;
+    const pos = entityPosition(e);
+    for (const entry of this.interactables) if (entry.entityId === entityId) entry.position = pos;
+    for (const trig of this.triggers) if (trig.entityId === entityId) trig.position = pos;
+  }
+
+  private collectScriptState(): ScriptSaveState {
+    const instances: ScriptSaveState['instances'] = {};
+    for (const [graphId, ex] of this.scriptInstances) instances[graphId] = ex.snapshotState();
+    return {
+      instances,
+      transforms: Object.fromEntries(structuredClone(this.scriptOverrides)),
+      eventSeq: this.eventSeq,
+      stepCount: this.stepCount,
+    };
+  }
+
+  private restoreScriptState(ss: ScriptSaveState): void {
+    for (const [graphId, state] of Object.entries(ss.instances)) {
+      this.scriptInstances.get(graphId)?.restoreState(state);
+    }
+    this.scriptOverrides = new Map(Object.entries(structuredClone(ss.transforms)));
+    const bridge = this.scriptBridge();
+    for (const [entityId, o] of this.scriptOverrides) {
+      const fields: { position?: Vec3Like; rotation?: Vec3Like; scale?: Vec3Like } = {};
+      if (o.position) fields.position = o.position;
+      if (o.rotation) fields.rotation = o.rotation;
+      if (o.scale) fields.scale = o.scale;
+      bridge.setEntityTransform(entityId, fields);
+      if (o.visible !== undefined) bridge.setEntityVisible(entityId, o.visible);
+    }
+    this.eventSeq = Math.max(this.eventSeq, ss.eventSeq);
+    this.stepCount = Math.max(this.stepCount, ss.stepCount);
   }
 
   /** Advance the simulation by frame dt (fixed-step internally). */
@@ -224,6 +529,8 @@ export class GameRuntime {
     const player = this.player!;
     const world = this.world!;
     this.state.playTimeSec += dt;
+    this.lastInput = input;
+    this.stepCount++;
 
     player.update(dt, input);
     world.step(dt);
@@ -254,6 +561,18 @@ export class GameRuntime {
           this.emitQuestCompletions(this.state.advanceObjective('reach', q.def.targetId));
         }
       }
+    }
+
+    // M14: game events -> script dispatches, then input + tick.
+    this.drainEventsToScripts();
+    if (this.scriptInstances.size > 0) {
+      for (const action of input.pressed) {
+        this.dispatchScriptEvent({ eventId: `input-${this.stepCount}-${action}`, type: 'input', payload: { action } });
+      }
+      this.dispatchScriptEvent({
+        eventId: `tick-${this.stepCount}`, type: 'tick',
+        payload: { dt, time: this.state.playTimeSec },
+      });
     }
   }
 
@@ -344,6 +663,9 @@ export class GameRuntime {
       pitch: this.player.pitch,
       cameraMode: this.player.cameraMode,
     });
+    if (this.scriptInstances.size > 0 || this.scriptOverrides.size > 0) {
+      data.scriptState = this.collectScriptState();
+    }
     // Two-phase write (P2 M6 action): stage to a temp slot, verify it
     // round-trips through parseSave, then publish to the main slot. A
     // failure at any point leaves the previous save readable: storage
@@ -372,6 +694,7 @@ export class GameRuntime {
       throw new Error(`save scene ${data.sceneId} != loaded scene ${this.sceneId}`);
     }
     this.state.restore(data);
+    if (data.scriptState) this.restoreScriptState(data.scriptState);
     this.player?.teleport(data.player.position, data.player.yaw, data.player.pitch);
     if (this.player) this.player.cameraMode = data.player.cameraMode;
     this.hideConsumed();
@@ -458,6 +781,8 @@ export class GameRuntime {
   }
 
   dispose(): void {
+    for (const ex of this.scriptInstances.values()) ex.dispose();
+    this.scriptInstances.clear();
     this.disposeWorld();
     this.phase = 'stopped';
   }
