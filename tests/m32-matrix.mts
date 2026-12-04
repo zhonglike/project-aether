@@ -1,7 +1,8 @@
 // M32 integration matrix run: executes the cross-package matrix with
-// environment fingerprint + contamination classification + budgets,
-// writes docs/evidence/m32/matrix-report.json (+ failure records JSONL
-// when failures exist). Run: npx tsx tests/m32-matrix.mts
+// environment fingerprint + external-load classification (methodology
+// qa-matrix-v2-external-load) + budgets, writes
+// docs/evidence/m32/matrix-report.json (+ failure records JSONL when
+// failures exist). Run: npx tsx tests/m32-matrix.mts
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';

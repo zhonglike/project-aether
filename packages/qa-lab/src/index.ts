@@ -4,5 +4,6 @@
 export * from './fingerprint.js';
 export * from './evidence.js';
 export * from './failure-record.js';
+export * from './external-load.js';
 export * from './budgets.js';
 export * from './matrix.js';

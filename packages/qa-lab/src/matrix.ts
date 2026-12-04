@@ -2,13 +2,19 @@
 //
 // The matrix lists the suites that together cover cross-package
 // behavior. The runner executes them serially (1.5-core VM) with hard
-// timeouts, binds each run to an environment fingerprint + M26 load
-// classification, preserves failure records, and evaluates budgets.
-// Execution uses real child processes — no simulation.
+// timeouts, binds each run to an environment fingerprint + external-
+// load classification (methodology qa-matrix-v2-external-load; the
+// perf-lab LoadMonitor window is kept as secondary data), preserves
+// failure records, and evaluates budgets. Execution uses real child
+// processes — no simulation.
 import { spawn } from 'node:child_process';
-import { LoadMonitor } from '@aether/perf-lab';
+import { LoadMonitor, type LoadWindowSummary } from '@aether/perf-lab';
 import { collectEnvironmentFingerprint, type EnvironmentFingerprint } from './fingerprint.js';
 import { evaluateRun, type RunEvaluation, type SuiteBudget } from './budgets.js';
+import {
+  ExternalLoadMonitor, MATRIX_METHODOLOGY,
+  type ExternalLoadResult, type ExternalLoadThresholds, DEFAULT_EXTERNAL_LOAD_THRESHOLDS,
+} from './external-load.js';
 import { makeFailureRecord, MemoryFailureStore, type FailureRecord } from './failure-record.js';
 import type { QaEvidenceClass } from './evidence.js';
 
@@ -37,10 +43,18 @@ export interface MatrixRunResult {
   timedOut: boolean;
   durationMs: number;
   evaluation: RunEvaluation;
+  /** v2 external-load classification with raw tick evidence. */
+  externalLoad: ExternalLoadResult;
+  /** Secondary perf-lab load summary (availability etc.; not gated). */
+  loadSummary: LoadWindowSummary | null;
   outputTail: string;
 }
 
 export interface MatrixReport {
+  /** Classification methodology version; runs under different
+   * methodologies are never compared as equals. */
+  matrixMethodology: string;
+  externalLoadThresholds: ExternalLoadThresholds;
   environment: EnvironmentFingerprint;
   results: MatrixRunResult[];
   failures: FailureRecord[];
@@ -49,10 +63,11 @@ export interface MatrixReport {
   finishedAt: string;
 }
 
-function runChild(command: string[], cwd: string, timeoutMs: number): Promise<{ exitCode: number | null; timedOut: boolean; output: string; durationMs: number }> {
+function runChild(command: string[], cwd: string, timeoutMs: number, onSpawn?: (pid: number) => void): Promise<{ exitCode: number | null; timedOut: boolean; output: string; durationMs: number }> {
   return new Promise((resolve) => {
     const t0 = Date.now();
     const child = spawn(command[0]!, command.slice(1), { cwd, env: process.env, stdio: ['ignore', 'pipe', 'pipe'] });
+    if (child.pid !== undefined) onSpawn?.(child.pid);
     let output = '';
     let timedOut = false;
     const timer = setTimeout(() => {
@@ -87,14 +102,17 @@ export async function runMatrix(opts: {
   const results: MatrixRunResult[] = [];
   for (const s of suites) {
     opts.onProgress?.(`matrix: ${s.suite} ...`);
+    const extMonitor = new ExternalLoadMonitor();
+    await extMonitor.start();
     const monitor = new LoadMonitor();
     await monitor.start();
     monitor.beginMeasuredSpan();
-    const run = await runChild(s.command, opts.cwd, s.timeoutMs);
+    const run = await runChild(s.command, opts.cwd, s.timeoutMs, (pid) => extMonitor.setRoot(pid));
     monitor.endMeasuredSpan();
     const load = monitor.stop();
+    const externalLoad = await extMonitor.stop();
     const evaluation = evaluateRun(
-      { suite: s.suite, completed: !run.timedOut && run.exitCode !== null, timedOut: run.timedOut, exitCode: run.exitCode, durationMs: run.durationMs, load },
+      { suite: s.suite, completed: !run.timedOut && run.exitCode !== null, timedOut: run.timedOut, exitCode: run.exitCode, durationMs: run.durationMs, load, externalLoad },
       budgetMap.get(s.suite),
     );
     results.push({
@@ -104,6 +122,8 @@ export async function runMatrix(opts: {
       timedOut: run.timedOut,
       durationMs: run.durationMs,
       evaluation,
+      externalLoad,
+      loadSummary: load.summary,
       outputTail: run.output.slice(-4000),
     });
     if (evaluation.verdict !== 'pass') {
@@ -120,12 +140,16 @@ export async function runMatrix(opts: {
         outputTail: run.output,
       }));
     }
-    opts.onProgress?.(`matrix: ${s.suite} -> ${evaluation.verdict} (${Math.round(run.durationMs / 1000)}s, env ${evaluation.environmentClass})`);
+    opts.onProgress?.(`matrix: ${s.suite} -> ${evaluation.verdict} (${Math.round(run.durationMs / 1000)}s, env ${evaluation.environmentClass}, steal ${externalLoad.stealPct?.toFixed(2) ?? 'n/a'}%, ext ${externalLoad.externalShare !== null ? (externalLoad.externalShare * 100).toFixed(1) : 'n/a'}%)`);
   }
   const summary = { total: results.length, pass: 0, correctness: 0, performance: 0, contamination: 0, infra: 0 };
   for (const r of results) {
     if (r.evaluation.verdict === 'pass') summary.pass++;
     else summary[r.evaluation.verdict]++;
   }
-  return { environment, results, failures: store.all(), summary, startedAt, finishedAt: new Date().toISOString() };
+  return {
+    matrixMethodology: MATRIX_METHODOLOGY,
+    externalLoadThresholds: DEFAULT_EXTERNAL_LOAD_THRESHOLDS,
+    environment, results, failures: store.all(), summary, startedAt, finishedAt: new Date().toISOString(),
+  };
 }
