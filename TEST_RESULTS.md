@@ -49,3 +49,5 @@
 - 2026-12-04 M9 U2：`npx tsx tests/e2e-editor-m9.mts`（活后端）PASS——gizmo 取消零命令、提交恰一事务（revision+1）、Undo/Redo、PLAYER_MODE 拒绝、保存重开一致；editor+renderer tsc 通过。
 
 - 2026-12-04 M9 U3：engine-core 109/109（新增 M9-T01..T06）；e2e-editor-m9 扩展断言 PASS（分组/解组/锁定拒绝/图层）。
+
+- 2026-12-04 M9 U4：e2e-editor-m9 U4 断言 PASS（本地校验拒绝零提交、多选字段单事务）；editor tsc 通过。

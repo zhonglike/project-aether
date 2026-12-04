@@ -1,7 +1,7 @@
 // Editor store: read-only mirror of authoritative scene state.
 // The mirror applies server deltas; it never writes project files directly.
 import { create } from 'zustand';
-import { applyDelta, emptyScene, newUuid, type SceneData } from '@aether/engine-core';
+import { applyDelta, builtinRegistry, emptyScene, newUuid, type SceneData } from '@aether/engine-core';
 import { apiClient, currentActor, type AssetInfo, type Project, type SceneInfo, type SubmitResult } from './api.js';
 
 export type WorldTool = 'road' | 'river' | 'bridge' | 'lake' | null;
@@ -66,6 +66,9 @@ interface EditorState {
   ungroupSelected: () => Promise<SubmitResult | null>;
   reparentSelected: (parentId: string | null) => Promise<SubmitResult>;
   toggleLayerView: (layer: string) => void;
+  setComponentField: (ids: string[], componentType: string, field: string, value: unknown) => Promise<SubmitResult>;
+  addComponent: (ids: string[], componentType: string) => Promise<SubmitResult>;
+  removeComponent: (ids: string[], componentType: string) => Promise<SubmitResult>;
   refreshAssets: () => Promise<void>;
   importAssetFile: (file: File) => Promise<void>;
   placeAsset: (asset: AssetInfo) => Promise<void>;
@@ -283,6 +286,32 @@ export const useEditor = create<EditorState>((set, get) => ({
     if (selectedIds.length === 0) return { status: 'rejected', code: 'VALIDATION', message: 'no selection', commandId: '' };
     if (selectedIds.length === 1) return get().submit('entity.setParent', { entityId: selectedIds[0], parentId });
     return get().submitTransaction(selectedIds.map((id) => ({ type: 'entity.setParent', params: { entityId: id, parentId } })));
+  },
+  setComponentField: async (ids, componentType, field, value) => {
+    // Local schema validation first: invalid values never reach the pipeline.
+    const errors = builtinRegistry().validate(componentType, { [field]: value });
+    if (errors.length > 0) {
+      const rejected: SubmitResult = { status: 'rejected', code: 'VALIDATION', message: errors.join('; '), commandId: '' };
+      set({ lastResult: `已拒绝（本地校验）：${errors.join('; ')}` });
+      return rejected;
+    }
+    const usable = ids.filter((id) => get().mirror?.entities[id]);
+    if (usable.length === 0) return { status: 'rejected', code: 'VALIDATION', message: 'no entities', commandId: '' };
+    if (usable.length === 1) return get().submit('component.set', { entityId: usable[0], componentType, fields: { [field]: value } });
+    return get().submitTransaction(usable.map((id) => ({ type: 'component.set', params: { entityId: id, componentType, fields: { [field]: value } } })));
+  },
+  addComponent: async (ids, componentType) => {
+    const usable = ids.filter((id) => get().mirror?.entities[id] && !get().mirror!.entities[id]!.components[componentType]);
+    if (usable.length === 0) return { status: 'rejected', code: 'VALIDATION', message: 'component already present or no entities', commandId: '' };
+    const fields = builtinRegistry().create(componentType);
+    if (usable.length === 1) return get().submit('component.set', { entityId: usable[0], componentType, fields });
+    return get().submitTransaction(usable.map((id) => ({ type: 'component.set', params: { entityId: id, componentType, fields } })));
+  },
+  removeComponent: async (ids, componentType) => {
+    const usable = ids.filter((id) => get().mirror?.entities[id]?.components[componentType]);
+    if (usable.length === 0) return { status: 'rejected', code: 'VALIDATION', message: 'component absent', commandId: '' };
+    if (usable.length === 1) return get().submit('component.remove', { entityId: usable[0], componentType });
+    return get().submitTransaction(usable.map((id) => ({ type: 'component.remove', params: { entityId: id, componentType } })));
   },
   toggleLayerView: (layer) => {
     const cur = get().hiddenLayers;

@@ -84,6 +84,33 @@ assert(cr.status === 'rejected', 'locked entity rejects gizmo commit');
 await st().setEntityFlags([ids[0]!], { locked: false, visible: true });
 assert(st().mirror!.entities[ids[0]!]!.layer === 'Props', 'layer assignment persisted in mirror');
 
+// --- Unit 4: inspector field editing --------------------------------------
+st().setSelection([ids[1]!]);
+const fr2 = await st().setComponentField([ids[1]!], 'Transform', 'position', { x: 4, y: 1, z: -2 });
+assert(fr2.status === 'committed', 'inspector vec3 field commit');
+assert(entityTransform(st().mirror!.entities[ids[1]!]!).position.x === 4, 'inspector edit reflected in mirror');
+const revI = st().revision;
+const bad = await st().setComponentField([ids[1]!], 'Camera', 'fov', 999);
+assert(bad.status === 'rejected' && bad.code === 'VALIDATION', 'out-of-range fov rejected by local schema validation');
+assert(st().revision === revI, 'invalid inspector value never submitted (revision unchanged)');
+const bad2 = await st().setComponentField([ids[1]!], 'Light', 'color', 'not-a-color');
+assert(bad2.status === 'rejected', 'invalid color rejected');
+const add = await st().addComponent([ids[1]!], 'Camera');
+assert(add.status === 'committed', 'add component committed');
+assert(st().mirror!.entities[ids[1]!]!.components['Camera']!['fov'] === 60, 'added component has schema defaults');
+const okFov = await st().setComponentField([ids[1]!], 'Camera', 'fov', 75);
+assert(okFov.status === 'committed', 'valid fov commit');
+await st().undo();
+assert(st().mirror!.entities[ids[1]!]!.components['Camera']!['fov'] === 60, 'undo restores inspector edit');
+const rem = await st().removeComponent([ids[1]!], 'Camera');
+assert(rem.status === 'committed', 'remove component committed');
+assert(!st().mirror!.entities[ids[1]!]!.components['Camera'], 'component removed from mirror');
+// Multi-select batch field edit = one transaction.
+const revM = st().revision;
+const multi = await st().setComponentField(ids, 'MeshRenderer', 'material', 'stone');
+assert(multi.status === 'committed', 'multi-select field edit committed');
+assert(st().revision === revM + 1, 'multi-select field edit is one transaction');
+
 // Save/close/reopen consistency.
 const sceneId = st().sceneId!;
 const hashBefore = JSON.stringify(st().mirror!.entities[ids[1]!]!.components);

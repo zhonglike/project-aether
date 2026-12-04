@@ -11,6 +11,7 @@ import { MaterialPanel } from './MaterialPanel.js';
 import { TerrainPanel } from './TerrainPanel.js';
 import { WorldPanel } from './WorldPanel.js';
 import { HierarchyPanel } from './HierarchyPanel.js';
+import { InspectorPanel } from './InspectorPanel.js';
 import type { EntityData } from '@aether/engine-core';
 
 function AssetCard({ asset, sceneId, onPlace }: { asset: AssetInfo; sceneId: string; onPlace: () => void }) {
@@ -233,19 +234,7 @@ export function App() {
               ) : inspectorTab === 'world' ? (
                 <WorldPanel />
               ) : inspectorTab === 'components' ? (
-                <div style={{ marginTop: 12 }}>
-                  {Object.entries(selected.components).map(([type, data]) => (
-                    <div key={type} style={{ border: '1px solid var(--aether-border)', borderRadius: 8, padding: 10, marginBottom: 8 }}>
-                      <div style={{ fontWeight: 600, marginBottom: 6 }}>{type}</div>
-                      {Object.entries(data).map(([field, value]) => (
-                        <div key={field} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, padding: '2px 0' }}>
-                          <span style={{ color: 'var(--aether-text-muted)' }}>{field}</span>
-                          <span style={{ fontFamily: 'ui-monospace, monospace' }}>{JSON.stringify(value)}</span>
-                        </div>
-                      ))}
-                    </div>
-                  ))}
-                </div>
+                <div style={{ marginTop: 12 }}><InspectorPanel /></div>
               ) : (
                 <pre style={{ background: 'var(--aether-input-bg)', border: '1px solid var(--aether-border)', borderRadius: 6, padding: 12, overflowX: 'auto', marginTop: 12 }}>
                   {JSON.stringify(selected, null, 2)}

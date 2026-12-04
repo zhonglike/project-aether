@@ -155,3 +155,9 @@
 - 核心：entity.setFlags 命令（visible/locked/layer，足迹字段级）；锁定守卫入 component.set/remove、entity.rename/delete/setParent 的 validate（锁定拒绝编辑，setFlags 可解锁；Undo 走 delta 直apply 不受影响）；EntityData 类型化 visible/locked/layer。
 - 编辑器：HierarchyPanel（多选树、行内双击重命名、隐藏/锁定开关、分组/解组单事务、父级下拉、图层分配+图层视图过滤芯片）；渲染器 setHiddenLayers 本地视图过滤（不改场景数据）。
 - 验证：engine-core 新增 M9-T01..T06（flags+Undo、锁定守卫、校验拒绝、分组事务原子、事务回滚、player actor PERMISSION_DENIED）全过（套件 109/109）；e2e-editor-m9 扩展分组/解组/锁定拒绝/图层断言全过。
+
+## 2026-12-04 M9 单元 4：Inspector
+
+- InspectorPanel：schema 驱动字段编辑器（number/vec3/boolean/color/string/assetRef 只读/any JSON），Enter/失焦提交 component.set；本地 schema 校验先行（非法值拒绝且不提交、revision 不变，核心注册表服务端复验）；增删组件（默认值/移除，Transform 不可移除）；多选共同组件批量编辑单事务、混合值显示 —；玩家模式只读展示。
+- store：setComponentField/addComponent/removeComponent（单实体直提交、多实体单事务）。
+- 验证：e2e-editor-m9 U4 断言全过（vec3 提交、fov 越界/非法颜色本地拒绝零提交、增删组件、Undo 恢复、多选单事务）；editor tsc 通过。
