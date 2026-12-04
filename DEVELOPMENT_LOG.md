@@ -344,3 +344,8 @@
 - 单元 6：程序化 3D Provider（aether-procedural-3d，VERIFIED 限定生成器范围）+ M4 管线质量门（两遍式全量过门后入库）+ Aether-Procedural-1.0 许可层（权重/代码核验标记）+ 编辑器「3D 生成」面板 + E2E 全链 PASS（双角度截图 docs/evidence/m36/）。
 - 失败记录保留：自交相邻跳过/内部面奇偶性/圆柱绕序/桶箍开口/岩石噪声翻转/PNG 签名少字节/GLB reader 共享缓冲重复/weld 孤儿顶点/E2E 球滚落坡顶（物理正确）/测试预算抖动（显式 60s 预算）。
 - 状态：M36 IMPLEMENTED，docs/M36_REPORT.md 待桥接第 13 条裁决；裁决前不启动 M38。神经 3D Provider PARTIALLY VERIFIED（接入清单 docs/M36_PROVIDER_ONBOARDING.md）。
+
+## 2026-12-04 16:44 审查 #14：M36 批准，M38 开工
+
+- GPT 裁决（存档 docs/reviews/M36_REVIEW_BRIDGE_014.md）：M36 PASS WITH ACTIONS；许可依据限定接受（Aether-Procedural-1.0 仅限已审查生成器）；质量门阈值接受附行动（有意重叠区分/豁免记录/警告可见/阈值入报告哈希）；TD-025/026/027 跟踪；GPU NOT VERIFIED、神经 Provider PARTIALLY VERIFIED。
+- M38 批准：工具注册/发现/能力识别、四接入方式安全隔离、任务可靠性、治理链导入、禁绕 M0、安全隔离、工具不可用降级、证据类别区分（Mock/录制/本地真实/远程真实）。

@@ -1,6 +1,6 @@
 # PROJECT_STATE.md — 当前项目状态
 
-更新：2026-12-04（**M36 IMPLEMENTED 待桥接第 13 条裁决（docs/M36_REPORT.md）；M4 APPROVED（审查 #13 PASS WITH ACTIONS，Agent 图片生成 VERIFIED 限定）；Phase 4：M36 → M38 → M5 → P4**）
+更新：2026-12-04（**M36 APPROVED（审查 #14 PASS WITH ACTIONS）；M38 External Tool Integration 实施中；Phase 4：M38 → M5 → P4**）
 
 ## 当前位置
 
