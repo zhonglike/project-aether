@@ -1,6 +1,6 @@
 # HANDOFF.md — 交接文件
 
-更新：2026-12-04（Phase 4：M16 APPROVED 审查 #12；M4 APPROVED 审查 #13；M36 APPROVED 审查 #14；M38 实施中（前置段 7454e33 已提交），完成后 docs/M38_REPORT.md 送桥接裁决；桥接对话「AI游戏引擎功能规划 (4)」https://chatgpt.com/c/6b125493-4e2c-83ec-a98c-fc9d1f7fc7bc）
+更新：2026-12-04（Phase 4：M16 APPROVED 审查 #12；M4 APPROVED 审查 #13；M36 APPROVED 审查 #14；M38 IMPLEMENTED 待桥接裁决（docs/M38_REPORT.md 桥接第 15 条待发稿）；桥接对话「AI游戏引擎功能规划 (4)」https://chatgpt.com/c/6b125493-4e2c-83ec-a98c-fc9d1f7fc7bc）
 
 ## A. 项目身份
 
@@ -20,9 +20,9 @@
 
 ## C. 当前工作
 
-1. M36 待裁决：docs/M36_REPORT.md 待主 Agent 送桥接第 13 条（GPT 裁决）；裁决前不启动 M38
-2. 裁决 PASS 后：Phase 4 拟序 M38 → M5 → P4（M5 需所有者 Provider 凭据，凭据前 PARTIALLY VERIFIED）；PASS WITH ACTIONS/BLOCKED 按清单整改复审
-3. M36 要点：@aether/modeling 质量套件（拓扑/法线/UV/自交/内部面/生产规范）+ 7 个参数化生成器 + PBR/程序化纹理 + LOD/碰撞（Rapier 验证）+ GLB 往返 + 骨骼/CPU 蒙皮 + 程序化 Provider + M4 管线质量门（全量过门后入库、零污染）+ 编辑器「3D 生成」面板；程序化资产许可 Aether-Procedural-1.0 四层 verified（代码在本仓库，待审点）；神经 3D Provider 声明槽位 PARTIALLY VERIFIED。限制见 docs/M36_REPORT.md 与 KI-2026-12-04-M36。
+1. M38 待裁决：docs/M38_REPORT.md 待主 Agent 送桥接第 15 条（GPT 裁决）；裁决前不启动 M5
+2. 裁决 PASS 后：Phase 4 拟序 M5 → P4（M5 需所有者 Provider 凭据，凭据前 PARTIALLY VERIFIED）；PASS WITH ACTIONS/BLOCKED 按清单整改复审
+3. M38 要点：@aether/external-tools（注册表+真实探测、CLI/HTTP/文件/MCP 四通道、任务幂等/重试/恢复、M2→M36→M16 治理链导入、工具产物默认隔离、建议命令永不执行、架构断言无 SceneStore 写路径）+ 前置段质量门行动项（UV 意图/豁免/警告可见/哈希含规则，TD-026/027 关闭、TD-025 部分关闭）+ 编辑器「外部工具」面板 + 真实本地工具 E2E PASS（截图 docs/evidence/m38/）。Blender 未装 PARTIALLY VERIFIED（TD-028）；远程工具/第三方 MCP 待端点（TD-030）。限制见 docs/M38_REPORT.md。
 
 ## D. 恢复协议
 

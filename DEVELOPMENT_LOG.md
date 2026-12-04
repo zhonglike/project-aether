@@ -361,3 +361,13 @@
 - TD-027 关闭：GLB 场景图遍历（多 mesh/多节点、TRS+matrix 烘焙、负缩放绕序翻转、法线逆转置、strip/fan、多皮肤合并）；新增 OBJ/STL/glTF 模型门（M38-T12..T15）。morph targets/稀疏 accessor 显式 unsupported。
 - 质量摘要经 GenerationService 写入资产库 metadata，导出门可见；Core Host 模型门统一 gateModelBytes。
 - 测试：modeling 54/54、engine-core 179/179、providers 17/17、asset-library 24/24（3 跳过）；tsc（modeling/engine-core/providers/asset-library/core-host/editor）全绿。证据类别：合成夹具 + 本地真实解析执行。
+
+## 2026-12-04 M38 External Tool Integration 主体完成（待桥接裁决）
+
+- @aether/external-tools（0245fd2）：注册表（发现/手动注册/真实版本探测/状态机/完整性保护持久化）；四通道（CLI argv 沙箱+环境白名单+进程组强杀；HTTP localhost 限定+幂等头+重定向约束+退避重试；文件投递回执哈希校验；MCP stdio JSON-RPC+录制模式）；任务可靠性（幂等键+请求哈希/取消/退避重试/回调去重/重启恢复）；治理链导入（staging→M2→M36 质量门→M16 隔离登记→元数据溯源，全有全无）；安全（路径穿越/符号链接/超大/凭据脱敏/建议命令永不执行）；架构断言无 SceneStore 写路径（M38-T49）。M2 新增 json/text 数据格式。
+- 接线（8ac5539）：Core Host 10 IPC（写方法过锁+能力门，初始化失败降级不拖垮 Host）；后端 10 路由；编辑器「外部工具」面板（注册表/任务/治理状态/质量警告/放置/建议批准）。
+- E2E（1e53218）：tests/e2e-m38-external-tools.mts PASS——真实 ffmpeg/python3/Node 执行全链（转换→隔离→放置→商用阻断→核验→商用通过）、穿插警告进导出报告与 LICENSES、故障注入四连零污染、面板 UI 任务、截图 docs/evidence/m38/（SwiftShader 非 GPU 证据）。证据类别 local-real；录制响应仅 T48（recorded）；无真实远程调用（PARTIALLY VERIFIED）。
+- Blender 未安装：探测如实 unavailable，真实执行 PARTIALLY VERIFIED（TD-028）；Substance file-exchange、Blockbench launch-only 如实标注。
+- 全量回归：pnpm test exit 0（engine-core 179/scripting 43/physics 10/terrain 15/asset-pipeline 19/renderer 12/asset-library 24+3 跳过/providers 17/runtime 39/modeling 54/preview 23/external-tools 30/core-host 30）；backend 5/5；pnpm typecheck exit 0；E2E m38/m36/m4/m16 全 PASS。
+- 失败记录保留：43k 面自交 Set 爆炸（前置段修复）；脱敏顺序 bug；E2E 探测时序与面板闭包陈旧（已修）；并行负载下 T11 计时改两次取最小（断言不变）。
+- 状态：M38 IMPLEMENTED，docs/M38_REPORT.md 待桥接第 15 条裁决；裁决前不启动 M5。

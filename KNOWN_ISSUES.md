@@ -5,7 +5,7 @@
 - KI-ENV-1：VM 无 GPU，WebGL2 为 SwiftShader 软件渲染；帧率与高级渲染正确性不能在本机最终验收，须用户 PC 真机。影响：M31 高级项、M26 GPU 指标。
 - KI-ENV-2：WebGPU 本机不可用；WebGPU 后端只能代码级完成+接口测试，真机验收后才 VERIFIED。
 - KI-ENV-3：CPU 配额约 1.5 核，构建与测试慢；对策：增量构建、缓存、选择性测试、命令全带超时。
-- KI-ENV-4：Blender 未安装；apt 源此前在其他项目不可达，M38 前实测 snap/官方 tarball，备选用户 PC Blender。
+- KI-ENV-4：Blender 未安装（M38 已按此事实交付：探测如实 unavailable、适配器 PARTIALLY VERIFIED，TD-028）；真实执行验证待安装 Blender（snap/官方 tarball 或用户 PC）后补全链验收。
 - KI-ENV-5：DLSS 为专有原生技术，Web 平台不可用；FSR 类时域超分仅 WebGPU 后端评估。架构预留原生槽位，不假装。
 
 ## 待外部条件

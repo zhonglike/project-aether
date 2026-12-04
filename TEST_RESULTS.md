@@ -134,3 +134,11 @@
 - tsc --noEmit：modeling/engine-core/providers/asset-library/core-host/editor 全绿。
 - TD-026 基准：43k 面 lathe 球体 analyzeMesh 约 2s（修复前 Set maximum size exceeded 崩溃）。
 - 证据类别：合成夹具（UV/豁免/LOD/GLB 场景图构造）+ 本地真实解析执行（OBJ/STL/GLB 解析器实跑）。
+
+## 2026-12-04 M38 全量回归
+
+- `pnpm test`（pnpm -r --if-present run test）exit 0：engine-core 179、scripting 43、physics 10、terrain 15、asset-pipeline 19、renderer 12、asset-library 24（3 skipped，既有）、providers 17、runtime 39、modeling 54、preview 23、external-tools 30、core-host 30。
+- external-tools M38-T20..T49 30/30（真实 ffmpeg/python3/node/本地 HTTP/本地 MCP 执行；T48 录制响应标注 recorded）；modeling M38-T01..T15 54/54；engine-core M38-T16/T17 179/179。
+- backend pytest 5/5；`pnpm typecheck` 全仓 exit 0。
+- E2E：e2e-m38-external-tools PASS（新；真实本地工具全链+故障注入+面板，截图 docs/evidence/m38/）、e2e-m36-modeling PASS、e2e-m4-generation PASS、e2e-m16-library PASS。
+- 偶发记录：并行负载下 M38-T11 单次计时超 8s 预算一次；改两次取最小（预算与断言不变，算法回归仍抬升最小值）后全绿。
