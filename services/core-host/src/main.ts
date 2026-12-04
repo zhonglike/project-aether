@@ -13,6 +13,7 @@ import { SceneStore } from '@aether/engine-core/node';
 import { AssetPipeline, makeThumbnail } from '@aether/asset-pipeline';
 import { LibraryStore, adapterById, defaultJsonTransport, defaultTransport } from '@aether/asset-library';
 import { checkExport, type LicenseRecord } from '@aether/engine-core';
+import { GenerationService, testDoubleProvider, createAgentProvider, DECLARED_PROVIDERS, GenerationError, type GenerationKind } from '@aether/providers';
 import { AuthorityLock } from './lock.js';
 
 const PROTOCOL_VERSION = 1;
@@ -204,6 +205,14 @@ async function main(): Promise<void> {
   const pipeline = new AssetPipeline(args.sceneDir, store.assets);
   await pipeline.rebuildIndex();
   const library = new LibraryStore(args.sceneDir, store.assets);
+  const generation = new GenerationService(
+    library,
+    [testDoubleProvider, createAgentProvider({ baseDir: path.join(args.sceneDir, 'generation', 'agent-channel') }), ...DECLARED_PROVIDERS],
+    {
+      queueDir: path.join(args.sceneDir, 'generation'),
+      readAssetBytes: (assetId) => store.assets.read(assetId) ?? undefined,
+    },
+  );
   lock.onLost = () => {
     audits.push({ event: 'authority-lock-lost' });
   };
@@ -245,7 +254,7 @@ async function main(): Promise<void> {
       throw new AetherError(ERR.IPC_ACTOR, `actor ${req.actor} does not match session-bound actor ${boundActor}`);
     }
     const actor = boundActor;
-    const isWrite = ['submit', 'submitTransaction', 'undo', 'redo', 'grant', 'revoke', 'checkpoint', 'stageAsset', 'publishAsset', 'importAsset', 'libraryImport', 'librarySetLicense', 'libraryRecoverStaging', 'libraryDownload'].includes(method);
+    const isWrite = ['submit', 'submitTransaction', 'undo', 'redo', 'grant', 'revoke', 'checkpoint', 'stageAsset', 'publishAsset', 'importAsset', 'libraryImport', 'librarySetLicense', 'libraryRecoverStaging', 'libraryDownload', 'generationCreate', 'generationCancel', 'generationRetry'].includes(method);
     if (isWrite) lock.assertOwned();
     switch (method) {
       case 'status':
@@ -408,6 +417,41 @@ async function main(): Promise<void> {
         const missing = library.missingFor([...referenced]);
         const result = checkExport(refs.filter((r): r is NonNullable<typeof r> => r !== null), { commercial });
         return { ...result, missing, referencedCount: referenced.size };
+      }
+      case 'generationProviders': {
+        return { providers: generation.listProviders() };
+      }
+      case 'generationList': {
+        return { tasks: generation.queue.list() };
+      }
+      case 'generationCreate': {
+        try {
+          const { task, duplicate } = generation.createTask({
+            kind: String(params['kind']) as GenerationKind,
+            providerId: String(params['providerId']),
+            modelId: String(params['modelId']),
+            prompt: String(params['prompt'] ?? ''),
+            ...(params['negativePrompt'] ? { negativePrompt: String(params['negativePrompt']) } : {}),
+            ...(params['params'] ? { params: params['params'] as Record<string, string | number | boolean> } : {}),
+            ...(Array.isArray(params['inputs']) ? { inputs: params['inputs'] as { assetId: string; role: string }[] } : {}),
+            ...(params['idempotencyKey'] ? { idempotencyKey: String(params['idempotencyKey']) } : {}),
+          });
+          audits.push({ event: 'generation.create', taskId: task.taskId, provider: task.providerId, duplicate });
+          return { ok: true, task, duplicate };
+        } catch (e) {
+          if (e instanceof GenerationError) return { ok: false, errorCode: e.code, error: e.message };
+          throw e;
+        }
+      }
+      case 'generationCancel': {
+        const result = generation.queue.cancel(String(params['taskId']));
+        audits.push({ event: 'generation.cancel', taskId: String(params['taskId']), ok: result.ok });
+        return result;
+      }
+      case 'generationRetry': {
+        const result = generation.queue.retry(String(params['taskId']));
+        audits.push({ event: 'generation.retry', taskId: String(params['taskId']), ok: result.ok });
+        return result;
       }
       default:
         throw new AetherError(ERR.VALIDATION, `unknown method ${method}`);

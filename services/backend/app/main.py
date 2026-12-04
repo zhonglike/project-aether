@@ -162,6 +162,17 @@ class LibraryExportCheck(BaseModel):
     commercial: bool = True
 
 
+class GenerationCreate(BaseModel):
+    kind: str
+    providerId: str
+    modelId: str
+    prompt: str
+    negativePrompt: str | None = None
+    params: dict | None = None
+    inputs: list | None = None
+    idempotencyKey: str | None = None
+
+
 # ---- routes ---------------------------------------------------------------
 
 @app.get("/api/health")
@@ -432,6 +443,52 @@ def library_export_check(scene_id: str, body: LibraryExportCheck, x_aether_token
     scene = scene_or_404(scene_id)
     client = host_client(scene, actor)
     return ipc_or_502(lambda: client.call("libraryExportCheck", {"commercial": body.commercial}))
+
+
+@app.get("/api/scenes/{scene_id}/generation/providers")
+def generation_providers(scene_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    return ipc_or_502(lambda: client.call("generationProviders", {}))
+
+
+@app.get("/api/scenes/{scene_id}/generation/tasks")
+def generation_tasks(scene_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    return ipc_or_502(lambda: client.call("generationList", {}))
+
+
+@app.post("/api/scenes/{scene_id}/generation/tasks")
+def generation_create(scene_id: str, body: GenerationCreate, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.call("generationCreate", body.model_dump(exclude_none=True)))
+    db.audit(actor, scene_id, "generation.create", {"provider": body.providerId, "kind": body.kind, "ok": result.get("ok")})
+    return result
+
+
+@app.post("/api/scenes/{scene_id}/generation/tasks/{task_id}/cancel")
+def generation_cancel(scene_id: str, task_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.call("generationCancel", {"taskId": task_id}))
+    db.audit(actor, scene_id, "generation.cancel", {"taskId": task_id, "ok": result.get("ok")})
+    return result
+
+
+@app.post("/api/scenes/{scene_id}/generation/tasks/{task_id}/retry")
+def generation_retry(scene_id: str, task_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.call("generationRetry", {"taskId": task_id}))
+    db.audit(actor, scene_id, "generation.retry", {"taskId": task_id, "ok": result.get("ok")})
+    return result
 
 
 @app.post("/api/scenes/{scene_id}/checkpoint")

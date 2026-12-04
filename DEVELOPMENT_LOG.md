@@ -321,3 +321,12 @@
 - ACTION-02 ZIP 治理：asset-library 新增 zip.ts（中央目录解析、穿越/符号链接/重复拒绝、条目数/单文件/总量/压缩比上限、声明与实际大小核验）；LibraryStore.importZip 逐文件走 staging 治理，包内依赖解析；外层许可不覆盖内层文件，包内 LICENSE 声明记录为 unverified 层（仍隔离、待人工核实）。测试 M16-T40..T46。TD-023 关闭。
 - ACTION-01 真实网络：fetchWithRetry（UA、逐次超时、仅瞬时失败重试、trace 无凭据）；独立集成测试 test/network.integration.test.ts（AETHER_NET_TEST=1 才跑，常规回归跳过）。实跑通过：Poly Haven ArmChair_01 元数据+2155B 文件下载+CC0 商用登记；ambientCG Fabric087 10MB zip 下载→受控解包 7 文件全部隔离（包内无 LICENSE 声明，治理正确）；404 失败零污染。证据 docs/evidence/m4/network-integration.json。
 - 真实 API 修正适配器两处（夹具假设错误）：Poly Haven authors 为对象、type 码 0/1/2=HDRI/纹理/模型；ambientCG 无逐资产 license 字段（站点 CC0 声明）、下载需 include=downloadData。M16-T33 按真实形状重写（理由留档，断言未弱化）。
+
+## 2026-12-04 M4（AI Asset Generation，第一层 + Agent 中介路径）
+
+- 段 0：M16-ACTION-01 真实网络集成实跑通过（Poly Haven CC0 登记、ambientCG zip 受控解包隔离、404 零污染），修正适配器两处夹具与真实 API 不一致；M16-ACTION-02 ZIP 受控解包治理（穿越/符号链接/炸弹防护，M16-T40..T46），TD-023 关闭。
+- 段 1：@aether/providers —— 任务模型+Prompt 快照版本化、队列（并发/超时/重试退避/取消/重启恢复定版）、Provider 框架（诚实标签、凭据引用零落盘）、确定性 test-double、输出验证→许可继承→隔离→入库、输入许可必填、编辑器「AI 生成」面板、后端路由+审计、跨模块联动（M16/M0/M13/M14/导出门控）。
+- Agent 中介路径（所有者 15:48 指令）：文件投递履约通道 + 3 张真实纹理样本全链入库（许可未核实→隔离，商用拦截/非商用放行）；样本 JSON 签名 URL 脱敏。口径：图片模态真实生成已验证（Agent 中介），API 端到端仍 PARTIALLY VERIFIED，交桥接裁决。
+- 段 2：docs/M4_PROVIDER_ONBOARDING.md + 一键验收脚本（无凭据 BLOCKED）。
+- 失败记录保留：队列取消/重试竞态（runSeq 修复）、恢复未泵送、超时码覆盖；WebP 格式支持新增（M2）。
+- 状态：M4 第一层 IMPLEMENTED，docs/M4_REPORT.md 待桥接第 13 条裁决；裁决前不启动 M36。

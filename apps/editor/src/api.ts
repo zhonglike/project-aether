@@ -76,7 +76,43 @@ export const apiClient = {
     api<LibraryImportResult>(`/api/scenes/${sceneId}/library/download`, { method: 'POST', body: JSON.stringify({ provider, remote, license }) }),
   libraryExportCheck: (sceneId: string, commercial: boolean) =>
     api<ExportCheckInfo>(`/api/scenes/${sceneId}/library/export-check`, { method: 'POST', body: JSON.stringify({ commercial }) }),
+  generationProviders: (sceneId: string) =>
+    api<{ providers: ProviderInfo[] }>(`/api/scenes/${sceneId}/generation/providers`),
+  generationTasks: (sceneId: string) =>
+    api<{ tasks: GenerationTaskInfo[] }>(`/api/scenes/${sceneId}/generation/tasks`),
+  generationCreate: (sceneId: string, body: Record<string, unknown>) =>
+    api<{ ok: boolean; task?: GenerationTaskInfo; duplicate?: boolean; errorCode?: string; error?: string }>(`/api/scenes/${sceneId}/generation/tasks`, { method: 'POST', body: JSON.stringify(body) }),
+  generationCancel: (sceneId: string, taskId: string) =>
+    api<{ ok: boolean; error?: string }>(`/api/scenes/${sceneId}/generation/tasks/${taskId}/cancel`, { method: 'POST' }),
+  generationRetry: (sceneId: string, taskId: string) =>
+    api<{ ok: boolean; error?: string }>(`/api/scenes/${sceneId}/generation/tasks/${taskId}/retry`, { method: 'POST' }),
 };
+
+export interface ProviderInfo {
+  id: string;
+  displayName: string;
+  verification: string;
+  credentialRef?: string;
+  credentialConfigured: boolean;
+  models: { modelId: string; displayName: string }[];
+  capabilities: { kind: string; formats: string[]; params: string[]; acceptsInputs: boolean; limits: string }[];
+}
+
+export interface GenerationTaskInfo {
+  taskId: string;
+  kind: string;
+  providerId: string;
+  modelId: string;
+  snapshot: { prompt: string; versionHash: string; params: Record<string, unknown> };
+  status: string;
+  attempts: number;
+  errorCode?: string;
+  error?: string;
+  outputs: { assetId: string; contentHash: string; menu: string }[];
+  textOutput?: string;
+  testFixture: boolean;
+  createdAt: string;
+}
 
 export interface LibraryEntryInfo {
   assetId: string;

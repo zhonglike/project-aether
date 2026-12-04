@@ -217,6 +217,48 @@ describe('M4 provider framework + license inheritance', () => {
   });
 });
 
+describe('M4 cross-module linkage', () => {
+  it('M4-T17: generated asset -> M0 place -> M13 diagnostics + M14 graph reference + export gate', async () => {
+    const { CommandExecutor, MemoryPersistence, builtinRegistry, emptyScene, diagnoseScene } = await import('@aether/engine-core');
+    const svc = makeService();
+    const { task } = svc.createTask({ kind: 'model', providerId: 'test-double', modelId: 'fixture-v1', prompt: 'a chair' });
+    await svc.queue.drain();
+    const out = svc.queue.get(task.taskId)!.outputs[0]!;
+
+    const scene0 = emptyScene('m4-x', 'M4X');
+    const exec = new CommandExecutor({
+      initialScene: scene0, persistence: new MemoryPersistence(scene0),
+      registry: builtinRegistry(), initialGrants: { owner: ['scene.edit', 'scene.force-undo'] },
+    });
+    await exec.recover();
+    let n = 0;
+    const submit = async (type: string, params: Record<string, unknown>) => {
+      const r = await exec.submit({ commandId: `m4x-${n++}`, actor: 'owner', baseRevision: exec.revision, type, params });
+      if (r.status !== 'committed') throw new Error(`${type} rejected: ${r.code} ${r.message ?? ''}`);
+    };
+    await submit('entity.create', { entityId: 'chairSlot', name: 'Chair Slot' });
+    await submit('asset.place', { entityId: 'chairSlot', assetId: out.assetId, contentHash: out.contentHash });
+    // M14: a script graph referencing the generated asset id saves via M0.
+    await submit('graph.save', {
+      graphId: 'g-chair', graph: {
+        format: 'aether-graph', formatVersion: 1, graphId: 'g-chair', name: 'chair logic', version: 1,
+        nodes: [], edges: [], variables: [],
+        meta: { assetId: out.assetId },
+      },
+    });
+    const state = exec.getState();
+    const graphs = (state.settings as unknown as { graphs?: Record<string, { meta?: { assetId?: string } }> }).graphs ?? {};
+    expect(graphs['g-chair']?.meta?.assetId).toBe(out.assetId);
+    // M13 diagnostics run over the scene referencing the generated asset.
+    const report = diagnoseScene(state, exec.revision);
+    expect(report.resultHash).toBeTruthy();
+    expect(library.missingFor([out.assetId])).toEqual([]);
+    // Export gate over the placed generated asset: quarantine blocks commercial.
+    const entry = library.get(out.assetId)!;
+    expect(checkExport([{ assetId: entry.assetId, name: entry.name, license: entry.license }], { commercial: true }).ok).toBe(false);
+  });
+});
+
 describe('M4 agent-mediated channel', () => {
   function fulfill(taskId: string, files: { name: string; bytes: Uint8Array }[], toolInfo = 'test fulfilment'): void {
     const { requests, results } = agentChannelDirs(path.join(dir, 'agent'));

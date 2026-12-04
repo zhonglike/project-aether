@@ -112,3 +112,10 @@
 - engine-core 177/177（含 license M16-T01..T16）、asset-pipeline 19/19、asset-library 17/17（M16-T20..T36）、scripting 43、runtime 39、preview 23、physics 10、terrain 15、renderer 12、core-host 30、backend 5/5；tsc 全仓 exit 0。
 - E2E：e2e-m16-library PASS（新）、it03-it04 PASS、e2e-assets（M2）PASS。
 - 偶发记录：physics CC-T01/WB-P01 两次 5s 默认超时（Rapier 仿真步进在 1.5 核 VM 超预算，断言无失败）；已显式 30s 预算（注释留档、断言零改动）后 10/10 绿。同类于 WB-T05/LOCK-T14 的测试预算缺陷。
+
+## 2026-12-04 M4 全量回归
+
+- providers M4-T01..T17 17/17（含真实样本链 T16、Agent 通道 T14/T15、凭据零落盘 T08）；asset-library 24 passed/3 skipped（ZIP M16-T40..T46；网络集成 AETHER_NET_TEST=1 实跑 3/3，证据 docs/evidence/m4/network-integration.json）。
+- E2E：e2e-m4-generation PASS（test-double 隔离链/失败注入/CREDENTIALS_MISSING/Agent 真实样本/面板截图）；e2e-m16-library PASS；IT-03/04 PASS。
+- 全量：tsc 全仓绿；engine-core 177、scripting 43、runtime 39、preview 23、physics 10、terrain 15、asset-pipeline 19、renderer 12、core-host 30、backend 5/5；editor/player build 绿。
+- 一键验收脚本 tests/m4-provider-acceptance.mts：无凭据 BLOCKED 退出码 2（实测）。

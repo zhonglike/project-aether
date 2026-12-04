@@ -1,10 +1,10 @@
 # PROJECT_STATE.md — 当前项目状态
 
-更新：2026-12-04（**M16 APPROVED（审查 #12 PASS WITH ACTIONS）；M4 AI Asset Generation 实施中；Phase 4：M4 → M36 → M38 → M5 → P4**）
+更新：2026-12-04（**M16 APPROVED（审查 #12）；M4 第一层 IMPLEMENTED 待桥接裁决（第二层 PARTIALLY VERIFIED）；Phase 4：M4 → M36 → M38 → M5 → P4**）
 
 ## 当前位置
 
-- 阶段：**Phase 4 进行中**（P3 PASS 审查 #11，Phase 3 收官）；**M16 资产库 IMPLEMENTED 待裁决**（许可一等数据、双菜单+隔离、导出门控；docs/M16_REPORT.md）
+- 阶段：**Phase 4 进行中**（P3 PASS 审查 #11，Phase 3 收官）；**M16 APPROVED**（审查 #12，行动项已闭环）；**M4 第一层 IMPLEMENTED 待裁决**（任务模型/队列/Provider 框架/test-double/入库许可链/Agent 中介真实图片路径/编辑器面板；docs/M4_REPORT.md）
 - P3 报告：docs/P3_REPORT.md；M13 报告：docs/M13_REPORT.md；M15 报告：docs/M15_REPORT.md；审查 #7–#10：docs/reviews/
 - RC-P1-01：**PASS（Linux python-fcntl 路径，审查 #6 裁决）**——WAL 持锁写入（持锁者==写入者）+ epoch++ 入 WAL 临界区 + 恢复运行最大值判过期 + excision 纵深；LOCK-T17..T20 全过。剩余标注：flock-cli 回退 **NOT VERIFIED**（未同等故障注入，TD-019）；Windows LockFileEx 未验证（TD-010）；全部失败/审查记录保留
 - 下一步：M16 桥接裁决后进 M4（需所有者 Provider 凭据，凭据前核心管线标 PARTIALLY VERIFIED）
