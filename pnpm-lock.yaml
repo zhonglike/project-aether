@@ -292,6 +292,31 @@ importers:
         specifier: ^24.0.0
         version: 24.19.4
 
+  packages/build-export:
+    dependencies:
+      '@aether/engine-core':
+        specifier: workspace:*
+        version: link:../engine-core
+      '@aether/modeling':
+        specifier: workspace:*
+        version: link:../modeling
+      '@aether/runtime':
+        specifier: workspace:*
+        version: link:../runtime
+      '@aether/scripting':
+        specifier: workspace:*
+        version: link:../scripting
+      '@aether/world-builder':
+        specifier: workspace:*
+        version: link:../world-builder
+    devDependencies:
+      '@aether/asset-library':
+        specifier: workspace:*
+        version: link:../asset-library
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.19.4
+
   packages/editor-ui:
     dependencies:
       react:
