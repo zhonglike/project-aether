@@ -334,7 +334,21 @@ importers:
         specifier: ^24.0.0
         version: 24.19.4
 
-  packages/providers: {}
+  packages/providers:
+    dependencies:
+      '@aether/asset-library':
+        specifier: workspace:*
+        version: link:../asset-library
+      '@aether/asset-pipeline':
+        specifier: workspace:*
+        version: link:../asset-pipeline
+      '@aether/engine-core':
+        specifier: workspace:*
+        version: link:../engine-core
+    devDependencies:
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.19.4
 
   packages/renderer:
     dependencies:

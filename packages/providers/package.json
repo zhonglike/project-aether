@@ -2,12 +2,20 @@
   "name": "@aether/providers",
   "version": "0.1.0",
   "private": true,
-  "description": "AI provider and asset-source adapters",
+  "description": "M4 AI asset generation: task queue, provider adapters, license inheritance",
   "type": "module",
   "main": "src/index.ts",
   "types": "src/index.ts",
   "scripts": {
+    "test": "vitest run",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
-  "dependencies": {}
+  "dependencies": {
+    "@aether/asset-library": "workspace:*",
+    "@aether/asset-pipeline": "workspace:*",
+    "@aether/engine-core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0"
+  }
 }

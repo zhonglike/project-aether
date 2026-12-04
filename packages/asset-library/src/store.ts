@@ -368,8 +368,8 @@ export class LibraryStore {
         license,
         sourceKind: opts.sourceKind ?? 'local',
         sourceDetail: opts.sourceDetail ?? `zip:${packName}`,
-        tags: opts.tags,
-        category: opts.category,
+        ...(opts.tags ? { tags: opts.tags } : {}),
+        ...(opts.category ? { category: opts.category } : {}),
         availableFiles: fileNames,
       }));
     }

@@ -1,0 +1,39 @@
+{
+  "provider": "Muse Agent Media (agent-mediated, main agent media tool)",
+  "licensePosture": "Meta generated-content terms not verified -> License Unverified quarantine; commercial export blocked, non-commercial allowed",
+  "samples": [
+    {
+      "file": "media-generation-grass-texture-0-e6ba66b2-9f1d-448e-ae9a-2e8be657d911.webp",
+      "subject": "grass",
+      "sha256": "3aadab77308d60ffb9652896dc114c27b15784f0b22bb6b3e20e5289b1386b62",
+      "byteLength": 1854330,
+      "width": 1600,
+      "height": 1600,
+      "taskId": "6914aae6-5140-4c54-b0d6-1fc07506c129",
+      "promptVersionHash": "21c35038600ff662995ec8b2a9e38668ee3c0667a9561b38d5f257e2b47708bc",
+      "menu": "unverified"
+    },
+    {
+      "file": "media-generation-stone-brick-texture-0-53153cf5-31d4-4c58-8ce4-8d2829039f45.webp",
+      "subject": "stone-brick",
+      "sha256": "36afbe5b844cf6f2899d488ea4ccc53f81d4511349840af0fd49e1acbb79d395",
+      "byteLength": 1012086,
+      "width": 1600,
+      "height": 1600,
+      "taskId": "f3765dec-4f6f-4f1d-86b8-997f777e9b97",
+      "promptVersionHash": "023711ef56a1474fad1b7108448b8561ba44661d04a4f97657d1b64203ab58a0",
+      "menu": "unverified"
+    },
+    {
+      "file": "media-generation-wood-plank-texture-0-04c8973c-9931-44c1-98df-2b77a0c8d167.webp",
+      "subject": "wood-plank",
+      "sha256": "19416e77d73cfd8d98f9c22d98c6099980615a8aa821313a23c59eb7b5a27842",
+      "byteLength": 927216,
+      "width": 1600,
+      "height": 1600,
+      "taskId": "30b7fed7-2cbf-4ef8-8c85-0d849915581c",
+      "promptVersionHash": "d93a1b1845c17f75fb895973b6b0b44c3d96d023fec6b47373c6d256e61cf55c",
+      "menu": "unverified"
+    }
+  ]
+}

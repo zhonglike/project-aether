@@ -1,5 +1,5 @@
 // Format detection by magic bytes (extension only as tiebreaker).
-export type AssetFormat = 'glb' | 'gltf' | 'obj' | 'stl' | 'png' | 'jpeg' | 'wav' | 'mp3' | 'ogg' | 'unknown';
+export type AssetFormat = 'glb' | 'gltf' | 'obj' | 'stl' | 'png' | 'jpeg' | 'webp' | 'wav' | 'mp3' | 'ogg' | 'unknown';
 export type AssetKind = 'model' | 'image' | 'audio' | 'unknown';
 
 export function detectFormat(bytes: Uint8Array, name: string): AssetFormat {
@@ -14,6 +14,8 @@ export function detectFormat(bytes: Uint8Array, name: string): AssetFormat {
   if (head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff) return 'jpeg';
   // WAV RIFF
   if (text.startsWith('RIFF') && text.slice(8, 12) === 'WAVE') return 'wav';
+  // WebP RIFF
+  if (text.startsWith('RIFF') && text.slice(8, 12) === 'WEBP') return 'webp';
   // OGG
   if (text.startsWith('OggS')) return 'ogg';
   // MP3: ID3 or frame sync
@@ -38,7 +40,7 @@ export function detectFormat(bytes: Uint8Array, name: string): AssetFormat {
 export function kindOf(format: AssetFormat): AssetKind {
   switch (format) {
     case 'glb': case 'gltf': case 'obj': case 'stl': return 'model';
-    case 'png': case 'jpeg': return 'image';
+    case 'png': case 'jpeg': case 'webp': return 'image';
     case 'wav': case 'mp3': case 'ogg': return 'audio';
     default: return 'unknown';
   }
@@ -52,6 +54,7 @@ export const FORMAT_SUPPORT: Record<string, { level: 'native' | 'convert' | 'uns
   stl: { level: 'native', note: 'STL binary/ASCII' },
   png: { level: 'native', note: 'PNG' },
   jpeg: { level: 'native', note: 'JPEG' },
+  webp: { level: 'native', note: 'WebP (RIFF/VP8/VP8L/VP8X header + dimension validation; decode by runtime/browser)' },
   wav: { level: 'native', note: 'WAV PCM' },
   mp3: { level: 'native', note: 'MP3 (header validation; decode by runtime)' },
   ogg: { level: 'native', note: 'OGG container (header validation)' },

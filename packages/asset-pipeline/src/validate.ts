@@ -27,6 +27,7 @@ export function validateAsset(format: AssetFormat, bytes: Uint8Array): Validatio
     case 'stl': return validateStl(bytes);
     case 'png': return validatePng(bytes);
     case 'jpeg': return validateJpeg(bytes);
+    case 'webp': return validateWebp(bytes);
     case 'wav': return validateWav(bytes);
     case 'mp3': return validateMp3(bytes);
     case 'ogg': return validateOgg(bytes);
@@ -286,6 +287,50 @@ function validateJpeg(bytes: Uint8Array): ValidationResult {
 }
 
 // ---- Audio -------------------------------------------------------------------
+
+// WebP: RIFF/WEBP container; first chunk VP8 (lossy), VP8L (lossless) or
+// VP8X (extended). Validates container size, chunk bounds and extracts
+// canvas dimensions from the bitstream header (no full decode).
+function validateWebp(bytes: Uint8Array): ValidationResult {
+  const text = new TextDecoder('utf-8', { fatal: false }).decode(bytes.subarray(0, 16));
+  if (bytes.length < 21 || !text.startsWith('RIFF') || text.slice(8, 12) !== 'WEBP') {
+    return fail(['WebP RIFF/WEBP header missing']);
+  }
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const riffSize = dv.getUint32(4, true);
+  if (riffSize + 8 > bytes.length) return fail([`WebP RIFF size ${riffSize + 8} exceeds file length ${bytes.length} (truncated)`]);
+  const fourcc = new TextDecoder().decode(bytes.subarray(12, 16));
+  const chunkSize = dv.getUint32(16, true);
+  if (20 + chunkSize > bytes.length) return fail([`WebP ${fourcc} chunk overruns file`]);
+  let width = 0, height = 0, hasAlpha = false, animated = false;
+  if (fourcc === 'VP8 ') {
+    // Lossy: 3-byte frame tag, 3-byte start code 9d 01 2a, then 14-bit dims.
+    if (bytes.length < 30) return fail(['WebP VP8 frame header truncated']);
+    if (!(bytes[23] === 0x9d && bytes[24] === 0x01 && bytes[25] === 0x2a)) return fail(['WebP VP8 start code invalid']);
+    width = dv.getUint16(26, true) & 0x3fff;
+    height = dv.getUint16(28, true) & 0x3fff;
+  } else if (fourcc === 'VP8L') {
+    // Lossless: 1-byte signature 0x2f, then 14-bit (width-1),(height-1), alpha+version.
+    if (bytes.length < 25) return fail(['WebP VP8L header truncated']);
+    if (bytes[20] !== 0x2f) return fail(['WebP VP8L signature invalid']);
+    const bits = dv.getUint32(21, true);
+    width = (bits & 0x3fff) + 1;
+    height = ((bits >> 14) & 0x3fff) + 1;
+    hasAlpha = ((bits >> 28) & 1) === 1;
+  } else if (fourcc === 'VP8X') {
+    // Extended: flags byte (Rsv|I|L|E|A|R), 3 reserved, 24-bit (w-1),(h-1).
+    if (bytes.length < 30) return fail(['WebP VP8X header truncated']);
+    const flags = bytes[20]!;
+    hasAlpha = (flags & 0x10) !== 0;
+    animated = (flags & 0x02) !== 0;
+    width = (bytes[24]! | (bytes[25]! << 8) | (bytes[26]! << 16)) + 1;
+    height = (bytes[27]! | (bytes[28]! << 8) | (bytes[29]! << 16)) + 1;
+  } else {
+    return fail([`WebP first chunk ${fourcc} is not VP8/VP8L/VP8X`]);
+  }
+  if (width === 0 || height === 0) return fail(['WebP has zero dimension']);
+  return pass({ width, height, codec: fourcc.trim(), hasAlpha, animated });
+}
 
 function validateWav(bytes: Uint8Array): ValidationResult {
   const text = new TextDecoder('utf-8', { fatal: false }).decode(bytes.subarray(0, 64));
