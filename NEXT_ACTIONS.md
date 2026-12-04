@@ -1,6 +1,8 @@
 # NEXT_ACTIONS.md
 
-更新：2026-12-04 晚（Phase 5：P4 PASS WITH ACTIONS 审查 #17；GitHub 开源存储完成；M26 IMPLEMENTED 待桥接 #19 裁决）
+更新：2026-12-05（Phase 5：M32 PASS WITH ACTIONS 审查 #21；M8 构建与导出 IMPLEMENTED 待桥接 #22 裁决）
+
+0. **M8 已完成**：docs/M8_REPORT.md 送桥接 #22 裁决（P 检查点）；PASS 后启动 M17。M32-ACTION-01（安静环境矩阵 VALID 计时）仍 OPEN，主 Agent 排期。TD-010 待所有者 PC 运行 tools/winlock/verify-winlock.mjs。
 
 1. M26 Perf Lab 已完成：docs/M26_REPORT.md 送桥接 #19 裁决；PASS 后按 Phase 5 序进 M32 QA Lab，并按审查 #18 定序启动 F1–F10 功能增补（F10→F4→F5→F6→F7→F8→F1→F2→F3→F9，docs/FEATURE_ROADMAP.md）；PASS WITH ACTIONS/BLOCKED 按清单整改复审。**裁决前不启动 M32。**
 2. M36 审查 #14 行动项已在前置段闭环（7454e33）：UV 意图/豁免/警告可见/哈希入阈值/TD-025·026·027 回归。

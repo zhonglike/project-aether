@@ -52,6 +52,7 @@ apps/editor、apps/player、packages/engine-core、packages/renderer、packages/
 - packages/perf-lab（M26 性能实验室）、docs/M26_PERF_LAB.md（设计）、docs/M26_REPORT.md（验收报告）、docs/evidence/m26/（基准报告/复现记录/截图）；tests/e2e-m26-perf.mts、tests/m26-benchmark.mts、tests/m26-worldgen-scale.mts
 - F1–F10 批次：docs/FEATURES_F1_F10_REPORT.md、docs/evidence/features/（截图/doctor 输出）、docs/M32_ENTRY_PREP.md；新增代码：tools/cli/src/doctor.ts、packages/asset-library/src/references.ts|duplicates.ts、packages/world-builder/src/presets.ts|variant.ts、packages/scripting/src/search.ts、apps/editor/src/hierarchyFilter.ts|HistoryPanel.tsx|shortcutsCatalog.ts|ShortcutsPanel.tsx、apps/player/src/screenshot.ts；E2E tests/e2e-f1..f9*.mts、单元 tests/unit-hierarchy-filter.mts|unit-shortcuts.mts|unit-screenshot.mts
 - M32 QA Lab：docs/M32_REPORT.md、docs/evidence/m32/（探针/压力/规模/故障注入/自测/矩阵/E2E 截图）；代码 packages/engine-core/src/qa-detectors.ts、packages/qa-lab/；测试 packages/engine-core/test/qa-detectors.test.ts|world-extreme.test.ts、packages/runtime/test/boundaries.test.ts、packages/qa-lab/test/qa-lab.test.ts、tests/m32-*.mts、tests/e2e-m32-qa.mts
+- M8 构建与导出：docs/M8_REPORT.md、docs/evidence/m8/（e2e-summary/panel-summary/截图）；代码 packages/build-export/（manifest/closure/outdir/cache/states/pipeline/winlock/csr/graph-ts/forgeax/behavior）、tools/winlock/（TD-010 夹具）、apps/editor/src/ExportPanel.tsx；测试 packages/build-export/test/build-export.test.ts、tests/e2e-m8-export.mts、tests/e2e-m8-panel.mts
 
 ## 部署（2026-12-05）
 

@@ -120,14 +120,18 @@ try {
 // G4 behavior equivalence on the gameplay graph.
 const gameplay = graphs[0]!;
 const leverId = Object.keys(scene.entities).find((id) => id.endsWith('-poi-lever')) ?? '';
+const questNode = gameplay.nodes.find((n) => n.type === 'event.onQuestComplete');
+const questId = String(questNode?.params['questId'] ?? '');
 const events = [
   { eventId: 'b1', type: 'interact', payload: { entityId: leverId } },
   { eventId: 'b2', type: 'pickup', payload: { itemId: 'crystal' } },
   { eventId: 'b3', type: 'pickup', payload: { itemId: 'crystal' } },
   { eventId: 'b4', type: 'pickup', payload: { itemId: 'crystal' } },
+  { eventId: 'b5', type: 'questComplete', payload: { questId } },
 ];
 const cmp = await compareBehavior(gameplay, events, join(WORK, 'behavior'), join(process.cwd(), 'node_modules', '.bin', 'tsx'));
 assert(cmp.equivalent, `G4 behavior equivalent (${cmp.mismatches.join('; ')})`);
+assert(cmp.aetherEvents.length >= 2, `G4 non-vacuous: ${cmp.aetherEvents.length} key events (${cmp.aetherEvents.map((e) => e.kind).join(',')})`);
 evidence['behavior'] = { aether: cmp.aetherEvents, converted: cmp.convertedEvents, tolerance: cmp.tolerance };
 
 // Repeat-conversion stability (no SDK re-run; CSR + hashes equal).

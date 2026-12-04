@@ -133,7 +133,7 @@ Honest status: this is a script package, not an NSIS/MSI installer, and it has n
 Aether is developed in stages with hard review checkpoints; each subsystem ships with test evidence and an explicit verification status. Current state:
 
 - **Core platform complete**: engine core & command pipeline, terrain/world/runtime, editor & visual scripting & live preview & visual debugger, and the full asset ecosystem (library, AI generation, 3D modeling, external tools, AI world building).
-- **Now**: performance lab, ten authoring helpers, and the QA lab (six detector classes, fault-injection suite, boundary hardening for terrain audits, character movement and NPC navigation) are complete; build & export (including a ForgeAX/Tiangong export adapter) and multi-platform are next.
+- **Now**: performance lab, ten authoring helpers, the QA lab (six detector classes, fault-injection suite, boundary hardening), and build & export (reproducible transactional builds with license/quality gates, plus a ForgeAX/Tiangong export adapter verified through five equivalence gates) are complete; multi-platform is next.
 - Honest boundaries: real AI-provider end-to-end paths require the user's own provider credentials (interfaces and offline pipelines are verified; live provider calls are PARTIALLY VERIFIED without credentials). GPU performance and Windows-native verification require real hardware and are tracked as open items, not claimed.
 
 Development documents, module reports, and review archives live in `docs/`. Start with `docs/MODULE_MAPPING.md` for the module canon and `PROJECT_STATE.md` for current state.

@@ -13,7 +13,7 @@
 | TD-007 | 地形全图常驻内存；M26 已测 65²→513² 基线（网格 84.5KB→5.26MB、块构建 20→222ms、高度场 1→51ms、加载 56→565ms、帧 P95<0.1ms；docs/evidence/m26/perf-report.json terrainScale），流式进出未实现 | M1 | 大地图内存增长 | 明确标注实测边界（513² 实测可用） | 流式加载排期（基线供定容） | MEDIUM | OPEN（M26 基线已测，流式仍开放） |
 | TD-008 | 地形色彩偏淡（雪线过低+环境光） | M1 | 视觉质量 | — | 调色：雪线按高度比例、splat 权重调优 | LOW | OPEN |
 | TD-009 | M3 建筑为程序化盒体、道路无贴图、桥无拱形结构 | M3 | 视觉真实感 | 程序化生成 | M16 资产库接入后替换；道路贴图 M33 材质扩展 | LOW | OPEN |
-| TD-010 | Windows 单写者为 O_EXCL 降级回退（无 LockFileEx 等价保证） | M0 | Windows 上单写者保证弱于 Linux | mechanism 显式标注 | [WIN] LockFileEx 辅助进程（待 PC 配对） | HIGH | OPEN |
+| TD-010 | Windows 单写者 LockFileEx 未真机验证 | M0/M8 | Windows 并发保证未证 | M8 已交付 LockFileEx 持有器+验证夹具（tools/winlock/，W1–W5）+ fail-closed（未验证时并发分配拒绝）；Linux 路径已验证 | 所有者 PC 运行 verify-winlock.mjs 回传 winlock-results.json | HIGH | OPEN（NOT VERIFIED） |
 | TD-011 | M3 极端地形测试未补：陡坡/急弯/窄路/跨 LOD 分块道路、河流汇湖/穿路/穿桥/分块边缘、桥两端高差/坡面桥墩/连接角异常（桥接审查 #3 M3 行动项） | M3 | 边界地形下审计漏检/误检 | 现有 WB-T01..T10 常规地形覆盖 | 补极端地形 WB 测试集 | MEDIUM | CLOSED（M32：极端地形夹具 T80–T84；湖岸河道豁免修复真实 FP，阳性对照保留） |
 | TD-012 | M3 空间审计器合法接触误报未专项测（桥墩-地面、建筑地基-地形、道路-桥梁合法接触不得判重叠）；大规模实体审计复杂度未测（现基线 318 实体） | M3 | 误报噪声/大世界审计变慢 | OBB SAT + 接近区豁免（桥引道 4m） | 补合法接触误报测试 + 实体规模性能测量 | MEDIUM | CLOSED（M32：合法接触零 FP T85；散布基底改世界 AABB 修 FP；支撑查找空间哈希，diagnoseScene 55.8s→1.1s@20k；规模证据 audit-scale.json） |
 | TD-013 | M3 自动修复事务原子性 | M3 | 修复中途失败留半成品 | 一键修复改单事务（WorldPanel fixIssue→submitTransaction）；M9-T07 失败注入全回滚、M9-T08 Undo 恢复修复前状态逐字节 | 已闭环（M9 U5，2026-12-04） | MEDIUM | CLOSED |

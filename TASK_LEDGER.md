@@ -57,7 +57,7 @@
 | M26 Perf Lab | Phase 5 | PASS WITH ACTIONS（审查 #19）；ACTION-01 负载污染控制已闭环（b228a03：VALID/CONTAMINATED/INVALID、≥3 独立进程正式运行、暂停感知门控；GPU 与真机 NOT VERIFIED） | docs/M26_REPORT.md、docs/M26_PERF_LAB.md、docs/evidence/m26/ |
 | F1–F10 功能批次 | Phase 5 | IMPLEMENTED+TESTED+VERIFIED（11 项独立提交 dba6ba8..d089ff8，待桥接 #20 复核，未自批） | docs/FEATURES_F1_F10_REPORT.md、docs/evidence/features/ |
 | M32 QA Lab | Phase 5 | NOT STARTED（入口准备 docs/M32_ENTRY_PREP.md 已备，正式实施待桥接 #20 确认） | docs/M32_ENTRY_PREP.md |
-| M8 Export | Phase 5 | NOT STARTED | — |
+| M8 Export | Phase 5 | IMPLEMENTED（待桥接 #22） | docs/M8_REPORT.md；build-export 13/13；E2E PASS；TD-010 NOT VERIFIED |
 | M17 Multi-Platform | Phase 5 | NOT STARTED | — |
 | M34 Multiplayer | Phase 6 | NOT STARTED | — |
 | M35 Localization/A11y | Phase 6 | NOT STARTED | — |

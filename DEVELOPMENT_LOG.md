@@ -472,3 +472,10 @@
 - 验证：serve.mjs 在 Linux 实测（编辑器/Player 200、/api/health 与 /api/update-status 代理通、穿越 403、SPA 回退 200，证据 docs/evidence/deploy-windows/serve-test.txt）；update-check 以 start.ps1 同款调用形式实测 exit 0（update-check-linux.txt）；PowerShell 静态检查全过（括号平衡/PS7 专用算子/Unix 痕迹/Join-Path/执行策略指引，static-checks.txt）。本 VM 无 pwsh，未做真实语法解析。
 - 文档：docs/DEPLOY_WINDOWS.md（中文主+英文摘要，含 10 项真机验证清单）、README 双语 Windows 部署段、CHANGELOG Unreleased 条目。
 - 边界（未验证）：真实 Windows 安装/启动/服务/场景 IPC 待所有者 PC 清单验证；脚本式部署非 NSIS/MSI 安装器；Windows 文件锁并发在真机验证前保持 fail-closed，不宣称并发安全。未动 packages/apps/services/tools 代码；M8 并行工作未受影响。
+
+## 2026-12-05 — M8 构建与导出（含 M8-FX）
+
+- @aether/build-export：闭包/可复现清单/缓存/许可+质量双门/目录治理（单调编号、mkdir 认领锁、fail-closed）/事务发布/状态分离（RELEASED 需人工记录）；故障注入 6 模式+占用目录零污染；13/13。
+- TD-010：LockFileEx 持有器+W1–W5 验证夹具入仓 tools/winlock/；Windows 并发 fail-closed；仍 NOT VERIFIED 待所有者 PC。
+- M8-FX 路线 C：CSR 归一化 G1、资产哈希 G2、真实 SDK 0.5.1 check/build/package G3、行为等价 G4（关键事件顺序+1e-6 容差）、G5 宿主桥桩未宣称；demo 世界 138/138、6/6、图覆盖计数 83.3%/重要性 90.6%、降级 1（math.vec3）、重复转换稳定、SDK 失败零污染。环境教训：SDK check 失败根因为 TMPDIR 目录不存在（E2E 建删顺序），转换器已自建 TMPDIR+解析持久 pnpm。
+- 编辑器「构建导出」面板 + IPC（scene.admin 门控）+ 后端 3 路由；面板 E2E PASS。报告 docs/M8_REPORT.md，证据 docs/evidence/m8/；完成停点待桥接 #22，未启动 M17。

@@ -239,3 +239,16 @@
 | PowerShell 静态检查（Python 扫描 8 个 .ps1） | 全过：括号/圆括号/方括号平衡、PS7 专用算子无、Unix 痕迹无、Join-Path 全覆盖、执行策略指引、winget 显式同意、PID/进程树/计划任务/回滚点/超时齐全 | docs/evidence/deploy-windows/static-checks.txt |
 | pwsh 语法解析 | 未运行：本 VM 无 pwsh（command -v pwsh 为空）；待所有者 PC 用 Windows PowerShell 解析（清单第 1 项） | static-checks.txt 首行记录 |
 | 真实 Windows 安装/启动/服务/场景打开 | 未验证：无 Windows 机器；待所有者 PC 按 docs/DEPLOY_WINDOWS.md 清单回报 | — |
+
+## 2026-12-05 — M8 构建与导出
+
+| 命令 | 结果 | 证据 |
+|---|---|---|
+| `pnpm --filter @aether/build-export test` | 13/13（T01–T06、T10–T13、T20–T22） | packages/build-export/test/ |
+| `CHROME=... npx tsx tests/e2e-m8-export.mts` | PASS 17 断言（G1–G4、重复稳定、SDK 失败零污染；G4 非空转 giveItem+showMessage） | docs/evidence/m8/e2e-summary.json、m8-01（SwiftShader） |
+| `CHROME=... npx tsx tests/e2e-m8-panel.mts` | PASS（API 构建+状态分离+面板构建徽章） | docs/evidence/m8/panel-summary.json、m8-02 |
+| `pnpm -r --no-bail test`（首轮） | 1 失败：asset-pipeline PNG 缩略图 spawn google-chrome ENOENT（环境缺 Chrome 路径，非代码回归） | 本表记录 |
+| `pnpm -r --no-bail test`（补 Chrome 路径后） | exit 0：680 passed / 3 skipped（asset-library 网络门控） | 会话回归日志 |
+| `pnpm -r --no-bail typecheck` | exit 0 全包 | — |
+| `services/backend pytest -q` | 8 passed | — |
+| SDK check 历史失败（3 次） | 根因 TMPDIR 目录不存在 mkdtemp ENOENT；修复后 attempt 1 pass | docs/M8_REPORT.md §6 |

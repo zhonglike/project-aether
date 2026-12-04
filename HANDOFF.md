@@ -81,3 +81,9 @@
 - deploy/windows/ 完成（提交 4d63c9e）：install/start/stop/status/install-service/uninstall-service/update + serve.mjs + aether-common.ps1；文档 docs/DEPLOY_WINDOWS.md；证据 docs/evidence/deploy-windows/。
 - 已验证（Linux 侧）：serve.mjs 全链、update-check 同款调用、PowerShell 静态检查全过。未验证：pwsh 解析、真实 Windows 安装/启动/服务、场景 IPC、文件锁并发——全部待所有者 PC 清单。
 - 待主 Agent：快照推送 4d63c9e 起的提交；所有者回报 PC 清单后更新 Windows 支持等级表述（README/DEPLOY_WINDOWS 状态段）。
+
+## M8 交接（2026-12-05）
+
+- M8 构建与导出 IMPLEMENTED：提交 0d8f2a6（核心 13/13）、5f5e787（IPC/后端/面板）、8872e9c（E2E 全绿+winlock 入仓）、本批（报告+状态同步）。报告 docs/M8_REPORT.md，证据 docs/evidence/m8/。
+- 待主 Agent：快照推送上述提交；送桥接 #22 裁决（P 检查点，含五道门结果、TD-010 NOT VERIFIED 边界、M32-ACTION-01 仍 OPEN）；PASS 后启动 M17。
+- 未验证：TD-010 真机（tools/winlock/ 待所有者 PC）、Windows 便携版真机、造化宿主兼容、GPU 性能。

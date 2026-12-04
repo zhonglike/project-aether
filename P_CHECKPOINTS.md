@@ -23,7 +23,7 @@
 | P2 世界与运行时 | M1/M3/M6 | **已批准（审查 #6 PASS WITH ACTIONS；所有者 2026-12-04 12:19 批准）** | docs/P2_REPORT.md | RC-P1-01 PASS（Linux 路径）；flock-cli/Windows NOT VERIFIED |
 | P3 开发环境 | M9/M14/M15/M13 | **已批准关闭（审查 #11 P3 PASS，2026-12-04 15:21）** | docs/P3_REPORT.md | Phase 4 已授权（M16→M4→M36→M38→M5） |
 | P4 资产生态 | M16/M4/M36/M38/M5 | **PASS WITH ACTIONS（审查 #17，2026-12-04）** | docs/P4_REPORT.md、docs/reviews/P4_REVIEW_BRIDGE_017.md | GitHub 开源存储+恢复验证完成；Phase 5 已启动 |
-| P5 QA 与导出 | M26/M32/M8/M17 | IN PROGRESS（M26 PASS WITH ACTIONS 审查 #19；M32 IMPLEMENTED 待桥接 #21） | docs/M26_REPORT.md、docs/M32_REPORT.md | M32 裁决后进 M8（含 M8-FX） |
+| P5 QA 与导出 | M26/M32/M8/M17 | IN PROGRESS（M26 PASS WITH ACTIONS #19；M32 PASS WITH ACTIONS #21；M8 IMPLEMENTED 待桥接 #22） | docs/M26_REPORT.md、docs/M32_REPORT.md、docs/M8_REPORT.md | 桥接 #22 裁决后进 M17 |
 | P6 高级系统 | M34/M35/M27 | NOT STARTED | — | — |
 | P7 自动化平台 | M18…M25（13 模块） | NOT STARTED | — | — |
 | P8 文档发布 | M37 | NOT STARTED | — | — |

@@ -12,6 +12,7 @@
     "G3 SDK check/build/package pass ({\"ran\":true,\"check\":\"pass (attempt 1)\",\"build\":\"pass\",\"package\":\"pass\"})",
     "exported game screenshot captured (SwiftShader)",
     "G4 behavior equivalent ()",
+    "G4 non-vacuous: 2 key events (giveItem,showMessage)",
     "second conversion ok",
     "repeat conversion: source CSR hash stable",
     "repeat conversion: converted CSR hash stable",
@@ -20,14 +21,14 @@
   ],
   "demoWorld": {
     "entities": 138,
-    "sceneHash": "ec0cc6f5429be0f2a2e38298c3523524ae0e6789851c8d4e7c0a9ddecec0b2c0",
+    "sceneHash": "dd8207152ac6ee92055481a7a32429241c27da2ecb21c5462a1ca9359ed15ee9",
     "graphs": [
       "wb-b55d0a5d-gameplay"
     ]
   },
   "webBuild": {
-    "buildId": "build-2cbaa8cfe45d",
-    "reproducibilityHash": "ea5f2150f7f6a0c1a11b92a6ab09b9211ea09102f2e4b0aee69e51d812cde491",
+    "buildId": "build-0f653623b070",
+    "reproducibilityHash": "c91977e9ca41b3c053362fcdad831d419704fc8ee6c1ea84683ff86952b2a991",
     "files": 12,
     "outputDir": "/home/hatch/workspace/m8-e2e-work/builds/game1"
   },
@@ -35,8 +36,8 @@
     "converterVersion": "aether-forgeax-converter/0.1.0",
     "forgeaxSdkVersion": "0.5.1",
     "aetherSceneId": "m8-demo",
-    "sourceCsrHash": "d807fc6f3d5d5acccbd4c6e91a31673c5f399ca38c477e58cd54dedbc5dacdfc",
-    "convertedCsrHash": "d807fc6f3d5d5acccbd4c6e91a31673c5f399ca38c477e58cd54dedbc5dacdfc",
+    "sourceCsrHash": "f2e839c9f467c0d4a07a68d0126f5603d2127b88b9b94c978dcce01bac3a15e3",
+    "convertedCsrHash": "f2e839c9f467c0d4a07a68d0126f5603d2127b88b9b94c978dcce01bac3a15e3",
     "structureCoverage": {
       "entitiesTotal": 138,
       "entitiesMapped": 138,
@@ -85,7 +86,7 @@
       "G5": "standalone ForgeAX package; ZaoHua host unverified (lifecycle bridge stub only)"
     },
     "outputHashes": {
-      "src/aether-scene.ts": "2a4f5a414052a3e6b9d5b0a2977c9e2bac179cd31731f8059a26b1cf94fc500f",
+      "src/aether-scene.ts": "135dce56a8df5b663bd18c92f369fc04797a69d4a05c7e78fef4d126f7903d94",
       "src/aether-host.ts": "7d98931750cb22a05debee4d29a0f8762360b7a6b35f9cf4a18fca3b3b418b7b",
       "src/aether-compat.ts": "20fcaba86b3d490fcc1113c401653440c3a10c7e4f690f68855d0d3106834017",
       "forge.json": "582226a7a8d7274f45a67d6d7942c49257d999b735ebb6b54d00d9cffb1955bd"
@@ -93,8 +94,36 @@
     "hostCompatibility": "standalone-only (ZaoHua lifecycle bridge not integrated; host runtime unverified)"
   },
   "behavior": {
-    "aether": [],
-    "converted": [],
+    "aether": [
+      {
+        "kind": "giveItem",
+        "detail": {
+          "itemId": "star",
+          "count": 1
+        }
+      },
+      {
+        "kind": "showMessage",
+        "detail": {
+          "text": "Quest complete: Gather the east crystals"
+        }
+      }
+    ],
+    "converted": [
+      {
+        "kind": "giveItem",
+        "detail": {
+          "itemId": "star",
+          "count": 1
+        }
+      },
+      {
+        "kind": "showMessage",
+        "detail": {
+          "text": "Quest complete: Gather the east crystals"
+        }
+      }
+    ],
     "tolerance": "key-event order exact; numeric fields within 1e-6; cosmetic effects (sfx/log) excluded from key events"
   }
 }

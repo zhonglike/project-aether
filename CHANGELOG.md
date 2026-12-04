@@ -2,6 +2,16 @@
 
 All notable changes to Project Aether 2.0 are recorded here. Versioning follows development checkpoints (P0–P8) until the first stable release.
 
+## Unreleased — Build & export (2026-12-05)
+
+- **Reproducible game builds** — dependency closure (scenes/assets/script graphs), content-addressed build cache with incremental rebuilds, and a build manifest recording source revision, engine/toolchain versions, scene+asset manifest hash, license and quality report hashes, parameters and per-file output hashes; same inputs and toolchain produce the same reproducibility hash. Builds are transactional (staging + atomic publish): crashes, missing assets, license/quality failures, simulated disk-full and packaging failures leave the previous good build byte-identical. Output directories are allocated monotonically (`aether_game_build/gameN`, never reused or overwritten) with traversal/symlink/free-space checks. Build states are recorded separately (BUILD GENERATED / PACKAGE VERIFIED / RELEASED); releasing always requires an explicit human record.
+- **License + quality gates** — commercial builds are blocked by non-commercial, quarantined or license-conflicted assets with per-item reasons; model quality failures block publishing; every package carries a LICENSES manifest.
+- **ForgeAX (Tiangong) export adapter** — converts a project into a native ForgeAX project through a canonical semantic representation with five equivalence gates (structure, assets, real SDK check/build/package, behavior equivalence on key gameplay events, platform status). Script graphs compile to TypeScript where provable; anything else runs through an explicitly marked restricted compatibility interpreter and is listed in the conversion report with count- and importance-weighted coverage. Standalone packages are verified locally; ZaoHua host compatibility is not claimed (lifecycle bridge stub only). The demo world converts end-to-end: 138/138 entities, 6/6 assets, SDK check/build/package pass.
+- **Windows lock verification kit** — a LockFileEx holder + dual-process verification harness ships in `tools/winlock/`; until it passes on real Windows hardware, concurrent Windows allocation fails closed instead of falling back to unlocked writes. Windows portable packages are prepared but not yet verified on a real Windows machine.
+- **Editor export panel** — target selection, commercial toggle, build/convert actions, state badges and a manifest/conversion-report viewer, behind the existing permission-gated host IPC.
+
+Details: `docs/M8_REPORT.md`.
+
 ## Unreleased — Windows deployment package (2026-12-05)
 
 - **Windows deployment package** (`deploy/windows/`) — script-based (PowerShell 5.1+), not an NSIS/MSI installer: idempotent `install.ps1` (prerequisite checks with download links, winget only via explicit `-InstallDeps`, `-DryRun` preview), `start.ps1`/`stop.ps1`/`status.ps1` (PID files, logs, process-tree stop), Scheduled Task service mode with supervised restarts (`install-service.ps1`; NSSM documented as an alternative), `update.ps1` with recorded rollback points, and a dependency-free Node static server (`serve.mjs`: editor at `/`, player at `/player/`, `/api` proxy). Guide: `docs/DEPLOY_WINDOWS.md`.

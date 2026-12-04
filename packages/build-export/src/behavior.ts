@@ -19,7 +19,7 @@ export interface BehaviorComparison {
   tolerance: string;
 }
 
-const KEY_KINDS = new Set(['giveItem', 'completeQuest', 'setFlag', 'switchScene', 'setComponentField', 'setPersistentField', 'setVisible', 'showMessage', 'setObjective', 'npcTalk']);
+const KEY_KINDS = new Set(['giveItem', 'completeQuest', 'setFlag', 'switchScene', 'setComponentField', 'setTransform', 'setPersistentField', 'setVisible', 'showMessage', 'setObjective', 'npcTalk']);
 
 function normalize(events: BehaviorEvent[]): BehaviorEvent[] {
   return events
