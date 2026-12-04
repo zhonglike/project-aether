@@ -516,6 +516,15 @@ def library_download(scene_id: str, body: LibraryDownload, x_aether_token: str |
     return result
 
 
+@app.get("/api/scenes/{scene_id}/library/references")
+def library_references(scene_id: str, asset_id: str | None = None, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    params = {"assetId": asset_id} if asset_id else {}
+    return ipc_or_502(lambda: client.call("libraryReferences", params))
+
+
 @app.post("/api/scenes/{scene_id}/library/export-check")
 def library_export_check(scene_id: str, body: LibraryExportCheck, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
     actor = authenticate(x_aether_token, x_aether_actor)

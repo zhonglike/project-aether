@@ -61,3 +61,29 @@
 - 真实验证：对真实仓库运行退出 0（20 包、21 tsconfig、unit 48/e2e 38/python 2，证据 `docs/evidence/features/f10-doctor-real-repo.txt`）；CLI 入口实测破损目录退出 1、缺失目录退出 2。
 - 变更文件：tools/cli/src/{doctor.ts,cli.ts,index.ts}、tools/cli/test/doctor.test.ts、tools/cli/package.json（+engine-core 依赖、test/doctor 脚本）。
 - 状态：IMPLEMENTED + TESTED + VERIFIED。
+
+---
+
+## 2. F4 — 资产引用报告（asset-library + 编辑器 + Core Host）
+
+### 设计与验收标准
+
+- 新模块 `packages/asset-library/src/references.ts`：`buildReferenceReport(scenes, entries, registry?)` 反向引用查询，覆盖全部真实引用类型：
+  - `scene-entity`：实体组件 assetRef 字段（注册表驱动，含未知组件的 assetRef 形状深扫）；
+  - `prefab-template`：`settings.prefabs[].template[].components` 内 assetRef；
+  - `prefab-override`：PrefabInstance overrides 内 assetRef；
+  - `script-graph`：`settings.graphs[].nodes[].params` 中 assetRef 形状或与已知资产 ID 精确匹配的字符串参数；
+  - `scene-setting`：settings 其余位置的 assetRef 形状（带路径）；
+  - `library-dependency`：资产库条目 dependencies（资产→资产）。
+- 每条引用记录 assetId + 定位（sceneId/entityId+名称/component/field 或 prefabId/localId 或 graphId/nodeId/param 或 fromAssetId）+ contentHash 一致性标记（引用哈希与库内哈希不一致 → stale 标记）。
+- `deletionGuard(report, assetId)`：返回 referenced 与引用清单——删除前守卫（库尚无删除 API，守卫供删除流程与面板使用；被引用资产明确标记）。
+- Core Host IPC `libraryReferences`：对当前场景 + 资产库生成报告；`libraryExportCheck` 改用共享扫描器（引用集合口径扩大到预制体/脚本图，更严格）。
+- 编辑器 AssetLibraryPanel：每资产显示引用数徽标与定位列表、被引用标记（删除前检查）。
+- 验收：构造含实体/预制体模板/预制体覆盖/脚本图/库依赖引用的场景，断言报告完整且定位准确；未引用资产报告为空；stale 哈希标记；E2E 面板可见引用信息并截图。
+
+### 实施记录（2026-12-04）
+
+- 实现：`packages/asset-library/src/references.ts`（buildReferenceReport/deletionGuard/describeReference）；Core Host `libraryReferences` IPC + 后端 `GET /library/references`；`libraryExportCheck` 改用共享扫描器（引用口径含预制体/脚本图/设置 + 依赖闭包，只严不松）；编辑器面板引用徽标、定位列表、删除守卫文案、悬空引用警告。
+- 测试：asset-library 29/29（新增 F4-T01..T05：六类引用全覆盖与精确定位、未引用为空、stale 哈希、悬空分离、多场景归属）；E2E `tests/e2e-f4-references.mts` PASS（API 断言 + 面板徽标/守卫目检，证据 `docs/evidence/features/f4-01-reference-panel.png`，SwiftShader）；回归 e2e-m16-library PASS。
+- 边界：Core Host 报告覆盖当前加载场景（函数本身支持多场景）；脚本图字符串参数仅当与已知资产 ID 精确匹配时计引用（避免误报）。
+- 状态：IMPLEMENTED + TESTED + VERIFIED。

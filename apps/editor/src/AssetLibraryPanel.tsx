@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 import { create } from 'zustand';
 import { Badge, Button, SectionTitle, useToast } from '@aether/editor-ui';
 import { layerFromCatalog, unverifiedRecord, LICENSE_CATALOG, type LicenseRecord } from '@aether/engine-core';
-import { apiClient, type LibraryEntryInfo, type ExportCheckInfo, type RemoteAssetInfo } from './api.js';
+import { apiClient, type LibraryEntryInfo, type ExportCheckInfo, type RemoteAssetInfo, type LibraryReferencesResult } from './api.js';
 import { useEditor } from './store.js';
 
 type Menu = 'commercial' | 'noncommercial' | 'unverified';
@@ -20,6 +20,7 @@ interface LibraryUiState {
   selectedId: string | null;
   exportResult: ExportCheckInfo | null;
   remoteResults: RemoteAssetInfo[];
+  references: LibraryReferencesResult | null;
   set: (patch: Partial<LibraryUiState>) => void;
 }
 const useLibraryUi = create<LibraryUiState>((set) => ({
@@ -30,6 +31,7 @@ const useLibraryUi = create<LibraryUiState>((set) => ({
   selectedId: null,
   exportResult: null,
   remoteResults: [],
+  references: null,
   set: (patch) => set(patch),
 }));
 
@@ -66,6 +68,8 @@ export function AssetLibraryPanel() {
     if (!sceneId) return;
     const r = await apiClient.libraryList(sceneId, { menu: ui.menu, ...(text ? { text } : {}) });
     ui.set({ entries: r.entries, counts: r.counts, staged: r.staged });
+    const refs = await apiClient.libraryReferences(sceneId).catch(() => null);
+    if (refs) ui.set({ references: refs });
   };
 
   useEffect(() => { void refresh().catch((e) => toast.push(String(e))); }, [sceneId, ui.menu]);
@@ -75,7 +79,13 @@ export function AssetLibraryPanel() {
     (window as unknown as { __aetherLibrary?: unknown }).__aetherLibrary = {
       refresh,
       setMenu: (m: Menu) => ui.set({ menu: m }),
-      state: () => ({ menu: useLibraryUi.getState().menu, counts: useLibraryUi.getState().counts, names: useLibraryUi.getState().entries.map((e) => e.name) }),
+      state: () => ({ menu: useLibraryUi.getState().menu, counts: useLibraryUi.getState().counts, names: useLibraryUi.getState().entries.map((e) => e.name), references: useLibraryUi.getState().references?.report ?? null }),
+      references: async (assetId?: string) => {
+        if (!sceneId) return null;
+        const r = await apiClient.libraryReferences(sceneId, assetId);
+        ui.set({ references: r });
+        return r;
+      },
       exportCheck: async (commercial: boolean) => {
         if (!sceneId) return null;
         const r = await apiClient.libraryExportCheck(sceneId, commercial);
@@ -185,12 +195,26 @@ export function AssetLibraryPanel() {
               <Badge>{e.license.asset.licenseId}</Badge>
               <Badge>{e.sourceDetail}</Badge>
               {e.integrityError && <Badge>完整性异常</Badge>}
+              {(() => {
+                const n = ui.references?.report.byAsset[e.assetId]?.length ?? 0;
+                return n > 0
+                  ? <span data-testid={`ref-count-${e.assetId}`}><Badge>被引用 {n} 处</Badge></span>
+                  : <span data-testid={`ref-count-${e.assetId}`}><Badge>未引用</Badge></span>;
+              })()}
             </div>
             <div style={{ fontSize: 12, opacity: 0.8 }}>{e.format} · {(e.byteLength / 1024).toFixed(1)} KB · {e.license.author || '作者未记录'}</div>
           </div>
         ))}
         {ui.entries.length === 0 && <div style={{ opacity: 0.7 }}>本菜单暂无资产。</div>}
       </div>
+      {ui.references && ui.references.report.dangling.length > 0 && (
+        <div data-testid="dangling-refs" style={{ color: '#e5484d', marginTop: 6 }}>
+          悬空引用 {ui.references.report.dangling.length} 处（指向库中不存在的资产）：
+          {ui.references.report.dangling.map((r, i) => (
+            <div key={i} style={{ fontSize: 12 }}>· {r.assetId}（{r.kind}{r.entityName ? ` · ${r.entityName}` : ''}）</div>
+          ))}
+        </div>
+      )}
       {selected && (
         <div style={{ marginTop: 10, borderTop: '1px solid var(--border, #333)', paddingTop: 8 }}>
           <SectionTitle>资产详情</SectionTitle>
@@ -200,6 +224,28 @@ export function AssetLibraryPanel() {
           <div>来源：{selected.license.sourceUrl || '未记录'}</div>
           <div>内容哈希：{selected.contentHash.slice(0, 16)}…</div>
           {selected.integrityError && <div style={{ color: '#e5484d' }}>{selected.integrityError}</div>}
+          <div data-testid="asset-references" style={{ marginTop: 6 }}>
+            {(() => {
+              const refs = ui.references?.report.byAsset[selected.assetId] ?? [];
+              if (refs.length === 0) return <div>引用情况：未被引用（可安全删除）</div>;
+              return (
+                <div>
+                  <div style={{ color: '#f5a524' }}>引用情况：被引用 {refs.length} 处 — 删除前必须先解除引用（删除守卫）</div>
+                  {refs.map((r, i) => (
+                    <div key={i} style={{ fontSize: 12 }}>
+                      · {r.kind === 'scene-entity' && `场景实体 ${r.entityName ?? r.entityId} · ${r.component}.${r.field}`}
+                      {r.kind === 'prefab-template' && `预制体 ${r.prefabId} 模板节点 ${r.localId} · ${r.component}.${r.field}`}
+                      {r.kind === 'prefab-override' && `预制体实例 ${r.entityName ?? r.entityId} 覆盖 ${r.localId ?? ''}`}
+                      {r.kind === 'script-graph' && `脚本图 ${r.graphId} 节点 ${r.nodeId} 参数 ${r.param}`}
+                      {r.kind === 'scene-setting' && `场景设置 ${r.path}`}
+                      {r.kind === 'library-dependency' && `资产依赖（来自 ${r.fromAssetId}）`}
+                      {r.staleHash && <span style={{ color: '#e5484d' }}>（引用哈希已过期）</span>}
+                    </div>
+                  ))}
+                </div>
+              );
+            })()}
+          </div>
           <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
             <Button onClick={() => void onPlace(selected)}>放置到选中实体</Button>
             <Button variant="ghost" onClick={() => void onSetLicense(selected)}>按下方表单更新许可证</Button>

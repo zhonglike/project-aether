@@ -76,6 +76,8 @@ export const apiClient = {
     api<LibraryImportResult>(`/api/scenes/${sceneId}/library/download`, { method: 'POST', body: JSON.stringify({ provider, remote, license }) }),
   libraryExportCheck: (sceneId: string, commercial: boolean) =>
     api<ExportCheckInfo>(`/api/scenes/${sceneId}/library/export-check`, { method: 'POST', body: JSON.stringify({ commercial }) }),
+  libraryReferences: (sceneId: string, assetId?: string) =>
+    api<LibraryReferencesResult>(`/api/scenes/${sceneId}/library/references${assetId ? `?asset_id=${encodeURIComponent(assetId)}` : ''}`),
   generationProviders: (sceneId: string) =>
     api<{ providers: ProviderInfo[] }>(`/api/scenes/${sceneId}/generation/providers`),
   generationTasks: (sceneId: string) =>
@@ -372,6 +374,35 @@ export interface LibraryListResult {
   entries: LibraryEntryInfo[];
   counts: { commercial: number; noncommercial: number; unverified: number };
   staged: { assetId: string; originalName?: string; stagedAt: string }[];
+}
+
+export interface AssetReferenceInfo {
+  assetId: string;
+  kind: string;
+  sceneId?: string;
+  entityId?: string;
+  entityName?: string;
+  component?: string;
+  field?: string;
+  prefabId?: string;
+  localId?: string;
+  graphId?: string;
+  nodeId?: string;
+  param?: string;
+  fromAssetId?: string;
+  path?: string;
+  staleHash?: boolean;
+  missing?: boolean;
+}
+
+export interface LibraryReferencesResult {
+  report: {
+    byAsset: Record<string, AssetReferenceInfo[]>;
+    dangling: AssetReferenceInfo[];
+    totalReferences: number;
+    scannedScenes: string[];
+  };
+  guard?: { assetId: string; referenced: boolean; referenceCount: number; locations: string[] };
 }
 
 export interface LibraryImportResult {

@@ -11,7 +11,7 @@ import {
 } from '@aether/engine-core';
 import { SceneStore } from '@aether/engine-core/node';
 import { AssetPipeline, makeThumbnail } from '@aether/asset-pipeline';
-import { LibraryStore, adapterById, defaultJsonTransport, defaultTransport } from '@aether/asset-library';
+import { LibraryStore, adapterById, buildReferenceReport, deletionGuard, defaultJsonTransport, defaultTransport } from '@aether/asset-library';
 import { checkExport, type LicenseRecord } from '@aether/engine-core';
 import { GenerationService, testDoubleProvider, createAgentProvider, DECLARED_PROVIDERS, GenerationError, type GenerationKind } from '@aether/providers';
 import { procedural3dProvider, gateModelBytes, GENERATORS, readGlb, buildLodChain, budgetReport, collisionBox, collisionHullPoints, collisionTrimesh, triangleCount } from '@aether/modeling';
@@ -489,13 +489,35 @@ async function main(): Promise<void> {
         audits.push({ event: 'library.download', provider: adapter.id, ok: outcome.ok });
         return outcome;
       }
+      case 'libraryReferences': {
+        // F4: reverse-reference report over the loaded scene + library.
+        const report = buildReferenceReport([executor.getState()], library.list({}));
+        const assetId = typeof params['assetId'] === 'string' ? params['assetId'] : null;
+        return {
+          report,
+          ...(assetId ? { guard: deletionGuard(report, assetId) } : {}),
+        };
+      }
       case 'libraryExportCheck': {
         const commercial = params['commercial'] === true;
         const state = executor.getState();
+        // F4: shared scanner covers entities, prefabs, script graphs
+        // and settings (previously MeshRenderer.mesh only).
+        const report = buildReferenceReport([state], library.list({}));
         const referenced = new Set<string>();
-        for (const e of Object.values(state.entities)) {
-          const mr = e.components['MeshRenderer'] as { mesh?: { assetId?: string } } | undefined;
-          if (mr?.mesh?.assetId) referenced.add(mr.mesh.assetId);
+        for (const [id, refs] of Object.entries(report.byAsset)) {
+          if (refs.some((r) => r.kind !== 'library-dependency')) referenced.add(id);
+        }
+        // Dependency closure: assets needed by referenced assets export too.
+        let grew = true;
+        while (grew) {
+          grew = false;
+          for (const [id, refs] of Object.entries(report.byAsset)) {
+            if (!referenced.has(id) && refs.some((r) => r.kind === 'library-dependency' && r.fromAssetId && referenced.has(r.fromAssetId))) {
+              referenced.add(id);
+              grew = true;
+            }
+          }
         }
         const refs = [...referenced].map((id) => {
           const entry = library.get(id);

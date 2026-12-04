@@ -176,3 +176,7 @@
 ## F10 aether doctor（2026-12-04）
 - `pnpm --filter @aether/cli test`：8/8（健康/缺依赖/坏配置/悬空引用/隔离许可/只读/退出码）。
 - 真实仓库运行：退出 0（20 包、unit 48/e2e 38/python 2）；CLI 破损目录退出 1、缺失目录退出 2。证据 docs/evidence/features/f10-doctor-real-repo.txt。
+
+## F4 资产引用报告（2026-12-04）
+- asset-library：29/29（F4-T01..T05 六类引用/定位/stale/悬空/多场景）。
+- E2E e2e-f4-references PASS；回归 e2e-m16-library PASS。
