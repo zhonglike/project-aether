@@ -17,23 +17,39 @@
 //   stealPct      = stealDelta / totalDelta * 100   (/proc/stat cpu line)
 //   externalShare = max(0, busyDelta - treeBusy) / totalDelta
 // where busyDelta excludes idle+iowait, totalDelta is all capacity
-// ticks, and treeBusy is the suite process tree's accumulated
-// utime+stime (per-PID maxima keyed by pid:starttime, polled).
-// VALID iff stealPct < 3% and externalShare < 10%. Sampling failure
-// (no /proc, unreadable aggregate, no successful tree poll) is
+// ticks, and treeBusy is the suite process tree's accumulated CPU.
+// VALID iff stealPct < 3% and externalShare < 15% (calibrated; see DEFAULT_EXTERNAL_LOAD_THRESHOLDS). Sampling failure
+// (no /proc, unreadable aggregate, failed tree accounting) is
 // INVALID — never silently VALID. The runner's own CPU is recorded
 // (runnerBusyTicks) but, per the specified formula, counts toward
-// external share; calibration shows it is ~1% of capacity.
+// external share; calibration shows it is <1% of capacity.
+//
+// Tree accounting (calibration round 2, 2026-12-05): /proc polling at
+// 250ms undercounts tree CPU by ~0.3 cores on this VM — short-lived
+// vitest workers spawn and die between polls (diagnostic: 594 of 647
+// "external" ticks during engine-core were unattributed to any
+// process; idle baseline external is only ~0.16 cores). Primary
+// accounting is therefore cgroup v2 cpu.stat usage_usec: cumulative
+// and exact, includes dead descendants. The suite child is spawned
+// through a self-stopping sh wrapper so it can be moved into a
+// dedicated cgroup before it can fork (race-free placement). /proc
+// polling continues as cross-check (procTreeBusyTicks) and as the
+// fallback when cgroup creation is unavailable; the method used is
+// recorded per run (treeAccounting). A cgroup read failure after
+// cgroup placement is INVALID, never a silent downgrade.
 //
 // This methodology governs the QA matrix only. perf-lab's formal
 // benchmark methodology (methodologyHash) is unchanged.
 //
-// Known limits: processes that spawn and die between polls (250ms)
-// are missed, undercounting treeBusy and overstating externalShare —
-// conservative direction (may flag CONTAMINATED, never fakes VALID).
-// CLK_TCK is taken as 100 (verified on this VM class via getconf);
-// it only affects the informational runnerBusyTicks conversion.
-import { readdir, readFile } from 'node:fs/promises';
+// Known limits: in proc-poll fallback mode, processes that spawn and
+// die between polls (250ms) are missed, undercounting treeBusy and
+// overstating externalShare — conservative direction (may flag
+// CONTAMINATED, never fakes VALID). Suite-induced asynchronous kernel
+// work (writeback, reclaim) lands in external ticks under both
+// methods; calibration bounds it well under the 15% gate. CLK_TCK is
+// taken as 100 (verified on this VM class via getconf); it only
+// affects tick conversions (cgroup usage_usec and runnerBusyTicks).
+import { readdir, readFile, mkdir, writeFile, rmdir } from 'node:fs/promises';
 import path from 'node:path';
 
 export const MATRIX_METHODOLOGY = 'qa-matrix-v2-external-load';
@@ -171,21 +187,35 @@ export interface ExternalLoadThresholds {
   maxExternalShare: number;
 }
 
-/** Calibrated on this VM class (4 vCPU visible, ~1.5-core quota):
- * quiet host steal ~0.45%; runner+daemon external share a few percent;
- * 2 external burners push external share well past 25%. See
- * docs/evidence/m32/action01-calibration.md for measured numbers. */
+/** Calibrated on this VM class (4 vCPU visible, ~1.5-core quota),
+ * 2026-12-05 (docs/evidence/m32/action01-calibration.md):
+ *   quiet matrix (14 suite samples, cgroup accounting):
+ *     external share 4.1–10.9%, steal 0.59–1.88%
+ *   2 external burners (7 samples): external share 24.9–35.9%,
+ *     durations ~2x quiet (timing evidence destroyed)
+ * The 15% ceiling sits above the quiet band (max 10.9%, +4.1pt
+ * margin) and well below the burner band (min 24.9%, -9.9pt margin);
+ * at <=11% external share suite durations varied <=5% run-to-run.
+ * Steal 3%: quiet max 1.88%, host steal baseline ~0.45%. */
 export const DEFAULT_EXTERNAL_LOAD_THRESHOLDS: ExternalLoadThresholds = {
   maxStealPct: 3,
-  maxExternalShare: 0.10,
+  maxExternalShare: 0.15,
 };
+
+export type TreeAccounting = 'cgroup' | 'proc-poll';
 
 export interface ExternalLoadResult {
   classification: 'VALID' | 'CONTAMINATED' | 'INVALID';
   reasons: string[];
   stealPct: number | null;
   externalShare: number | null;
+  /** Suite tree CPU ticks from the primary accounting method. */
   treeBusyTicks: number;
+  /** How treeBusyTicks was measured. */
+  treeAccounting: TreeAccounting;
+  /** /proc-poll estimate of tree CPU (cross-check; gated value in
+   * proc-poll mode). Null when polling produced nothing. */
+  procTreeBusyTicks: number | null;
   totalBusyTicks: number | null;
   totalCapacityTicks: number | null;
   stealTicks: number | null;
@@ -203,7 +233,10 @@ const round4 = (n: number) => Math.round(n * 10000) / 10000;
 export function computeExternalLoad(input: {
   before: AggregateCpu | null;
   after: AggregateCpu | null;
-  treeBusyTicks: number;
+  /** Primary tree accounting; null = accounting failed. */
+  treeBusyTicks: number | null;
+  treeAccounting: TreeAccounting;
+  procTreeBusyTicks?: number | null;
   polls: number;
   pollFailures: number;
   trackedProcesses: number;
@@ -212,7 +245,9 @@ export function computeExternalLoad(input: {
 }): ExternalLoadResult {
   const thresholds = input.thresholds ?? DEFAULT_EXTERNAL_LOAD_THRESHOLDS;
   const base = {
-    treeBusyTicks: input.treeBusyTicks,
+    treeBusyTicks: input.treeBusyTicks ?? 0,
+    treeAccounting: input.treeAccounting,
+    procTreeBusyTicks: input.procTreeBusyTicks ?? null,
     runnerBusyTicks: input.runnerBusyTicks ?? null,
     polls: input.polls,
     pollFailures: input.pollFailures,
@@ -235,7 +270,15 @@ export function computeExternalLoad(input: {
       stealPct: null, externalShare: null, totalBusyTicks: null, totalCapacityTicks: totalDelta, stealTicks: d('steal'),
     };
   }
-  if (input.polls < 2) {
+  if (input.treeBusyTicks === null) {
+    return {
+      ...base, classification: 'INVALID',
+      reasons: [`suite tree CPU accounting failed (${input.treeAccounting}): suite CPU cannot be separated from external load`],
+      stealPct: round4((d('steal') / totalDelta) * 100), externalShare: null,
+      totalBusyTicks: totalDelta - d('idle') - d('iowait'), totalCapacityTicks: totalDelta, stealTicks: d('steal'),
+    };
+  }
+  if (input.treeAccounting === 'proc-poll' && input.polls < 2) {
     return {
       ...base, classification: 'INVALID',
       reasons: [`insufficient process-tree polls (${input.polls} successful, ${input.pollFailures} failed): suite CPU cannot be separated from external load`],
@@ -266,8 +309,47 @@ export function computeExternalLoad(input: {
 
 const TICKS_PER_SECOND = 100; // CLK_TCK on this VM class (getconf CLK_TCK)
 
+/** cgroup v2 operations, abstracted for tests. All return success
+ * flags instead of throwing: cgroup unavailability selects the
+ * proc-poll fallback, it never breaks a suite run. */
+export interface CgroupFs {
+  create(dir: string): Promise<boolean>;
+  moveProcess(dir: string, pid: number): Promise<boolean>;
+  readUsageUsec(dir: string): Promise<number | null>;
+  killAll(dir: string): Promise<void>;
+  remove(dir: string): Promise<void>;
+}
+
+export function createFsCgroup(): CgroupFs {
+  return {
+    async create(dir) {
+      try { await mkdir(dir); return true; } catch { return false; }
+    },
+    async moveProcess(dir, pid) {
+      try { await writeFile(path.join(dir, 'cgroup.procs'), String(pid)); return true; } catch { return false; }
+    },
+    async readUsageUsec(dir) {
+      try {
+        const text = await readFile(path.join(dir, 'cpu.stat'), 'utf8');
+        const m = text.match(/^usage_usec\s+(\d+)/m);
+        return m ? Number(m[1]) : null;
+      } catch { return null; }
+    },
+    async killAll(dir) {
+      try { await writeFile(path.join(dir, 'cgroup.kill'), '1'); } catch { /* best effort */ }
+    },
+    async remove(dir) {
+      try { await rmdir(dir); } catch { /* best effort: empty cgroups are harmless */ }
+    },
+  };
+}
+
+let cgroupCounter = 0;
+
 export class ExternalLoadMonitor {
   private reader: ProcReader;
+  private cgroupFs: CgroupFs | null;
+  private cgroupRoot: string;
   private pollIntervalMs: number;
   private thresholds: ExternalLoadThresholds;
   private before: AggregateCpu | null = null;
@@ -276,27 +358,63 @@ export class ExternalLoadMonitor {
   private polls = 0;
   private pollFailures = 0;
   private runnerStartUs: number | null = null;
+  private cgroupDir: string | null = null;
+  private cgroupPlaced = false;
+  private rootPid: number | null = null;
 
-  constructor(opts: { reader?: ProcReader; pollIntervalMs?: number; thresholds?: ExternalLoadThresholds } = {}) {
+  constructor(opts: { reader?: ProcReader; cgroupFs?: CgroupFs | null; cgroupRoot?: string; pollIntervalMs?: number; thresholds?: ExternalLoadThresholds } = {}) {
     this.reader = opts.reader ?? createFsProcReader();
+    this.cgroupFs = opts.cgroupFs === undefined ? createFsCgroup() : opts.cgroupFs;
+    this.cgroupRoot = opts.cgroupRoot ?? '/sys/fs/cgroup';
     this.pollIntervalMs = opts.pollIntervalMs ?? 250;
     this.thresholds = opts.thresholds ?? DEFAULT_EXTERNAL_LOAD_THRESHOLDS;
   }
 
-  /** Snapshot aggregate CPU before the suite child spawns. */
+  /** Snapshot aggregate CPU and prepare the suite cgroup (when
+   * available) before the suite child spawns. */
   async start(): Promise<void> {
     this.before = await this.reader.readAggregateCpu();
-    const proc = (globalThis as { process?: { cpuUsage?: () => { user: number; system: number } } }).process;
+    const proc = (globalThis as { process?: { cpuUsage?: () => { user: number; system: number }; pid?: number } }).process;
     const u = proc?.cpuUsage?.();
     this.runnerStartUs = u ? u.user + u.system : null;
+    if (this.cgroupFs) {
+      const dir = path.join(this.cgroupRoot, `aether-qa-${proc?.pid ?? 0}-${cgroupCounter++}`);
+      if (await this.cgroupFs.create(dir)) this.cgroupDir = dir;
+    }
   }
 
-  /** Attach to the spawned suite child PID and begin polling. */
-  setRoot(pid: number): void {
+  /** Wrap the suite command for race-free cgroup placement: the sh
+   * wrapper stops itself before exec, so attach() can move it into
+   * the cgroup before any descendant can fork. Without a cgroup the
+   * command is returned unchanged (proc-poll accounting). */
+  wrapCommand(command: string[]): string[] {
+    if (!this.cgroupDir) return command;
+    return ['sh', '-c', 'kill -STOP $$; exec "$@"', 'aether-suite', ...command];
+  }
+
+  /** Attach to the spawned child: move into cgroup + SIGCONT (always
+   * resumed, even on placement failure), start /proc polling. */
+  attach(pid: number): void {
+    this.rootPid = pid;
     this.tracker = new ProcessTreeTracker(pid);
     void this.pollOnce();
     this.timer = setInterval(() => { void this.pollOnce(); }, this.pollIntervalMs);
     (this.timer as { unref?: () => void }).unref?.();
+    if (this.cgroupDir && this.cgroupFs) {
+      const dir = this.cgroupDir;
+      void (async () => {
+        try {
+          this.cgroupPlaced = await this.cgroupFs!.moveProcess(dir, pid);
+        } finally {
+          try { process.kill(pid, 'SIGCONT'); } catch { /* already gone */ }
+        }
+      })();
+    }
+  }
+
+  /** Back-compat alias for attach(). */
+  setRoot(pid: number): void {
+    this.attach(pid);
   }
 
   async pollOnce(): Promise<void> {
@@ -316,10 +434,26 @@ export class ExternalLoadMonitor {
     const runnerBusyTicks = u && this.runnerStartUs !== null
       ? Math.round((u.user + u.system - this.runnerStartUs) / (1_000_000 / TICKS_PER_SECOND))
       : null;
+    const procTreeBusyTicks = this.tracker ? this.tracker.treeBusyTicks() : null;
+    let treeBusyTicks: number | null;
+    let treeAccounting: TreeAccounting;
+    if (this.cgroupDir && this.cgroupFs && this.cgroupPlaced) {
+      treeAccounting = 'cgroup';
+      const usageUsec = await this.cgroupFs.readUsageUsec(this.cgroupDir);
+      treeBusyTicks = usageUsec === null ? null : Math.round(usageUsec / (1_000_000 / TICKS_PER_SECOND));
+      await this.cgroupFs.killAll(this.cgroupDir);
+      await this.cgroupFs.remove(this.cgroupDir);
+    } else {
+      treeAccounting = 'proc-poll';
+      treeBusyTicks = this.tracker ? procTreeBusyTicks : null;
+      if (this.cgroupDir && this.cgroupFs) await this.cgroupFs.remove(this.cgroupDir);
+    }
     return computeExternalLoad({
       before: this.before,
       after,
-      treeBusyTicks: this.tracker?.treeBusyTicks() ?? 0,
+      treeBusyTicks,
+      treeAccounting,
+      procTreeBusyTicks,
       polls: this.polls,
       pollFailures: this.pollFailures,
       trackedProcesses: this.tracker?.trackedCount() ?? 0,

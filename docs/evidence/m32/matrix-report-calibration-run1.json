@@ -1,0 +1,390 @@
+{
+  "matrixMethodology": "qa-matrix-v2-external-load",
+  "externalLoadThresholds": {
+    "maxStealPct": 3,
+    "maxExternalShare": 0.1
+  },
+  "environment": {
+    "facts": {
+      "node": "v24.22.1",
+      "platform": "linux",
+      "arch": "x64",
+      "cpuCount": 4,
+      "cpuModel": "AMD EPYC 9D25 126-Core Processor",
+      "totalMemoryMiB": 7934,
+      "renderer": "",
+      "repoHead": "ce4b6ac",
+      "extra": {}
+    },
+    "hash": "31a2a3bc1f48d6bf28c05921915620f872d3b8e6537abb4e41a4f5a4a07a6b19",
+    "volatile": {
+      "rssMiB": 96.91,
+      "heapUsedMiB": 19.5,
+      "loadAvg1m": 0.47
+    },
+    "capturedAt": "2026-12-04T19:20:55.676Z"
+  },
+  "results": [
+    {
+      "suite": "@aether/engine-core",
+      "command": "pnpm --filter @aether/engine-core test",
+      "exitCode": 0,
+      "timedOut": false,
+      "durationMs": 17601,
+      "evaluation": {
+        "suite": "@aether/engine-core",
+        "verdict": "pass",
+        "environmentClass": "VALID",
+        "reasons": [
+          "exit 0 within budget in a VALID environment"
+        ]
+      },
+      "externalLoad": {
+        "treeBusyTicks": 2476,
+        "treeAccounting": "cgroup",
+        "procTreeBusyTicks": 2284,
+        "runnerBusyTicks": 39,
+        "polls": 65,
+        "pollFailures": 0,
+        "trackedProcesses": 41,
+        "thresholds": {
+          "maxStealPct": 3,
+          "maxExternalShare": 0.1
+        },
+        "stealPct": 0.7206,
+        "externalShare": 0.0698,
+        "totalBusyTicks": 2970,
+        "totalCapacityTicks": 7077,
+        "stealTicks": 51,
+        "classification": "VALID",
+        "reasons": [
+          "external load within v2 thresholds: steal 0.72% < 3%, external share 7.0% < 10% (suite tree 2476 ticks of 7077 capacity ticks)"
+        ]
+      },
+      "loadSummary": {
+        "meanSystemBusyRatio": 0.4034,
+        "meanOwnCpuRatio": 0.0144,
+        "meanExternalCpuRatio": 0.398,
+        "maxExternalCpuRatio": 0.7366,
+        "meanLoadAvgPerCore": 0.2507,
+        "maxLoadAvgPerCore": 0.395,
+        "minFreeMemoryMiB": 764.18,
+        "measuredAvailability": 0.0218,
+        "minMeasuredAvailability": 0.0218,
+        "measuredSpans": 1
+      },
+      "outputTail": "$ vitest run\n\n RUN  v3.2.7 /home/hatch/workspace/project-aether/packages/engine-core\n\n ✓ test/qa-detectors.test.ts (26 tests) 3520ms\n   ✓ M32 authorized repair path (M13/M0 reuse) > M32-T70: unauthorized detection changes nothing; authorized batch fix is one transaction; Undo restores  357ms\n ✓ test/wal-lock.test.ts (7 tests) 1898ms\n   ✓ WalLock critical section (review #4 R3) > WL-T01: two lock instances mutually exclude; second acquires after release  722ms\n   ✓ WalLock critical section (review #4 R3) > WL-T07 (review #5): flock-cli holder writes with epoch check and mutual exclusion  609ms\n ✓ test/m9-editor.test.ts (41 tests) 1698ms\n   ✓ M9 unit 5: transform ops + TD-013 fix transaction > M9-T07: TD-013 fix transaction rolls back on rebuild failure (original road intact)  508ms\n   ✓ M9 unit 5: transform ops + TD-013 fix transaction > M9-T08: TD-013 valid fix transaction commits once; Undo restores pre-fix state  475ms\n   ✓ M9 bridge#7 gates: M3 bridge connectivity audit > M9-T35: gizmo-style bridge move breaks connectivity in audit; moving back restores  412ms\n ✓ test/diagnostics.test.ts (17 tests) 709ms\n ✓ test/world-extreme.test.ts (8 tests) 11281ms\n   ✓ M32 TD-011 extreme terrain fixtures > M32-T80: steep-slope road + hairpin + narrow road build and audit without false errors  2008ms\n   ✓ M32 TD-011 extreme terrain fixtures > M32-T81: cross-map road (256m, many chunks) stays connected and audits clean  1201ms\n   ✓ M32 TD-011 extreme terrain fixtures > M32-T82: river into lake + river crossed by bridge audit clean; road crossing river without bridge is flagged by QA nav or audit  1700ms\n   ✓ M32 TD-011 extreme terrain fixtures > M32-T83: bridge with height-different ends + slope piers; terrain raise under end is detected (positive control)  1396ms\n   ✓ M32 TD-011 extreme terrain fixtures > M32-T84: buildings at extreme rotation on slope stay grounded (no false FLOATING/BURIED)  1087ms\n   ✓ M32 TD-012 legal contacts + audit scale > M32-T85: legal contacts (foundation, pier, road-bridge junction, resting stack) produce zero false positives  1608ms\n   ✓ M32 TD-012 legal contacts + audit scale > M32-T86b: center-origin resting crate audits clean; genuinely floating crate still detected (TD-012 FP fix)  594ms\n   ✓ M32 TD-012 legal contacts + audit scale > M32-T86: audit + QA scale sanity at 1k/5k entities (zero FP on resting grid, bounded time)  1680ms\n ✓ test/wal-epoch.test.ts (12 tests) 400ms\n ✓ test/store.test.ts (22 tests) 309ms\n ✓ test/world.test.ts (10 tests) 12815ms\n   ✓ M3 world builder > WB-T01: road conforms to terrain with bounded grade  1317ms\n   ✓ M3 world builder > WB-T02: river water sits below banks and above a descending bed  1187ms\n   ✓ M3 world builder > WB-T03: bridge deck clears terrain, ends connect, piers grounded  1314ms\n   ✓ M3 world builder > WB-T04: building on a slope is grounded with a reaching foundation  795ms\n   ✓ M3 world builder > WB-T05: town generation is deterministic and audits clean  1925ms\n   ✓ M3 world builder > WB-T06: auditor detects injected spatial errors with evidence  1653ms\n   ✓ M3 world builder > WB-T07: fixing detected errors makes the re-audit clean  1302ms\n   ✓ M3 world builder > WB-T08: world survives serialization round-trip with identical audit  1207ms\n   ✓ M3 world builder > WB-T09 (IT-02): terrain change flags road, rebuild re-conforms it  1483ms\n   ✓ M3 world builder > WB-T10: lake water stays below its rim  624ms\n ✓ test/license.test.ts (16 tests) 23ms\n ✓ test/cp-supplement.test.ts (10 tests) 106ms\n ✓ test/executor.test.ts (33 tests) 171ms\n ✓ test/m38-export.test.ts (2 tests) 6ms\n ✓ test/foundation.test.ts (9 tests) 15ms\n ✓ test/timeline.test.ts (4 tests) 29ms\n\n Test Files  14 passed (14)\n      Tests  217 passed (217)\n   Start at  19:20:56\n   Duration  16.48s (transform 2.37s, setup 0ms, collect 6.36s, tests 32.98s, environment 4ms, prepare 3.37s)\n\n"
+    },
+    {
+      "suite": "@aether/runtime",
+      "command": "pnpm --filter @aether/runtime test",
+      "exitCode": 0,
+      "timedOut": false,
+      "durationMs": 21938,
+      "evaluation": {
+        "suite": "@aether/runtime",
+        "verdict": "pass",
+        "environmentClass": "VALID",
+        "reasons": [
+          "exit 0 within budget in a VALID environment"
+        ]
+      },
+      "externalLoad": {
+        "treeBusyTicks": 2736,
+        "treeAccounting": "cgroup",
+        "procTreeBusyTicks": 2673,
+        "runnerBusyTicks": 38,
+        "polls": 84,
+        "pollFailures": 0,
+        "trackedProcesses": 15,
+        "thresholds": {
+          "maxStealPct": 3,
+          "maxExternalShare": 0.1
+        },
+        "stealPct": 1.1552,
+        "externalShare": 0.0727,
+        "totalBusyTicks": 3378,
+        "totalCapacityTicks": 8830,
+        "stealTicks": 102,
+        "classification": "VALID",
+        "reasons": [
+          "external load within v2 thresholds: steal 1.16% < 3%, external share 7.3% < 10% (suite tree 2736 ticks of 8830 capacity ticks)"
+        ]
+      },
+      "loadSummary": {
+        "meanSystemBusyRatio": 0.3616,
+        "meanOwnCpuRatio": 0.0173,
+        "meanExternalCpuRatio": 0.3575,
+        "maxExternalCpuRatio": 0.7113,
+        "meanLoadAvgPerCore": 0.5464,
+        "maxLoadAvgPerCore": 0.6125,
+        "minFreeMemoryMiB": 594.06,
+        "measuredAvailability": 0.017,
+        "minMeasuredAvailability": 0.017,
+        "measuredSpans": 1
+      },
+      "outputTail": "$ vitest run\n\n RUN  v3.2.7 /home/hatch/workspace/project-aether/packages/runtime\n\n ✓ test/scripting.test.ts (10 tests) 3051ms\n   ✓ M14 runtime scripting > M14-T38: valid graph compiles at load; invalid graph is disabled with diagnostics  540ms\n   ✓ M14 runtime scripting > M14-T39: lever -> script opens door -> player passes -> pickup completes quest -> script reward  1096ms\n   ✓ M14 runtime scripting > M14-T42: durable quest event survives >10000 transient events and save/load without re-granting  511ms\n ✓ test/runtime.test.ts (11 tests) 96ms\n ✓ test/game.test.ts (18 tests) 9042ms\n   ✓ M6 game runtime > RT-T01: player walks forward, stays grounded, sprint is faster  2091ms\n   ✓ M6 game runtime > RT-T02: jump leaves the ground and lands again  521ms\n   ✓ M6 game runtime > RT-T03: building wall blocks the player (no penetration)  1264ms\n   ✓ M6 game runtime > RT-T05: pickup interaction grants item once and hides the pickup  307ms\n   ✓ M6 game runtime > RT-T06+IT-03: collect all crystals across the bridge; quest completes with reward  987ms\n   ✓ M6 game runtime > RT-T07: NPC patrols, perceives player, chases, talks (quest), returns  701ms\n   ✓ M6 save robustness (P2 review #3 actions) > RT-T16: torn temp slot never shadows a valid main save; first-save interruption falls back to temp  362ms\n ✓ test/boundaries.test.ts (13 tests) 19167ms\n   ✓ M32 TD-014 lifecycle boundaries > M32-T90: scene-switch storm — 10 alternating loads stay consistent (no stale NPCs/player)  3017ms\n   ✓ M32 TD-014 lifecycle boundaries > M32-T91: failed scene load leaves the previous scene fully functional (no half-switch)  873ms\n   ✓ M32 TD-014 lifecycle boundaries > M32-T92: restart cleans up — NPC count stable, script lifecycle balanced, state reset  729ms\n   ✓ M32 TD-014 lifecycle boundaries > M32-T93: pause freezes everything — player, NPCs, timers, triggers; resume continues  332ms\n   ✓ M32 TD-016 player physics boundaries > M32-T100: slope climb — walks up a 20° slope staying grounded, no tunneling  826ms\n   ✓ M32 TD-016 player physics boundaries > M32-T101: step-up — 0.4m step is climbed; 1.2m wall blocks  590ms\n   ✓ M32 TD-016 player physics boundaries > M32-T102: narrow doorway — 1.1m gap passes, 0.5m gap blocks; low ceiling caps jump  706ms\n   ✓ M32 TD-016 player physics boundaries > M32-T103: cliff edge — walks off, falls, lands grounded below (no tunneling through ground)  329ms\n   ✓ M32 TD-017 NPC boundaries > M32-T110: unreachable patrol point — NPC patrols reachable side, never teleports into sealed area  9582ms\n\n Test Files  4 passed (4)\n      Tests  52 passed (52)\n   Start at  19:21:13\n   Duration  21.19s (transform 2.37s, setup 0ms, collect 5.97s, tests 31.36s, environment 1ms, prepare 1.05s)\n\n"
+    },
+    {
+      "suite": "@aether/scripting",
+      "command": "pnpm --filter @aether/scripting test",
+      "exitCode": 0,
+      "timedOut": false,
+      "durationMs": 4053,
+      "evaluation": {
+        "suite": "@aether/scripting",
+        "verdict": "pass",
+        "environmentClass": "VALID",
+        "reasons": [
+          "exit 0 within budget in a VALID environment"
+        ]
+      },
+      "externalLoad": {
+        "treeBusyTicks": 540,
+        "treeAccounting": "cgroup",
+        "procTreeBusyTicks": 443,
+        "runnerBusyTicks": 5,
+        "polls": 16,
+        "pollFailures": 0,
+        "trackedProcesses": 20,
+        "thresholds": {
+          "maxStealPct": 3,
+          "maxExternalShare": 0.1
+        },
+        "stealPct": 1.1084,
+        "externalShare": 0.0616,
+        "totalBusyTicks": 640,
+        "totalCapacityTicks": 1624,
+        "stealTicks": 18,
+        "classification": "VALID",
+        "reasons": [
+          "external load within v2 thresholds: steal 1.11% < 3%, external share 6.2% < 10% (suite tree 540 ticks of 1624 capacity ticks)"
+        ]
+      },
+      "loadSummary": {
+        "meanSystemBusyRatio": 0.3417,
+        "meanOwnCpuRatio": 0.0497,
+        "meanExternalCpuRatio": 0.3388,
+        "maxExternalCpuRatio": 0.5317,
+        "meanLoadAvgPerCore": 0.5721,
+        "maxLoadAvgPerCore": 0.625,
+        "minFreeMemoryMiB": 1054.91,
+        "measuredAvailability": 0.0128,
+        "minMeasuredAvailability": 0.0128,
+        "measuredSpans": 1
+      },
+      "outputTail": "$ vitest run\n\n RUN  v3.2.7 /home/hatch/workspace/project-aether/packages/scripting\n\n ✓ test/adapter.test.ts (6 tests) 77ms\n ✓ test/compiler.test.ts (11 tests) 49ms\n ✓ test/m0-sink.test.ts (3 tests) 29ms\n ✓ test/executor.test.ts (18 tests) 779ms\n   ✓ M14 unit 3: runtime executor > M14-T42: durable quest event survives >10000 transient evictions and save/restore; transient event replays  327ms\n   ✓ M14 unit 3: runtime executor > M14-T42b: an event committing a durable effect is promoted (interact -> reward cannot re-grant after eviction)  355ms\n ✓ test/graph.test.ts (6 tests) 73ms\n ✓ test/search.test.ts (6 tests) 100ms\n\n Test Files  6 passed (6)\n      Tests  50 passed (50)\n   Start at  19:21:35\n   Duration  2.95s (transform 1.63s, setup 0ms, collect 3.27s, tests 1.11s, environment 2ms, prepare 1.42s)\n\n"
+    },
+    {
+      "suite": "@aether/preview",
+      "command": "pnpm --filter @aether/preview test",
+      "exitCode": 0,
+      "timedOut": false,
+      "durationMs": 10154,
+      "evaluation": {
+        "suite": "@aether/preview",
+        "verdict": "pass",
+        "environmentClass": "VALID",
+        "reasons": [
+          "exit 0 within budget in a VALID environment"
+        ]
+      },
+      "externalLoad": {
+        "treeBusyTicks": 1385,
+        "treeAccounting": "cgroup",
+        "procTreeBusyTicks": 1290,
+        "runnerBusyTicks": 18,
+        "polls": 41,
+        "pollFailures": 0,
+        "trackedProcesses": 12,
+        "thresholds": {
+          "maxStealPct": 3,
+          "maxExternalShare": 0.1
+        },
+        "stealPct": 0.5869,
+        "externalShare": 0.0572,
+        "totalBusyTicks": 1619,
+        "totalCapacityTicks": 4089,
+        "stealTicks": 24,
+        "classification": "VALID",
+        "reasons": [
+          "external load within v2 thresholds: steal 0.59% < 3%, external share 5.7% < 10% (suite tree 1385 ticks of 4089 capacity ticks)"
+        ]
+      },
+      "loadSummary": {
+        "meanSystemBusyRatio": 0.3703,
+        "meanOwnCpuRatio": 0.0269,
+        "meanExternalCpuRatio": 0.3662,
+        "maxExternalCpuRatio": 0.56,
+        "meanLoadAvgPerCore": 0.6018,
+        "maxLoadAvgPerCore": 0.625,
+        "minFreeMemoryMiB": 828.96,
+        "measuredAvailability": 0.0172,
+        "minMeasuredAvailability": 0.0172,
+        "measuredSpans": 1
+      },
+      "outputTail": "$ vitest run\n\n RUN  v3.2.7 /home/hatch/workspace/project-aether/packages/preview\n\n ✓ test/host.test.ts (17 tests) 1347ms\n   ✓ M15 preview host + client (loopback) > M15-T06b: 50 host hot reloads via client — counters stable, no duplicate effects  372ms\n ✓ test/worker.test.ts (7 tests) 7741ms\n   ✓ M15 crash matrix (real worker_threads) > M15-T07: startup crash — worker exits during init; client reports crashed and recovers  1926ms\n   ✓ M15 crash matrix (real worker_threads) > M15-T08: execution crash — checkpoint restores door + inventory; formal runtime and asset hash untouched  1188ms\n   ✓ M15 crash matrix (real worker_threads) > M15-T09: preCommit crash — swap never commits; recovery serves the old plan  1022ms\n   ✓ M15 crash matrix (real worker_threads) > M15-T10: postCommit crash — persisted commit record decides: recovery adopts generation 2, window events exactly once  749ms\n   ✓ M15 crash matrix (real worker_threads) > M15-T50: swap-ACK crash window — generation consistent, old set fenced, double recovery never re-commits  959ms\n   ✓ M15 crash matrix (real worker_threads) > M15-T50b: postRecord crash — record persisted, replace never ran; recovery still adopts the recorded generation  643ms\n   ✓ M15 crash matrix (real worker_threads) > M15-T11: continuous crashes x3 — each recovery lands on last-good, hash stable  1233ms\n\n Test Files  2 passed (2)\n      Tests  24 passed (24)\n   Start at  19:21:39\n   Duration  9.47s (transform 1.00s, setup 0ms, collect 2.14s, tests 9.09s, environment 1ms, prepare 401ms)\n\n"
+    },
+    {
+      "suite": "@aether/perf-lab",
+      "command": "pnpm --filter @aether/perf-lab test",
+      "exitCode": 0,
+      "timedOut": false,
+      "durationMs": 32446,
+      "evaluation": {
+        "suite": "@aether/perf-lab",
+        "verdict": "pass",
+        "environmentClass": "VALID",
+        "reasons": [
+          "exit 0 within budget in a VALID environment"
+        ]
+      },
+      "externalLoad": {
+        "treeBusyTicks": 4605,
+        "treeAccounting": "cgroup",
+        "procTreeBusyTicks": 4457,
+        "runnerBusyTicks": 61,
+        "polls": 123,
+        "pollFailures": 0,
+        "trackedProcesses": 24,
+        "thresholds": {
+          "maxStealPct": 3,
+          "maxExternalShare": 0.1
+        },
+        "stealPct": 0.8122,
+        "externalShare": 0.0631,
+        "totalBusyTicks": 5429,
+        "totalCapacityTicks": 13051,
+        "stealTicks": 106,
+        "classification": "VALID",
+        "reasons": [
+          "external load within v2 thresholds: steal 0.81% < 3%, external share 6.3% < 10% (suite tree 4605 ticks of 13051 capacity ticks)"
+        ]
+      },
+      "loadSummary": {
+        "meanSystemBusyRatio": 0.4043,
+        "meanOwnCpuRatio": 0.0143,
+        "meanExternalCpuRatio": 0.3997,
+        "maxExternalCpuRatio": 0.7122,
+        "meanLoadAvgPerCore": 0.6264,
+        "maxLoadAvgPerCore": 0.6625,
+        "minFreeMemoryMiB": 403.89,
+        "measuredAvailability": 0.0188,
+        "minMeasuredAvailability": 0.0188,
+        "measuredSpans": 1
+      },
+      "outputTail": "$ vitest run\n\n RUN  v3.2.7 /home/hatch/workspace/project-aether/packages/perf-lab\n\n ✓ test/perf-lab.test.ts (18 tests) 23616ms\n   ✓ M26-T05 scale scenes deterministic > same spec -> same hash; entity counts match spec  394ms\n   ✓ M26-T06 frame collector (real runtime) > collects real frame samples; player actually moves  412ms\n   ✓ M26-T06 frame collector (real runtime) > deadline is enforced (no hang)  304ms\n   ✓ M26-T07 render estimate > draw calls scale with entities; shadows add shadow-pass calls  408ms\n   ✓ M26-T08 worldgen profile (TD-032) > stage timings present, shares sum to ~100%, demo world clean  5024ms\n   ✓ M26-T08 worldgen profile (TD-032) > determinism preserved after dry-run removal: same scene hash as dry-run path (shared library)  6120ms\n   ✓ M26-T09 generation rejection zero-pollution without dry-run > mid-transaction rejection leaves scene hash unchanged  2971ms\n   ✓ M26-T10 preview incremental frames (TD-020) > delta frames are far smaller than full frames at 800 entities  702ms\n   ✓ M26-T11 terrain incremental patch (TD-021) > patch applies without full reload; player re-grounds; state preserved  1713ms\n   ✓ M26-T12 terrain scale curve (TD-007) > grid bytes and build costs grow with grid size  2496ms\n   ✓ M26-T14 benchmark smoke (reduced) > produces a complete report shape  2886ms\n ✓ test/load-control.test.ts (18 tests) 28946ms\n   ✓ ACTION-01-T03 real load sampling > synchronous sample points produce samples and availability  404ms\n   ✓ ACTION-01-T05 real independent-process formal runs > spawns distinct child processes; every attempt retained with load+classification  16158ms\n   ✓ ACTION-01-T05 real independent-process formal runs > impossible thresholds: all runs CONTAMINATED, retained, formalPass false  12312ms\n\n Test Files  2 passed (2)\n      Tests  36 passed (36)\n   Start at  19:21:49\n   Duration  31.51s (transform 2.09s, setup 0ms, collect 3.91s, tests 52.56s, environment 0ms, prepare 393ms)\n\n"
+    },
+    {
+      "suite": "@aether/qa-lab",
+      "command": "pnpm --filter @aether/qa-lab test",
+      "exitCode": 0,
+      "timedOut": false,
+      "durationMs": 4364,
+      "evaluation": {
+        "suite": "@aether/qa-lab",
+        "verdict": "pass",
+        "environmentClass": "VALID",
+        "reasons": [
+          "exit 0 within budget in a VALID environment"
+        ]
+      },
+      "externalLoad": {
+        "treeBusyTicks": 541,
+        "treeAccounting": "cgroup",
+        "procTreeBusyTicks": 500,
+        "runnerBusyTicks": 7,
+        "polls": 19,
+        "pollFailures": 0,
+        "trackedProcesses": 12,
+        "thresholds": {
+          "maxStealPct": 3,
+          "maxExternalShare": 0.1
+        },
+        "stealPct": 1.8793,
+        "externalShare": 0.0962,
+        "totalBusyTicks": 710,
+        "totalCapacityTicks": 1756,
+        "stealTicks": 33,
+        "classification": "VALID",
+        "reasons": [
+          "external load within v2 thresholds: steal 1.88% < 3%, external share 9.6% < 10% (suite tree 541 ticks of 1756 capacity ticks)"
+        ]
+      },
+      "loadSummary": {
+        "meanSystemBusyRatio": 0.3611,
+        "meanOwnCpuRatio": 0.0482,
+        "meanExternalCpuRatio": 0.3573,
+        "maxExternalCpuRatio": 0.5128,
+        "meanLoadAvgPerCore": 0.7253,
+        "maxLoadAvgPerCore": 0.7575,
+        "minFreeMemoryMiB": 1086.82,
+        "measuredAvailability": 0.0153,
+        "minMeasuredAvailability": 0.0153,
+        "measuredSpans": 1
+      },
+      "outputTail": "$ vitest run\n\n RUN  v3.2.7 /home/hatch/workspace/project-aether/packages/qa-lab\n\n ✓ test/external-load.test.ts (16 tests) 20ms\n ✓ test/qa-lab.test.ts (7 tests) 29ms\n\n Test Files  2 passed (2)\n      Tests  23 passed (23)\n   Start at  19:22:22\n   Duration  3.02s (transform 1.80s, setup 0ms, collect 4.53s, tests 49ms, environment 1ms, prepare 409ms)\n\n"
+    },
+    {
+      "suite": "@aether/core-host",
+      "command": "pnpm --filter @aether/core-host test",
+      "exitCode": 0,
+      "timedOut": false,
+      "durationMs": 95647,
+      "evaluation": {
+        "suite": "@aether/core-host",
+        "verdict": "pass",
+        "environmentClass": "VALID",
+        "reasons": [
+          "exit 0 within budget in a VALID environment"
+        ]
+      },
+      "externalLoad": {
+        "treeBusyTicks": 10441,
+        "treeAccounting": "cgroup",
+        "procTreeBusyTicks": 9075,
+        "runnerBusyTicks": 223,
+        "polls": 383,
+        "pollFailures": 0,
+        "trackedProcesses": 525,
+        "thresholds": {
+          "maxStealPct": 3,
+          "maxExternalShare": 0.1
+        },
+        "stealPct": 0.9455,
+        "externalShare": 0.0689,
+        "totalBusyTicks": 13087,
+        "totalCapacityTicks": 38391,
+        "stealTicks": 363,
+        "classification": "VALID",
+        "reasons": [
+          "external load within v2 thresholds: steal 0.95% < 3%, external share 6.9% < 10% (suite tree 10441 ticks of 38391 capacity ticks)"
+        ]
+      },
+      "loadSummary": {
+        "meanSystemBusyRatio": 0.3309,
+        "meanOwnCpuRatio": 0.0089,
+        "meanExternalCpuRatio": 0.3251,
+        "maxExternalCpuRatio": 0.8523,
+        "meanLoadAvgPerCore": 0.5699,
+        "maxLoadAvgPerCore": 0.7575,
+        "minFreeMemoryMiB": 713.12,
+        "measuredAvailability": 0.0232,
+        "minMeasuredAvailability": 0.0232,
+        "measuredSpans": 1
+      },
+      "outputTail": "(L7): after crash takeover, a third host is still refused  6072ms\n   ✓ RC-P1-01 L6-L12 supplement > LOCK-T09 (L9): filesystem write failure refuses commit, revision unchanged, recovery consistent  2596ms\n   ✓ RC-P1-01 L6-L12 supplement > LOCK-T10 (L10): IPC disconnect + resubmit same commandId commits exactly once  1370ms\n   ✓ RC-P1-01 L6-L12 supplement > LOCK-T11 (L11): paused host loses lock, successor takes over, resumed zombie cannot write  2932ms\n   ✓ RC-P1-01 L6-L12 supplement > LOCK-T12 (L12): permission revocation survives takeover; revoked actor stays rejected  2121ms\n   ✓ RC-P1-01 L6-L12 supplement > LOCK-T13 (L11 evidence): SIGSTOP alone does NOT release flock; paused host retains authority  6791ms\n   ✓ RC-P1-01 L6-L12 supplement > LOCK-T14 (fencing race): lock lost mid-commit never double-ACKs; exactly one commit survives  2728ms\n   ✓ RC-P1-01 L6-L12 supplement > LOCK-T15 (P2-R1 fence #3): watchdog dies after fence #2; old host never ACKs, successor commits exactly once  2790ms\n   ✓ RC-P1-01 L6-L12 supplement > LOCK-T16 (P2-R3 WAL mutual exclusion): zombie and successor race the same commandId; valid prefix, exactly once  3758ms\n   ✓ RC-P1-01 L6-L12 supplement > LOCK-T17 (review #4 R3 counterexample): zombie paused at WAL entry cannot append after takeover; successor ACK survives  3403ms\n   ✓ RC-P1-01 L6-L12 supplement > LOCK-T18 (R1 addendum): watchdog dies after fence #3; linearized ACK is truthful, retry exactly once, zombie refused after  2837ms\n   ✓ RC-P1-01 L6-L12 supplement > LOCK-T19a (review #5 helper death): helper killed in-section before append; zombie writes nothing, successor ACK survives  3337ms\n   ✓ RC-P1-01 L6-L12 supplement > LOCK-T19b (review #5 helper death): helper dies mid-append; partial frame truncated, never ACKed  3372ms\n   ✓ RC-P1-01 L6-L12 supplement > LOCK-T19c (review #5 helper death): helper dies after durable append; ACK truthful, next write refused  3287ms\n   ✓ RC-P1-01 L6-L12 supplement > LOCK-T20 (review #5 epoch ordering): epoch++ waits for WAL section; in-section frame becomes history, never truncated  4979ms\n ✓ test/lock.test.ts (6 tests) 24499ms\n   ✓ RC-P1-01 single-writer lock > LOCK-T01: concurrent startup race — exactly one host becomes authoritative (3 rounds)  15695ms\n   ✓ RC-P1-01 single-writer lock > LOCK-T02: crash (SIGKILL) recovery — new host takes over, epoch+1, committed state preserved  2121ms\n   ✓ RC-P1-01 single-writer lock > LOCK-T03: zombie host cannot write after takeover (flock holder killed, successor acquires)  2413ms\n   ✓ RC-P1-01 single-writer lock > LOCK-T04: fencing epoch file supersession stops writes even with flock intact  1130ms\n   ✓ RC-P1-01 single-writer lock > LOCK-T05: stale artifacts (dead owner files, no flock holder) do not block startup  1116ms\n   ✓ RC-P1-01 single-writer lock > LOCK-T06: filesystem behavior — tmpfs scene dir works; unwritable dir fails cleanly  2021ms\n ✓ test/host.test.ts (8 tests) 15095ms\n   ✓ core host IPC + authority lock > starts, handshakes, submits commands, serves state  1086ms\n   ✓ core host IPC + authority lock > CP-T49: second Core Host cannot become authoritative  5277ms\n   ✓ core host IPC + authority lock > CP-T50: stale lock (dead pid) recovered with incremented fencing epoch  2226ms\n   ✓ core host IPC + authority lock > CP-T51: PID reuse does not block takeover (start-time mismatch)  2237ms\n   ✓ core host IPC + authority lock > CP-T52: lock loss stops writes  1077ms\n   ✓ core host IPC + authority lock > CP-T77: unauthenticated / wrong-epoch / actor-mismatch IPC rejected  1019ms\n   ✓ core host IPC + authority lock > CP-T78/CP-T53: reconnect after disconnect (backend restart) converges via commandId dedupe; single authority  1085ms\n   ✓ core host IPC + authority lock > CP-T55: mirror disconnect + resync via getChanges  1087ms\n\n Test Files  3 passed (3)\n      Tests  30 passed (30)\n   Start at  19:22:26\n   Duration  94.97s (transform 408ms, setup 0ms, collect 541ms, tests 93.66s, environment 1ms, prepare 248ms)\n\n"
+    }
+  ],
+  "failures": [],
+  "summary": {
+    "total": 7,
+    "pass": 7,
+    "correctness": 0,
+    "performance": 0,
+    "contamination": 0,
+    "infra": 0
+  },
+  "startedAt": "2026-12-04T19:20:55.673Z",
+  "finishedAt": "2026-12-04T19:24:01.920Z"
+}
