@@ -1,6 +1,6 @@
 # PROJECT_STATE.md — 当前项目状态
 
-更新：2026-12-04（**Phase 4 进行中：M16 IMPLEMENTED 待桥接裁决；顺序 M16 → M4 → M36 → M38 → M5 → P4**）
+更新：2026-12-04（**M16 APPROVED（审查 #12 PASS WITH ACTIONS）；M4 AI Asset Generation 实施中；Phase 4：M4 → M36 → M38 → M5 → P4**）
 
 ## 当前位置
 

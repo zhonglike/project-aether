@@ -309,3 +309,9 @@
 - 测试：license M16-T01..T16、library M16-T20..T36、e2e-m16-library 全链 PASS（截图 docs/evidence/m16/）。
 - 失败记录：完整性哈希初版规范化缺陷（顶层键 replacer 过滤嵌套字段）被 M16-T27 抓出，已改递归稳定序列化。
 - 技术债新增 TD-022（两源目录样本）、TD-023（zip 展开登记）。
+
+## 2026-12-04 15:45 审查 #12：M16 批准，M4 开工
+
+- GPT 裁决（存档 docs/reviews/M16_REVIEW_BRIDGE_012.md）：M16 PASS WITH ACTIONS（许可/双菜单/导入/导出 PASS，适配器 PASS WITH ACTIONS）；TD-022/023 接受；M4 批准开工（两层能力，无凭据先核心）。
+- 行动项：M16-ACTION-01 真实网络集成验证、ACTION-02 ZIP 解包治理——先行闭环。
+- M4 许可约束：生成资产不自动商用，逐次记录 Provider/模型/权重许可/输入来源/Prompt 版本/hash/判定证据，不明进隔离。
