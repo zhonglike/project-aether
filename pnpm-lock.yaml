@@ -266,6 +266,19 @@ importers:
         specifier: workspace:*
         version: link:../engine-core
 
+  packages/asset-library:
+    dependencies:
+      '@aether/asset-pipeline':
+        specifier: workspace:*
+        version: link:../asset-pipeline
+      '@aether/engine-core':
+        specifier: workspace:*
+        version: link:../engine-core
+    devDependencies:
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.19.4
+
   packages/asset-pipeline:
     dependencies:
       '@aether/engine-core':

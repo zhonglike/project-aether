@@ -85,6 +85,27 @@ export class AssetRegistry implements AssetValidator {
     try { return JSON.parse(fs.readFileSync(p, 'utf8')) as AssetRecord; } catch { return null; }
   }
 
+  /** Staged (not yet published) asset metas — used by library staging recovery. */
+  listStaged(): StagedMeta[] {
+    if (!fs.existsSync(this.stagingDir)) return [];
+    const out: StagedMeta[] = [];
+    for (const f of fs.readdirSync(this.stagingDir)) {
+      if (!f.endsWith('.json')) continue;
+      try { out.push(JSON.parse(fs.readFileSync(path.join(this.stagingDir, f), 'utf8')) as StagedMeta); } catch { /* skip corrupt meta */ }
+    }
+    return out;
+  }
+
+  /** Discard a staged asset without publishing (recovery path). */
+  discardStaged(assetId: string): boolean {
+    const metaPath = path.join(this.stagingDir, `${assetId}.json`);
+    const binPath = path.join(this.stagingDir, `${assetId}.bin`);
+    let removed = false;
+    if (fs.existsSync(metaPath)) { fs.unlinkSync(metaPath); removed = true; }
+    if (fs.existsSync(binPath)) { fs.unlinkSync(binPath); removed = true; }
+    return removed;
+  }
+
   /** All published asset records. */
   list(): AssetRecord[] {
     if (!fs.existsSync(this.publishedDir)) return [];
