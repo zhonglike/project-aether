@@ -98,6 +98,7 @@ export function App() {
       if (sel) useEditor.getState().setSelection(sel.split(',').filter(Boolean));
       const tab = params.get('tab');
       if (tab) setInspectorTab(tab);
+      if (params.get('mode') === 'player') useEditor.getState().setMode('player');
     })();
     const timer = setInterval(() => void s.syncMirror(), 1000);
     return () => clearInterval(timer);
