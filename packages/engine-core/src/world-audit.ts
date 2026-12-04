@@ -5,6 +5,7 @@
 import type { EntityData, SceneData, TerrainGrid } from './scene.js';
 import { sampleHeight, rectCornerHeights } from './terrain.js';
 import { samplePath, bridgePiers, type PathPoint } from './world-plan.js';
+import { SceneGeometry } from './diagnostics.js';
 
 export type IssueSeverity = 'error' | 'warning';
 
@@ -310,6 +311,24 @@ export function auditWorld(scene: SceneData): AuditReport {
   }
 
   // ---- Lakes -------------------------------------------------------------
+  // Rim samples inside a river corridor are inflow/outflow channels, not
+  // rim breaches (M32 TD-011: river->lake junctions must not false-alarm).
+  const riverCorridors: { a: PathPoint; b: PathPoint; halfWidth: number }[] = [];
+  for (const e of entities.filter((x) => x.components['River'])) {
+    const river = e.components['River']!;
+    const pts = (river['points'] as PathPoint[]) ?? [];
+    // Carve influence extends to width*1.7 from the centerline
+    // (terrain.ts carveChannel blend), so the exemption corridor
+    // matches the carved footprint exactly.
+    const halfWidth = ((river['width'] as number) ?? 4) * 1.7;
+    for (let i = 0; i + 1 < pts.length; i++) riverCorridors.push({ a: pts[i]!, b: pts[i + 1]!, halfWidth });
+  }
+  const distToSegment = (px: number, pz: number, a: PathPoint, b: PathPoint): number => {
+    const dx = b.x - a.x, dz = b.z - a.z;
+    const len2 = dx * dx + dz * dz || 1;
+    const t = Math.max(0, Math.min(1, ((px - a.x) * dx + (pz - a.z) * dz) / len2));
+    return Math.hypot(px - (a.x + t * dx), pz - (a.z + t * dz));
+  };
   for (const e of entities.filter((x) => x.components['WaterBody'])) {
     checked.lakes++;
     const lake = e.components['WaterBody']!;
@@ -319,7 +338,9 @@ export function auditWorld(scene: SceneData): AuditReport {
     let rimMin = Infinity;
     for (let i = 0; i < 24; i++) {
       const a = (i / 24) * Math.PI * 2;
-      rimMin = Math.min(rimMin, sampleHeight(grid, pos.x + Math.cos(a) * radius, pos.z + Math.sin(a) * radius));
+      const rx = pos.x + Math.cos(a) * radius, rz = pos.z + Math.sin(a) * radius;
+      if (riverCorridors.some((c) => distToSegment(rx, rz, c.a, c.b) <= c.halfWidth)) continue;
+      rimMin = Math.min(rimMin, sampleHeight(grid, rx, rz));
     }
     if (waterLevel > rimMin - 0.1) {
       issues.push({
@@ -331,6 +352,7 @@ export function auditWorld(scene: SceneData): AuditReport {
   }
 
   // ---- Scatter / generic grounded entities -------------------------------
+  const scatterGeo = new SceneGeometry(scene);
   for (const e of entities) {
     if (e.components['Building'] || e.components['Road'] || e.components['River'] || e.components['Bridge'] || e.components['WaterBody'] || e.components['Light'] || e.components['Camera']) continue;
     const mr = e.components['MeshRenderer'];
@@ -340,16 +362,21 @@ export function auditWorld(scene: SceneData): AuditReport {
     const ground = sampleHeight(grid, pos.x, pos.z);
     const primitive = mr['primitive'] as string | undefined;
     const sink = primitive === 'rock' ? 0.25 : 0;
-    if (pos.y - ground > 0.45) {
+    // Base height from world geometry when bounds are known (M32
+    // TD-012): center-origin objects resting on terrain are legal;
+    // the pos.y-as-base convention only applies to boundless scatter.
+    const aabb = scatterGeo.worldBounds(e.id);
+    const base = aabb ? aabb.min.y : pos.y;
+    if (base - ground > 0.45) {
       issues.push({
         objectId: e.id, type: 'OBJECT_FLOATING', severity: 'error', x: pos.x, y: pos.y, z: pos.z, relatedIds: [],
-        evidence: `object base ${pos.y.toFixed(2)} floats ${(pos.y - ground).toFixed(2)}m above terrain ${ground.toFixed(2)}`,
+        evidence: `object base ${base.toFixed(2)} floats ${(base - ground).toFixed(2)}m above terrain ${ground.toFixed(2)}`,
         fix: 'Re-place on terrain (entity.placeOnTerrain) or re-run scatter',
       });
-    } else if (ground - pos.y > 0.6 + sink) {
+    } else if (ground - base > 0.6 + sink) {
       issues.push({
         objectId: e.id, type: 'OBJECT_BURIED', severity: 'warning', x: pos.x, y: pos.y, z: pos.z, relatedIds: [],
-        evidence: `terrain ${ground.toFixed(2)} covers the object base ${pos.y.toFixed(2)} by ${(ground - pos.y).toFixed(2)}m`,
+        evidence: `terrain ${ground.toFixed(2)} covers the object base ${base.toFixed(2)} by ${(ground - base).toFixed(2)}m`,
         fix: 'Re-place on terrain (entity.placeOnTerrain)',
       });
     }

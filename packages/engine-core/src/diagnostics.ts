@@ -367,6 +367,29 @@ interface Ctx {
   cfg: DiagnosticsConfig;
   revision: number;
   supporters: { id: string; bounds: WorldBounds }[];
+  /** Spatial hash over supporters (M32 TD-012: support lookup was
+   * O(n^2) — 56s at 20k entities; hash prunes candidates only, the
+   * max-support semantics are unchanged). */
+  supporterIndex: Map<string, { id: string; bounds: WorldBounds }[]>;
+}
+
+const SUPPORTER_CELL = 4;
+function supporterCellKey(x: number, z: number): string {
+  return `${Math.floor(x / SUPPORTER_CELL)},${Math.floor(z / SUPPORTER_CELL)}`;
+}
+function buildSupporterIndex(supporters: { id: string; bounds: WorldBounds }[]): Map<string, { id: string; bounds: WorldBounds }[]> {
+  const index = new Map<string, { id: string; bounds: WorldBounds }[]>();
+  for (const sup of supporters) {
+    const b = sup.bounds;
+    for (let cx = Math.floor(b.min.x / SUPPORTER_CELL); cx <= Math.floor(b.max.x / SUPPORTER_CELL); cx++) {
+      for (let cz = Math.floor(b.min.z / SUPPORTER_CELL); cz <= Math.floor(b.max.z / SUPPORTER_CELL); cz++) {
+        const key = `${cx},${cz}`;
+        const arr = index.get(key);
+        if (arr) arr.push(sup); else index.set(key, [sup]);
+      }
+    }
+  }
+  return index;
 }
 
 function terrainAt(ctx: Ctx, x: number, z: number): number {
@@ -376,7 +399,8 @@ function terrainAt(ctx: Ctx, x: number, z: number): number {
 /** Support surface height at (x,z) for an entity whose bottom is `bottom`. */
 function supportAt(ctx: Ctx, x: number, z: number, bottom: number, excludeId: string): number {
   let s = terrainAt(ctx, x, z);
-  for (const sup of ctx.supporters) {
+  const candidates = ctx.supporterIndex.get(supporterCellKey(x, z)) ?? [];
+  for (const sup of candidates) {
     if (sup.id === excludeId) continue;
     const b = sup.bounds;
     if (x < b.min.x || x > b.max.x || z < b.min.z || z > b.max.z) continue;
@@ -898,7 +922,7 @@ export function diagnoseScene(
     const bounds = geo.worldBounds(e.id);
     if (bounds) supporters.push({ id: e.id, bounds });
   }
-  const ctx: Ctx = { scene, geo, grid, cfg, revision: sceneRevision, supporters };
+  const ctx: Ctx = { scene, geo, grid, cfg, revision: sceneRevision, supporters, supporterIndex: buildSupporterIndex(supporters) };
   const issues: DiagnosticIssue[] = [];
   const skipped: string[] = [];
   const physical = detectFloatingBuried(ctx, issues);

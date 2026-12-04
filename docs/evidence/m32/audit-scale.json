@@ -1,0 +1,54 @@
+{
+  "kind": "m32-audit-scale",
+  "evidenceClass": "REAL-RUNTIME",
+  "environment": {
+    "node": "v24.22.1",
+    "platform": "linux",
+    "arch": "x64",
+    "memory": {
+      "rssMiB": 378.32,
+      "heapUsedMiB": 119.65,
+      "heapTotalMiB": 223.08,
+      "externalMiB": 22.78
+    }
+  },
+  "methodology": "single-process timings with M26 LoadMonitor contamination classification; resting-crate grid (legal contacts) so any collision issue is a false positive",
+  "runs": [
+    {
+      "entities": 1000,
+      "auditWorldMs": 17,
+      "diagnoseSceneMs": 193,
+      "diagnoseQaMs": 205,
+      "auditErrors": 0,
+      "qaCollisionIssues": 0,
+      "classification": "VALID",
+      "classificationReasons": [
+        "completed with complete samples; measured-window availability and external load within calibrated thresholds"
+      ]
+    },
+    {
+      "entities": 5000,
+      "auditWorldMs": 74,
+      "diagnoseSceneMs": 379,
+      "diagnoseQaMs": 508,
+      "auditErrors": 0,
+      "qaCollisionIssues": 0,
+      "classification": "VALID",
+      "classificationReasons": [
+        "completed with complete samples; measured-window availability and external load within calibrated thresholds"
+      ]
+    },
+    {
+      "entities": 20000,
+      "auditWorldMs": 261,
+      "diagnoseSceneMs": 1140,
+      "diagnoseQaMs": 1750,
+      "auditErrors": 0,
+      "qaCollisionIssues": 0,
+      "classification": "VALID",
+      "classificationReasons": [
+        "completed with complete samples; measured-window availability and external load within calibrated thresholds"
+      ]
+    }
+  ]
+}
