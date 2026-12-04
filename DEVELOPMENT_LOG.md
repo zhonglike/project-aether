@@ -273,3 +273,11 @@
 - 行动项 M15-T50：Swap-ACK 崩溃窗口（generation/commit record 判定实际状态），先行闭环。
 - TD-020/021 详情须补入 M13 开工记录（描述/影响/风险/规避/关闭条件）。
 - durable 意图键永不淘汰（不得为压缩存档改 FIFO）。
+
+## 2026-12-04 M13 开工记录 + 段 0：M15-T50 闭环与 TD-020/021 详情
+
+- M13 AI Visual Debugger 开工（审查 #10 批准范围：几何检测子集——悬空/穿地/道路断连/桥梁连通/场景越界 + 结构化诊断 + 受控批量修复；检测≠修复、未授权零修改、批量修复单 M0 事务、误报反例零误报；不做完整 QA（M32）、不做视觉模型推理）。
+- TD-020 详情（审查 #10 要求补齐）：M15 预览帧全量实体变换；影响 M15 预览；触发=实体数百级场景持续预览；风险 LOW（仅性能，不影响数据完整性/权限/安全）；规避=小场景足够；关闭=增量帧+帧合并并以 ≥500 实体测试验证帧预算。TD-021 详情：地形变更保状态全量重载；影响 M15 预览；触发=预览中编辑地形；风险 LOW（短暂重载，状态经 checkpoint 保留，不影响完整性/权限/安全）；规避=checkpoint 保状态重载；关闭=地形增量 patch 并以测试验证不触发 fullReload。全文见 TECHNICAL_DEBT.md。
+- M15-T50 闭环：提交记录先行语义（swapCommitRecord→客户端持久化确认→原子替换→checkpoint→ACK 通知）；恢复以记录判定 generation 并重放窗口事件（去重恰一次、重放后落 checkpoint、记录消费一次）；记录拒绝/超时 abort 旧集继续。运行时拆分 quiesce/execute/abort 三阶段。原 M15-T10「未 ack 视为未提交」语义被审查 #10 取代，T10 按新语义重写（断言强度不降：generation 一致/窗口事件恰一次/fence/双恢复）。
+- 失败记录（保留）：①同步 loopback 传输下 commitRecordAck 在 waiter 注册前重入到达致记录被误判拒绝→宿主先注册 waiter 再发记录；②恢复重放窗口事件后未落 checkpoint，二次崩溃恢复丢失重放效果（T50 初版失败）→重放后请求新 checkpoint。两项均有回归测试覆盖（T50a/T50）。
+- 证据：preview 23/23（新增 T50/T50b/T50a/T50b-host/T50c/T50d）、runtime 39/39、preview typecheck 绿。

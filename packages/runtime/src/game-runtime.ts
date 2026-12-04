@@ -411,11 +411,39 @@ export class GameRuntime {
   }
 
   /**
-   * Commit a prepared swap (M15-T01): quiesce in-flight dispatches on the
-   * old set, atomically replace the instance map (linearization point),
-   * fence + dispose the old set, then flush queued events to the new set.
+   * Quiesce phase of a swap (M15-T50): mark swapping so new dispatches
+   * queue, wait for in-flight dispatches to finish on the OLD instances,
+   * and snapshot the queued window events. The host persists a commit
+   * record carrying these events BEFORE executeScriptSwap runs, so a
+   * crash after the atomic replace is judged by the record, not by ACK
+   * delivery. Returns null when a swap is already in progress.
    */
-  async commitScriptSwap(prepared: PreparedScriptSwap): Promise<ScriptSwapReport> {
+  async quiesceScriptSwap(prepared: PreparedScriptSwap): Promise<{ pendingEvents: ScriptEvent[] } | null> {
+    if (!prepared.ok || this.scriptSwapping) return null;
+    this.scriptSwapping = true;
+    await this.scriptChain;
+    return { pendingEvents: [...this.pendingScriptEvents] };
+  }
+
+  /**
+   * Abort a quiesced swap (commit record rejected): queued window events
+   * flush to the OLD instances, prepared instances are disposed, the old
+   * set keeps running untouched.
+   */
+  async abortScriptSwap(prepared: PreparedScriptSwap): Promise<void> {
+    this.discardPreparedSwap(prepared);
+    this.scriptSwapping = false;
+    const pending = this.pendingScriptEvents.splice(0);
+    for (const ev of pending) this.dispatchScriptEvent(ev);
+    await this.flushScripts();
+  }
+
+  /**
+   * Execute phase of a swap (M15-T01): atomically replace the instance
+   * map (linearization point), fence + dispose the old set, then flush
+   * queued events to the new set. Requires a prior quiesceScriptSwap.
+   */
+  async executeScriptSwap(prepared: PreparedScriptSwap): Promise<ScriptSwapReport> {
     const swapId = ++this.scriptSwapSeq;
     const base: ScriptSwapReport = {
       ok: false, swapId, planVersion: this.scriptPlanVersion,
@@ -424,15 +452,8 @@ export class GameRuntime {
       pendingEventsFlushed: 0, disposeErrors: [], planHashes: prepared.planHashes,
       linearizationPoint: 'instances-map-swap',
     };
-    if (!prepared.ok) return base;
-    if (this.scriptSwapping) {
-      return { ...base, rejected: [{ graphId: '', code: 'SWAP_IN_PROGRESS', message: 'a script swap is already in progress' }] };
-    }
-    this.scriptSwapping = true;
+    if (!prepared.ok) { this.scriptSwapping = false; return base; }
     try {
-      // Quiesce: in-flight dispatches finish on the OLD instances. New
-      // dispatches arriving now queue into pendingScriptEvents.
-      await this.scriptChain;
       const old = this.scriptInstances;
       // Atomic swap: this single assignment is the linearization point.
       // Before it, only old instances can execute; after it, only new ones.
@@ -463,6 +484,33 @@ export class GameRuntime {
     } finally {
       this.scriptSwapping = false;
     }
+  }
+
+  /**
+   * Commit a prepared swap (M15-T01): quiesce + execute in one call.
+   * The preview host uses the split phases to persist a commit record
+   * between them (M15-T50); direct runtime callers keep this shortcut.
+   */
+  async commitScriptSwap(prepared: PreparedScriptSwap): Promise<ScriptSwapReport> {
+    const swapId = ++this.scriptSwapSeq;
+    const base: ScriptSwapReport = {
+      ok: false, swapId, planVersion: this.scriptPlanVersion,
+      diagnostics: prepared.diagnostics, rejected: prepared.rejected,
+      migrations: prepared.migrations, disposedGraphIds: [], addedGraphIds: [],
+      pendingEventsFlushed: 0, disposeErrors: [], planHashes: prepared.planHashes,
+      linearizationPoint: 'instances-map-swap',
+    };
+    if (!prepared.ok) return base;
+    if (this.scriptSwapping) {
+      return { ...base, rejected: [{ graphId: '', code: 'SWAP_IN_PROGRESS', message: 'a script swap is already in progress' }] };
+    }
+    const quiesced = await this.quiesceScriptSwap(prepared);
+    if (!quiesced) {
+      return { ...base, rejected: [{ graphId: '', code: 'SWAP_IN_PROGRESS', message: 'a script swap is already in progress' }] };
+    }
+    // executeScriptSwap assigns its own swapId; keep report ids monotonic.
+    const report = await this.executeScriptSwap(prepared);
+    return { ...report, swapId };
   }
 
   /** Convenience: prepare + commit in one call. */

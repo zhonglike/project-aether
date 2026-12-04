@@ -25,13 +25,18 @@ export interface PreviewInput {
 
 export const EMPTY_PREVIEW_INPUT: PreviewInput = { held: [], pressed: [], lookYaw: 0, lookPitch: 0 };
 
-export type PreviewCrashMode = 'startup' | 'execution' | 'preCommit' | 'postCommit';
+export type PreviewCrashMode = 'startup' | 'execution' | 'preCommit' | 'postRecord' | 'postCommit';
+
+/** Crash injection points inside a hot reload (M15-T50 adds postRecord). */
+export type PreviewSwapCrashPoint = 'preCommit' | 'postRecord' | 'postCommit';
 
 export type PreviewClientMessage =
   | { kind: 'init'; protocol: number; scene: SceneData }
   | { kind: 'step'; dt: number; input: PreviewInput }
   | { kind: 'scenePatch'; scene: SceneData; changedIds: string[]; removedIds: string[] }
-  | { kind: 'hotReload'; requestId: number; graphs: Record<string, unknown>; crashAt?: 'preCommit' | 'postCommit' }
+  | { kind: 'hotReload'; requestId: number; graphs: Record<string, unknown>; crashAt?: PreviewSwapCrashPoint }
+  /** Client confirms the swap commit record is persisted (M15-T50). */
+  | { kind: 'commitRecordAck'; swapId: number; accepted: boolean }
   | { kind: 'pause' }
   | { kind: 'resume' }
   | { kind: 'stepOnce'; input: PreviewInput }
@@ -90,12 +95,37 @@ export type PreviewHostMessage =
   | { kind: 'frame'; frame: PreviewFrame }
   | { kind: 'patchApplied'; applied: string[]; removed: string[]; fullReload: boolean; frame: PreviewFrame }
   | { kind: 'hotReloadResult'; requestId: number; report: ScriptSwapReport; frame: PreviewFrame }
+  /**
+   * Swap commit record (M15-T50): sent after quiesce, BEFORE the atomic
+   * replace. The client persists it and acks; only then does the host
+   * execute the swap. After a crash, recovery judges the committed
+   * generation by this record — never by whether the result ACK arrived.
+   * pendingEvents are the swap-window events queued at quiesce time;
+   * recovery replays them (eventId dedup keeps effects exactly-once).
+   */
+  | {
+      kind: 'swapCommitRecord';
+      swapId: number;
+      requestId: number;
+      generation: number;
+      planHashes: Record<string, string>;
+      graphsHash: string;
+      pendingEvents: ScriptEvent[];
+    }
   | { kind: 'checkpoint'; saveJson: string; stepCount: number; planVersion: number }
   | { kind: 'error'; code: string; message: string; nodeId?: string };
 
 /** Deterministic scene asset hash (FNV-1a over canonical JSON). */
 export function sceneAssetHash(scene: SceneData): string {
-  const json = canonicalJson(scene);
+  return fnv1a(canonicalJson(scene));
+}
+
+/** Deterministic hash of a graph set (commit-record integrity check). */
+export function graphsHash(graphs: Record<string, unknown>): string {
+  return fnv1a(canonicalJson(graphs));
+}
+
+function fnv1a(json: string): string {
   let h = 0x811c9dc5;
   for (let i = 0; i < json.length; i++) {
     h ^= json.charCodeAt(i);

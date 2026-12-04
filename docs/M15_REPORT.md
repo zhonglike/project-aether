@@ -107,3 +107,7 @@ Node worker_threads（process.exit(43)）+ 浏览器 Worker（未捕获抛错+cl
 ## 待裁决
 
 请 GPT 按审查 #9 五方面 + M15-T01 口径裁决 M15（PASS / PASS WITH ACTIONS / BLOCKED）。裁决前不启动 M13；P3 未达。
+
+## 增补（2026-12-04，审查 #10 行动项 M15-T50 闭环）
+
+审查 #10 裁定 M15 PASS WITH ACTIONS 并追加 M15-T50：Swap-ACK 崩溃窗口须以 generation/commit record 判定实际状态，不得靠 ACK 是否送达推断。已闭环：宿主在原子替换前发送 swapCommitRecord（generation/planHashes/graphsHash/窗口事件），客户端持久化并确认后宿主才执行替换（提交点=记录持久化）；ACK 降为通知。恢复以记录判定 generation 并重放窗口事件（eventId 去重恰一次，重放后落新 checkpoint）；记录拒绝/超时则 abort、旧集继续。原「未 ack 视为未提交」语义（M15-T10 初版）已被取代，T10 按新语义重写，变更原因与旧语义保留于 DEVELOPMENT_LOG 与 docs/M15_ARCHITECTURE.md。新增证据：M15-T50/T50b（真实 Worker 双恢复）、T50a/T50b-host（记录顺序与拒绝 abort）、T50c/T50d（运行时三阶段语义）；preview 测试 17→23 全过。

@@ -179,7 +179,11 @@ describe('M15 crash matrix (real worker_threads)', () => {
     client.stop();
   }, 120000);
 
-  it('M15-T10: postCommit crash — unacked swap rolls back to last-good; durable reward not duplicated', async () => {
+  it('M15-T10: postCommit crash — persisted commit record decides: recovery adopts generation 2, window events exactly once', async () => {
+    // Semantics changed by review #10 (M15-T50): the swap commit record
+    // is persisted BEFORE the atomic replace, so a crash after the
+    // replace but before the ACK is a COMMITTED swap. The previous
+    // ACK-inference semantics (unacked -> rollback) are superseded.
     const scene = buildScene({ 'door-quest': doorGraph(4.5, 'star', 1) });
     const client = new PreviewClient(() => createNodePreviewTransport());
     await client.start(scene);
@@ -188,23 +192,101 @@ describe('M15 crash matrix (real worker_threads)', () => {
     let f = await client.stepAndWait({ held: [], pressed: [], lookYaw: 0, lookPitch: 0 });
     expect(f.inventory['star']).toBe(1);
     await client.requestCheckpoint();
-    // v2 swap commits inside the worker, then crashes before ack.
-    await expect(client.hotReload({ 'door-quest': doorGraph(9, 'moon', 2) }, { crashAt: 'postCommit' }))
-      .rejects.toBeInstanceOf(PreviewCrashedError);
+    // v2 swap: record persisted, replace executes, then crash before ACK.
+    // Window events dispatched during the swap must survive exactly once.
+    const reloadP = client.hotReload({ 'door-quest': doorGraph(9, 'moon', 2) }, { crashAt: 'postCommit' });
+    client.dispatchEvent({ eventId: 'pv-q-2', type: 'questComplete', payload: { questId: 'q1' } });
+    client.dispatchEvent({ eventId: 'pv-pick-1', type: 'pickup', payload: { itemId: 'crystal', entityId: 'crystal' } });
+    await expect(reloadP).rejects.toBeInstanceOf(PreviewCrashedError);
     await waitState(client, 'crashed');
+    // The record, not the missing ACK, decides: generation 2 is committed.
+    expect(client.status.planVersion).toBe(2);
+    expect(client.status.committedGeneration).toBe(2);
     await client.recover();
-    expect(client.status.planVersion).toBe(1); // unacked -> last-good v1
+    expect(client.status.planVersion).toBe(2);
+    expect(client.status.committedGeneration).toBeNull(); // consumed by replay
     f = client.currentFrame!;
-    expect(f.inventory['star']).toBe(1);
-    expect(f.inventory['moon'] ?? 0).toBe(0);
-    // Replay the durable quest event: still exactly one star.
-    client.dispatchEvent({ eventId: 'pv-q-1', type: 'questComplete', payload: { questId: 'q1' } });
+    expect(f.inventory['star']).toBe(1); // checkpoint state preserved
+    expect(f.inventory['moon']).toBe(1); // window quest event applied once under v2
+    expect(f.inventory['coin']).toBe(1); // window pickup applied once
+    // Manual replay: dedup keeps both exactly-once.
+    client.dispatchEvent({ eventId: 'pv-q-2', type: 'questComplete', payload: { questId: 'q1' } });
+    client.dispatchEvent({ eventId: 'pv-pick-1', type: 'pickup', payload: { itemId: 'crystal', entityId: 'crystal' } });
     f = await client.stepAndWait({ held: [], pressed: [], lookYaw: 0, lookPitch: 0 });
-    expect(f.inventory['star']).toBe(1);
-    // Old plan behavior confirmed.
+    expect(f.inventory['moon']).toBe(1);
+    expect(f.inventory['coin']).toBe(1);
+    // New plan behavior; old instances fenced (door opens to 9, not 4.5).
     await walkTo(client, 0, 4);
     f = await client.stepAndWait({ held: [], pressed: ['interact'], lookYaw: 0, lookPitch: 0 });
-    expect(doorY(f)).toBe(4.5);
+    expect(doorY(f)).toBe(9);
+    expect(client.assertAssetHash(scene)).toBe(true);
+    client.stop();
+  }, 120000);
+
+  it('M15-T50: swap-ACK crash window — generation consistent, old set fenced, double recovery never re-commits', async () => {
+    const scene = buildScene({ 'door-quest': doorGraph(4.5, 'star', 1) });
+    // Formal runtime in this process must stay untouched throughout.
+    const formal = new GameRuntime();
+    await formal.load(structuredClone(scene));
+    formal.dispatchScriptEvent({ eventId: 'formal-t50', type: 'pickup', payload: { itemId: 'crystal', entityId: 'crystal' }, durability: 'durable' });
+    await formal.flushScripts();
+    expect(formal.state.itemCount('coin')).toBe(1);
+
+    const client = new PreviewClient(() => createNodePreviewTransport());
+    await client.start(scene);
+    const reloadP = client.hotReload({ 'door-quest': doorGraph(9, 'moon', 2) }, { crashAt: 'postCommit' });
+    client.dispatchEvent({ eventId: 't50-q', type: 'questComplete', payload: { questId: 'q1' } });
+    await expect(reloadP).rejects.toBeInstanceOf(PreviewCrashedError);
+    await waitState(client, 'crashed');
+    const committed = client.status.committedGeneration;
+    expect(committed).toBe(2);
+    expect(formal.state.itemCount('coin')).toBe(1);
+    expect(formal.phase).toBe('running');
+
+    await client.recover();
+    // Generation after recovery == generation in the commit record.
+    expect(client.status.planVersion).toBe(committed);
+    let f = client.currentFrame!;
+    expect(f.planVersion).toBe(committed);
+    expect(f.inventory['moon']).toBe(1); // window event exactly once
+    expect(f.inventory['star'] ?? 0).toBe(0); // old plan never granted it
+    expect(client.assertAssetHash(scene)).toBe(true);
+
+    // Second crash + recovery: same generation, no re-commit, no dupes.
+    client.injectCrash('execution');
+    await waitState(client, 'crashed');
+    await client.recover();
+    expect(client.status.planVersion).toBe(2);
+    expect(client.status.committedGeneration).toBeNull();
+    f = client.currentFrame!;
+    expect(f.inventory['moon']).toBe(1);
+    // Fence: old plan behavior is gone for good (door to 9 under v2).
+    await walkTo(client, 0, 4);
+    f = await client.stepAndWait({ held: [], pressed: ['interact'], lookYaw: 0, lookPitch: 0 });
+    expect(doorY(f)).toBe(9);
+    expect(client.assertAssetHash(scene)).toBe(true);
+    expect(formal.state.itemCount('coin')).toBe(1);
+    client.stop();
+    formal.dispose();
+  }, 180000);
+
+  it('M15-T50b: postRecord crash — record persisted, replace never ran; recovery still adopts the recorded generation', async () => {
+    const scene = buildScene({ 'door-quest': doorGraph(4.5, 'star', 1) });
+    const client = new PreviewClient(() => createNodePreviewTransport());
+    await client.start(scene);
+    const reloadP = client.hotReload({ 'door-quest': doorGraph(9, 'moon', 2) }, { crashAt: 'postRecord' });
+    client.dispatchEvent({ eventId: 't50b-pick', type: 'pickup', payload: { itemId: 'crystal', entityId: 'crystal' } });
+    await expect(reloadP).rejects.toBeInstanceOf(PreviewCrashedError);
+    await waitState(client, 'crashed');
+    expect(client.status.committedGeneration).toBe(2);
+    await client.recover();
+    expect(client.status.planVersion).toBe(2);
+    const f0 = client.currentFrame!;
+    expect(f0.inventory['coin']).toBe(1); // window event applied once under v2
+    await walkTo(client, 0, 4);
+    const f = await client.stepAndWait({ held: [], pressed: ['interact'], lookYaw: 0, lookPitch: 0 });
+    expect(doorY(f)).toBe(9);
+    expect(client.assertAssetHash(scene)).toBe(true);
     client.stop();
   }, 120000);
 

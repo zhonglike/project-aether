@@ -18,7 +18,20 @@ Host→Client：ready(planVersion,planHashes,scriptDiagnostics) / frame(tick,pla
 Compile → Validate → Prepare（新执行器实例 + 状态迁移校验）→ Quiesce（在途派发在旧实例完成；切换窗口新事件入队）→ Atomic Swap（单点替换实例表 = 线性化点，planVersion+1）→ Dispose Old（先 fence 再 dispose；dispose 失败旧实例仍不可达）→ 入队事件按序派发到新实例。
 - Prepare 失败（编译/迁移拒绝）：旧实例不受影响，planVersion 不变，诊断定位到节点。
 - 状态迁移：同 id 同类型变量迁移值；新增变量取 initial；删除变量丢弃并报告；类型变化 → 拒绝整个切换（旧实例继续运行）并报告；seenEvents（瞬时+持久）与持久幂等键、RNG 状态随迁移；halted 不迁移（新实例可运行，报告注明）。
-- 未确认切换（ack 前宿主崩溃）：客户端以最后确认的 lastGood 为准重启，未确认切换视为未提交（不产生重复副作用：重启从切换前检查点恢复）。
+- 未确认切换（ack 前宿主崩溃）：客户端以最后确认的 lastGood 为准重启，未确认切换视为未提交（不产生重复副作用：重启从切换前检查点恢复）。**（已由 M15-T50 取代，见下节）**
+
+## Swap-ACK 崩溃窗口与提交记录（M15-T50，审查 #10）
+
+审查 #10 指出：原子替换已发生但 ACK 未送达时，不能靠 ACK 是否送达推断提交状态。定版语义改为**提交记录先行**：
+
+1. Quiesce 后、原子替换前，宿主发送 `swapCommitRecord{swapId, generation, planHashes, graphsHash, pendingEvents}`（pendingEvents = quiesce 时刻的窗口事件快照）。
+2. 客户端校验 graphsHash 后**持久化记录**（lastGood 的 graphs/generation 立即推进）并回 `commitRecordAck{accepted}`；记录持久化即提交点。宿主先注册 ack waiter 再发记录（同步传输下 ack 可能在 send 内重入到达）；ack 拒绝/超时（10s）→ 宿主 abort：窗口事件 flush 到旧实例、prepared 实例 dispose、旧代继续运行。
+3. 宿主执行原子替换 → 先发 checkpoint → 再发 hotReloadResult（ACK 仅为通知，消费记录）。
+4. 崩溃恢复以记录判定：记录存在 → 采用记录 generation（新 Worker 以记录 graphs 初始化、恢复最近 checkpoint、重放记录窗口事件、重放后请求新 checkpoint 使重放效果耐久、记录消费一次）；记录不存在（preCommit 崩溃）→ 旧 generation。事件重放靠 eventId 去重保恰一次（切换前 checkpoint 不含窗口事件→应用一次；切换后 checkpoint 已含去重状态→重放无操作）。重复恢复不重复提交（记录消费后清除）。
+5. 客户端另跟踪 hotReload 在途期间自身 dispatchEvent 的窗口事件并入记录重放集（宿主串行队列下这些事件在崩溃时尚未被宿主处理）。
+6. 帧 planVersion 由客户端翻译为单调有效 generation（宿主帧内为本 incarnation 局部版本）。
+
+证据：M15-T50/T50b（真实 Worker：postCommit/postRecord 崩溃、generation 一致、旧集 fence、窗口事件恰一次、双恢复不重提、正式 Runtime 与资产 hash 不变）、T50a（记录先于 ACK）、T50b-host（记录拒绝→abort 旧集继续）、T50c/T50d（运行时 quiesce/execute/abort 语义）。原 M15-T10 的「未 ack 视为未提交」断言按新语义重写（审查 #10 要求），旧语义与变更原因保留于 DEVELOPMENT_LOG。
 
 ## 场景增量（实时预览）
 

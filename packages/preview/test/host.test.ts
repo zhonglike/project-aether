@@ -261,6 +261,46 @@ describe('M15 script hot reload (runtime level)', () => {
     rt.dispose();
   }, 60000);
 
+  it('M15-T50c: quiesce/execute split — window events snapshot at quiesce flush to the NEW set exactly once', async () => {
+    const rt = new GameRuntime();
+    await rt.load(buildScene({ 'door-quest': doorGraph(4.5, 'star', 1) }));
+    const prepared = rt.prepareScriptSwap({ 'door-quest': doorGraph(9, 'moon', 2) });
+    expect(prepared.ok).toBe(true);
+    const quiesced = await rt.quiesceScriptSwap(prepared);
+    expect(quiesced).not.toBeNull();
+    // Window event arrives while quiesced: queued, not executed by old set.
+    rt.dispatchScriptEvent({ eventId: 'win-1', type: 'questComplete', payload: { questId: 'q1' } });
+    expect(rt.state.itemCount('star')).toBe(0);
+    expect(rt.state.itemCount('moon')).toBe(0);
+    const report = await rt.executeScriptSwap(prepared);
+    expect(report.ok).toBe(true);
+    expect(report.pendingEventsFlushed).toBe(1);
+    expect(rt.state.itemCount('moon')).toBe(1); // new plan handled it
+    expect(rt.state.itemCount('star')).toBe(0); // old plan never saw it
+    // Replay: dedup keeps it exactly-once.
+    rt.dispatchScriptEvent({ eventId: 'win-1', type: 'questComplete', payload: { questId: 'q1' } });
+    await rt.flushScripts();
+    expect(rt.state.itemCount('moon')).toBe(1);
+    rt.dispose();
+  }, 60000);
+
+  it('M15-T50d: abort after quiesce — window events flush to the OLD set, prepared instances disposed', async () => {
+    const rt = new GameRuntime();
+    await rt.load(buildScene({ 'door-quest': doorGraph(4.5, 'star', 1) }));
+    const prepared = rt.prepareScriptSwap({ 'door-quest': doorGraph(9, 'moon', 2) });
+    expect(prepared.ok).toBe(true);
+    const quiesced = await rt.quiesceScriptSwap(prepared);
+    expect(quiesced).not.toBeNull();
+    rt.dispatchScriptEvent({ eventId: 'win-2', type: 'questComplete', payload: { questId: 'q1' } });
+    await rt.abortScriptSwap(prepared);
+    expect(rt.currentScriptPlanVersion).toBe(1); // old generation untouched
+    expect(rt.state.itemCount('star')).toBe(1); // old plan handled the window event
+    expect(rt.state.itemCount('moon')).toBe(0);
+    expect(rt.scriptLifecycleCounts.active).toBe(1);
+    expect(rt.scriptLifecycleCounts.disposed).toBe(1); // prepared instance disposed
+    rt.dispose();
+  }, 60000);
+
   it('M15-T12: scene patch — moved lever + material change apply, player pose and script override preserved; terrain forces full reload', async () => {
     const scene = buildScene({ 'door-quest': doorGraph(4.5, 'star', 1) });
     const rt = new GameRuntime();
@@ -376,6 +416,49 @@ describe('M15 preview host + client (loopback)', () => {
     expect(client.status.planVersion).toBe(51);
     client.stop();
   }, 120000);
+
+  it('M15-T50a: host emits swapCommitRecord before the result; client persists it and generation advances at record time', async () => {
+    const { client, sent } = loopback();
+    await client.start(buildScene({ 'door-quest': doorGraph(4.5, 'star', 1) }));
+    const report = await client.hotReload({ 'door-quest': doorGraph(9, 'moon', 2) });
+    expect(report.ok).toBe(true);
+    const kinds = sent.map((m) => m.kind);
+    const recordIdx = kinds.indexOf('swapCommitRecord');
+    const resultIdx = kinds.indexOf('hotReloadResult');
+    expect(recordIdx).toBeGreaterThan(-1);
+    expect(recordIdx).toBeLessThan(resultIdx); // record precedes ACK
+    const record = sent[recordIdx] as Extract<PreviewHostMessage, { kind: 'swapCommitRecord' }>;
+    expect(record.generation).toBe(2);
+    expect(record.planHashes['door-quest']).toBe(report.planHashes['door-quest']);
+    expect(client.status.planVersion).toBe(2);
+    expect(client.status.committedGeneration).toBeNull(); // consumed by result ACK
+    client.stop();
+  }, 60000);
+
+  it('M15-T50b: commit record rejected — swap aborts, old plan keeps running, window events reach the old set', async () => {
+    const sent: PreviewHostMessage[] = [];
+    const host = new PreviewHostCore({
+      send: (m) => {
+        sent.push(m);
+        if (m.kind === 'swapCommitRecord') {
+          // Client refuses to persist (e.g. graphs hash mismatch).
+          void host.handle({ kind: 'commitRecordAck', swapId: m.swapId, accepted: false });
+        }
+      },
+      onCrashRequest: () => { throw new Error('no crash in this test'); },
+    });
+    await host.handle({ kind: 'init', protocol: 1, scene: buildScene({ 'door-quest': doorGraph(4.5, 'star', 1) }) });
+    await host.handle({ kind: 'hotReload', requestId: 1, graphs: { 'door-quest': doorGraph(9, 'moon', 2) } });
+    const result = sent.find((m) => m.kind === 'hotReloadResult') as Extract<PreviewHostMessage, { kind: 'hotReloadResult' }>;
+    expect(result.report.ok).toBe(false);
+    expect(result.report.rejected[0]?.code).toBe('COMMIT_RECORD_REJECTED');
+    expect(host.planVersion).toBe(1);
+    // Old plan still serves events.
+    await host.handle({ kind: 'dispatchEvent', event: { eventId: 'rej-1', type: 'questComplete', payload: { questId: 'q1' } } });
+    const frameMsg = sent.filter((m) => m.kind === 'frame').pop() as Extract<PreviewHostMessage, { kind: 'frame' }>;
+    expect(frameMsg.frame.inventory['star']).toBe(1);
+    expect(frameMsg.frame.inventory['moon'] ?? 0).toBe(0);
+  }, 60000);
 
   it('M15-T15: architecture — client never executes scripts; host runs only behind worker entries', () => {
     const clientSrc = readFileSync(new URL('../src/client.ts', import.meta.url), 'utf8');

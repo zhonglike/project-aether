@@ -5,10 +5,11 @@
 
 import type { SceneData } from '@aether/engine-core';
 import type { ScriptSwapReport } from '@aether/runtime';
+import type { ScriptEvent } from '@aether/scripting';
 import {
-  PREVIEW_PROTOCOL_VERSION, diffScenes, sceneAssetHash,
+  PREVIEW_PROTOCOL_VERSION, diffScenes, graphsHash, sceneAssetHash,
   type PreviewClientMessage, type PreviewCrashMode, type PreviewFrame,
-  type PreviewHostMessage, type PreviewInput,
+  type PreviewHostMessage, type PreviewInput, type PreviewSwapCrashPoint,
 } from './protocol.js';
 
 export interface PreviewTransport {
@@ -29,6 +30,16 @@ export interface PreviewStatus {
   lastSwap: ScriptSwapReport | null;
   crashInfo: { code?: number; message?: string } | null;
   tick: number;
+  /** Generation of a persisted swap commit record not yet acked/replayed (M15-T50). */
+  committedGeneration: number | null;
+}
+
+/** Persisted swap commit decision (M15-T50): survives Worker death. */
+interface CommittedSwapRecord {
+  swapId: number;
+  generation: number; // host generation at commit time
+  graphs: Record<string, unknown>;
+  pendingEvents: ScriptEvent[];
 }
 
 export class PreviewCrashedError extends Error {
@@ -61,6 +72,10 @@ export class PreviewClient {
   private planVersionOffset = 0;
   private recovering = false;
   private pendingReloads = new Map<number, PendingReload>();
+  /** In-flight hot reload awaiting its commit record (M15-T50). */
+  private pendingSwap: { requestId: number; graphs: Record<string, unknown>; graphsHash: string; windowEvents: ScriptEvent[] } | null = null;
+  /** Persisted commit record: set on swapCommitRecord, cleared on result ack or recovery replay. */
+  private committedRecord: CommittedSwapRecord | null = null;
   private readyWaiters: { resolve: () => void; reject: (e: Error) => void; timer: ReturnType<typeof setTimeout> }[] = [];
   private frameWaiters: { target: number; resolve: (f: PreviewFrame) => void; timer: ReturnType<typeof setTimeout> }[] = [];
   private framesExpected = 0;
@@ -83,6 +98,7 @@ export class PreviewClient {
       lastSwap: this.lastSwap,
       crashInfo: this.crashInfo,
       tick: this.frame?.tick ?? 0,
+      committedGeneration: this.committedRecord ? this.committedRecord.generation + this.planVersionOffset : null,
     };
   }
 
@@ -124,6 +140,8 @@ export class PreviewClient {
     this.crashInfo = null;
     this.planVersionOffset = 0;
     this.recovering = false;
+    this.pendingSwap = null;
+    this.committedRecord = null;
     this.lastSentScene = structuredClone(scene);
     await this.spawnAndInit(scene, false);
   }
@@ -201,13 +219,38 @@ export class PreviewClient {
       case 'patchApplied':
         this.applyFrame(msg.frame);
         break;
+      case 'swapCommitRecord': {
+        // M15-T50: persist the commit decision BEFORE acking. From this
+        // moment the recorded generation is committed; a crash before
+        // the result ACK recovers onto it, judged by this record.
+        const pending = this.pendingSwap;
+        const matches = pending !== null
+          && pending.requestId === msg.requestId
+          && pending.graphsHash === msg.graphsHash;
+        if (matches && this.lastGood) {
+          const windowEvents = [...msg.pendingEvents, ...pending.windowEvents];
+          this.committedRecord = {
+            swapId: msg.swapId, generation: msg.generation,
+            graphs: structuredClone(pending.graphs), pendingEvents: windowEvents,
+          };
+          this.lastGood.graphs = structuredClone(pending.graphs);
+          this.lastGood.planVersion = msg.generation + this.planVersionOffset;
+          this.lastGood.planHashes = msg.planHashes;
+        }
+        this.transport?.post({ kind: 'commitRecordAck', swapId: msg.swapId, accepted: matches });
+        this.emitStatus();
+        break;
+      }
       case 'hotReloadResult': {
         this.lastSwap = { ...msg.report, planVersion: msg.report.planVersion + this.planVersionOffset };
         if (msg.report.ok && this.lastGood) {
-          // Acked swap becomes the new last-good (unacked swaps never do).
+          // Result ACK consumes the commit record; last-good already
+          // advanced at record time (the ACK is only a notification).
           this.lastGood.planVersion = msg.report.planVersion + this.planVersionOffset;
           this.lastGood.planHashes = msg.report.planHashes;
+          this.committedRecord = null;
         }
+        this.pendingSwap = null;
         this.applyFrame(msg.frame);
         const pending = this.pendingReloads.get(msg.requestId);
         if (pending) {
@@ -231,6 +274,9 @@ export class PreviewClient {
   }
 
   private applyFrame(frame: PreviewFrame): void {
+    // Frames carry host-local plan versions (restart at 1 per Worker
+    // incarnation); translate to the client's monotonic generation.
+    if (this.planVersionOffset !== 0) frame = { ...frame, planVersion: frame.planVersion + this.planVersionOffset };
     this.frame = frame;
     this.framesReceived++;
     for (const cb of this.frameHandlers) cb(frame);
@@ -250,13 +296,18 @@ export class PreviewClient {
       if (this.frame) w.resolve(this.frame);
     }
     this.crashInfo = info;
-    // Unacked hot reloads: outcome unknown -> treat as uncommitted; the
-    // last-good graphs/plan stay authoritative for recovery.
+    // In-flight hot reloads: if a commit record was persisted, the swap
+    // IS committed (M15-T50) and recovery adopts its generation; without
+    // a record the swap never committed and last-good stays authoritative.
+    const committed = this.committedRecord;
     for (const [, p] of this.pendingReloads) {
       clearTimeout(p.timer);
-      p.reject(new PreviewCrashedError(`preview worker exited (code ${info.code ?? '?'}) during hot reload; swap treated as uncommitted`));
+      p.reject(new PreviewCrashedError(committed
+        ? `preview worker exited (code ${info.code ?? '?'}) after swap commit record persisted; generation ${committed.generation + this.planVersionOffset} is committed and recovery will adopt it`
+        : `preview worker exited (code ${info.code ?? '?'}) during hot reload before any commit record; swap not committed`));
     }
     this.pendingReloads.clear();
+    this.pendingSwap = null;
     for (const w of this.readyWaiters.splice(0)) {
       clearTimeout(w.timer);
       w.reject(new PreviewCrashedError('preview worker exited before ready'));
@@ -301,12 +352,15 @@ export class PreviewClient {
 
   /**
    * Hot reload script graphs into the running preview. Resolves with the
-   * swap report; rejects with PreviewCrashedError if the Worker dies
-   * before acking (swap then counts as uncommitted).
+   * swap report. If the Worker dies after the commit record was
+   * persisted, rejects with PreviewCrashedError but the swap counts as
+   * COMMITTED (M15-T50): recover() adopts the recorded generation and
+   * replays the swap-window events exactly once.
    */
-  async hotReload(graphs: Record<string, unknown>, opts: { crashAt?: 'preCommit' | 'postCommit' } = {}): Promise<ScriptSwapReport> {
+  async hotReload(graphs: Record<string, unknown>, opts: { crashAt?: PreviewSwapCrashPoint } = {}): Promise<ScriptSwapReport> {
     if (!this.transport || !this.isRunning) throw new PreviewCrashedError('preview not running');
     const requestId = ++this.reloadSeq;
+    this.pendingSwap = { requestId, graphs: structuredClone(graphs), graphsHash: graphsHash(graphs), windowEvents: [] };
     const result = new Promise<ScriptSwapReport>((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pendingReloads.delete(requestId);
@@ -344,6 +398,10 @@ export class PreviewClient {
     if (!this.lastGood) return;
     this.counters.restarts++;
     this.checkpoint = null;
+    // Fresh run: a persisted commit record is consumed without replay
+    // (its generation is already the last-good graphs; window events
+    // belong to the discarded run).
+    this.committedRecord = null;
     this.disposeTransport();
     const scene = structuredClone(this.lastGood.scene);
     scene.settings['graphs'] = structuredClone(this.lastGood.graphs);
@@ -351,7 +409,14 @@ export class PreviewClient {
     await this.spawnAndInit(scene, false);
   }
 
-  /** Recover after a crash: new Worker, last-good scene+graphs, checkpoint restore. */
+  /**
+   * Recover after a crash: new Worker, last-good scene+graphs, checkpoint
+   * restore. If a swap commit record was persisted before the crash
+   * (M15-T50), last-good already carries the committed generation; the
+   * record's window events replay exactly once (eventId dedup covers
+   * both pre- and post-swap checkpoints), then the record is consumed
+   * so a repeated recovery never re-commits the same swap.
+   */
   async recover(): Promise<void> {
     if (!this.lastGood) return;
     this.counters.restarts++;
@@ -360,6 +425,18 @@ export class PreviewClient {
     scene.settings['graphs'] = structuredClone(this.lastGood.graphs);
     this.lastSentScene = structuredClone(scene);
     await this.spawnAndInit(scene, true);
+    const record = this.committedRecord;
+    if (record) {
+      this.committedRecord = null;
+      for (const ev of record.pendingEvents) this.dispatchEvent(ev);
+      if (record.pendingEvents.length > 0) {
+        await this.stepAndWait({ held: [], pressed: [], lookYaw: 0, lookPitch: 0 });
+        // Make the replay durable: without a fresh checkpoint, a second
+        // crash would restore the pre-replay state and lose the effects.
+        await this.requestCheckpoint();
+      }
+      this.emitStatus();
+    }
   }
 
   /** Ask the host for a fresh checkpoint and await it. */
@@ -380,8 +457,11 @@ export class PreviewClient {
     this.transport?.post({ kind: 'injectCrash', mode });
   }
 
-  dispatchEvent(event: { eventId: string; type: string; payload?: Record<string, unknown>; entityId?: string }): void {
+  dispatchEvent(event: ScriptEvent): void {
     if (!this.transport) return;
+    // Swap-window tracking (M15-T50): events dispatched while a hot
+    // reload is in flight join the commit record's replay set.
+    if (this.pendingSwap) this.pendingSwap.windowEvents.push(structuredClone(event));
     this.framesExpected++;
     this.transport.post({ kind: 'dispatchEvent', event });
   }

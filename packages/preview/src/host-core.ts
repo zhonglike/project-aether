@@ -8,9 +8,9 @@ import {
   type ActionName, type InputFrame,
 } from '@aether/runtime';
 import {
-  PREVIEW_PROTOCOL_VERSION,
+  PREVIEW_PROTOCOL_VERSION, graphsHash,
   type PreviewClientMessage, type PreviewFrame, type PreviewHostMessage,
-  type PreviewInput, type PreviewScriptReportSummary,
+  type PreviewInput, type PreviewScriptReportSummary, type PreviewSwapCrashPoint,
 } from './protocol.js';
 
 export interface PreviewHostOptions {
@@ -39,6 +39,9 @@ export class PreviewHostCore {
   private sentReports = 0;
   private queue: Promise<void> = Promise.resolve();
   private disposed = false;
+  /** Commit-record ack waiters, resolved OUTSIDE the serial queue (M15-T50). */
+  private commitAckWaiters = new Map<number, { resolve: (accepted: boolean) => void; timer: ReturnType<typeof setTimeout> }>();
+  private swapSeq = 0;
   /** Lifecycle counters for leak assertions (M15 unit 5). */
   readonly counters = { hotReloads: 0, patches: 0, checkpoints: 0, restarts: 0 };
 
@@ -50,10 +53,32 @@ export class PreviewHostCore {
 
   /** Serialize message handling (steps and swaps never interleave). */
   handle(msg: PreviewClientMessage): Promise<void> {
+    // Commit-record acks bypass the queue: the hotReload handler awaiting
+    // one sits inside the queue, so queueing the ack would deadlock.
+    if (msg.kind === 'commitRecordAck') {
+      const w = this.commitAckWaiters.get(msg.swapId);
+      if (w) {
+        this.commitAckWaiters.delete(msg.swapId);
+        clearTimeout(w.timer);
+        w.resolve(msg.accepted);
+      }
+      return Promise.resolve();
+    }
     this.queue = this.queue.then(() => this.handleNow(msg)).catch((e) => {
       this.opts.send({ kind: 'error', code: 'HOST_ERROR', message: e instanceof Error ? e.message : String(e) });
     });
     return this.queue;
+  }
+
+  /** Wait for the client to persist a swap commit record (bounded). */
+  private waitCommitAck(swapId: number): Promise<boolean> {
+    return new Promise<boolean>((resolve) => {
+      const timer = setTimeout(() => {
+        this.commitAckWaiters.delete(swapId);
+        resolve(false); // no confirmation -> abort the swap, old set continues
+      }, 10000);
+      this.commitAckWaiters.set(swapId, { resolve, timer });
+    });
   }
 
   private async handleNow(msg: PreviewClientMessage): Promise<void> {
@@ -138,7 +163,7 @@ export class PreviewHostCore {
     this.opts.send({ kind: 'patchApplied', applied: result.applied, removed: result.removed, fullReload: result.fullReload, frame: this.buildFrame() });
   }
 
-  private async hotReload(requestId: number, graphs: Record<string, unknown>, crashAt?: 'preCommit' | 'postCommit'): Promise<void> {
+  private async hotReload(requestId: number, graphs: Record<string, unknown>, crashAt?: PreviewSwapCrashPoint): Promise<void> {
     this.counters.hotReloads++;
     const prepared = this.rt.prepareScriptSwap(structuredClone(graphs));
     if (!prepared.ok) {
@@ -157,20 +182,77 @@ export class PreviewHostCore {
       return;
     }
     if (crashAt === 'preCommit') {
-      // Real crash between prepare and commit: the swap never commits.
+      // Real crash between prepare and commit record: no record exists,
+      // so recovery correctly stays on the old generation.
+      this.rt.discardPreparedSwap(prepared);
       this.opts.onCrashRequest('preCommit');
       return;
     }
-    const report = await this.rt.commitScriptSwap(prepared);
+    // M15-T50: quiesce, then persist the commit decision with the client
+    // BEFORE the atomic replace. The record (generation + window events)
+    // is the recovery authority; the result ACK is only a notification.
+    const quiesced = await this.rt.quiesceScriptSwap(prepared);
+    if (!quiesced) {
+      this.rt.discardPreparedSwap(prepared);
+      this.opts.send({
+        kind: 'hotReloadResult', requestId,
+        report: {
+          ok: false, swapId: 0, planVersion: this.rt.currentScriptPlanVersion,
+          diagnostics: [], rejected: [{ graphId: '', code: 'SWAP_IN_PROGRESS', message: 'a script swap is already in progress' }],
+          migrations: prepared.migrations, disposedGraphIds: [], addedGraphIds: [],
+          pendingEventsFlushed: 0, disposeErrors: [], planHashes: prepared.planHashes,
+          linearizationPoint: 'instances-map-swap',
+        },
+        frame: this.buildFrame(),
+      });
+      return;
+    }
+    const swapId = ++this.swapSeq;
+    const generation = this.rt.currentScriptPlanVersion + 1;
+    // Register the ack waiter BEFORE sending: synchronous transports
+    // (loopback) deliver the ack reentrantly inside send().
+    const ackP = this.waitCommitAck(swapId);
+    this.opts.send({
+      kind: 'swapCommitRecord', swapId, requestId, generation,
+      planHashes: prepared.planHashes, graphsHash: graphsHash(graphs),
+      pendingEvents: quiesced.pendingEvents,
+    });
+    const accepted = await ackP;
+    if (!accepted) {
+      // Record not persisted (rejected or timed out): abort, old set runs on.
+      await this.rt.abortScriptSwap(prepared);
+      this.opts.send({
+        kind: 'hotReloadResult', requestId,
+        report: {
+          ok: false, swapId, planVersion: this.rt.currentScriptPlanVersion,
+          diagnostics: [], rejected: [{ graphId: '', code: 'COMMIT_RECORD_REJECTED', message: 'swap commit record was not persisted by the client; swap aborted, old instances continue' }],
+          migrations: prepared.migrations, disposedGraphIds: [], addedGraphIds: [],
+          pendingEventsFlushed: 0, disposeErrors: [], planHashes: prepared.planHashes,
+          linearizationPoint: 'instances-map-swap',
+        },
+        frame: this.buildFrame(),
+      });
+      return;
+    }
+    if (crashAt === 'postRecord') {
+      // Crash after the record is persisted but before the replace:
+      // recovery must adopt the recorded generation.
+      this.opts.onCrashRequest('postRecord');
+      return;
+    }
+    const report = await this.rt.executeScriptSwap(prepared);
     if (crashAt === 'postCommit') {
-      // Crash after the linearization point but before the ack: the client
-      // must treat the swap as uncommitted and recover to last-good.
+      // Crash after the linearization point but before checkpoint/ACK:
+      // the persisted record decides — recovery adopts this generation.
       this.opts.onCrashRequest('postCommit');
       return;
     }
     if (report.ok) this.graphs = structuredClone(graphs);
-    this.opts.send({ kind: 'hotReloadResult', requestId, report, frame: this.buildFrame() });
+    // Checkpoint BEFORE the result: a crash between the two still leaves
+    // the client a post-swap checkpoint whose dedup state covers the
+    // window events the record will replay.
     if (report.ok) this.sendCheckpoint();
+    this.opts.send({ kind: 'hotReloadResult', requestId, report, frame: this.buildFrame() });
   }
 
   private async restart(): Promise<void> {
