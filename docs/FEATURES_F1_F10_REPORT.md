@@ -185,3 +185,23 @@
 - 测试：单元 `tests/unit-hierarchy-filter.mts` 13/13；E2E `tests/e2e-f1-hierarchy-filter.mts` PASS（真实鼠标选中后过滤：非命中行隐藏、命中计数、过滤前后 stateHash/revision 不变=零 M0 命令、清除后选中保留；证据 `docs/evidence/features/f1-01-hierarchy-filter.png`）。
 - 失败记录：E2E 初版程序化 .click() 未触发选中（改 CDP 真实鼠标事件）；断言初版作用域过宽（Inspector 同含实体名，改限定 hierarchy-list）。
 - 状态：IMPLEMENTED + TESTED + VERIFIED。
+
+---
+
+## 8. F2 — Undo 历史时间线（engine-core + Core Host + 编辑器）
+
+### 设计与验收标准
+
+- 数据源为持久化命令记录（WAL 的 Commit/Transaction/Decision/Permission 记录），非内存臆造：executor 维护只读时间线索引——恢复时由 restoreFromRecords 重放构建（replayed=true），运行时在每次成功 append 后追加（replayed=false）。
+- 记录新增可选 `ts` 墙钟戳（向后兼容：旧帧无 ts → 时间未知，如实显示）；新记录在 append 前打戳。
+- `historyTimeline(limit)` 返回条目：seq、kind、commandId/transactionId、actor、type、revision、status（committed/rejected/undone，undo/redo 链推导）、code/message（拒绝）、ts、replayed、undoOf/redoOf、resultingStateHash。拒绝记录永不显示为已应用。
+- 只读性：查看不改变 revision/stateHash/Undo 栈/WAL（测试断言：查看前后哈希、修订、undo 深度与时间线长度不变，且查看后 Undo 仍正常工作）。
+- Core Host IPC `historyTimeline` + 后端 GET 路由 + 编辑器时间线面板（状态徽标、恢复重放标记、拒绝原因）。
+- 验收：脚本化序列（提交×2、拒绝×1、undo×1、redo×1、事务×1）后时间线状态正确；重启恢复后条目 replayed=true 且状态保持；E2E 面板可见。
+
+### 实施记录（2026-12-04）
+
+- 实现：executor 只读时间线索引（恢复重放构建 + append 后追加）、`historyTimeline(limit)`（undo/redo 链推导 effective status）；时间戳存于 WAL 帧信封 `WalFrame.ts`（不入 recordHash——初版把 ts 放进记录导致 EP-T10 跨执行器记录哈希确定性破坏，改信封后恢复；旧帧 ts=null 如实显示）；SceneStore/MemoryPersistence 透传 recordTimestamps。Core Host `historyTimeline` IPC、后端 GET /history、编辑器「历史」面板。
+- 测试：engine-core 183/183（F2-T01..T04：状态推导、事务/权限条目、零变异断言、恢复重放 replayed 标记与状态保持）。E2E `tests/e2e-f2-history.mts` PASS（CONFLICT 拒绝条目、undone 标记、查看零变异、面板徽标；证据 `docs/evidence/features/f2-01-history-timeline.png`）。
+- 边界：时间线覆盖当前 WAL 保留窗口内记录（checkpoint 之前的记录由 checkpoint 幂等状态承接，不逐条展示）；旧帧无时间戳显示「时间未知」。
+- 状态：IMPLEMENTED + TESTED + VERIFIED。

@@ -16,6 +16,8 @@ export interface LoadResult {
   state: SceneData;
   revision: number;
   records: WalRecord[];
+  /** Frame wall-clock stamps aligned with records (F2); null = legacy frame. */
+  recordTimestamps?: (number | null)[];
   executorState?: CheckpointExecutorState;
   historyFloor?: number;
   corruption?: { class: CorruptionClass; segmentId: number; offset: number; detail: string };
@@ -289,9 +291,11 @@ export class SceneStore implements PersistenceAdapter {
     let state = snapshot;
     let revision = manifest.revision;
     const records: WalRecord[] = [];
+    const recordTimestamps: (number | null)[] = [];
     let lastCommitHash: string | null = null;
     for (const frame of scan.frames) {
       records.push(frame.record);
+      recordTimestamps.push(typeof frame.ts === 'number' ? frame.ts : null);
       if (frame.record.kind === 'commit' || frame.record.kind === 'transaction') {
         applyDeltaInPlace(state as unknown as Record<string, unknown>, frame.record.delta);
         revision = frame.record.revision;
@@ -323,7 +327,7 @@ export class SceneStore implements PersistenceAdapter {
     } catch { /* no checkpoint state yet */ }
     return {
       load: {
-        state, revision, records, manifest,
+        state, revision, records, recordTimestamps, manifest,
         historyFloor: manifest.revision,
         ...(executorState ? { executorState } : {}),
         ...(corruption ? { corruption } : {}),

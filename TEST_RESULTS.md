@@ -195,3 +195,6 @@
 
 ## F1 Hierarchy 搜索/过滤（2026-12-04）
 - 单元 unit-hierarchy-filter 13/13；E2E e2e-f1-hierarchy-filter PASS（零 M0 命令断言）。
+
+## F2 Undo 历史时间线（2026-12-04）
+- engine-core：183/183（F2-T01..T04，含 EP-T10 回归）。E2E e2e-f2-history PASS。

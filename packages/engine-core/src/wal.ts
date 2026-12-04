@@ -29,6 +29,12 @@ export interface WalFrame {
   recordHash: string;
   /** Writer authority epoch (P2-R3). Absent on pre-epoch legacy frames. */
   epoch?: number;
+  /**
+   * Wall-clock ms at append (F2 timeline). Envelope metadata only —
+   * deliberately outside computeRecordHash so identical records keep
+   * identical hashes across executors (epoch excision relies on it).
+   */
+  ts?: number;
   record: WalRecord;
 }
 
@@ -206,7 +212,7 @@ export class WalWriter {
       this.hooks.inCsAfterEpochCheck?.();
       const logSeq = this.lastLogSeq + 1;
       const recordHash = computeRecordHash(this.lastHash, logSeq, record, this.epoch);
-      frame = { logSeq, prevHash: this.lastHash, recordHash, epoch: this.epoch, record };
+      frame = { logSeq, prevHash: this.lastHash, recordHash, epoch: this.epoch, ts: Date.now(), record };
       const bytes = encodeFrame(frame);
       const segPath = path.join(this.dir, segmentName(this.segmentId));
       const newSize = lock.appendFrame(segPath, this.offset, this.epoch, bytes, { nofsync: this.hooks.fsyncFailure === true });
@@ -230,7 +236,7 @@ export class WalWriter {
     }
     const logSeq = this.lastLogSeq + 1;
     const recordHash = computeRecordHash(this.lastHash, logSeq, record, this.epoch);
-    const frame: WalFrame = { logSeq, prevHash: this.lastHash, recordHash, epoch: this.epoch, record };
+    const frame: WalFrame = { logSeq, prevHash: this.lastHash, recordHash, epoch: this.epoch, ts: Date.now(), record };
     const bytes = encodeFrame(frame);
     const segPath = path.join(this.dir, segmentName(this.segmentId));
     if (this.hooks.midFrameWrite) this.hooks.midFrameWrite(segPath, bytes);

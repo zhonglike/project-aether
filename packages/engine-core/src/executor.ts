@@ -105,6 +105,34 @@ export interface PermissionRecord {
 
 export type WalRecord = CommitRecord | TransactionRecord | DecisionRecord | PermissionRecord;
 
+/** F2 read-only history timeline entry, derived from WAL records. */
+export interface TimelineEntry {
+  seq: number;
+  kind: WalRecord['kind'];
+  commandId?: string | undefined;
+  transactionId?: string | undefined;
+  actor: string;
+  type?: string | undefined;
+  /** Revision produced (commits/transactions only). */
+  revision?: number | undefined;
+  baseRevision?: number | undefined;
+  status: 'committed' | 'rejected' | 'undone';
+  /** Rejection code/message (decisions only). */
+  code?: string | undefined;
+  message?: string | undefined;
+  /** Wall-clock ms at append; null for legacy frames without a stamp. */
+  ts: number | null;
+  /** True when this entry was rebuilt by recovery replay. */
+  replayed: boolean;
+  undoOf?: string | undefined;
+  redoOf?: string | undefined;
+  resultingStateHash?: string | undefined;
+  /** Permission action summary (permission records only). */
+  permission?: { action: 'grant' | 'revoke'; capability: string; epoch: number } | undefined;
+  /** Command types inside a transaction. */
+  commandTypes?: string[] | undefined;
+}
+
 export interface CheckpointExecutorState {
   idempotency: { commandId: string; fingerprint: string; result: SubmitResult }[];
   txIdempotency: { transactionId: string; fingerprint: string; result: SubmitResult }[];
@@ -127,6 +155,8 @@ export interface LoadOutcome {
   state: SceneData;
   revision: number;
   records: WalRecord[];
+  /** Frame wall-clock stamps aligned with records (F2); null = legacy frame. */
+  recordTimestamps?: (number | null)[];
   corruption?: { class: string; detail: string };
   truncatedTail?: boolean;
   staleEpochTail?: boolean;
@@ -268,6 +298,7 @@ export class CommandExecutor {
   private historyFloor = 0; // revisions <= floor not retained for mirror catch-up
   private undoStacks = new Map<string, UndoEntry[]>();
   private redoStacks = new Map<string, RedoEntry[]>();
+  private timeline: TimelineEntry[] = [];
   writeBlocked = false;
   writeBlockedReason = '';
 
@@ -287,11 +318,63 @@ export class CommandExecutor {
   getState(): SceneData { return structuredClone(this.state); }
   getStateHash(): string { return stateHash(this.state); }
 
+  private pushTimeline(rec: WalRecord, replayed: boolean, ts: number | null = replayed ? null : Date.now()): void {
+    const seq = this.timeline.length;
+    if (rec.kind === 'commit') {
+      this.timeline.push({
+        seq, kind: 'commit', commandId: rec.commandId, transactionId: rec.transactionId,
+        actor: rec.actor, type: rec.type, revision: rec.revision, baseRevision: rec.baseRevision,
+        status: 'committed', ts, replayed,
+        undoOf: rec.undoOf, redoOf: rec.redoOf, resultingStateHash: rec.resultingStateHash,
+      });
+    } else if (rec.kind === 'transaction') {
+      this.timeline.push({
+        seq, kind: 'transaction', transactionId: rec.transactionId,
+        actor: rec.actor, revision: rec.revision, baseRevision: rec.baseRevision,
+        status: 'committed', ts, replayed,
+        undoOf: rec.undoOf, resultingStateHash: rec.resultingStateHash,
+        commandTypes: rec.commands.map((c) => c.type),
+      });
+    } else if (rec.kind === 'decision') {
+      this.timeline.push({
+        seq, kind: 'decision', commandId: rec.commandId, transactionId: rec.transactionId,
+        actor: rec.actor, type: rec.type, baseRevision: rec.baseRevision,
+        status: 'rejected', code: rec.code, message: rec.message, ts, replayed,
+      });
+    } else {
+      this.timeline.push({
+        seq, kind: 'permission', actor: rec.actor, status: 'committed', ts, replayed,
+        permission: { action: rec.action, capability: rec.capability, epoch: rec.epoch },
+      });
+    }
+  }
+
+  /**
+   * F2: read-only audit timeline over persisted command records.
+   * Pure read — never mutates revision, state, undo stacks or WAL.
+   * Effective status: a committed entry targeted by a later undo is
+   * 'undone' unless a still-later redo re-applied it.
+   */
+  historyTimeline(limit = 200): { entries: TimelineEntry[]; total: number; revision: number } {
+    const effective = new Map<string, 'committed' | 'undone'>();
+    for (const e of this.timeline) {
+      if (e.undoOf) effective.set(e.undoOf, 'undone');
+      if (e.redoOf) effective.set(e.redoOf, 'committed');
+    }
+    const all = this.timeline.map((e) => {
+      const key = e.commandId ?? e.transactionId;
+      const status = e.kind === 'decision' ? 'rejected' : (key ? effective.get(key) ?? e.status : e.status);
+      return { ...e, status };
+    });
+    const entries = limit > 0 ? all.slice(-limit) : all;
+    return { entries, total: all.length, revision: this.revision };
+  }
+
   /** Recover from durable storage (WAL replay). Returns true if state was loaded. */
   async recover(): Promise<boolean> {
     const loaded = await this.persistence.load();
     if (!loaded) return false;
-    this.restoreFromRecords(loaded.state, loaded.revision, loaded.records, loaded.executorState);
+    this.restoreFromRecords(loaded.state, loaded.revision, loaded.records, loaded.executorState, loaded.recordTimestamps);
     if (loaded.historyFloor !== undefined) this.setHistoryFloor(loaded.historyFloor);
     if (loaded.corruption) {
       this.enterWriteBlocked(`WAL corruption (${loaded.corruption.class}): ${loaded.corruption.detail}`);
@@ -304,7 +387,7 @@ export class CommandExecutor {
     return true;
   }
 
-  restoreFromRecords(state: SceneData, revision: number, records: WalRecord[], checkpointState?: CheckpointExecutorState): void {
+  restoreFromRecords(state: SceneData, revision: number, records: WalRecord[], checkpointState?: CheckpointExecutorState, recordTimestamps?: (number | null)[]): void {
     this.state = structuredClone(state);
     this.revision = revision;
     this.terminal.clear();
@@ -312,6 +395,7 @@ export class CommandExecutor {
     this.history = [];
     this.undoStacks.clear();
     this.redoStacks.clear();
+    this.timeline = [];
     if (checkpointState) {
       for (const e of checkpointState.idempotency) this.terminal.set(e.commandId, { fingerprint: e.fingerprint, result: e.result });
       for (const e of checkpointState.txIdempotency) this.txTerminal.set(e.transactionId, { fingerprint: e.fingerprint, result: e.result });
@@ -325,7 +409,8 @@ export class CommandExecutor {
     // Rebuild derived indexes by replaying record semantics over a scratch state
     // for undo value snapshots.
     let scratch: SceneData | null = null;
-    for (const rec of records) {
+    records.forEach((rec, i) => {
+      this.pushTimeline(rec, true, recordTimestamps?.[i] ?? null);
       if (rec.kind === 'permission') {
         this.permissions.applyRecord(rec);
       } else if (rec.kind === 'decision') {
@@ -353,7 +438,7 @@ export class CommandExecutor {
         this.pushUndo(rec.actor, this.makeUndoEntry(rec.transactionId, rec.revision, rec.delta, rec.inverseDelta, rec.affectedPaths, rec.footprint, scratch));
         scratch = applyDelta(scratch, rec.delta);
       }
-    }
+    });
     this.writeBlocked = false;
     this.writeBlockedReason = '';
   }
@@ -445,6 +530,7 @@ export class CommandExecutor {
       this.enterWriteBlocked('decision persistence failed');
       return { status: 'rejected', code: ERR.PERSISTENCE_FAULT, message: 'persistence fault while recording decision', commandId: cmd.commandId };
     }
+    this.pushTimeline(rec, false);
     // Fence #3 (P2-R1): a superseded host must not record/ACK even a
     // rejection terminal; the decision frame is durable and recovery
     // rebuilds the same rejection for the retry.
@@ -627,6 +713,7 @@ export class CommandExecutor {
       this.enterWriteBlocked('WAL append/fsync failed');
       return { status: 'rejected', code: ERR.PERSISTENCE_FAULT, message: 'persistence fault: command not committed', commandId: record.commandId };
     }
+    this.pushTimeline(record, false);
     try {
       this.hooks.afterAppendBeforeApply?.(record);
       this.hooks.duringApply?.();
@@ -686,7 +773,7 @@ export class CommandExecutor {
     try {
       const loaded = await this.persistence.load();
       if (!loaded) return false;
-      this.restoreFromRecords(loaded.state, loaded.revision, loaded.records, loaded.executorState);
+      this.restoreFromRecords(loaded.state, loaded.revision, loaded.records, loaded.executorState, loaded.recordTimestamps);
     if (loaded.historyFloor !== undefined) this.setHistoryFloor(loaded.historyFloor);
       return stateHash(this.state) === stateHash(loaded.state) && this.revision === loaded.revision;
     } catch {
@@ -811,6 +898,7 @@ export class CommandExecutor {
       this.enterWriteBlocked('WAL append/fsync failed (transaction)');
       return { status: 'rejected', code: ERR.PERSISTENCE_FAULT, message: 'persistence fault: transaction not committed', commandId: tx.transactionId };
     }
+    this.pushTimeline(record, false);
     try {
       this.hooks.afterAppendBeforeApply?.(record);
       this.hooks.duringApply?.();
@@ -969,6 +1057,7 @@ export class CommandExecutor {
     return this.enqueue(async () => {
       const rec: PermissionRecord = { kind: 'permission', action: 'grant', actor, capability, epoch: this.permissions.epoch + 1 };
       await this.persistence.append(rec);
+      this.pushTimeline(rec, false);
       // Fence #3 (P2-R1): do not apply/ACK a permission change after
       // losing authority; the record is durable and recovery replays it.
       this.fenceCheck?.();
@@ -982,6 +1071,7 @@ export class CommandExecutor {
     return this.enqueue(async () => {
       const rec: PermissionRecord = { kind: 'permission', action: 'revoke', actor, capability, epoch: this.permissions.epoch + 1 };
       await this.persistence.append(rec);
+      this.pushTimeline(rec, false);
       this.fenceCheck?.();
       const epoch = this.permissions.revoke(actor, capability);
       this.onAudit?.({ event: 'permission-revoke', actor, capability, epoch });

@@ -432,6 +432,10 @@ async function main(): Promise<void> {
       }
       case 'auditTail':
         return { events: audits.slice(-100) };
+      case 'historyTimeline': {
+        const limit = typeof params['limit'] === 'number' ? Math.max(1, Math.min(1000, params['limit'])) : 200;
+        return executor.historyTimeline(limit);
+      }
       case 'libraryList': {
         const q = (params['query'] ?? {}) as Record<string, unknown>;
         const entries = library.list({

@@ -104,6 +104,8 @@ export const apiClient = {
     api<WorldPlanResult>(`/api/scenes/${sceneId}/world/preset`, { method: 'POST', body: JSON.stringify(body) }),
   worldVariant: (sceneId: string, body: { blueprint: unknown; seed?: number }) =>
     api<WorldVariantResult>(`/api/scenes/${sceneId}/world/variant`, { method: 'POST', body: JSON.stringify(body) }),
+  history: (sceneId: string, limit = 200) =>
+    api<HistoryTimelineResult>(`/api/scenes/${sceneId}/history?limit=${limit}`),
   worldGenerate: (sceneId: string, body: { blueprint?: unknown; blueprintId?: string; version?: number }) =>
     api<WorldGenerateResult>(`/api/scenes/${sceneId}/world/generate`, { method: 'POST', body: JSON.stringify(body) }),
   worldQuality: (sceneId: string) =>
@@ -521,6 +523,14 @@ export interface WorldPresetInfo {
 export interface WorldVariantResult {
   ok: boolean; seed?: number; blueprint?: unknown; issues?: WorldBlueprintIssue[]; source?: string; error?: string; errorCode?: string;
 }
+export interface HistoryTimelineEntry {
+  seq: number; kind: string; commandId?: string; transactionId?: string; actor: string; type?: string;
+  revision?: number; baseRevision?: number; status: 'committed' | 'rejected' | 'undone';
+  code?: string; message?: string; ts: number | null; replayed: boolean;
+  undoOf?: string; redoOf?: string; resultingStateHash?: string;
+  permission?: { action: string; capability: string; epoch: number }; commandTypes?: string[];
+}
+export interface HistoryTimelineResult { entries: HistoryTimelineEntry[]; total: number; revision: number }
 export interface WorldValidateResult { ok: boolean; issues: WorldBlueprintIssue[]; error?: string }
 export interface WorldAssetReport {
   generated: { assetId: string; generator: string; name: string }[];

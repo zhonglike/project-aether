@@ -7,6 +7,7 @@ import type { PersistenceAdapter, WalRecord } from './executor.js';
 
 export class MemoryPersistence implements PersistenceAdapter {
   records: WalRecord[] = [];
+  recordTimestamps: (number | null)[] = [];
   failNextAppend = false;
   private initialScene: SceneData;
 
@@ -20,9 +21,10 @@ export class MemoryPersistence implements PersistenceAdapter {
       throw new Error('injected append failure');
     }
     this.records.push(structuredClone(record));
+    this.recordTimestamps.push(Date.now());
   }
 
-  async load(): Promise<{ state: SceneData; revision: number; records: WalRecord[] } | null> {
+  async load(): Promise<{ state: SceneData; revision: number; records: WalRecord[]; recordTimestamps: (number | null)[] } | null> {
     if (this.records.length === 0) return null;
     let state = structuredClone(this.initialScene);
     let revision = 0;
@@ -32,6 +34,6 @@ export class MemoryPersistence implements PersistenceAdapter {
         revision = rec.revision;
       }
     }
-    return { state, revision, records: structuredClone(this.records) };
+    return { state, revision, records: structuredClone(this.records), recordTimestamps: [...this.recordTimestamps] };
   }
 }

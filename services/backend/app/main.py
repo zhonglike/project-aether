@@ -375,6 +375,14 @@ def scene_state(scene_id: str, x_aether_token: str | None = Header(None), x_aeth
     return ipc_or_502(lambda: client.call("getState"))
 
 
+@app.get("/api/scenes/{scene_id}/history")
+def scene_history(scene_id: str, limit: int = 200, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    return ipc_or_502(lambda: client.call("historyTimeline", {"limit": limit}))
+
+
 @app.get("/api/scenes/{scene_id}/changes")
 def scene_changes(scene_id: str, since: int = 0, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
     actor = authenticate(x_aether_token, x_aether_actor)
