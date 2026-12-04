@@ -43,7 +43,7 @@
 | M6 Game Runtime | Phase 2 | NOT STARTED | — |
 | M9 Editor | Phase 3 | VERIFIED | 审查 #8 PASS WITH ACTIONS（2026-12-04）；行动项 M9-T36 已闭环（批量删除五规则，commit dfac301） |
 | M14 Visual Scripting | Phase 3 | VERIFIED | 审查 #9 PASS WITH ACTIONS（2026-12-04）；行动项 M14-T42/ACTION-03/外部副作用规则于 M15 段 0 闭环；NL PARTIALLY VERIFIED（docs/M14_REPORT.md） |
-| M15 Live Preview | Phase 3 | IN PROGRESS | 审查 #9 批准开工；架构定版 docs/M15_ARCHITECTURE.md；段 0 M14 行动项先行 |
+| M15 Live Preview | Phase 3 | IMPLEMENTED | 段 0 M14 行动项闭环（T42/ACTION-03/外部副作用规则）；真 Worker 隔离+M15-T01 原子切换+迁移+50 次泄漏计数+五场景崩溃注入+浏览器实玩 E2E；报告 docs/M15_REPORT.md 待 GPT 裁决 |
 | M13 AI Visual Debugger | Phase 3 | NOT STARTED | — |
 | M16 Asset Library | Phase 4 | NOT STARTED | — |
 | M4 AI Asset Generator | Phase 4 | NOT STARTED | — |

@@ -1,10 +1,10 @@
 # PROJECT_STATE.md — 当前项目状态
 
-更新：2026-12-04（**Phase 3：M14 已批准（审查 #9）、M15 Live Preview 实施中**）
+更新：2026-12-04（**Phase 3：M15 Live Preview 已完成待桥接审查（IMPLEMENTED）**）
 
 ## 当前位置
 
-- 阶段：**Phase 3 进行中**；M9 已批准（审查 #8）、M9-T36 已闭环；M14 已批准（审查 #9 PASS WITH ACTIONS，2026-12-04 13:51，桥接对话迁至「AI游戏引擎功能规划 (4)」）；**M15 Live Preview & Hot Reload 实施中**（段 0 先闭环 M14 行动项 T42/ACTION-03/外部副作用规则；架构定版 docs/M15_ARCHITECTURE.md）；顺序 M15→M13→P3 停 GPT 裁决批准
+- 阶段：**Phase 3 进行中**；M9 已批准（审查 #8）、M9-T36 已闭环；M14 已批准（审查 #9 PASS WITH ACTIONS，行动项 T42/ACTION-03/外部副作用规则已于 M15 段 0 闭环）；**M15 Live Preview & Hot Reload 已完成（IMPLEMENTED，待 GPT 桥接审查裁决，报告 docs/M15_REPORT.md）**；顺序 M15 裁决→M13→P3 停 GPT 裁决批准
 - P2 报告：docs/P2_REPORT.md；审查 #3–#6：docs/reviews/P2_REVIEW_BRIDGE_003.md … P2_REVIEW_BRIDGE_006.md；最终报告 docs/P2_FINAL_REPORT_006.md
 - RC-P1-01：**PASS（Linux python-fcntl 路径，审查 #6 裁决）**——WAL 持锁写入（持锁者==写入者）+ epoch++ 入 WAL 临界区 + 恢复运行最大值判过期 + excision 纵深；LOCK-T17..T20 全过。剩余标注：flock-cli 回退 **NOT VERIFIED**（未同等故障注入，TD-019）；Windows LockFileEx 未验证（TD-010）；全部失败/审查记录保留
 - 下一阶段（批准后）：Phase 3：M9 Editor → M14 Visual Scripting → M15 Live Preview → M13 AI Visual Debugger → P3（模块口径以 docs/MODULE_MAPPING.md 为准；审查 #6 三条新增约束已映射入 docs/PHASE3_KICKOFF.md）
@@ -15,11 +15,12 @@
 - M1 地形 VERIFIED：格式 v2 分块地形、生成/笔刷/河道/整平命令、LOD 网格、高度场碰撞、散布、导入导出（TER 15/15、IT-01、docs/evidence/m1/）
 - M3 世界构建 VERIFIED：道路/河流/湖/桥/建筑/城镇、空间质量检测器、编辑器世界面板（WB 10/10、IT-02、e2e-world、docs/evidence/m3/）
 - M6 游戏运行时 VERIFIED：玩家控制器/双视角/交互/任务/NPC/触发器/场景切换/存档、独立 Player 外壳（RT 12/12、CC 2/2、IT-03/04、docs/evidence/m6/）
-- 全量回归 2026-12-04（M14 收尾）：tsc 全仓绿；engine-core 144、scripting 35、physics 10、terrain 15、asset-pipeline 19、renderer 12、runtime 36、core-host 30、backend 5；E2E 九件套（editor/editor-m9/editor-m14/m14-gameplay/m9-crossmodule/terrain/world/materials/assets）+ unit 三件 + IT-01/03/04 全 PASS；Player 构建成功
+- 全量回归 2026-12-04（M15 收尾）：tsc 全仓绿；engine-core 144、scripting 43、runtime 39、preview 17、physics 10、terrain 15、asset-pipeline 19、renderer 12、core-host 30、backend 5；E2E 十一件（+m15-preview 浏览器实玩）+ unit 三件 + IT-01/03/04 全 PASS；editor/player 构建成功
+- M15 IMPLEMENTED（待裁决）：真 Worker 隔离、M15-T01 原子切换、状态迁移、50 次热重载泄漏计数、五场景真实崩溃注入、编辑器预览面板实玩 E2E（docs/M15_REPORT.md、docs/evidence/m15/）
 
 ## 未完成 / 待办
 
-- **M15 Live Preview & Hot Reload**：实施中（真实 Worker 隔离、M15-T01 原子切换、崩溃注入矩阵、泄漏计数）；段 0：M14-T42 持久化幂等、ACTION-03 持久化边界、外部副作用原子块规则
+- **M15 桥接审查裁决**：报告 docs/M15_REPORT.md 待主 Agent 经对话「AI游戏引擎功能规划 (4)」送 GPT；裁决前不启动 M13
 - M14 NL 真生成待所有者凭据（A4），凭据到达后另行验收 NL 子路径
 - LOCK-T14 已标记 RESOLVED—TEST HARNESS SYNCHRONIZATION DEFECT（审查 #4 裁决），历史失败记录保留，见 KI-2026-12-03-D
 - 技术债务：TD-004..019（M1 LOD 接缝等、调色、程序化建筑、Windows LockFileEx、审查 #3 M3/M6 后续项、flock-cli 同等故障注入）

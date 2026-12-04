@@ -1,14 +1,14 @@
 # HANDOFF.md — 交接文件
 
-更新：2026-12-04（Phase 3：M14 已批准（审查 #9）、M15 实施中；桥接对话已迁至「AI游戏引擎功能规划 (4)」https://chatgpt.com/c/6b125493-4e2c-83ec-a98c-fc9d1f7fc7bc）
+更新：2026-12-04（Phase 3：M15 已完成待桥接审查；桥接对话「AI游戏引擎功能规划 (4)」https://chatgpt.com/c/6b125493-4e2c-83ec-a98c-fc9d1f7fc7bc）
 
 ## A. 项目身份
 
 - 项目：Project Aether 2.0（AI 原生 3D 游戏开发平台，localhost 网页运行，AI 能做出完整游戏并打包导出）
 - 仓库：~/workspace/project-aether（git，pnpm monorepo）
-- 当前阶段：Phase 3 进行中（M9 已批准、M14 已完成待审查；顺序 M9→M14→M15→M13→P3）
-- P 检查点状态：P0 APPROVED；P1 CONDITIONALLY APPROVED；P2 审查 #6 裁决 **PASS WITH ACTIONS**（RC-P1-01 PASS，Linux python-fcntl 路径；flock-cli NOT VERIFIED TD-019；Windows 未验证 TD-010）→ 待所有者批准；批准后 Phase 3：M9 Editor → M14 Visual Scripting → M15 Live Preview → M13 AI Visual Debugger → P3（口径与开工单元见 docs/PHASE3_KICKOFF.md）
-- 治理：PART 13 自主持续开发 + Chrome ChatGPT 审查桥（对话「AI游戏引擎功能规划 (3)」，https://chatgpt.com/c/6b1169c0-fcf0-83ec-a2d4-a0c70574b7b0）；P 检查点必须停等所有者批准，永不自批；ChatGPT 审查不等于所有者批准
+- 当前阶段：Phase 3 进行中（M9/M14 已批准、M15 IMPLEMENTED 待 GPT 裁决；顺序 M15 裁决→M13→P3）
+- P 检查点状态：P0/P1/P2 已批准（P2 审查 #6 PASS WITH ACTIONS，RC-P1-01 Linux 路径 PASS；flock-cli NOT VERIFIED TD-019；Windows 未验证 TD-010）；Phase 3 进行中，P3 未达
+- 治理：PART 13 自主持续开发 + Chrome ChatGPT 审查桥（对话「AI游戏引擎功能规划 (4)」https://chatgpt.com/c/6b125493-4e2c-83ec-a98c-fc9d1f7fc7bc）；所有者 2026-12-04 授权 P 检查点批准与技术 go/no-go 由 GPT 裁决代行（例外：凭据/花钱/PC 配对/公开发布/删数据归所有者）；永不自批
 
 ## B. 已验证进度
 
@@ -20,8 +20,9 @@
 
 ## C. 当前工作
 
-1. 所有者批准 P2（批准范围见 docs/PHASE3_KICKOFF.md）
-2. 批准后：状态文件记 P2 APPROVED → 桥接 #7 开工确认送 GPT → M9 单元 1 盘点对齐开工；批准前不启动新模块
+1. M15 已完成（IMPLEMENTED）：docs/M15_REPORT.md 待主 Agent 送桥接审查 #10（GPT 裁决）；段 0 M14 行动项（T42/ACTION-03/外部副作用规则）已闭环
+2. M15 裁决通过后：M13 AI Visual Debugger（几何子集）→ P3 送 GPT 裁决；裁决前不启动 M13
+3. M15 要点：真 Worker 隔离（@aether/preview）、M15-T01 原子切换（线性化点=实例表替换）、迁移类型变化整单拒绝、50 次热重载计数稳定、五场景真实崩溃注入、浏览器实玩 E2E（tests/e2e-m15-preview.mts）；限制见 TD-020/021 与 KI-2026-12-04-M15
 
 ## D. 恢复协议
 

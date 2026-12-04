@@ -27,3 +27,4 @@
   - 审查 #4（2026-12-04）裁决：**RESOLVED—TEST HARNESS SYNCHRONIZATION DEFECT**（接受根因判定，保留历史失败记录与压力回归）。后续：T14 证据补字段（接管 epoch、钩子阶段、Host PID、WAL offset、commandId，见 LOCK-T14.log）；审查 #4 整改后负载循环 5/5 干净（2 CPU 燃烧进程，docs/evidence/p2-remediation/LOCK-T14-loop2.log）。原始失败记录保留于 P2 报告与本条历史，未删除。
 - KI-2026-12-03-E：M6 角色为程序化胶囊化身+状态机（idle/walk/run/jump/fall），骨骼动画播放待 GLTF 角色资产（M16 资产库/M31 样本实测）；音效为程序化提示音，真实音频资产与混音验证待 M16；NPC 导航为 2D 网格 A*（建筑 AABB 阻挡）+地形贴高，完整 3D 导航网格（多层/跳跃链接）未做。
 - KI-2026-12-04-M9：Gizmo 旋转/缩放于旋转父级+非均匀缩放组合含剪切近似（位置精确、界面警告，hasShear 检测）；框选为中心投影判定；Mirror 1s 轮询未升级 WebSocket；Prefab 嵌套 define 时拍平；桥连接审计仅有路场景启用。均为定版策略或已标注限制，非缺陷待修项（详见 docs/M9_REPORT.md 已知限制）。
+- KI-2026-12-04-M15：预览限制（如实标注，非缺陷）：帧全量实体变换（TD-020）、地形变更保状态全量重载（TD-021）、预览内 sceneSwitch 只上报不跨场景加载、预览音频静默（宿主未初始化 AudioEngine）、Worker 死循环靠 30s 请求超时兜底、SwiftShader 双画布帧率低（真机 GPU 未测）、StrictMode 开发双挂载多 spawn 一个 Worker 后终止。详见 docs/M15_REPORT.md 已知限制。

@@ -261,3 +261,8 @@
 - E2E tests/e2e-m15-preview.mts（自包含：后端+vite+headless Chrome CDP）：预览实玩开门（权威修订不变）→草稿热重载行为改变（门 4.5→9、奖励 star→moon，修订不变）→M0 保存恰一修订且预览自动热切换 v3→真实 Worker 崩溃（编辑器存活+横幅）→检查点恢复 last-good v3→M0 移动拉杆实时 patch 进预览。截图 docs/evidence/m15/ 四张。
 - 失败记录（保留）：①每帧 syncScene 全量重建拖垮主线程（帧超时）→基础场景单次同步+变换更新；②面板循环 fire-and-forget step 未计帧序号致 stepAndWait 被抢答→step() 计入 framesExpected；③浏览器崩溃注入同步 throw 被宿主 catch 吞、self.close() 不通知父级→异步未捕获抛错+延迟 close；④恢复后计划版本回退→客户端版本偏移保持单调；⑤VM 算力下帧延迟偶发超 15s→预览渲染节流 20fps+超时 30s+walkTo 重试。React StrictMode 开发双挂载会多 spawn 一个 Worker 后终止（生产构建无此行为）。
 - 全量回归：engine-core 144、scripting 43、runtime 39、preview 17、physics 10、terrain 15、asset-pipeline 19、renderer 12、core-host 30、backend pytest 5；tsc 工作区绿；E2E 十一 + unit 三 + IT-01/03/04 全 PASS；editor/player 构建绿。
+
+## 2026-12-04 M15 收尾：报告与状态更新
+
+- docs/M15_REPORT.md 完成（五方面+M15-T01 证据、崩溃矩阵、泄漏计数、截图、限制、失败记录保留声明、段 0 闭环摘要）；M15 状态 IMPLEMENTED 待 GPT 桥接裁决，不自批、不启动 M13。
+- 状态文件同步：PROJECT_STATE/NEXT_ACTIONS/TASK_LEDGER/HANDOFF 更新至 M15 待裁决；TECHNICAL_DEBT 新增 TD-020（帧全量变换）/TD-021（地形全量重载）；KNOWN_ISSUES 新增 KI-2026-12-04-M15。

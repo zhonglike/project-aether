@@ -23,3 +23,5 @@
 | TD-017 | M6 NPC 边界未补：寻路目标不可达/动态阻挡/场景切换后目标消失、追击中暂停-恢复-存档-读档（桥接审查 #3 M6 行动项） | M6 | NPC 卡死/状态不一致 | A* 无路径时停留（未专项断言） | 补 NPC 边界测试集 | LOW | NOT STARTED |
 | TD-018 | M6 双 Player 实例同写一存档未处理：localStorage 后写覆盖先写，无跨实例协调 | M6 | 存档互相覆盖 | 单实例假设（桌面单窗口） | 评估 BroadcastChannel/存储事件协调或明确单实例声明 | LOW | NOT STARTED |
 | TD-019 | flock-cli WAL 回退路径未做与 python-fcntl 同等级故障注入（shell 持锁父进程与 dd 等写入子进程关系未证，审查 #6 标 NOT VERIFIED） | M0 | 回退路径被误认为已验证等价 | PLATFORM_SUPPORT 显式标 NOT VERIFIED、不作受支持路径启用 | 补 T19 级故障注入（持锁父进程死亡/子进程写入时序/接管竞态）并复审后才可升级标注 | MEDIUM | NOT STARTED |
+| TD-020 | M15 预览帧每帧发送全实体变换列表，大场景带宽/CPU 浪费 | M15 | 大场景预览帧延迟 | 小场景足够（实测 7 实体） | 增量帧（仅变化实体）+ 帧合并 | LOW | OPEN |
+| TD-021 | M15 预览地形变更走保状态全量重载，非地形增量 patch | M15 | 地形编辑时预览短暂重载 | checkpoint 保状态重载 | 地形网格增量更新（高度场局部重建） | LOW | OPEN |
