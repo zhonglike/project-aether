@@ -259,6 +259,26 @@ def health():
     return {"ok": True, "service": "aether-backend"}
 
 
+@app.get("/api/update-status")
+def update_status():
+    """Last startup update-check result (written by `aether update-check`).
+
+    Read-only and unauthenticated like /api/health: it only exposes public
+    version information. Missing or corrupt status file is not an error —
+    the editor simply shows no update notice.
+    """
+    import json as _json
+
+    p = DATA_DIR / "update-status.json"
+    try:
+        status = _json.loads(p.read_text())
+        if not isinstance(status, dict):
+            raise ValueError("status is not an object")
+    except (OSError, ValueError):
+        return {"available": False, "status": None}
+    return {"available": bool(status.get("updateAvailable")), "status": status}
+
+
 @app.get("/api/dev/session")
 def dev_session():
     if not DEV_MODE:

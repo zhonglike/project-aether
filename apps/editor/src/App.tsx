@@ -26,6 +26,7 @@ import { WorldBuilderPanel } from './WorldBuilderPanel.js';
 import { PerfPanel } from './PerfPanel.js';
 import { HistoryPanel } from './HistoryPanel.js';
 import { ShortcutsPanel } from './ShortcutsPanel.js';
+import { UpdateBanner } from './UpdateBanner.js';
 import { previewBus } from './previewBus.js';
 import type { EntityData } from '@aether/engine-core';
 
@@ -315,6 +316,7 @@ export function App() {
 
   return (
     <>
+      <UpdateBanner />
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 12px', borderBottom: '1px solid var(--aether-border)', background: 'var(--aether-bg-elevated)' }}>
         <strong style={{ fontSize: 14 }}>{t('app.title')}</strong>
         <Badge tone={s.mode === 'player' ? 'warning' : 'default'}>{s.mode === 'player' ? '玩家模式' : '开发者模式'}</Badge>

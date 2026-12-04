@@ -38,6 +38,10 @@ const STRINGS: Record<string, Record<Locale, string>> = {
   'status.savedClosed': { zh: '场景已保存并关闭', en: 'Scene saved and closed' },
   'theme.dark': { zh: '深色', en: 'Dark' },
   'theme.light': { zh: '浅色', en: 'Light' },
+  'update.available': { zh: '有新版本可用', en: 'Update available' },
+  'update.detail': { zh: '当前 {current} → 最新 {latest}。可以不更新。', en: 'Current {current} -> latest {latest}. Updating is optional.' },
+  'update.view': { zh: '查看', en: 'View' },
+  'update.dismiss': { zh: '忽略', en: 'Dismiss' },
 };
 
 export function translate(locale: Locale, key: string): string {
