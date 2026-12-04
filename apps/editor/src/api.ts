@@ -60,7 +60,82 @@ export const apiClient = {
     api<{ mime: string; kind: string; base64: string }>(`/api/scenes/${sceneId}/assets/${assetId}/thumbnail`),
   assetBytes: (sceneId: string, assetId: string) =>
     api<{ base64: string }>(`/api/scenes/${sceneId}/assets/${assetId}/bytes`),
+  libraryList: (sceneId: string, query: Record<string, string> = {}) => {
+    const qs = new URLSearchParams(query).toString();
+    return api<LibraryListResult>(`/api/scenes/${sceneId}/library${qs ? `?${qs}` : ''}`);
+  },
+  libraryImport: (sceneId: string, body: Record<string, unknown>) =>
+    api<LibraryImportResult>(`/api/scenes/${sceneId}/library/import`, { method: 'POST', body: JSON.stringify(body) }),
+  librarySetLicense: (sceneId: string, assetId: string, license: unknown, note: string) =>
+    api<{ ok: boolean; error?: string }>(`/api/scenes/${sceneId}/library/${assetId}/license`, { method: 'POST', body: JSON.stringify({ license, note }) }),
+  libraryRecoverStaging: (sceneId: string, action: 'adopt' | 'discard') =>
+    api<{ adopted: string[]; discarded: string[]; failed: { assetId: string; error: string }[] }>(`/api/scenes/${sceneId}/library/recover-staging`, { method: 'POST', body: JSON.stringify({ action }) }),
+  librarySearchRemote: (sceneId: string, provider: string, query: string) =>
+    api<{ results: RemoteAssetInfo[] }>(`/api/scenes/${sceneId}/library/search-remote`, { method: 'POST', body: JSON.stringify({ provider, query }) }),
+  libraryDownload: (sceneId: string, provider: string, remote: unknown, license: unknown) =>
+    api<LibraryImportResult>(`/api/scenes/${sceneId}/library/download`, { method: 'POST', body: JSON.stringify({ provider, remote, license }) }),
+  libraryExportCheck: (sceneId: string, commercial: boolean) =>
+    api<ExportCheckInfo>(`/api/scenes/${sceneId}/library/export-check`, { method: 'POST', body: JSON.stringify({ commercial }) }),
 };
+
+export interface LibraryEntryInfo {
+  assetId: string;
+  name: string;
+  format: string;
+  kind: string;
+  contentHash: string;
+  byteLength: number;
+  sourceKind: string;
+  sourceDetail: string;
+  license: {
+    asset: { licenseId: string; licenseName: string; licenseUrl?: string; verification: string; verificationNote?: string };
+    author: string;
+    sourceUrl: string;
+    attributionText?: string;
+  };
+  tags: string[];
+  category: string;
+  menu: 'commercial' | 'noncommercial' | 'unverified';
+  integrityError?: string;
+  importedAt: string;
+}
+
+export interface LibraryListResult {
+  entries: LibraryEntryInfo[];
+  counts: { commercial: number; noncommercial: number; unverified: number };
+  staged: { assetId: string; originalName?: string; stagedAt: string }[];
+}
+
+export interface LibraryImportResult {
+  ok: boolean;
+  name: string;
+  duplicate?: boolean;
+  error?: string;
+  validationErrors?: string[];
+  entry?: LibraryEntryInfo;
+}
+
+export interface RemoteAssetInfo {
+  provider: string;
+  remoteId: string;
+  name: string;
+  author: string;
+  pageUrl: string;
+  downloadUrl: string;
+  format: string;
+  category: string;
+  tags: string[];
+  license: LibraryEntryInfo['license'];
+}
+
+export interface ExportCheckInfo {
+  ok: boolean;
+  commercial: boolean;
+  blocked: { assetId: string; name: string; menu: string; reasons: string[] }[];
+  licensesManifest: string;
+  missing: { assetId: string; reason: string }[];
+  referencedCount: number;
+}
 
 export interface AssetInfo {
   assetId: string;

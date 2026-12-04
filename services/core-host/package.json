@@ -11,7 +11,8 @@
   },
   "dependencies": {
     "@aether/engine-core": "workspace:*",
-    "@aether/asset-pipeline": "workspace:*"
+    "@aether/asset-pipeline": "workspace:*",
+    "@aether/asset-library": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^26.6.11"

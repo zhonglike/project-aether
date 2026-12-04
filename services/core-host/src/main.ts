@@ -11,6 +11,8 @@ import {
 } from '@aether/engine-core';
 import { SceneStore } from '@aether/engine-core/node';
 import { AssetPipeline, makeThumbnail } from '@aether/asset-pipeline';
+import { LibraryStore, adapterById, defaultJsonTransport, defaultTransport } from '@aether/asset-library';
+import { checkExport, type LicenseRecord } from '@aether/engine-core';
 import { AuthorityLock } from './lock.js';
 
 const PROTOCOL_VERSION = 1;
@@ -201,6 +203,7 @@ async function main(): Promise<void> {
   }
   const pipeline = new AssetPipeline(args.sceneDir, store.assets);
   await pipeline.rebuildIndex();
+  const library = new LibraryStore(args.sceneDir, store.assets);
   lock.onLost = () => {
     audits.push({ event: 'authority-lock-lost' });
   };
@@ -242,7 +245,7 @@ async function main(): Promise<void> {
       throw new AetherError(ERR.IPC_ACTOR, `actor ${req.actor} does not match session-bound actor ${boundActor}`);
     }
     const actor = boundActor;
-    const isWrite = ['submit', 'submitTransaction', 'undo', 'redo', 'grant', 'revoke', 'checkpoint', 'stageAsset', 'publishAsset', 'importAsset'].includes(method);
+    const isWrite = ['submit', 'submitTransaction', 'undo', 'redo', 'grant', 'revoke', 'checkpoint', 'stageAsset', 'publishAsset', 'importAsset', 'libraryImport', 'librarySetLicense', 'libraryRecoverStaging', 'libraryDownload'].includes(method);
     if (isWrite) lock.assertOwned();
     switch (method) {
       case 'status':
@@ -330,6 +333,82 @@ async function main(): Promise<void> {
       }
       case 'auditTail':
         return { events: audits.slice(-100) };
+      case 'libraryList': {
+        const q = (params['query'] ?? {}) as Record<string, unknown>;
+        const entries = library.list({
+          ...(typeof q['menu'] === 'string' ? { menu: q['menu'] as never } : {}),
+          ...(typeof q['text'] === 'string' ? { text: q['text'] } : {}),
+          ...(typeof q['kind'] === 'string' ? { kind: q['kind'] as never } : {}),
+          ...(typeof q['sourceKind'] === 'string' ? { sourceKind: q['sourceKind'] as never } : {}),
+          ...(typeof q['sourceDetail'] === 'string' ? { sourceDetail: q['sourceDetail'] } : {}),
+          ...(typeof q['category'] === 'string' ? { category: q['category'] } : {}),
+          ...(typeof q['tag'] === 'string' ? { tag: q['tag'] } : {}),
+          ...(typeof q['licenseId'] === 'string' ? { licenseId: q['licenseId'] } : {}),
+        });
+        return { entries, counts: library.counts(), staged: library.stagedLeftovers() };
+      }
+      case 'libraryImport': {
+        const bytes = new Uint8Array(Buffer.from(String(params['base64'] ?? ''), 'base64'));
+        const name = String(params['name'] ?? 'asset');
+        const license = params['license'] as LicenseRecord;
+        const outcome = library.importAsset(bytes, name, {
+          license,
+          ...(typeof params['sourceKind'] === 'string' ? { sourceKind: params['sourceKind'] as never } : {}),
+          ...(typeof params['sourceDetail'] === 'string' ? { sourceDetail: params['sourceDetail'] } : {}),
+          ...(Array.isArray(params['tags']) ? { tags: params['tags'] as string[] } : {}),
+          ...(typeof params['category'] === 'string' ? { category: params['category'] } : {}),
+        });
+        audits.push({ event: 'library.import', name, ok: outcome.ok });
+        return outcome;
+      }
+      case 'librarySetLicense': {
+        const result = library.setLicense(String(params['assetId']), params['license'] as LicenseRecord, String(params['note'] ?? 'license updated'));
+        audits.push({ event: 'library.setLicense', assetId: String(params['assetId']), ok: result.ok });
+        return result;
+      }
+      case 'libraryRecoverStaging': {
+        const action = params['action'] === 'discard' ? 'discard' : 'adopt';
+        return library.recoverStaging(action);
+      }
+      case 'librarySearchRemote': {
+        const adapter = adapterById(String(params['provider'] ?? ''));
+        if (!adapter) throw new AetherError(ERR.VALIDATION, `unknown provider ${String(params['provider'])}`);
+        const results = await adapter.search(String(params['query'] ?? ''), defaultJsonTransport);
+        return { results: results.map((r) => ({ ...r, license: adapter.toLicenseRecord(r) })) };
+      }
+      case 'libraryDownload': {
+        const adapter = adapterById(String(params['provider'] ?? ''));
+        if (!adapter) throw new AetherError(ERR.VALIDATION, `unknown provider ${String(params['provider'])}`);
+        const remote = params['remote'] as { downloadUrl?: string; name?: string; format?: string } | undefined;
+        if (!remote?.downloadUrl) throw new AetherError(ERR.VALIDATION, 'remote.downloadUrl required');
+        const bytes = await defaultTransport(remote.downloadUrl);
+        const name = `${String(remote.name ?? 'asset').replace(/[^\w.-]+/g, '_')}.${String(remote.format ?? 'bin')}`;
+        const outcome = library.importAsset(bytes, name, {
+          license: params['license'] as LicenseRecord,
+          sourceKind: 'open-source',
+          sourceDetail: adapter.id,
+        });
+        audits.push({ event: 'library.download', provider: adapter.id, ok: outcome.ok });
+        return outcome;
+      }
+      case 'libraryExportCheck': {
+        const commercial = params['commercial'] === true;
+        const state = executor.getState();
+        const referenced = new Set<string>();
+        for (const e of Object.values(state.entities)) {
+          const mr = e.components['MeshRenderer'] as { mesh?: { assetId?: string } } | undefined;
+          if (mr?.mesh?.assetId) referenced.add(mr.mesh.assetId);
+        }
+        const refs = [...referenced].map((id) => {
+          const entry = library.get(id);
+          return entry
+            ? { assetId: id, name: entry.name, contentHash: entry.contentHash, license: entry.license }
+            : null;
+        });
+        const missing = library.missingFor([...referenced]);
+        const result = checkExport(refs.filter((r): r is NonNullable<typeof r> => r !== null), { commercial });
+        return { ...result, missing, referencedCount: referenced.size };
+      }
       default:
         throw new AetherError(ERR.VALIDATION, `unknown method ${method}`);
     }

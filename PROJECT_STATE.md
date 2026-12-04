@@ -1,13 +1,13 @@
 # PROJECT_STATE.md — 当前项目状态
 
-更新：2026-12-04（**P3 PASS，Phase 3 收官；Phase 4 进行中：M16 → M4 → M36 → M38 → M5 → P4**）
+更新：2026-12-04（**Phase 4 进行中：M16 IMPLEMENTED 待桥接裁决；顺序 M16 → M4 → M36 → M38 → M5 → P4**）
 
 ## 当前位置
 
-- 阶段：**P3 检查点停等裁决**；M9 已批准（审查 #8）、M14 已批准（审查 #9）、M15 已批准（审查 #10）；**M13 IMPLEMENTED（待裁决）**；行动项 M9-T36/M14-T42/ACTION-03/外部副作用规则均已 PASS 关闭，M15-T50 已闭环待 P3 裁决确认
+- 阶段：**Phase 4 进行中**（P3 PASS 审查 #11，Phase 3 收官）；**M16 资产库 IMPLEMENTED 待裁决**（许可一等数据、双菜单+隔离、导出门控；docs/M16_REPORT.md）
 - P3 报告：docs/P3_REPORT.md；M13 报告：docs/M13_REPORT.md；M15 报告：docs/M15_REPORT.md；审查 #7–#10：docs/reviews/
 - RC-P1-01：**PASS（Linux python-fcntl 路径，审查 #6 裁决）**——WAL 持锁写入（持锁者==写入者）+ epoch++ 入 WAL 临界区 + 恢复运行最大值判过期 + excision 纵深；LOCK-T17..T20 全过。剩余标注：flock-cli 回退 **NOT VERIFIED**（未同等故障注入，TD-019）；Windows LockFileEx 未验证（TD-010）；全部失败/审查记录保留
-- 下一阶段（P3 裁决通过后）：Phase 4 拟序 M16 → M4 → M36 → M38 → M5（M4/M5 需所有者 Provider 凭据，凭据前标 PARTIALLY VERIFIED）；裁决前不启动 Phase 4
+- 下一步：M16 桥接裁决后进 M4（需所有者 Provider 凭据，凭据前核心管线标 PARTIALLY VERIFIED）
 
 ## 已完成（有证据）
 

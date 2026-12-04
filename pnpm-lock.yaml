@@ -393,6 +393,9 @@ importers:
 
   services/core-host:
     dependencies:
+      '@aether/asset-library':
+        specifier: workspace:*
+        version: link:../../packages/asset-library
       '@aether/asset-pipeline':
         specifier: workspace:*
         version: link:../../packages/asset-pipeline

@@ -128,6 +128,40 @@ class AssetUpload(BaseModel):
     base64: str
 
 
+class LibraryImport(BaseModel):
+    name: str
+    base64: str
+    license: dict
+    sourceKind: str | None = None
+    sourceDetail: str | None = None
+    tags: list[str] | None = None
+    category: str | None = None
+
+
+class LibrarySetLicense(BaseModel):
+    license: dict
+    note: str = "license updated"
+
+
+class LibraryRecover(BaseModel):
+    action: str = "adopt"
+
+
+class LibrarySearchRemote(BaseModel):
+    provider: str
+    query: str = ""
+
+
+class LibraryDownload(BaseModel):
+    provider: str
+    remote: dict
+    license: dict
+
+
+class LibraryExportCheck(BaseModel):
+    commercial: bool = True
+
+
 # ---- routes ---------------------------------------------------------------
 
 @app.get("/api/health")
@@ -331,6 +365,73 @@ def asset_thumbnail(scene_id: str, asset_id: str, x_aether_token: str | None = H
     scene = scene_or_404(scene_id)
     client = host_client(scene, actor)
     return ipc_or_502(lambda: client.call("assetThumbnail", {"assetId": asset_id}))
+
+
+@app.get("/api/scenes/{scene_id}/library")
+def library_list(scene_id: str, menu: str | None = None, text: str | None = None, kind: str | None = None,
+                 sourceKind: str | None = None, sourceDetail: str | None = None, category: str | None = None,
+                 tag: str | None = None, licenseId: str | None = None,
+                 x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    query = {k: v for k, v in {"menu": menu, "text": text, "kind": kind, "sourceKind": sourceKind,
+             "sourceDetail": sourceDetail, "category": category, "tag": tag, "licenseId": licenseId}.items() if v is not None}
+    return ipc_or_502(lambda: client.call("libraryList", {"query": query}))
+
+
+@app.post("/api/scenes/{scene_id}/library/import")
+def library_import(scene_id: str, body: LibraryImport, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.call("libraryImport", body.model_dump(exclude_none=True)))
+    db.audit(actor, scene_id, "library.import", {"name": body.name, "ok": result.get("ok")})
+    return result
+
+
+@app.post("/api/scenes/{scene_id}/library/{asset_id}/license")
+def library_set_license(scene_id: str, asset_id: str, body: LibrarySetLicense, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.call("librarySetLicense", {"assetId": asset_id, "license": body.license, "note": body.note}))
+    db.audit(actor, scene_id, "library.setLicense", {"assetId": asset_id, "ok": result.get("ok")})
+    return result
+
+
+@app.post("/api/scenes/{scene_id}/library/recover-staging")
+def library_recover(scene_id: str, body: LibraryRecover, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    return ipc_or_502(lambda: client.call("libraryRecoverStaging", {"action": body.action}))
+
+
+@app.post("/api/scenes/{scene_id}/library/search-remote")
+def library_search_remote(scene_id: str, body: LibrarySearchRemote, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    return ipc_or_502(lambda: client.call("librarySearchRemote", {"provider": body.provider, "query": body.query}))
+
+
+@app.post("/api/scenes/{scene_id}/library/download")
+def library_download(scene_id: str, body: LibraryDownload, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.call("libraryDownload", body.model_dump()))
+    db.audit(actor, scene_id, "library.download", {"provider": body.provider, "ok": result.get("ok")})
+    return result
+
+
+@app.post("/api/scenes/{scene_id}/library/export-check")
+def library_export_check(scene_id: str, body: LibraryExportCheck, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    return ipc_or_502(lambda: client.call("libraryExportCheck", {"commercial": body.commercial}))
 
 
 @app.post("/api/scenes/{scene_id}/checkpoint")

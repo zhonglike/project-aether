@@ -1,13 +1,13 @@
 # HANDOFF.md — 交接文件
 
-更新：2026-12-04（P3 停等裁决：Phase 3 四模块完成，P3 报告待桥接第 11 条裁决；桥接对话「AI游戏引擎功能规划 (4)」https://chatgpt.com/c/6b125493-4e2c-83ec-a98c-fc9d1f7fc7bc）
+更新：2026-12-04（Phase 4：M16 IMPLEMENTED 待桥接第 12 条裁决；桥接对话「AI游戏引擎功能规划 (4)」https://chatgpt.com/c/6b125493-4e2c-83ec-a98c-fc9d1f7fc7bc）
 
 ## A. 项目身份
 
 - 项目：Project Aether 2.0（AI 原生 3D 游戏开发平台，localhost 网页运行，AI 能做出完整游戏并打包导出）
 - 仓库：~/workspace/project-aether（git，pnpm monorepo）
-- 当前阶段：P3 检查点停等裁决（M9/M14/M15 已批准、M13 IMPLEMENTED 待裁决；行动项清零，M15-T50 已闭环待确认）
-- P 检查点状态：P0/P1/P2 已批准（P2 审查 #6 PASS WITH ACTIONS，RC-P1-01 Linux 路径 PASS；flock-cli NOT VERIFIED TD-019；Windows 未验证 TD-010）；P3 报告 docs/P3_REPORT.md 待 GPT 裁决（桥接第 11 条），裁决前不启动 Phase 4
+- 当前阶段：Phase 4 进行中（P3 PASS 审查 #11；M16 资产库 IMPLEMENTED 待裁决，docs/M16_REPORT.md）
+- P 检查点状态：P0/P1/P2/P3 已批准（P3 审查 #11 PASS，Phase 3 收官；flock-cli NOT VERIFIED TD-019；Windows 未验证 TD-010）；M16 裁决前不启动 M4
 - 治理：PART 13 自主持续开发 + Chrome ChatGPT 审查桥（对话「AI游戏引擎功能规划 (4)」https://chatgpt.com/c/6b125493-4e2c-83ec-a98c-fc9d1f7fc7bc）；所有者 2026-12-04 授权 P 检查点批准与技术 go/no-go 由 GPT 裁决代行（例外：凭据/花钱/PC 配对/公开发布/删数据归所有者）；永不自批
 
 ## B. 已验证进度

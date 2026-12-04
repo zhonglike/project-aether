@@ -300,3 +300,12 @@
 - GPT 裁决（存档 docs/reviews/P3_REVIEW_BRIDGE_011.md）：P3 PASS；M15-T50 关闭；M13 PASS WITH ACTIONS（四项边界行动跟踪）；WB-T05 预算调整接受（提醒：预算不得掩盖死锁/退化，关键测试留独立性能上限）。
 - Phase 4 批准唯一顺序 M16 → M4 → M36 → M38 → M5；M16 许可一等数据（双菜单、License Unverified 隔离、四层许可分开记录、先模型后批量导入）；Provider 凭据归所有者；M38 staging 边界；每模块必交材料清单（边界/状态/证据/数据安全/跨模块/技术债/限制）。
 - commit record 版本兼容/损坏检测/恢复失败/存储治理纳入 Core Host 长期回归。
+
+## 2026-12-04 M16 资产库完成（IMPLEMENTED，待桥接裁决）
+
+- 许可模型（engine-core license.ts）：四层独立判定、未知默认隔离、作者/来源缺失隔离、判定可复现；导出门控（export-gate.ts）：商用拦截逐项给因+LICENSES 清单。
+- 新包 @aether/asset-library：staging 治理导入、内容去重、批量逐项、索引完整性哈希（篡改隔离）、暂存采纳/丢弃恢复、四源适配器（Poly Haven/ambientCG API + Kenney/Quaternius 录制包索引，逐项许可证据）。
+- Core Host IPC + 后端端点 + 编辑器「资产库」页签（可商用/不可商用双主菜单+隔离区、详情、许可表单导入、开源源搜索下载、导出检查）。
+- 测试：license M16-T01..T16、library M16-T20..T36、e2e-m16-library 全链 PASS（截图 docs/evidence/m16/）。
+- 失败记录：完整性哈希初版规范化缺陷（顶层键 replacer 过滤嵌套字段）被 M16-T27 抓出，已改递归稳定序列化。
+- 技术债新增 TD-022（两源目录样本）、TD-023（zip 展开登记）。

@@ -53,6 +53,9 @@ describe('M1 terrain collision', () => {
   });
 });
 
+// Explicit 30s budget: full world build + Rapier settle exceeds vitest's
+// 5s default on the 1.5-core VM (M16 regression 2026-12-04). Budget only;
+// assertions unchanged.
 describe('M3 bridge deck collision', () => {
   it('WB-P01: ball rests on bridge deck above the river', async () => {
     const scene = emptyScene('wb-phys', 'WB');
@@ -83,4 +86,4 @@ describe('M3 bridge deck collision', () => {
     expect(Math.abs(pos.y - (deck + 0.5))).toBeLessThan(0.35);
     expect(Math.abs(pos.z)).toBeLessThan(2);
   });
-});
+}, 30_000);

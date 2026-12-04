@@ -1,0 +1,265 @@
+// M16 Asset Library panel: two independent main menus (commercial /
+// non-commercial) plus a License Unverified quarantine view. Licenses are
+// first-class data: every entry shows its license, author, source and
+// commercial judgement. Imports go through staging governance; commercial
+// export is gated by the library export check.
+import { useEffect, useState } from 'react';
+import { create } from 'zustand';
+import { Badge, Button, SectionTitle, useToast } from '@aether/editor-ui';
+import { layerFromCatalog, unverifiedRecord, LICENSE_CATALOG, type LicenseRecord } from '@aether/engine-core';
+import { apiClient, type LibraryEntryInfo, type ExportCheckInfo, type RemoteAssetInfo } from './api.js';
+import { useEditor } from './store.js';
+
+type Menu = 'commercial' | 'noncommercial' | 'unverified';
+
+interface LibraryUiState {
+  menu: Menu;
+  entries: LibraryEntryInfo[];
+  counts: { commercial: number; noncommercial: number; unverified: number };
+  staged: { assetId: string; originalName?: string }[];
+  selectedId: string | null;
+  exportResult: ExportCheckInfo | null;
+  remoteResults: RemoteAssetInfo[];
+  set: (patch: Partial<LibraryUiState>) => void;
+}
+const useLibraryUi = create<LibraryUiState>((set) => ({
+  menu: 'commercial',
+  entries: [],
+  counts: { commercial: 0, noncommercial: 0, unverified: 0 },
+  staged: [],
+  selectedId: null,
+  exportResult: null,
+  remoteResults: [],
+  set: (patch) => set(patch),
+}));
+
+const MENU_LABEL: Record<Menu, string> = {
+  commercial: '可商用资产',
+  noncommercial: '不可商用资产',
+  unverified: '待核验（隔离区）',
+};
+
+function fileToBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(',')[1] ?? '');
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+}
+
+export function AssetLibraryPanel() {
+  const sceneId = useEditor((s) => s.sceneId);
+  const submit = useEditor((s) => s.submit);
+  const selectedEntityId = useEditor((s) => s.selectedEntityId);
+  const toast = useToast();
+  const ui = useLibraryUi();
+  const [text, setText] = useState('');
+  const [licenseId, setLicenseId] = useState('unknown');
+  const [author, setAuthor] = useState('');
+  const [sourceUrl, setSourceUrl] = useState('');
+  const [provider, setProvider] = useState('polyhaven');
+  const [remoteQuery, setRemoteQuery] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const refresh = async () => {
+    if (!sceneId) return;
+    const r = await apiClient.libraryList(sceneId, { menu: ui.menu, ...(text ? { text } : {}) });
+    ui.set({ entries: r.entries, counts: r.counts, staged: r.staged });
+  };
+
+  useEffect(() => { void refresh().catch((e) => toast.push(String(e))); }, [sceneId, ui.menu]);
+
+  // E2E hook: lets the acceptance script drive the panel deterministically.
+  useEffect(() => {
+    (window as unknown as { __aetherLibrary?: unknown }).__aetherLibrary = {
+      refresh,
+      setMenu: (m: Menu) => ui.set({ menu: m }),
+      state: () => ({ menu: useLibraryUi.getState().menu, counts: useLibraryUi.getState().counts, names: useLibraryUi.getState().entries.map((e) => e.name) }),
+      exportCheck: async (commercial: boolean) => {
+        if (!sceneId) return null;
+        const r = await apiClient.libraryExportCheck(sceneId, commercial);
+        ui.set({ exportResult: r });
+        return r;
+      },
+    };
+  }, [sceneId]);
+
+  const buildLicense = (): LicenseRecord => {
+    if (licenseId === 'unknown') return unverifiedRecord({ author, sourceUrl });
+    return {
+      asset: layerFromCatalog(licenseId),
+      author,
+      sourceUrl,
+      ...(author ? { attributionText: `by ${author}` } : {}),
+      acquiredAt: new Date().toISOString(),
+      verifiedBy: 'manual:editor',
+      modificationHistory: [],
+    };
+  };
+
+  const onImportFile = async (file: File) => {
+    if (!sceneId) return;
+    setBusy(true);
+    try {
+      const base64 = await fileToBase64(file);
+      const r = await apiClient.libraryImport(sceneId, { name: file.name, base64, license: buildLicense() });
+      if (!r.ok) toast.push(`导入失败：${r.error ?? ''} ${(r.validationErrors ?? []).join('; ')}`);
+      else toast.push(r.duplicate ? '内容重复，已返回既有条目' : `已导入 ${file.name}`);
+      await refresh();
+    } catch (e) { toast.push(String(e)); } finally { setBusy(false); }
+  };
+
+  const onPlace = async (entry: LibraryEntryInfo) => {
+    if (!selectedEntityId) { toast.push('先在场景中选中一个实体'); return; }
+    const r = await submit('asset.place', { entityId: selectedEntityId, assetId: entry.assetId, contentHash: entry.contentHash });
+    toast.push(r.status === 'committed' ? `已放置 ${entry.name}` : `放置被拒绝：${r.message ?? r.code ?? ''}`);
+  };
+
+  const onSetLicense = async (entry: LibraryEntryInfo) => {
+    if (!sceneId) return;
+    const r = await apiClient.librarySetLicense(sceneId, entry.assetId, buildLicense(), 'license verified in editor');
+    toast.push(r.ok ? '许可证已更新' : `更新失败：${r.error ?? ''}`);
+    await refresh();
+  };
+
+  const onExportCheck = async (commercial: boolean) => {
+    if (!sceneId) return;
+    const r = await apiClient.libraryExportCheck(sceneId, commercial);
+    ui.set({ exportResult: r });
+    toast.push(r.ok ? '导出检查通过' : `导出被拦截：${r.blocked.length} 项资产不合规`);
+  };
+
+  const onSearchRemote = async () => {
+    if (!sceneId) return;
+    setBusy(true);
+    try {
+      const r = await apiClient.librarySearchRemote(sceneId, provider, remoteQuery);
+      ui.set({ remoteResults: r.results });
+    } catch (e) { toast.push(String(e)); } finally { setBusy(false); }
+  };
+
+  const onDownload = async (remote: RemoteAssetInfo) => {
+    if (!sceneId) return;
+    setBusy(true);
+    try {
+      const r = await apiClient.libraryDownload(sceneId, provider, remote, remote.license);
+      toast.push(r.ok ? `已下载并入库 ${remote.name}` : `下载入库失败：${r.error ?? ''}`);
+      await refresh();
+    } catch (e) { toast.push(String(e)); } finally { setBusy(false); }
+  };
+
+  const selected = ui.entries.find((e) => e.assetId === ui.selectedId) ?? null;
+
+  return (
+    <div style={{ padding: 12, overflowY: 'auto', height: '100%' }}>
+      <SectionTitle>资产库（M16）</SectionTitle>
+      <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
+        {(Object.keys(MENU_LABEL) as Menu[]).map((m) => (
+          <Button key={m} variant={ui.menu === m ? 'primary' : 'ghost'} onClick={() => ui.set({ menu: m, selectedId: null })}>
+            {MENU_LABEL[m]}（{ui.counts[m]}）
+          </Button>
+        ))}
+      </div>
+      {ui.menu === 'noncommercial' && <div style={{ color: '#e5484d', marginBottom: 6 }}>本菜单资产禁止用于商业游戏和商业发布，除非获得额外授权。</div>}
+      {ui.menu === 'unverified' && <div style={{ color: '#f5a524', marginBottom: 6 }}>待核验资产不得进入商用菜单与商用导出；核实许可证后可移出隔离区。</div>}
+      <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
+        <input value={text} onChange={(e) => setText(e.target.value)} placeholder="搜索名称/作者/标签" style={{ flex: 1 }} />
+        <Button onClick={() => void refresh()}>搜索</Button>
+      </div>
+      {ui.staged.length > 0 && (
+        <div style={{ border: '1px solid #f5a524', padding: 8, marginBottom: 8 }}>
+          <div>暂存残留 {ui.staged.length} 项（导入中断）：{ui.staged.map((s) => s.originalName ?? s.assetId).join(', ')}</div>
+          <div style={{ display: 'flex', gap: 6, marginTop: 4 }}>
+            <Button onClick={() => sceneId && void apiClient.libraryRecoverStaging(sceneId, 'adopt').then(refresh)}>采纳（入隔离区）</Button>
+            <Button variant="ghost" onClick={() => sceneId && void apiClient.libraryRecoverStaging(sceneId, 'discard').then(refresh)}>丢弃</Button>
+          </div>
+        </div>
+      )}
+      <div>
+        {ui.entries.map((e) => (
+          <div key={e.assetId} onClick={() => ui.set({ selectedId: e.assetId })}
+            style={{ padding: 6, borderBottom: '1px solid var(--border, #333)', cursor: 'pointer', background: ui.selectedId === e.assetId ? 'rgba(120,120,255,0.12)' : undefined }}>
+            <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+              <strong>{e.name}</strong>
+              <Badge>{e.license.asset.licenseId}</Badge>
+              <Badge>{e.sourceDetail}</Badge>
+              {e.integrityError && <Badge>完整性异常</Badge>}
+            </div>
+            <div style={{ fontSize: 12, opacity: 0.8 }}>{e.format} · {(e.byteLength / 1024).toFixed(1)} KB · {e.license.author || '作者未记录'}</div>
+          </div>
+        ))}
+        {ui.entries.length === 0 && <div style={{ opacity: 0.7 }}>本菜单暂无资产。</div>}
+      </div>
+      {selected && (
+        <div style={{ marginTop: 10, borderTop: '1px solid var(--border, #333)', paddingTop: 8 }}>
+          <SectionTitle>资产详情</SectionTitle>
+          <div>许可证：{selected.license.asset.licenseName}（{selected.license.asset.licenseId}）</div>
+          <div>核实状态：{selected.license.asset.verification}{selected.license.asset.verificationNote ? ` — ${selected.license.asset.verificationNote}` : ''}</div>
+          <div>作者：{selected.license.author || '未记录'}</div>
+          <div>来源：{selected.license.sourceUrl || '未记录'}</div>
+          <div>内容哈希：{selected.contentHash.slice(0, 16)}…</div>
+          {selected.integrityError && <div style={{ color: '#e5484d' }}>{selected.integrityError}</div>}
+          <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
+            <Button onClick={() => void onPlace(selected)}>放置到选中实体</Button>
+            <Button variant="ghost" onClick={() => void onSetLicense(selected)}>按下方表单更新许可证</Button>
+          </div>
+        </div>
+      )}
+      <div style={{ marginTop: 12, borderTop: '1px solid var(--border, #333)', paddingTop: 8 }}>
+        <SectionTitle>导入资产（许可证表单）</SectionTitle>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <select value={licenseId} onChange={(e) => setLicenseId(e.target.value)}>
+            <option value="unknown">未知（入隔离区）</option>
+            {Object.keys(LICENSE_CATALOG).map((id) => <option key={id} value={id}>{id}</option>)}
+          </select>
+          <input value={author} onChange={(e) => setAuthor(e.target.value)} placeholder="作者" />
+          <input value={sourceUrl} onChange={(e) => setSourceUrl(e.target.value)} placeholder="来源 URL" />
+          <input type="file" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; if (f) void onImportFile(f); }} />
+        </div>
+      </div>
+      <div style={{ marginTop: 12, borderTop: '1px solid var(--border, #333)', paddingTop: 8 }}>
+        <SectionTitle>开源资产源</SectionTitle>
+        <div style={{ display: 'flex', gap: 6 }}>
+          <select value={provider} onChange={(e) => setProvider(e.target.value)}>
+            <option value="polyhaven">Poly Haven</option>
+            <option value="ambientcg">ambientCG</option>
+            <option value="kenney">Kenney</option>
+            <option value="quaternius">Quaternius</option>
+          </select>
+          <input value={remoteQuery} onChange={(e) => setRemoteQuery(e.target.value)} placeholder="关键词" style={{ flex: 1 }} />
+          <Button disabled={busy} onClick={() => void onSearchRemote()}>搜索</Button>
+        </div>
+        {ui.remoteResults.map((r) => (
+          <div key={r.remoteId} style={{ padding: 6, borderBottom: '1px solid var(--border, #333)' }}>
+            <div><strong>{r.name}</strong> · {r.license.asset.licenseId} · {r.author}</div>
+            <div style={{ fontSize: 12, opacity: 0.8 }}>{r.pageUrl}</div>
+            <Button variant="ghost" disabled={busy} onClick={() => void onDownload(r)}>下载入库</Button>
+          </div>
+        ))}
+      </div>
+      <div style={{ marginTop: 12, borderTop: '1px solid var(--border, #333)', paddingTop: 8 }}>
+        <SectionTitle>导出许可门控</SectionTitle>
+        <div style={{ display: 'flex', gap: 6 }}>
+          <Button onClick={() => void onExportCheck(true)}>商用导出检查</Button>
+          <Button variant="ghost" onClick={() => void onExportCheck(false)}>非商用导出检查</Button>
+        </div>
+        {ui.exportResult && (
+          <div style={{ marginTop: 6 }}>
+            <div>场景引用资产 {ui.exportResult.referencedCount} 项；{ui.exportResult.ok ? '检查通过' : '检查未通过'}</div>
+            {ui.exportResult.blocked.map((b) => (
+              <div key={b.assetId} style={{ color: '#e5484d' }}>{b.name}（{b.menu}）：{b.reasons.join('; ')}</div>
+            ))}
+            {ui.exportResult.missing.map((m) => (
+              <div key={m.assetId} style={{ color: '#f5a524' }}>缺失 {m.assetId}：{m.reason}</div>
+            ))}
+            <details>
+              <summary>LICENSES 清单</summary>
+              <pre style={{ whiteSpace: 'pre-wrap', fontSize: 11 }}>{ui.exportResult.licensesManifest}</pre>
+            </details>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -27,6 +27,9 @@ async function setup() {
   return { scene, world };
 }
 
+// Explicit 30s budgets: Rapier WASM simulation steps exceed vitest's 5s
+// default on the 1.5-core VM (M16 regression 2026-12-04). Budget only;
+// assertions unchanged.
 describe('character controller robustness', () => {
   it('CC-T01: walking along the z=0 vertex line stays grounded', async () => {
     const { world } = await setup();
@@ -43,7 +46,7 @@ describe('character controller robustness', () => {
     expect(airborneFrames).toBeLessThan(5);
     expect(cc.state.position.y).toBeGreaterThan(0);
     world.dispose();
-  });
+  }, 30_000);
 
   it('CC-T02: fall from 40m clamps to terrain (no tunneling)', async () => {
     const { scene, world } = await setup();
@@ -60,4 +63,4 @@ describe('character controller robustness', () => {
     expect(minY).toBeGreaterThan(groundY + 0.8);
     world.dispose();
   });
-});
+}, 30_000);

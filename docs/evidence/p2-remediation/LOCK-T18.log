@@ -1,7 +1,7 @@
-LOCK-T18 evidence 2026-12-04T07:02:24.282Z
-{"at":"2026-12-04T07:02:25.679Z","event":"A ready","epoch":1,"hostPid":1272966}
-{"at":"2026-12-04T07:02:27.768Z","event":"B takeover after fence #3","epoch":2,"hostPid":1273814,"hookPhase":"afterFence3BeforeTerminal"}
-{"at":"2026-12-04T07:02:27.768Z","event":"A ACK after takeover (linearized, truthful)","epoch":1,"commandId":"t18-a","revision":1,"walOffset":778}
-{"at":"2026-12-04T07:02:27.776Z","event":"B retry exactly once","epoch":2,"commandId":"t18-a","revision":1,"stateHash":"f95d00b2ce867d7ba0421590d68ab7a27682869a1599f5b53a2b734ae5d436f8","walTailHash":"8b5f56042594efd6e0362c44d203d9163bbe60153371d9312fb10d3a6569814c"}
-{"at":"2026-12-04T07:02:27.980Z","event":"A subsequent submit refused, exit 4","epoch":1,"commandId":"t18-b"}
+LOCK-T18 evidence 2026-12-04T07:35:37.198Z
+{"at":"2026-12-04T07:35:39.473Z","event":"A ready","epoch":1,"hostPid":2261353}
+{"at":"2026-12-04T07:35:42.168Z","event":"B takeover after fence #3","epoch":2,"hostPid":2262712,"hookPhase":"afterFence3BeforeTerminal"}
+{"at":"2026-12-04T07:35:42.168Z","event":"A ACK after takeover (linearized, truthful)","epoch":1,"commandId":"t18-a","revision":1,"walOffset":778}
+{"at":"2026-12-04T07:35:42.174Z","event":"B retry exactly once","epoch":2,"commandId":"t18-a","revision":1,"stateHash":"f95d00b2ce867d7ba0421590d68ab7a27682869a1599f5b53a2b734ae5d436f8","walTailHash":"8b5f56042594efd6e0362c44d203d9163bbe60153371d9312fb10d3a6569814c"}
+{"at":"2026-12-04T07:35:42.430Z","event":"A subsequent submit refused, exit 4","epoch":1,"commandId":"t18-b"}
 LOCK-T18 PASS: post-fence-#3 authority loss keeps ACK truthful (linearization precedes ACK); retry exactly once; zombie refused thereafter

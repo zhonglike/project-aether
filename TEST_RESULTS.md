@@ -106,3 +106,9 @@
 - `npx tsx tests/e2e-m13-diagnostics.mts` → E2E PASS（坏场景五类检出+对照干净→检测零写入→定位→授权单事务修复→重检清零→Undo 重现；截图 docs/evidence/m13/）
 - 包测试：engine-core 161/161、scripting 43/43、runtime 39/39、preview 23/23、physics 10/10、terrain 15/15、asset-pipeline 19/19、renderer 12/12、core-host 30/30；backend pytest 5/5
 - `pnpm -r run typecheck` → 绿；E2E：editor/m9/m14/m14-gameplay/m9-crossmodule/terrain/world/materials/assets/m15-preview/m13-diagnostics + IT-01/03/04 全 PASS；editor/player build 绿
+
+## 2026-12-04 M16 全量回归
+
+- engine-core 177/177（含 license M16-T01..T16）、asset-pipeline 19/19、asset-library 17/17（M16-T20..T36）、scripting 43、runtime 39、preview 23、physics 10、terrain 15、renderer 12、core-host 30、backend 5/5；tsc 全仓 exit 0。
+- E2E：e2e-m16-library PASS（新）、it03-it04 PASS、e2e-assets（M2）PASS。
+- 偶发记录：physics CC-T01/WB-P01 两次 5s 默认超时（Rapier 仿真步进在 1.5 核 VM 超预算，断言无失败）；已显式 30s 预算（注释留档、断言零改动）后 10/10 绿。同类于 WB-T05/LOCK-T14 的测试预算缺陷。
