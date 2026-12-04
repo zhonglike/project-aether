@@ -259,6 +259,58 @@ describe('M14 runtime scripting', () => {
     rt2.dispose();
   });
 
+  it('M14-ACTION-03: persistent field survives save/load; temporary field does not; atomic rollback covers persistent fields', async () => {
+    const g: GraphDocument = {
+      format: 'aether-graph', formatVersion: 1, graphId: 'persist-g', name: 'Persist', version: 1,
+      permissions: ['scene.persistent', 'scene.component'],
+      variables: [],
+      nodes: [
+        { id: 'ev', type: 'event.onStart', x: 0, y: 0, params: {} },
+        { id: 'pf', type: 'scene.setPersistentField', x: 0, y: 0, params: { entityId: 'door', componentType: 'MeshRenderer', field: 'material' } },
+        { id: 'gold', type: 'math.constString', x: 0, y: 0, params: { value: 'gold' } },
+        { id: 'tf', type: 'scene.setComponentField', x: 0, y: 0, params: { entityId: 'lever', componentType: 'MeshRenderer', field: 'material' } },
+        { id: 'temp', type: 'math.constString', x: 0, y: 0, params: { value: 'temp-mat' } },
+        { id: 'at', type: 'flow.atomic', x: 0, y: 0, params: {} },
+        { id: 'pf2', type: 'scene.setPersistentField', x: 0, y: 0, params: { entityId: 'crystal', componentType: 'MeshRenderer', field: 'material' } },
+        { id: 'silver', type: 'math.constString', x: 0, y: 0, params: { value: 'silver' } },
+        { id: 'boom', type: 'debug.fail', x: 0, y: 0, params: { message: 'rollback' } },
+      ],
+      edges: [
+        { id: 'e1', from: { node: 'ev', port: 'out' }, to: { node: 'pf', port: 'in' } },
+        { id: 'e2', from: { node: 'gold', port: 'value' }, to: { node: 'pf', port: 'value' } },
+        { id: 'e3', from: { node: 'pf', port: 'out' }, to: { node: 'tf', port: 'in' } },
+        { id: 'e4', from: { node: 'temp', port: 'value' }, to: { node: 'tf', port: 'value' } },
+        { id: 'e5', from: { node: 'tf', port: 'out' }, to: { node: 'at', port: 'in' } },
+        { id: 'e6', from: { node: 'at', port: 'body' }, to: { node: 'pf2', port: 'in' } },
+        { id: 'e7', from: { node: 'silver', port: 'value' }, to: { node: 'pf2', port: 'value' } },
+        { id: 'e8', from: { node: 'pf2', port: 'out' }, to: { node: 'boom', port: 'in' } },
+      ],
+      groups: [],
+    };
+    const storage = new MemorySaveStorage();
+    const rt = new GameRuntime();
+    await rt.load(buildScene({ 'persist-g': g }));
+    await rt.flushScripts();
+    const mat = (r: GameRuntime, id: string) => r.renderScene!.entities[id]!.components['MeshRenderer']!['material'];
+    expect(mat(rt, 'door')).toBe('gold');
+    expect(mat(rt, 'lever')).toBe('temp-mat');
+    // Atomic block rolled back: crystal persistent field never applied.
+    expect(mat(rt, 'crystal')).toBe('default');
+    const data = rt.save(storage);
+    expect(data.scriptState?.persistentFields?.['door|MeshRenderer|material']).toBe('gold');
+    expect(data.scriptState?.persistentFields?.['crystal|MeshRenderer|material']).toBeUndefined();
+    expect(data.scriptState?.persistentFields?.['lever|MeshRenderer|material']).toBeUndefined();
+    rt.dispose();
+
+    const rt3 = new GameRuntime();
+    await rt3.load(buildScene({}));
+    rt3.loadSave(storage);
+    expect(mat(rt3, 'door')).toBe('gold'); // persistent replay
+    expect(mat(rt3, 'lever')).toBe('default'); // temporary gone
+    expect(mat(rt3, 'crystal')).toBe('default');
+    rt3.dispose();
+  });
+
   it('M14-T43: a failing script halts only its instance; runtime and other graphs continue', async () => {
     const failGraph: GraphDocument = {
       format: 'aether-graph', formatVersion: 1, graphId: 'fail-g', name: 'Fail', version: 1,

@@ -26,6 +26,11 @@ function intentToCommand(intent: CommandIntent): { type: string; params: Record<
     case 'scene.setVisible':
       return { type: 'entity.setFlags', params: { entityId: p['entityId'], visible: p['visible'] === true } };
     case 'scene.setComponentField':
+      // M0 tooling context: script intents become authoritative asset
+      // commands (the "asset" path of SCRIPT_PERSISTENCE.md). In the player
+      // runtime the same intent is a temporary override (runtime sink).
+      return { type: 'component.set', params: { entityId: p['entityId'], componentType: p['componentType'], fields: { [String(p['field'])]: p['value'] } } };
+    case 'scene.setPersistentField':
       return { type: 'component.set', params: { entityId: p['entityId'], componentType: p['componentType'], fields: { [String(p['field'])]: p['value'] } } };
     case 'game.setFlag':
       return { type: 'scene.setSetting', params: { key: `flag:${String(p['flag'])}`, value: p['value'] === true } };

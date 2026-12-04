@@ -235,3 +235,9 @@
 - 两层持久幂等：执行器持久事件集（questComplete/pickup+显式 durable+提交持久副作用晋升）永不淘汰、瞬时 FIFO 10000 插入序淘汰；适配器持久意图键（DURABLE_INTENT_TYPES）永不淘汰。两者随存档持久化（durableSeenEvents/durableEffectKeys/RNG 状态）；旧存档 seenEvents 迁移按持久处理。
 - 测试：M14-T42（适配器键/执行器事件/运行时存档三层，>10000 瞬时洪泛后旧持久事件仍 duplicate、瞬时重放语义明示）、M14-T42b（interact 发奖晋升）。原运行时原子回滚测试改号 M14-T45（断言不变，T42 改配审查 #9）。
 - 语义定版 docs/SCRIPT_PERSISTENCE.md；scripting 38/38、runtime 37/37。
+
+## 2026-12-04 M14-ACTION-03 闭环（M15 段 0 单元 2）
+
+- 三路持久化语义落地：临时（setComponentField 改名 Temporary、注册表 persistence:transient、UI 标注「临时 · 不入存档」）/ 持久进度（新增 scene.setPersistentField，能力 scene.persistent，覆写入 scriptState.persistentFields 并读档重放；变量/旗标/背包/任务同属持久通道）/ 资产（编辑器 M0 component.set；m0-sink 工具上下文映射明示）。原子块快照回滚覆盖持久字段记录。
+- 全部效果节点在注册表声明 persistence（测试断言无静默默认）；节点数 55→56。语义正典 docs/SCRIPT_PERSISTENCE.md。
+- 测试：M14-ACTION-03（注册表/UI 标签、执行器意图、运行时存档/读档+原子回滚）；scripting 40/40、runtime 38/38、editor tsc 绿。

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   emptyGraph, parseGraph, parseGraphJson, serializeGraph,
+  NODE_DEF_BY_TYPE, persistenceLabel,
   type GraphDocument, type GraphNode,
 } from '../src/graph.js';
 
@@ -65,5 +66,26 @@ describe('M14 unit 1: graph model + serialization', () => {
     const parsed = parseGraph(g);
     expect(parsed.graph).toBeNull();
     expect(parsed.diagnostics.map((d) => d.code)).toContain('GRAPH_TOO_LARGE');
+  });
+
+  it('M14-ACTION-03: persistence semantics are explicit in the node registry + UI labels', () => {
+    const temp = NODE_DEF_BY_TYPE.get('scene.setComponentField')!;
+    expect(temp.persistence).toBe('transient');
+    expect(temp.title).toContain('Temporary');
+    expect(persistenceLabel(temp)).toContain('临时');
+    const persistent = NODE_DEF_BY_TYPE.get('scene.setPersistentField')!;
+    expect(persistent.persistence).toBe('persistent');
+    expect(persistent.capability).toBe('scene.persistent');
+    expect(persistenceLabel(persistent)).toContain('持久化');
+    // Progress channels are persistent; presentation channels are transient.
+    expect(NODE_DEF_BY_TYPE.get('game.giveItem')!.persistence).toBe('persistent');
+    expect(NODE_DEF_BY_TYPE.get('var.set')!.persistence).toBe('persistent');
+    expect(NODE_DEF_BY_TYPE.get('ui.showMessage')!.persistence).toBe('transient');
+    // Every effect node declares its persistence semantics (no silent default).
+    for (const d of NODE_DEF_BY_TYPE.values()) {
+      if (d.kind === 'effect' && d.type !== 'debug.log' && d.type !== 'debug.assert' && d.type !== 'debug.fail' && d.type !== 'flow.emitCustom') {
+        expect(d.persistence, `${d.type} must declare persistence`).toBeDefined();
+      }
+    }
   });
 });

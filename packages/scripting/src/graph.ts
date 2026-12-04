@@ -47,6 +47,22 @@ export interface NodeDef {
   capability?: string;
   /** For event nodes: runtime event type this node subscribes to. */
   eventType?: string;
+  /**
+   * Persistence semantics of this node's effect (M14-ACTION-03):
+   * 'persistent' survives save/load; 'transient' is a runtime-only
+   * override that vanishes on reload. Absent = no persistent effect.
+   */
+  persistence?: 'transient' | 'persistent';
+  /** True when the effect leaves the rollback domain (audio/network/UI/...). */
+  external?: boolean;
+  /** Author-facing semantics note (shown in the editor node panel). */
+  description?: string;
+}
+
+/** Editor label for a node's persistence semantics (M14-ACTION-03). */
+export function persistenceLabel(def: NodeDef | undefined): string {
+  if (!def?.persistence) return '';
+  return def.persistence === 'persistent' ? '持久化 · 随存档保留' : '临时 · 不入存档';
 }
 
 export interface GraphNode {
@@ -150,8 +166,8 @@ export const NODE_DEFS: NodeDef[] = [
 
   // --- variables --------------------------------------------------------------
   def({ type: 'var.get', category: 'variable', title: 'Get Variable', kind: 'pure', inputs: [], outputs: [{ name: 'value', type: 'any' }], params: [{ name: 'variableId', type: 'string', required: true }] }),
-  def({ type: 'var.set', category: 'variable', title: 'Set Variable', kind: 'effect', inputs: [execIn, { name: 'value', type: 'any', required: true }], outputs: [execOut], params: [{ name: 'variableId', type: 'string', required: true }] }),
-  def({ type: 'var.increment', category: 'variable', title: 'Increment Variable', kind: 'effect', inputs: [execIn, { name: 'by', type: 'number', default: 1 }], outputs: [execOut, { name: 'value', type: 'number' }], params: [{ name: 'variableId', type: 'string', required: true }] }),
+  def({ type: 'var.set', category: 'variable', title: 'Set Variable', kind: 'effect', persistence: 'persistent', description: '脚本变量随存档保存。', inputs: [execIn, { name: 'value', type: 'any', required: true }], outputs: [execOut], params: [{ name: 'variableId', type: 'string', required: true }] }),
+  def({ type: 'var.increment', category: 'variable', title: 'Increment Variable', kind: 'effect', persistence: 'persistent', description: '脚本变量随存档保存。', inputs: [execIn, { name: 'by', type: 'number', default: 1 }], outputs: [execOut, { name: 'value', type: 'number' }], params: [{ name: 'variableId', type: 'string', required: true }] }),
 
   // --- functions ----------------------------------------------------------------
   def({ type: 'func.call', category: 'function', title: 'Call Function Graph', kind: 'flow', inputs: [execIn, { name: 'arg0', type: 'any' }, { name: 'arg1', type: 'any' }], outputs: [execOut, { name: 'result', type: 'any' }], params: [{ name: 'graphId', type: 'string', required: true }] }),
@@ -175,45 +191,46 @@ export const NODE_DEFS: NodeDef[] = [
   def({ type: 'math.constString', category: 'math', title: 'String Constant', kind: 'pure', inputs: [], outputs: [{ name: 'value', type: 'string' }], params: [{ name: 'value', type: 'string', default: '' }] }),
 
   // --- scene effects (via M0 Command Adapter) --------------------------------------
-  def({ type: 'scene.setTransform', category: 'scene', title: 'Set Transform', kind: 'effect', capability: 'scene.transform', inputs: [execIn, { name: 'position', type: 'vec3', default: null }, { name: 'rotation', type: 'vec3', default: null }, { name: 'scale', type: 'vec3', default: null }], outputs: [execOut], params: [{ name: 'entityId', type: 'entity', required: true }] }),
-  def({ type: 'scene.setVisible', category: 'scene', title: 'Set Visible', kind: 'effect', capability: 'scene.visibility', inputs: [execIn, { name: 'visible', type: 'bool', required: true }], outputs: [execOut], params: [{ name: 'entityId', type: 'entity', required: true }] }),
-  def({ type: 'scene.setComponentField', category: 'scene', title: 'Set Component Field', kind: 'effect', capability: 'scene.component', inputs: [execIn, { name: 'value', type: 'any', required: true }], outputs: [execOut], params: [{ name: 'entityId', type: 'entity', required: true }, { name: 'componentType', type: 'string', required: true }, { name: 'field', type: 'string', required: true }] }),
+  def({ type: 'scene.setTransform', category: 'scene', title: 'Set Transform', kind: 'effect', capability: 'scene.transform', persistence: 'persistent', description: '变换覆写随存档保存并在读档时重放。', inputs: [execIn, { name: 'position', type: 'vec3', default: null }, { name: 'rotation', type: 'vec3', default: null }, { name: 'scale', type: 'vec3', default: null }], outputs: [execOut], params: [{ name: 'entityId', type: 'entity', required: true }] }),
+  def({ type: 'scene.setVisible', category: 'scene', title: 'Set Visible', kind: 'effect', capability: 'scene.visibility', persistence: 'persistent', description: '可见性覆写随存档保存并在读档时重放。', inputs: [execIn, { name: 'visible', type: 'bool', required: true }], outputs: [execOut], params: [{ name: 'entityId', type: 'entity', required: true }] }),
+  def({ type: 'scene.setComponentField', category: 'scene', title: 'Set Component Field (Temporary)', kind: 'effect', capability: 'scene.component', persistence: 'transient', description: '临时运行时覆写，不入存档；需跨重启保留的进度请用 Set Persistent Field。', inputs: [execIn, { name: 'value', type: 'any', required: true }], outputs: [execOut], params: [{ name: 'entityId', type: 'entity', required: true }, { name: 'componentType', type: 'string', required: true }, { name: 'field', type: 'string', required: true }] }),
+  def({ type: 'scene.setPersistentField', category: 'scene', title: 'Set Persistent Field', kind: 'effect', capability: 'scene.persistent', persistence: 'persistent', description: '持久化组件字段覆写，随存档保存并在读档时重放；任务进度/物品状态等应走此路径。', inputs: [execIn, { name: 'value', type: 'any', required: true }], outputs: [execOut], params: [{ name: 'entityId', type: 'entity', required: true }, { name: 'componentType', type: 'string', required: true }, { name: 'field', type: 'string', required: true }] }),
   def({ type: 'scene.getPosition', category: 'scene', title: 'Get Position', kind: 'pure', inputs: [], outputs: [{ name: 'position', type: 'vec3' }], params: [{ name: 'entityId', type: 'entity', required: true }] }),
 
   // --- game effects ------------------------------------------------------------------
-  def({ type: 'game.giveItem', category: 'game', title: 'Give Item', kind: 'effect', capability: 'game.inventory', inputs: [execIn, { name: 'count', type: 'number', default: 1 }], outputs: [execOut, { name: 'total', type: 'number' }], params: [{ name: 'itemId', type: 'string', required: true }] }),
+  def({ type: 'game.giveItem', category: 'game', title: 'Give Item', kind: 'effect', capability: 'game.inventory', persistence: 'persistent', inputs: [execIn, { name: 'count', type: 'number', default: 1 }], outputs: [execOut, { name: 'total', type: 'number' }], params: [{ name: 'itemId', type: 'string', required: true }] }),
   def({ type: 'game.getItemCount', category: 'game', title: 'Get Item Count', kind: 'pure', inputs: [], outputs: [{ name: 'count', type: 'number', default: 1 }], params: [{ name: 'itemId', type: 'string', required: true }] }),
-  def({ type: 'game.setFlag', category: 'game', title: 'Set Flag', kind: 'effect', capability: 'game.flags', inputs: [execIn, { name: 'value', type: 'bool', required: true }], outputs: [execOut], params: [{ name: 'flag', type: 'string', required: true }] }),
+  def({ type: 'game.setFlag', category: 'game', title: 'Set Flag', kind: 'effect', capability: 'game.flags', persistence: 'persistent', inputs: [execIn, { name: 'value', type: 'bool', required: true }], outputs: [execOut], params: [{ name: 'flag', type: 'string', required: true }] }),
   def({ type: 'game.getFlag', category: 'game', title: 'Get Flag', kind: 'pure', inputs: [], outputs: [{ name: 'value', type: 'bool' }], params: [{ name: 'flag', type: 'string', required: true }] }),
-  def({ type: 'game.completeQuest', category: 'game', title: 'Complete Quest', kind: 'effect', capability: 'game.quests', inputs: [execIn], outputs: [execOut, { name: 'completed', type: 'bool' }], params: [{ name: 'questId', type: 'string', required: true }] }),
+  def({ type: 'game.completeQuest', category: 'game', title: 'Complete Quest', kind: 'effect', capability: 'game.quests', persistence: 'persistent', inputs: [execIn], outputs: [execOut, { name: 'completed', type: 'bool' }], params: [{ name: 'questId', type: 'string', required: true }] }),
   def({ type: 'game.getQuestStatus', category: 'game', title: 'Get Quest Status', kind: 'pure', inputs: [], outputs: [{ name: 'status', type: 'string' }, { name: 'progress', type: 'number' }], params: [{ name: 'questId', type: 'string', required: true }] }),
-  def({ type: 'game.switchScene', category: 'game', title: 'Switch Scene', kind: 'effect', capability: 'game.sceneSwitch', inputs: [execIn], outputs: [execOut], params: [{ name: 'sceneId', type: 'string', required: true }] }),
+  def({ type: 'game.switchScene', category: 'game', title: 'Switch Scene', kind: 'effect', capability: 'game.sceneSwitch', persistence: 'persistent', external: true, inputs: [execIn], outputs: [execOut], params: [{ name: 'sceneId', type: 'string', required: true }] }),
 
   // --- physics --------------------------------------------------------------------------
-  def({ type: 'physics.applyImpulse', category: 'physics', title: 'Apply Impulse', kind: 'effect', capability: 'physics.apply', inputs: [execIn, { name: 'impulse', type: 'vec3', required: true }], outputs: [execOut], params: [{ name: 'entityId', type: 'entity', required: true }] }),
+  def({ type: 'physics.applyImpulse', category: 'physics', title: 'Apply Impulse', kind: 'effect', capability: 'physics.apply', persistence: 'transient', external: true, inputs: [execIn, { name: 'impulse', type: 'vec3', required: true }], outputs: [execOut], params: [{ name: 'entityId', type: 'entity', required: true }] }),
   def({ type: 'physics.raycast', category: 'physics', title: 'Raycast', kind: 'pure', inputs: [{ name: 'origin', type: 'vec3', required: true }, { name: 'direction', type: 'vec3', required: true }, { name: 'maxDistance', type: 'number', default: 100 }], outputs: [{ name: 'hit', type: 'bool' }, { name: 'entity', type: 'entity' }, { name: 'distance', type: 'number' }], params: [] }),
 
   // --- animation ---------------------------------------------------------------------------
-  def({ type: 'anim.play', category: 'animation', title: 'Play Animation State', kind: 'effect', capability: 'anim.control', inputs: [execIn], outputs: [execOut], params: [{ name: 'entityId', type: 'entity', required: true }, { name: 'clip', type: 'string', required: true }] }),
-  def({ type: 'anim.setSpeed', category: 'animation', title: 'Set Animation Speed', kind: 'effect', capability: 'anim.control', inputs: [execIn, { name: 'speed', type: 'number', required: true }], outputs: [execOut], params: [{ name: 'entityId', type: 'entity', required: true }] }),
+  def({ type: 'anim.play', category: 'animation', title: 'Play Animation State', kind: 'effect', capability: 'anim.control', persistence: 'transient', inputs: [execIn], outputs: [execOut], params: [{ name: 'entityId', type: 'entity', required: true }, { name: 'clip', type: 'string', required: true }] }),
+  def({ type: 'anim.setSpeed', category: 'animation', title: 'Set Animation Speed', kind: 'effect', capability: 'anim.control', persistence: 'transient', inputs: [execIn, { name: 'speed', type: 'number', required: true }], outputs: [execOut], params: [{ name: 'entityId', type: 'entity', required: true }] }),
 
   // --- NPC -------------------------------------------------------------------------------------
-  def({ type: 'npc.talk', category: 'npc', title: 'NPC Talk', kind: 'effect', capability: 'npc.control', inputs: [execIn], outputs: [execOut], params: [{ name: 'entityId', type: 'entity', required: true }] }),
-  def({ type: 'npc.setBehavior', category: 'npc', title: 'NPC Set Behavior', kind: 'effect', capability: 'npc.control', inputs: [execIn], outputs: [execOut], params: [{ name: 'entityId', type: 'entity', required: true }, { name: 'behavior', type: 'enum', options: ['patrol', 'idle', 'chase', 'flee'], default: 'patrol' }] }),
-  def({ type: 'npc.moveTo', category: 'npc', title: 'NPC Move To', kind: 'effect', capability: 'npc.control', inputs: [execIn, { name: 'target', type: 'vec3', required: true }], outputs: [execOut], params: [{ name: 'entityId', type: 'entity', required: true }] }),
+  def({ type: 'npc.talk', category: 'npc', title: 'NPC Talk', kind: 'effect', capability: 'npc.control', persistence: 'persistent', external: true, inputs: [execIn], outputs: [execOut], params: [{ name: 'entityId', type: 'entity', required: true }] }),
+  def({ type: 'npc.setBehavior', category: 'npc', title: 'NPC Set Behavior', kind: 'effect', capability: 'npc.control', persistence: 'transient', inputs: [execIn], outputs: [execOut], params: [{ name: 'entityId', type: 'entity', required: true }, { name: 'behavior', type: 'enum', options: ['patrol', 'idle', 'chase', 'flee'], default: 'patrol' }] }),
+  def({ type: 'npc.moveTo', category: 'npc', title: 'NPC Move To', kind: 'effect', capability: 'npc.control', persistence: 'transient', inputs: [execIn, { name: 'target', type: 'vec3', required: true }], outputs: [execOut], params: [{ name: 'entityId', type: 'entity', required: true }] }),
 
   // --- UI ----------------------------------------------------------------------------------------
-  def({ type: 'ui.showMessage', category: 'ui', title: 'Show Message', kind: 'effect', capability: 'ui.message', inputs: [execIn, { name: 'text', type: 'string' }], outputs: [execOut], params: [{ name: 'text', type: 'string', default: '' }] }),
-  def({ type: 'ui.setObjective', category: 'ui', title: 'Set Objective Text', kind: 'effect', capability: 'ui.message', inputs: [execIn, { name: 'text', type: 'string', required: true }], outputs: [execOut], params: [] }),
+  def({ type: 'ui.showMessage', category: 'ui', title: 'Show Message', kind: 'effect', capability: 'ui.message', persistence: 'transient', external: true, inputs: [execIn, { name: 'text', type: 'string' }], outputs: [execOut], params: [{ name: 'text', type: 'string', default: '' }] }),
+  def({ type: 'ui.setObjective', category: 'ui', title: 'Set Objective Text', kind: 'effect', capability: 'ui.message', persistence: 'transient', inputs: [execIn, { name: 'text', type: 'string', required: true }], outputs: [execOut], params: [] }),
 
   // --- input ----------------------------------------------------------------------------------------
   def({ type: 'input.isPressed', category: 'input', title: 'Is Input Pressed', kind: 'pure', inputs: [], outputs: [{ name: 'pressed', type: 'bool' }], params: [{ name: 'action', type: 'string', required: true, default: 'interact' }] }),
 
   // --- audio -------------------------------------------------------------------------------------------
-  def({ type: 'audio.playSfx', category: 'audio', title: 'Play SFX', kind: 'effect', capability: 'audio.play', inputs: [execIn], outputs: [execOut], params: [{ name: 'name', type: 'string', required: true, default: 'interact' }] }),
+  def({ type: 'audio.playSfx', category: 'audio', title: 'Play SFX', kind: 'effect', capability: 'audio.play', persistence: 'transient', external: true, inputs: [execIn], outputs: [execOut], params: [{ name: 'name', type: 'string', required: true, default: 'interact' }] }),
 
   // --- network (local loopback only; no real networking in this phase) -----------------------------------
-  def({ type: 'net.sendLocal', category: 'network', title: 'Send Local Message (loopback)', kind: 'effect', capability: 'net.local', inputs: [execIn, { name: 'payload', type: 'any' }], outputs: [execOut], params: [{ name: 'channel', type: 'string', required: true, default: 'default' }] }),
+  def({ type: 'net.sendLocal', category: 'network', title: 'Send Local Message (loopback)', kind: 'effect', capability: 'net.local', persistence: 'transient', external: true, inputs: [execIn, { name: 'payload', type: 'any' }], outputs: [execOut], params: [{ name: 'channel', type: 'string', required: true, default: 'default' }] }),
   def({ type: 'event.onLocalMessage', category: 'network', title: 'On Local Message (loopback)', kind: 'event', eventType: 'localMessage', inputs: [], outputs: [execOut, { name: 'payload', type: 'any' }], params: [{ name: 'channel', type: 'string', required: true, default: 'default' }] }),
 
   // --- debug -----------------------------------------------------------------------------------------------

@@ -606,6 +606,7 @@ export class ScriptExecutor {
       }
       case 'scene.setVisible': return { ...base, capability: 'scene.visibility', type: 'scene.setVisible', params: { entityId: p['entityId'], visible: await inp('visible') === true } };
       case 'scene.setComponentField': return { ...base, capability: 'scene.component', type: 'scene.setComponentField', params: { entityId: p['entityId'], componentType: p['componentType'], field: p['field'], value: await inp('value') } };
+      case 'scene.setPersistentField': return { ...base, capability: 'scene.persistent', type: 'scene.setPersistentField', params: { entityId: p['entityId'], componentType: p['componentType'], field: p['field'], value: await inp('value') } };
       case 'game.giveItem': return { ...base, capability: 'game.inventory', type: 'game.giveItem', params: { itemId: p['itemId'], count: await this.numInput(ctx, frame, node, 'count', 1) } };
       case 'game.setFlag': return { ...base, capability: 'game.flags', type: 'game.setFlag', params: { flag: p['flag'], value: await inp('value') === true } };
       case 'game.completeQuest': return { ...base, capability: 'game.quests', type: 'game.completeQuest', params: { questId: p['questId'] } };

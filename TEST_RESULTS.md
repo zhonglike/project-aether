@@ -82,3 +82,6 @@
 ## 2026-12-04 M14-T42（审查 #9 行动项）
 - `pnpm --filter @aether/scripting test` → 38/38（M14-T42 适配器/执行器两层、M14-T42b 晋升）
 - `pnpm --filter @aether/runtime test` → 37/37（M14-T42 存档/读档后旧持久事件 duplicate；原原子回滚改号 M14-T45）
+
+## 2026-12-04 M14-ACTION-03
+- `pnpm --filter @aether/scripting test` → 40/40；`pnpm --filter @aether/runtime test` → 38/38；editor typecheck 绿

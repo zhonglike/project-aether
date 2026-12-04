@@ -12,6 +12,8 @@ export interface RuntimeScriptBridge {
   setEntityTransform(entityId: string, fields: { position?: Vec3Like; rotation?: Vec3Like; scale?: Vec3Like }): boolean;
   setEntityVisible(entityId: string, visible: boolean): boolean;
   setComponentField(entityId: string, componentType: string, field: string, value: unknown): boolean;
+  /** Persistent component-field override: saved + reapplied on load (M14-ACTION-03). */
+  setPersistentField(entityId: string, componentType: string, field: string, value: unknown): boolean;
   giveItem(itemId: string, count: number): void;
   setFlag(flag: string, value: boolean): void;
   completeQuest(questId: string): void;
@@ -75,6 +77,10 @@ export class RuntimeCommandSink implements CommandSink {
           : fail('ENTITY_NOT_FOUND', `entity ${String(p['entityId'])} not found`);
       case 'scene.setComponentField':
         return b.setComponentField(String(p['entityId']), String(p['componentType']), String(p['field']), p['value'])
+          ? { ok: true }
+          : fail('ENTITY_NOT_FOUND', `entity ${String(p['entityId'])} not found`);
+      case 'scene.setPersistentField':
+        return b.setPersistentField(String(p['entityId']), String(p['componentType']), String(p['field']), p['value'])
           ? { ok: true }
           : fail('ENTITY_NOT_FOUND', `entity ${String(p['entityId'])} not found`);
       case 'game.giveItem': {

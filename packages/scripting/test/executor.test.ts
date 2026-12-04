@@ -356,6 +356,31 @@ describe('M14 unit 3: runtime executor', async () => {
     expect(sink.items.get('coin')).toBe(1);
   });
 
+  it('M14-ACTION-03: setPersistentField emits a durable scene.persistent intent; setComponentField stays transient', async () => {
+    const g = emptyGraph('persist', 'Persist');
+    g.permissions = ['scene.persistent', 'scene.component'];
+    g.nodes = [
+      node('ev', 'event.onStart'),
+      node('pf', 'scene.setPersistentField', { entityId: 'door', componentType: 'MeshRenderer', field: 'material' }),
+      node('mat', 'math.constString', { value: 'gold' }),
+      node('tf', 'scene.setComponentField', { entityId: 'lever', componentType: 'MeshRenderer', field: 'material' }),
+      node('mat2', 'math.constString', { value: 'temp' }),
+    ];
+    g.edges = [
+      edge('e1', 'ev', 'out', 'pf', 'in'), edge('e2', 'mat', 'value', 'pf', 'value'),
+      edge('e3', 'pf', 'out', 'tf', 'in'), edge('e4', 'mat2', 'value', 'tf', 'value'),
+    ];
+    const { ex, sink, adapter } = buildExecutor(g);
+    const r = await ex.dispatch({ eventId: 's1', type: 'start' });
+    expect(r.status).toBe('completed');
+    expect(sink.intents.map((i) => i.type)).toEqual(['scene.setPersistentField', 'scene.setComponentField']);
+    expect(sink.intents[0]).toMatchObject({ capability: 'scene.persistent', params: { entityId: 'door', field: 'material', value: 'gold' } });
+    // Persistent intent key is durable; temporary intent key is not.
+    expect(adapter.isDurableCommitted(sink.intents[0]!.idempotencyKey)).toBe(true);
+    expect(adapter.isDurableCommitted(sink.intents[1]!.idempotencyKey)).toBe(false);
+    expect(ex.snapshotState().durableEffectKeys).toContain(sink.intents[0]!.idempotencyKey);
+  });
+
   it('M14-T28: custom events chain within one dispatch tree, bounded', async () => {
     const g = emptyGraph('custom', 'Custom');
     g.permissions = ['game.flags'];

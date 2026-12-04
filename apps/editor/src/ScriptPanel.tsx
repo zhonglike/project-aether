@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Badge, Button, Checkbox, NumberInput, SectionTitle, Select, TextInput } from '@aether/editor-ui';
 import {
-  ALL_CAPABILITIES, NODE_DEFS, NODE_DEF_BY_TYPE, parseGraph, serializeGraph,
+  ALL_CAPABILITIES, NODE_DEFS, NODE_DEF_BY_TYPE, parseGraph, persistenceLabel, serializeGraph,
   type GraphDocument, type NodeCategory,
 } from '@aether/scripting';
 import { useEditor } from './store.js';
@@ -283,6 +283,11 @@ export function ScriptPanel() {
                     {def?.title ?? n.type}
                   </div>
                   <div style={{ padding: '4px 8px', color: 'var(--aether-text-muted)', fontSize: 11 }}>{n.id} · {n.type}</div>
+                  {def?.persistence && (
+                    <div style={{ padding: '0 8px 4px', fontSize: 11, color: def.persistence === 'persistent' ? 'var(--aether-success, #859900)' : 'var(--aether-warning, #b58900)' }}>
+                      {persistenceLabel(def)}{def.external ? ' · 外部副作用（不可回滚）' : ''}
+                    </div>
+                  )}
                   <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0 4px 6px' }}>
                     <div>
                       {(def?.inputs ?? []).map((p) => (
@@ -334,6 +339,12 @@ export function ScriptPanel() {
           {selNode && selDef && (
             <div style={{ marginTop: 12, border: '1px solid var(--aether-border)', borderRadius: 6, padding: 10 }}>
               <SectionTitle>{selDef.title}（{selNode.id}）</SectionTitle>
+              {selDef.persistence && (
+                <div style={{ fontSize: 12, marginTop: 4, color: selDef.persistence === 'persistent' ? 'var(--aether-success, #859900)' : 'var(--aether-warning, #b58900)' }}>
+                  持久化语义：{persistenceLabel(selDef)}{selDef.external ? '；外部副作用不可回滚，不得进入原子块' : ''}
+                </div>
+              )}
+              {selDef.description && <div style={{ fontSize: 12, color: 'var(--aether-text-muted)', marginTop: 2 }}>{selDef.description}</div>}
               {selDef.params.map((p) => {
                 const val = selNode.params[p.name] ?? p.default;
                 return (

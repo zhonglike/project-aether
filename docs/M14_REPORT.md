@@ -69,7 +69,7 @@ tsc 全仓绿（12 个包/应用）；单测：engine-core 144/144、scripting 3
 - 动画节点只写 Animation 组件状态（clip/speed/playing）；骨骼混合属 M31 PARTIALLY VERIFIED 边界，运行时不做真混合播放。
 - 非原子效果逐条提交：中途失败时已提交效果保留（实例停机并报告）；需要全有全无时用 flow.atomic。
 - 脚本 setTransform 对 NPC 实体会被 NPC 同步覆盖（NPC 应经 npc.* 节点控制）；拾取物旋转由运行时自旋覆盖。
-- 脚本驱动的场景变化经 scriptState.transforms 持久化（变换/可见性覆写）；组件字段覆写（setComponentField）不入存档，读档后不重放。
+- 脚本驱动的场景变化经 scriptState.transforms 持久化（变换/可见性覆写）；组件字段覆写（setComponentField）不入存档，读档后不重放。**已由 M14-ACTION-03 闭环（审查 #9）**：新增 setPersistentField 持久路径（scriptState.persistentFields 重放）、setComponentField 明示临时（注册表/UI 标注），三路语义见 docs/SCRIPT_PERSISTENCE.md；节点注册表增至 56 节点。
 - 编辑器图编辑为草稿+显式保存（保存走 M0 命令可 Undo）；草稿期拖拽/连线不逐项入 M0 历史。
 - 执行器 seenEvents 有界（10000，FIFO 淘汰）；超长会话的极旧事件重投可能重复执行（适配器幂等键同为有界）。**已由 M14-T42 闭环（审查 #9）**：持久事件/持久意图键永不淘汰并随存档持久化，瞬时 FIFO 语义明示，见 docs/SCRIPT_PERSISTENCE.md。
 

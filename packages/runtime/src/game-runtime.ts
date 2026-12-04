@@ -101,6 +101,8 @@ export class GameRuntime {
   private scriptInstances = new Map<string, ScriptExecutor>();
   private scriptChain: Promise<void> = Promise.resolve();
   private scriptOverrides = new Map<string, NonNullable<ScriptSaveState['transforms'][string]>>();
+  /** M14-ACTION-03: persistent component-field overrides (entity|component|field -> value). */
+  private scriptPersistentFields = new Map<string, unknown>();
   private eventSeq = 0;
   private stepCount = 0;
   private drainedEvents = 0;
@@ -235,6 +237,7 @@ export class GameRuntime {
     this.scriptInstances.clear();
     this.scriptDiagnostics.length = 0;
     this.scriptOverrides.clear();
+    this.scriptPersistentFields.clear();
     this.eventSeq = 0;
     this.stepCount = 0;
     this.drainedEvents = this.events.length;
@@ -339,10 +342,21 @@ export class GameRuntime {
         return true;
       },
       setComponentField(entityId, componentType, field, value) {
+        // Temporary runtime override (M14-ACTION-03): renderScene only,
+        // never recorded into the save.
         const e = rt.renderScene?.entities[entityId];
         if (!e) return false;
         const comp = (e.components[componentType] ??= {});
         comp[field] = structuredClone(value);
+        return true;
+      },
+      setPersistentField(entityId, componentType, field, value) {
+        // Persistent progress override: recorded and reapplied on load.
+        const e = rt.renderScene?.entities[entityId];
+        if (!e) return false;
+        const comp = (e.components[componentType] ??= {});
+        comp[field] = structuredClone(value);
+        rt.scriptPersistentFields.set(`${entityId}|${componentType}|${field}`, structuredClone(value));
         return true;
       },
       giveItem(itemId, count) {
@@ -423,6 +437,7 @@ export class GameRuntime {
           pendingSceneSwitch: rt.pendingSceneSwitch,
           objective: rt.objective,
           overrides: structuredClone(rt.scriptOverrides),
+          persistentFields: structuredClone(rt.scriptPersistentFields),
           npcs: new Map([...rt.npcs].map(([k, n]) => [k, n.snapshotState()])),
         };
       },
@@ -434,6 +449,7 @@ export class GameRuntime {
           consumed: Set<string>; fired: Set<string>; eventsLen: number; sfxLen: number;
           pendingSceneSwitch: string | null; objective: string;
           overrides: Map<string, NonNullable<ScriptSaveState['transforms'][string]>>;
+          persistentFields: Map<string, unknown>;
           npcs: Map<string, ReturnType<NpcAgent['snapshotState']>>;
         };
         if (d.renderScene) rt.renderScene = d.renderScene;
@@ -451,6 +467,7 @@ export class GameRuntime {
         rt.pendingSceneSwitch = d.pendingSceneSwitch;
         rt.objective = d.objective;
         rt.scriptOverrides = d.overrides;
+        rt.scriptPersistentFields = d.persistentFields ?? new Map();
         for (const [k, ns] of d.npcs) rt.npcs.get(k)?.restoreState(ns);
         // Physics bodies follow the restored transforms.
         if (rt.renderScene) {
@@ -486,6 +503,7 @@ export class GameRuntime {
     return {
       instances,
       transforms: Object.fromEntries(structuredClone(this.scriptOverrides)),
+      persistentFields: Object.fromEntries(structuredClone(this.scriptPersistentFields)),
       eventSeq: this.eventSeq,
       stepCount: this.stepCount,
     };
@@ -504,6 +522,12 @@ export class GameRuntime {
       if (o.scale) fields.scale = o.scale;
       bridge.setEntityTransform(entityId, fields);
       if (o.visible !== undefined) bridge.setEntityVisible(entityId, o.visible);
+    }
+    // Persistent component fields replay after transform overrides.
+    this.scriptPersistentFields = new Map(Object.entries(structuredClone(ss.persistentFields ?? {})));
+    for (const [key, value] of this.scriptPersistentFields) {
+      const [entityId, componentType, field] = key.split('|');
+      if (entityId && componentType && field) bridge.setPersistentField(entityId, componentType, field, value);
     }
     this.eventSeq = Math.max(this.eventSeq, ss.eventSeq);
     this.stepCount = Math.max(this.stepCount, ss.stepCount);
@@ -664,7 +688,7 @@ export class GameRuntime {
       pitch: this.player.pitch,
       cameraMode: this.player.cameraMode,
     });
-    if (this.scriptInstances.size > 0 || this.scriptOverrides.size > 0) {
+    if (this.scriptInstances.size > 0 || this.scriptOverrides.size > 0 || this.scriptPersistentFields.size > 0) {
       data.scriptState = this.collectScriptState();
     }
     // Two-phase write (P2 M6 action): stage to a temp slot, verify it
