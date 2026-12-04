@@ -10,6 +10,6 @@ if [ -z "${GITHUB_TOKEN:-}" ]; then
   exit 1
 fi
 BRANCH="${1:-main}"
-echo "Pushing $(git rev-parse --short HEAD) -> origin/$BRANCH ..."
-GIT_TERMINAL_PROMPT=0 git push origin "HEAD:$BRANCH"
+echo "Pushing $(git rev-parse --short HEAD) -> $BRANCH ..."
+GIT_TERMINAL_PROMPT=0 git push "https://x-access-token:${GITHUB_TOKEN}@github.com/zhonglike/project-aether.git" "HEAD:$BRANCH"
 echo "Done: https://github.com/zhonglike/project-aether/tree/$BRANCH"
