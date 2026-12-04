@@ -25,6 +25,7 @@ import { ExternalToolsPanel } from './ExternalToolsPanel.js';
 import { WorldBuilderPanel } from './WorldBuilderPanel.js';
 import { PerfPanel } from './PerfPanel.js';
 import { HistoryPanel } from './HistoryPanel.js';
+import { ShortcutsPanel } from './ShortcutsPanel.js';
 import { previewBus } from './previewBus.js';
 import type { EntityData } from '@aether/engine-core';
 
@@ -243,7 +244,7 @@ export function App() {
           {selected ? (
             <div style={{ marginTop: 16 }}>
               <Tabs
-                tabs={[{ id: 'components', label: t('panel.inspector') }, { id: 'prefab', label: 'Prefab' }, { id: 'mode', label: '预设/模式' }, { id: 'material', label: '材质' }, { id: 'terrain', label: '地形' }, { id: 'world', label: '世界' }, { id: 'diagnostics', label: '诊断' }, { id: 'library', label: '资产库' }, { id: 'generation', label: 'AI 生成' }, { id: 'modeling', label: '3D 生成' }, { id: 'tools', label: '外部工具' }, { id: 'worldbuilder', label: 'AI 世界构建' }, { id: 'perf', label: '性能' }, { id: 'config', label: '配置/MOD' }, { id: 'script', label: '脚本图' }, { id: 'history', label: '历史' }, { id: 'preview', label: '实时预览' }, { id: 'json', label: 'JSON' }]}
+                tabs={[{ id: 'components', label: t('panel.inspector') }, { id: 'prefab', label: 'Prefab' }, { id: 'mode', label: '预设/模式' }, { id: 'material', label: '材质' }, { id: 'terrain', label: '地形' }, { id: 'world', label: '世界' }, { id: 'diagnostics', label: '诊断' }, { id: 'library', label: '资产库' }, { id: 'generation', label: 'AI 生成' }, { id: 'modeling', label: '3D 生成' }, { id: 'tools', label: '外部工具' }, { id: 'worldbuilder', label: 'AI 世界构建' }, { id: 'perf', label: '性能' }, { id: 'config', label: '配置/MOD' }, { id: 'script', label: '脚本图' }, { id: 'history', label: '历史' }, { id: 'shortcuts', label: '快捷键' }, { id: 'preview', label: '实时预览' }, { id: 'json', label: 'JSON' }]}
                 active={inspectorTab} onChange={setInspectorTab}
               />
               {s.mode === 'developer' && (<div style={{ display: 'flex', gap: 8, maxWidth: 520, marginTop: 12 }}>
@@ -273,6 +274,8 @@ export function App() {
                 <ScriptPanel />
               ) : inspectorTab === 'history' ? (
                 <HistoryPanel />
+              ) : inspectorTab === 'shortcuts' ? (
+                <ShortcutsPanel />
               ) : inspectorTab === 'config' ? (
                 <div style={{ marginTop: 12 }}><ConfigPanel /></div>
               ) : inspectorTab === 'mode' ? (
@@ -296,10 +299,10 @@ export function App() {
           ) : (
             <div style={{ marginTop: 16 }}>
               <Tabs
-                tabs={[{ id: 'terrain', label: '地形' }, { id: 'world', label: '世界' }, { id: 'diagnostics', label: '诊断' }, { id: 'library', label: '资产库' }, { id: 'generation', label: 'AI 生成' }, { id: 'modeling', label: '3D 生成' }, { id: 'tools', label: '外部工具' }, { id: 'worldbuilder', label: 'AI 世界构建' }, { id: 'perf', label: '性能' }, { id: 'material', label: '材质' }, { id: 'script', label: '脚本图' }, { id: 'history', label: '历史' }, { id: 'preview', label: '实时预览' }]}
-                active={inspectorTab === 'material' || inspectorTab === 'world' || inspectorTab === 'script' || inspectorTab === 'preview' || inspectorTab === 'diagnostics' || inspectorTab === 'generation' || inspectorTab === 'modeling' || inspectorTab === 'tools' || inspectorTab === 'worldbuilder' || inspectorTab === 'perf' || inspectorTab === 'library' || inspectorTab === 'history' ? inspectorTab : 'terrain'} onChange={setInspectorTab}
+                tabs={[{ id: 'terrain', label: '地形' }, { id: 'world', label: '世界' }, { id: 'diagnostics', label: '诊断' }, { id: 'library', label: '资产库' }, { id: 'generation', label: 'AI 生成' }, { id: 'modeling', label: '3D 生成' }, { id: 'tools', label: '外部工具' }, { id: 'worldbuilder', label: 'AI 世界构建' }, { id: 'perf', label: '性能' }, { id: 'material', label: '材质' }, { id: 'script', label: '脚本图' }, { id: 'history', label: '历史' }, { id: 'shortcuts', label: '快捷键' }, { id: 'preview', label: '实时预览' }]}
+                active={inspectorTab === 'material' || inspectorTab === 'world' || inspectorTab === 'script' || inspectorTab === 'preview' || inspectorTab === 'diagnostics' || inspectorTab === 'generation' || inspectorTab === 'modeling' || inspectorTab === 'tools' || inspectorTab === 'worldbuilder' || inspectorTab === 'perf' || inspectorTab === 'library' || inspectorTab === 'history' || inspectorTab === 'shortcuts' ? inspectorTab : 'terrain'} onChange={setInspectorTab}
               />
-              {inspectorTab === 'preview' ? <div style={{ height: 520 }}><PreviewPanel /></div> : inspectorTab === 'library' ? <div style={{ height: 620 }}><AssetLibraryPanel /></div> : inspectorTab === 'generation' ? <div style={{ height: 620 }}><GenerationPanel /></div> : inspectorTab === 'modeling' ? <div style={{ height: 620 }}><ModelingPanel /></div> : inspectorTab === 'tools' ? <div style={{ height: 620 }}><ExternalToolsPanel /></div> : inspectorTab === 'worldbuilder' ? <div style={{ height: 620 }}><WorldBuilderPanel /></div> : inspectorTab === 'perf' ? <div style={{ height: 620 }}><PerfPanel /></div> : inspectorTab === 'diagnostics' ? <DiagnosticsPanel /> : inspectorTab === 'script' ? <ScriptPanel /> : inspectorTab === 'history' ? <HistoryPanel /> : inspectorTab === 'material' ? <MaterialPanel /> : inspectorTab === 'world' ? <WorldPanel /> : <TerrainPanel />}
+              {inspectorTab === 'preview' ? <div style={{ height: 520 }}><PreviewPanel /></div> : inspectorTab === 'library' ? <div style={{ height: 620 }}><AssetLibraryPanel /></div> : inspectorTab === 'generation' ? <div style={{ height: 620 }}><GenerationPanel /></div> : inspectorTab === 'modeling' ? <div style={{ height: 620 }}><ModelingPanel /></div> : inspectorTab === 'tools' ? <div style={{ height: 620 }}><ExternalToolsPanel /></div> : inspectorTab === 'worldbuilder' ? <div style={{ height: 620 }}><WorldBuilderPanel /></div> : inspectorTab === 'perf' ? <div style={{ height: 620 }}><PerfPanel /></div> : inspectorTab === 'diagnostics' ? <DiagnosticsPanel /> : inspectorTab === 'script' ? <ScriptPanel /> : inspectorTab === 'history' ? <HistoryPanel /> : inspectorTab === 'shortcuts' ? <ShortcutsPanel /> : inspectorTab === 'material' ? <MaterialPanel /> : inspectorTab === 'world' ? <WorldPanel /> : <TerrainPanel />}
               <div style={{ color: 'var(--aether-text-muted)', marginTop: 12 }}>{t('status.selectEntity')}</div>
             </div>
           )}

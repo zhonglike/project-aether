@@ -8,6 +8,7 @@ import { entityTransform, type TransformValue } from './store.js';
 import { ThreeBackend, type RenderStats } from '@aether/renderer';
 import { useEditor } from './store.js';
 import { apiClient } from './api.js';
+import { VIEWPORT_KEY_ACTIONS } from './shortcutsCatalog.js';
 
 export function Viewport() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -217,12 +218,15 @@ export function Viewport() {
   }, [selectedIds, gizmoMode, gizmoSpace, gizmoPivot, snap, mode, mirror]);
 
   // Keyboard: W/E/R gizmo mode, Esc cancel drag, F focus selection.
+  // Dispatch table is the F3 catalog (shortcutsCatalog.ts) — the
+  // cheatsheet renders the same constants.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
       const st = useEditor.getState();
-      if (e.key === 'Escape' && dragStart.current) {
+      const action = VIEWPORT_KEY_ACTIONS[e.key.toLowerCase()];
+      if (action === 'viewport.cancelDrag' && dragStart.current) {
         dragStart.current = null;
         st.cancelGizmo();
         backendRef.current?.setPreviewTransforms(null);
@@ -231,10 +235,10 @@ export function Viewport() {
         if (proxy && gizmo) { gizmo.detach(); gizmo.attach(proxy); }
         return;
       }
-      if (e.key === 'w' || e.key === 'W') st.setGizmoMode('translate');
-      else if (e.key === 'e' || e.key === 'E') st.setGizmoMode('rotate');
-      else if (e.key === 'r' || e.key === 'R') st.setGizmoMode('scale');
-      else if ((e.key === 'f' || e.key === 'F') && st.selectedIds.length > 0) {
+      if (action === 'gizmo.translate') st.setGizmoMode('translate');
+      else if (action === 'gizmo.rotate') st.setGizmoMode('rotate');
+      else if (action === 'gizmo.scale') st.setGizmoMode('scale');
+      else if (action === 'viewport.focusSelection' && st.selectedIds.length > 0) {
         const backend = backendRef.current;
         const controls = controlsRef.current;
         if (backend && controls) {

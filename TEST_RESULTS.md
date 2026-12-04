@@ -198,3 +198,6 @@
 
 ## F2 Undo 历史时间线（2026-12-04）
 - engine-core：183/183（F2-T01..T04，含 EP-T10 回归）。E2E e2e-f2-history PASS。
+
+## F3 快捷键速查表（2026-12-04）
+- 单元 unit-shortcuts 13/13；E2E e2e-f3-shortcuts PASS（真实按键验证）。

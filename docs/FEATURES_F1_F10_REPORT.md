@@ -205,3 +205,19 @@
 - 测试：engine-core 183/183（F2-T01..T04：状态推导、事务/权限条目、零变异断言、恢复重放 replayed 标记与状态保持）。E2E `tests/e2e-f2-history.mts` PASS（CONFLICT 拒绝条目、undone 标记、查看零变异、面板徽标；证据 `docs/evidence/features/f2-01-history-timeline.png`）。
 - 边界：时间线覆盖当前 WAL 保留窗口内记录（checkpoint 之前的记录由 checkpoint 幂等状态承接，不逐条展示）；旧帧无时间戳显示「时间未知」。
 - 状态：IMPLEMENTED + TESTED + VERIFIED。
+
+---
+
+## 9. F3 — 快捷键速查表（编辑器）
+
+### 设计与验收标准
+
+- 单一事实源：`apps/editor/src/shortcutsCatalog.ts` 汇集全部快捷键定义——全局命令（editor-ui 注册表 listCommands 实时枚举，列出即已注册）、视口键（VIEWPORT_KEY_ACTIONS，Viewport 分发直接消费同一映射）、预览游戏键（PREVIEW_BINDINGS，PreviewPanel 消费同一常量）、命令面板导航键、选择修饰键。散落硬编码改为引用目录常量，行为不变。
+- 速查面板按当前模式展示可用动作（开发者模式含视口/编辑命令；玩家模式只显示预览相关）。
+- 验收：单元测试枚举目录——全局条目均可在注册表中找到且组合键匹配可分发（findCommandForCombo 模拟）、视口/预览条目与分发常量同源；E2E 按 E 切换旋转、Ctrl+Z 撤销真实生效，速查表可见。
+
+### 实施记录（2026-12-04）
+
+- 实现：`apps/editor/src/shortcutsCatalog.ts` 单一事实源（VIEWPORT_KEY_ACTIONS/PREVIEW_BINDINGS/PALETTE/SELECTION + 全局注册表实时枚举）；Viewport 与 PreviewPanel 改为消费目录常量（行为不变）；editor-ui 导出 normalizeShortcut/findCommandForCombo；「快捷键」速查面板按模式展示。
+- 测试：单元 `tests/unit-shortcuts.mts` 13/13（全局条目全部可解析+组合分发模拟、视口/预览目录与分发常量同源、模式过滤、无重复 id）。E2E `tests/e2e-f3-shortcuts.mts` PASS（速查表三类条目、真实按键 E/W 切换 Gizmo 模式、Ctrl+Z 真实撤销实体创建；证据 `docs/evidence/features/f3-01-shortcut-cheatsheet.png`）。
+- 状态：IMPLEMENTED + TESTED + VERIFIED。

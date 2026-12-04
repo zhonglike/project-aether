@@ -25,13 +25,21 @@ export function searchCommands(query: string): EditorCommand[] {
   return listCommands().filter((c) => c.title.toLowerCase().includes(q) || c.id.toLowerCase().includes(q));
 }
 
-function normalizeShortcut(e: KeyboardEvent): string {
+export function normalizeShortcut(e: KeyboardEvent): string {
   const parts: string[] = [];
   if (e.ctrlKey || e.metaKey) parts.push('ctrl');
   if (e.altKey) parts.push('alt');
   if (e.shiftKey) parts.push('shift');
   parts.push(e.key.toLowerCase());
   return parts.join('+');
+}
+
+/** Find the registered command bound to a normalized combo, if any. */
+export function findCommandForCombo(combo: string): EditorCommand | undefined {
+  for (const cmd of commands.values()) {
+    if (cmd.shortcut === combo) return cmd;
+  }
+  return undefined;
 }
 
 /** Global shortcut dispatch. Ignores keystrokes while typing in inputs (except ctrl combos). */

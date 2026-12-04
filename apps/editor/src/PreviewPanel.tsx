@@ -17,15 +17,7 @@ import { useEditor } from './store.js';
 import { apiClient } from './api.js';
 import { createBrowserPreviewTransport } from './previewTransport.js';
 import { previewBus } from './previewBus.js';
-
-const BINDINGS: Record<string, string> = {
-  KeyW: 'moveForward', ArrowUp: 'moveForward',
-  KeyS: 'moveBack', ArrowDown: 'moveBack',
-  KeyA: 'moveLeft', ArrowLeft: 'moveLeft',
-  KeyD: 'moveRight', ArrowRight: 'moveRight',
-  Space: 'jump', ShiftLeft: 'sprint', ShiftRight: 'sprint',
-  KeyE: 'interact', KeyF: 'interact', KeyC: 'cameraToggle',
-};
+import { PREVIEW_BINDINGS as BINDINGS } from './shortcutsCatalog.js';
 
 interface FrameSummary {
   tick: number;
