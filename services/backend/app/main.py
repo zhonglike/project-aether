@@ -198,6 +198,20 @@ class ToolApproveSuggestion(BaseModel):
     index: int = 0
 
 
+class ToolScriptRegister(BaseModel):
+    name: str
+    content: str
+    sourceDetail: str | None = None
+    dependencies: list[str] | None = None
+    capabilities: list[str] | None = None
+    permissions: list[str] | None = None
+
+
+class ToolScriptAuthorize(BaseModel):
+    scriptId: str
+    version: int
+
+
 # ---- routes ---------------------------------------------------------------
 
 @app.get("/api/health")
@@ -636,6 +650,34 @@ def external_tool_approve_suggestion(scene_id: str, task_id: str, body: ToolAppr
     client = host_client(scene, actor)
     result = ipc_or_502(lambda: client.call("toolTaskApproveSuggestion", {"taskId": task_id, "index": body.index}))
     db.audit(actor, scene_id, "external-tools.approve-suggestion", {"taskId": task_id, "ok": result.get("ok")})
+    return result
+
+
+@app.get("/api/scenes/{scene_id}/external-tools/scripts")
+def external_tool_scripts(scene_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    return ipc_or_502(lambda: client.call("toolScriptsList", {}))
+
+
+@app.post("/api/scenes/{scene_id}/external-tools/scripts/register")
+def external_tool_script_register(scene_id: str, body: ToolScriptRegister, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.call("toolScriptRegister", body.model_dump(exclude_none=True)))
+    db.audit(actor, scene_id, "external-tools.script-register", {"name": body.name, "ok": result.get("ok")})
+    return result
+
+
+@app.post("/api/scenes/{scene_id}/external-tools/scripts/authorize")
+def external_tool_script_authorize(scene_id: str, body: ToolScriptAuthorize, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.call("toolScriptAuthorize", body.model_dump(exclude_none=True)))
+    db.audit(actor, scene_id, "external-tools.script-authorize", {"scriptId": body.scriptId, "version": body.version, "ok": result.get("ok")})
     return result
 
 

@@ -52,6 +52,30 @@ export interface LicenseRecord {
   /** Who/what verified this record, e.g. 'adapter:polyhaven', 'manual:owner'. */
   verifiedBy?: string;
   modificationHistory: { at: string; note: string }[];
+  /**
+   * External-party license declaration state (review #15, M38 action):
+   * DECLARED = an external tool/provider claims a license, not yet checked;
+   * VERIFIED = independent evidence recorded separately confirms a license;
+   * CONFLICTED = a later declaration contradicts recorded evidence (the
+   * asset is quarantined until a human resolves it). Declarations never
+   * overwrite evidence.
+   */
+  declaration?: LicenseDeclaration;
+}
+
+export type LicenseDeclarationState = 'DECLARED' | 'VERIFIED' | 'CONFLICTED';
+
+export interface LicenseDeclaration {
+  state: LicenseDeclarationState;
+  /** License id claimed by the external party, when one was declared. */
+  declaredLicenseId?: string;
+  /** Who declared it, e.g. 'external-tool:ffmpeg', 'provider:tripo'. */
+  declaredBy?: string;
+  declaredAt?: string;
+  /** Independent verification evidence; only verification flows may set this. */
+  evidence?: { verifiedBy: string; verifiedAt: string; evidenceRef: string; licenseId: string };
+  /** Why the declaration conflicts with recorded evidence (CONFLICTED only). */
+  conflictNote?: string;
 }
 
 export type LicenseMenu = 'commercial' | 'noncommercial' | 'unverified';
@@ -228,6 +252,28 @@ export function judgeLicense(record: LicenseRecord): LicenseJudgement {
     reasons.push('source URL not recorded');
   }
 
+  // Declaration three-state (review #15): a declaration can never upgrade a
+  // judgement by itself, and a conflict with recorded evidence quarantines.
+  const decl = record.declaration;
+  if (decl) {
+    if (decl.state === 'CONFLICTED') {
+      quarantined = true;
+      restrictiveLayers.push('declaration');
+      reasons.push(`license declaration conflicts with recorded evidence${decl.conflictNote ? `: ${decl.conflictNote}` : ''}`);
+    } else if (decl.state === 'VERIFIED') {
+      if (!decl.evidence || decl.evidence.licenseId !== record.asset.licenseId) {
+        quarantined = true;
+        restrictiveLayers.push('declaration');
+        reasons.push('declaration claims VERIFIED without matching verification evidence');
+      }
+    } else if (decl.state === 'DECLARED' && !decl.evidence && record.asset.verification === 'verified') {
+      // A bare declaration must not self-verify the asset layer.
+      quarantined = true;
+      restrictiveLayers.push('declaration');
+      reasons.push('asset layer is marked verified but only an unverified external declaration backs it');
+    }
+  }
+
   if (quarantined) {
     return { menu: 'unverified', commercialAllowed: false, reasons, obligations, restrictiveLayers };
   }
@@ -268,5 +314,109 @@ export function validateLicenseRecord(record: unknown): { ok: boolean; errors: s
   if (typeof r.sourceUrl !== 'string') errors.push('sourceUrl required');
   if (typeof r.acquiredAt !== 'string' || !r.acquiredAt) errors.push('acquiredAt required');
   if (!Array.isArray(r.modificationHistory)) errors.push('modificationHistory must be an array');
+  if (r.declaration !== undefined) {
+    const d = r.declaration as Partial<LicenseDeclaration> | null;
+    if (!d || typeof d !== 'object') errors.push('declaration must be an object');
+    else {
+      if (!['DECLARED', 'VERIFIED', 'CONFLICTED'].includes(d.state ?? '')) errors.push('declaration.state invalid');
+      if (d.state === 'VERIFIED' && (!d.evidence || typeof d.evidence.licenseId !== 'string' || !d.evidence.licenseId)) {
+        errors.push('declaration VERIFIED requires evidence.licenseId');
+      }
+      if (d.state === 'CONFLICTED' && typeof d.conflictNote !== 'string') errors.push('declaration CONFLICTED requires conflictNote');
+    }
+  }
   return { ok: errors.length === 0, errors };
+}
+
+/**
+ * Record an external party's license declaration (review #15). A declaration
+ * NEVER overwrites verification evidence and can never move a record to
+ * VERIFIED by itself:
+ * - no prior evidence -> state DECLARED (judgement stays quarantined via the
+ *   unverified layers);
+ * - prior evidence confirms the same license id -> state stays VERIFIED;
+ * - prior evidence confirms a different license id -> state CONFLICTED, the
+ *   evidence and layers are preserved untouched, and judgeLicense
+ *   quarantines the asset until a human resolves the conflict.
+ * Pure function: returns a new record, input is not mutated.
+ */
+export function applyToolDeclaration(
+  record: LicenseRecord,
+  decl: { licenseId?: string; declaredBy: string; declaredAt?: string },
+): LicenseRecord {
+  const at = decl.declaredAt ?? new Date().toISOString();
+  const evidence = record.declaration?.evidence;
+  const evidenceLicenseId = evidence?.licenseId
+    ?? (record.asset.verification === 'verified' ? record.asset.licenseId : undefined);
+  const base: LicenseDeclaration = {
+    ...(record.declaration ?? { state: 'DECLARED' as const }),
+    ...(decl.licenseId ? { declaredLicenseId: decl.licenseId } : {}),
+    declaredBy: decl.declaredBy,
+    declaredAt: at,
+  };
+  if (evidenceLicenseId && decl.licenseId && decl.licenseId !== evidenceLicenseId) {
+    return {
+      ...record,
+      declaration: {
+        ...base,
+        state: 'CONFLICTED',
+        conflictNote: `${decl.declaredBy} declares ${decl.licenseId} but recorded evidence confirms ${evidenceLicenseId}`,
+      },
+      modificationHistory: [
+        ...record.modificationHistory,
+        { at, note: `license declaration conflict: ${decl.declaredBy} declares ${decl.licenseId}, evidence confirms ${evidenceLicenseId}; quarantined` },
+      ],
+    };
+  }
+  if (evidence && evidenceLicenseId && decl.licenseId === evidenceLicenseId) {
+    return {
+      ...record,
+      declaration: { ...base, state: 'VERIFIED' },
+      modificationHistory: [
+        ...record.modificationHistory,
+        { at, note: `license declaration by ${decl.declaredBy} matches recorded evidence (${evidenceLicenseId})` },
+      ],
+    };
+  }
+  return {
+    ...record,
+    declaration: { ...base, state: record.declaration?.state === 'CONFLICTED' ? 'CONFLICTED' : 'DECLARED' },
+    modificationHistory: [
+      ...record.modificationHistory,
+      { at, note: `license declared by ${decl.declaredBy}${decl.licenseId ? `: ${decl.licenseId}` : ' (no license id)'}; not independently verified` },
+    ],
+  };
+}
+
+/**
+ * Verify a license with independent evidence (review #15). This is the only
+ * path to declaration state VERIFIED: it records the evidence separately
+ * from any declaration and upgrades the asset layer from the catalog.
+ * Resolving a CONFLICTED record requires evidence naming the true license;
+ * the conflicting declaration stays on record for audit.
+ */
+export function verifyDeclaration(
+  record: LicenseRecord,
+  evidence: { verifiedBy: string; evidenceRef: string; licenseId: string; verifiedAt?: string },
+): LicenseRecord {
+  const at = evidence.verifiedAt ?? new Date().toISOString();
+  const layer = layerFromCatalog(
+    evidence.licenseId,
+    'verified',
+    `verified by ${evidence.verifiedBy} via ${evidence.evidenceRef}`,
+  );
+  return {
+    ...record,
+    asset: layer,
+    verifiedBy: evidence.verifiedBy,
+    declaration: {
+      ...(record.declaration ?? { state: 'VERIFIED' as const }),
+      state: 'VERIFIED',
+      evidence: { verifiedBy: evidence.verifiedBy, verifiedAt: at, evidenceRef: evidence.evidenceRef, licenseId: evidence.licenseId },
+    },
+    modificationHistory: [
+      ...record.modificationHistory,
+      { at, note: `license verified as ${evidence.licenseId} by ${evidence.verifiedBy} (evidence: ${evidence.evidenceRef})` },
+    ],
+  };
 }

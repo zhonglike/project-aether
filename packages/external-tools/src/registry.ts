@@ -9,14 +9,15 @@ import { createCliTransport } from './cli.js';
 import { createFileTransport } from './file.js';
 import { createHttpTransport } from './http.js';
 import { createMcpTransport } from './mcp.js';
+import type { ScriptRegistry } from './scripts.js';
 import { loadProtectedJson, saveProtectedJson } from './security.js';
 import {
   TOOL_ERR, ToolError, type ToolDefinition, type ToolRecord, type ToolTransport, type TransportKind,
 } from './types.js';
 
-export function createTransports(opts: { assetsDir: string; pollMs?: number }): Record<TransportKind, ToolTransport> {
+export function createTransports(opts: { assetsDir: string; pollMs?: number; scripts?: ScriptRegistry }): Record<TransportKind, ToolTransport> {
   return {
-    cli: createCliTransport({ assetsDir: opts.assetsDir }),
+    cli: createCliTransport({ assetsDir: opts.assetsDir, ...(opts.scripts ? { scripts: opts.scripts } : {}) }),
     http: createHttpTransport(),
     file: createFileTransport(opts.pollMs !== undefined ? { pollMs: opts.pollMs } : {}),
     mcp: createMcpTransport(),

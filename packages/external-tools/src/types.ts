@@ -124,6 +124,8 @@ export interface TransportResult {
   log: string;
   suggestedCommands?: string[];
   toolVersion?: string;
+  /** Scripts verified+executed by this transport run (review #15 logging). */
+  scriptExecutions?: { scriptId: string; version: number; sha256: string }[];
 }
 
 export interface SecurityLimits {
@@ -182,6 +184,9 @@ export const TOOL_ERR = {
   INTEGRITY_ERROR: 'INTEGRITY_ERROR',
   PERMISSION_REQUIRED: 'PERMISSION_REQUIRED',
   RECOVERED_EXHAUSTED: 'RECOVERED_EXHAUSTED',
+  SCRIPT_UNREGISTERED: 'SCRIPT_UNREGISTERED',
+  SCRIPT_CHANGED: 'SCRIPT_CHANGED',
+  SCRIPT_UNAUTHORIZED: 'SCRIPT_UNAUTHORIZED',
 } as const;
 
 export class ToolError extends Error {

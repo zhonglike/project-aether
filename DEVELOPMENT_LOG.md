@@ -376,3 +376,10 @@
 
 - GPT 裁决（存档 docs/reviews/M38_REVIEW_BRIDGE_015.md）：M38 PASS WITH ACTIONS；许可三状态 DECLARED/VERIFIED/CONFLICTED；自定义脚本哈希登记强制（哈希≠安全）；顺序泵与 TD-024 暂不合并（顺序泵独立 TD、TD-024 补定义）；TD-028/029/030/025 跟踪。
 - M5 批准（Phase 4 最后模块）：World Blueprint 规划/执行分离、世界生成、M13 闭环修复、M4/M16/M36/M38 集成、演示世界+一致性验证；完成出 P4 报告。
+
+## 2026-12-04 M5 前置段：审查 #15 行动项闭环
+
+- 脚本哈希登记（强制）：ScriptRegistry（注册算 SHA-256、登记版本/入口/来源/依赖/声明能力与权限；执行前复验哈希；内容变化自动登记新版本且未授权、旧授权不沿用；执行日志记脚本哈希/任务 ID/输入输出哈希/实际沙箱权限，拒绝亦入日志）。CLI 传输在 {script:…} 处强制校验；哈希一致不放宽沙箱（env 白名单/超时强杀/输出收集边界不变，M5-PRE-T06 实测）。内置脚本自动登记授权；自定义脚本注册后须 scene.admin 授权。接线：Core Host 3 IPC（toolScriptsList/toolScriptRegister/toolScriptAuthorize，写过锁+能力门）+ 后端 3 路由（审计）。
+- 许可三状态：LicenseRecord.declaration（DECLARED/VERIFIED/CONFLICTED，声明与证据分别保存）；applyToolDeclaration 永不覆盖证据、冲突→CONFLICTED 隔离；verifyDeclaration 为唯一 VERIFIED 路径；judgeLicense 对 CONFLICTED/无证据 VERIFIED/声明自证 verified 层一律隔离。治理链接入：工具产物登记 DECLARED；重复内容冲突声明→CONFLICTED（证据保留，M5-PRE-T08）。
+- 技术债：TD-031 独立登记任务顺序泵；TD-024 补全问题描述/影响范围/复现条件/验收标准。
+- 测试：external-tools 38/38（新增 M5-PRE-T01..T08）、engine-core 179/179。证据类别：真实本地执行 + 合成攻击夹具 + 纯函数许可测试。

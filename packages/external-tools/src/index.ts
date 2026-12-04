@@ -1,5 +1,6 @@
 export * from './types.js';
 export * from './security.js';
+export * from './scripts.js';
 export * from './cli.js';
 export * from './http.js';
 export * from './file.js';

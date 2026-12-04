@@ -51,8 +51,8 @@
 | M16 Asset Library | Phase 4 | APPROVED（审查 #12） | — |
 | M4 AI Asset Generator | Phase 4 | IMPLEMENTED（第一层；第二层 PARTIALLY VERIFIED） | — |
 | M36 AI 3D Studio | Phase 4 | IMPLEMENTED（待裁决） | — |
-| M38 External Tools | Phase 4 | IMPLEMENTED（待桥接裁决；Blender 真实执行 PARTIALLY VERIFIED 待安装；远程工具/MCP 第三方 PARTIALLY VERIFIED） | docs/M38_REPORT.md |
-| M5 AI World Builder | Phase 4 | NOT STARTED | — |
+| M38 External Tools | Phase 4 | APPROVED（审查 #15 PASS WITH ACTIONS；行动项已在 M5 前置段闭环：脚本哈希登记/许可三状态/TD-031+TD-024 补全；Blender 真实执行 PARTIALLY VERIFIED 待安装；远程工具/MCP 第三方 PARTIALLY VERIFIED） | docs/M38_REPORT.md |
+| M5 AI World Builder | Phase 4 | IN PROGRESS（前置段审查 #15 行动项已闭环；World Blueprint/世界生成/质量闭环/演示世界实施中） | — |
 | M7 One-Prompt Game（复合） | Phase 4–5 | NOT STARTED | — |
 | M26 Perf Lab | Phase 5 | NOT STARTED | — |
 | M32 QA Lab | Phase 5 | NOT STARTED | — |

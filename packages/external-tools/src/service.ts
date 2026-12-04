@@ -12,6 +12,7 @@ import type { LibraryStore } from '@aether/asset-library';
 import type { QualityWaiver } from '@aether/modeling';
 import { governOutputs } from './governance.js';
 import type { ToolRegistry } from './registry.js';
+import type { RegisterScriptInput, ScriptExecutionLogEntry, ScriptRegistration, ScriptRegistry } from './scripts.js';
 import {
   DEFAULT_LIMITS, capText, loadProtectedJson, redactLog, resolveInside, saveProtectedJson, sha256Hex, stableStringify,
 } from './security.js';
@@ -46,6 +47,9 @@ export class ExternalToolService {
     readAssetBytes: (assetId: string) => Uint8Array | undefined;
     limits?: Partial<SecurityLimits>;
     canApproveSuggestions?: (actor: string) => boolean;
+    /** Script hash registry (review #15); required for {script:…} execution. */
+    scripts?: ScriptRegistry;
+    canAuthorizeScripts?: (actor: string) => boolean;
   }) {
     fs.mkdirSync(opts.dir, { recursive: true });
     this.file = path.join(opts.dir, 'tasks.json');
@@ -174,6 +178,34 @@ export class ExternalToolService {
     task.callbackIds.push(callbackId);
     this.touch(task);
     return { applied: true, task };
+  }
+
+  // ---- Script hash registration (review #15) -------------------------------
+
+  listScripts(): ScriptRegistration[] {
+    return this.opts.scripts?.listScripts() ?? [];
+  }
+
+  listScriptLog(): ScriptExecutionLogEntry[] {
+    return this.opts.scripts?.listLog() ?? [];
+  }
+
+  registerScript(input: RegisterScriptInput): ScriptRegistration {
+    if (!this.opts.scripts) throw new ToolError(TOOL_ERR.TOOL_UNAVAILABLE, 'script registry is not configured');
+    return this.opts.scripts.registerCustom(input);
+  }
+
+  /**
+   * Authorize one exact script version. Authorization is per-version and
+   * never transfers to changed content; it sits behind the same permission
+   * gate style as suggestion approval.
+   */
+  authorizeScript(scriptId: string, version: number, actor: string): ScriptRegistration {
+    if (!this.opts.scripts) throw new ToolError(TOOL_ERR.TOOL_UNAVAILABLE, 'script registry is not configured');
+    if (!this.opts.canAuthorizeScripts?.(actor)) {
+      throw new ToolError(TOOL_ERR.PERMISSION_REQUIRED, `actor ${actor} may not authorize scripts`);
+    }
+    return this.opts.scripts.authorize(scriptId, version, actor);
   }
 
   /**

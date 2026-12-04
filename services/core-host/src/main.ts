@@ -16,7 +16,7 @@ import { checkExport, type LicenseRecord } from '@aether/engine-core';
 import { GenerationService, testDoubleProvider, createAgentProvider, DECLARED_PROVIDERS, GenerationError, type GenerationKind } from '@aether/providers';
 import { procedural3dProvider, gateModelBytes, GENERATORS, readGlb, buildLodChain, budgetReport, collisionBox, collisionHullPoints, collisionTrimesh, triangleCount } from '@aether/modeling';
 import {
-  ExternalToolService, ToolError, ToolRegistry, createTransports, type ToolDefinition,
+  ExternalToolService, ScriptRegistry, ToolError, ToolRegistry, createTransports, type ToolDefinition,
 } from '@aether/external-tools';
 import { fileURLToPath } from 'node:url';
 import { AuthorityLock } from './lock.js';
@@ -233,7 +233,12 @@ async function main(): Promise<void> {
   let toolServiceError: string | undefined;
   try {
     const assetsDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'packages', 'external-tools', 'assets');
-    const transports = createTransports({ assetsDir });
+    // Review #15: script hash registration is mandatory for {script:…} runs.
+    const scriptRegistry = new ScriptRegistry({
+      dir: path.join(args.sceneDir, 'external-tools', 'scripts'),
+      assetsDir,
+    });
+    const transports = createTransports({ assetsDir, scripts: scriptRegistry });
     toolRegistry = new ToolRegistry({
       dir: path.join(args.sceneDir, 'external-tools'),
       transports,
@@ -246,6 +251,8 @@ async function main(): Promise<void> {
       library,
       readAssetBytes: (assetId) => store.assets.read(assetId) ?? undefined,
       canApproveSuggestions: (actor) => executor.permissions.has(actor, 'scene.admin'),
+      scripts: scriptRegistry,
+      canAuthorizeScripts: (actor) => executor.permissions.has(actor, 'scene.admin'),
     });
     void toolRegistry.probeAll().catch(() => undefined);
     void toolService.pump();
@@ -294,7 +301,7 @@ async function main(): Promise<void> {
       throw new AetherError(ERR.IPC_ACTOR, `actor ${req.actor} does not match session-bound actor ${boundActor}`);
     }
     const actor = boundActor;
-    const isWrite = ['submit', 'submitTransaction', 'undo', 'redo', 'grant', 'revoke', 'checkpoint', 'stageAsset', 'publishAsset', 'importAsset', 'libraryImport', 'librarySetLicense', 'libraryRecoverStaging', 'libraryDownload', 'generationCreate', 'generationCancel', 'generationRetry', 'toolsDiscover', 'toolsRegister', 'toolsProbe', 'toolsSetEnabled', 'toolTaskCreate', 'toolTaskCancel', 'toolTaskRetry', 'toolTaskApproveSuggestion'].includes(method);
+    const isWrite = ['submit', 'submitTransaction', 'undo', 'redo', 'grant', 'revoke', 'checkpoint', 'stageAsset', 'publishAsset', 'importAsset', 'libraryImport', 'librarySetLicense', 'libraryRecoverStaging', 'libraryDownload', 'generationCreate', 'generationCancel', 'generationRetry', 'toolsDiscover', 'toolsRegister', 'toolsProbe', 'toolsSetEnabled', 'toolTaskCreate', 'toolTaskCancel', 'toolTaskRetry', 'toolTaskApproveSuggestion', 'toolScriptRegister', 'toolScriptAuthorize'].includes(method);
     if (isWrite) lock.assertOwned();
     const requireCap = (capability: string): void => {
       if (!executor.permissions.has(actor, capability)) {
@@ -650,6 +657,41 @@ async function main(): Promise<void> {
           const result = service.approveSuggestedCommand(String(params['taskId']), Number(params['index'] ?? 0), actor);
           audits.push({ event: 'external-tools.approve-suggestion', taskId: String(params['taskId']), ok: result.ok });
           return result;
+        } catch (e) {
+          if (e instanceof ToolError) return { ok: false, errorCode: e.code, error: e.message };
+          throw e;
+        }
+      }
+      case 'toolScriptsList': {
+        const { service } = requireTools();
+        return { ok: true, scripts: service.listScripts(), log: service.listScriptLog().slice(-100) };
+      }
+      case 'toolScriptRegister': {
+        requireCap('scene.admin');
+        const { service } = requireTools();
+        try {
+          const script = service.registerScript({
+            name: String(params['name']),
+            content: String(params['content'] ?? ''),
+            ...(params['sourceDetail'] ? { sourceDetail: String(params['sourceDetail']) } : {}),
+            ...(Array.isArray(params['dependencies']) ? { dependencies: params['dependencies'] as string[] } : {}),
+            ...(Array.isArray(params['capabilities']) ? { capabilities: params['capabilities'] as string[] } : {}),
+            ...(Array.isArray(params['permissions']) ? { permissions: params['permissions'] as string[] } : {}),
+          });
+          audits.push({ event: 'external-tools.script-register', scriptId: script.scriptId, version: script.version });
+          return { ok: true, script };
+        } catch (e) {
+          if (e instanceof ToolError) return { ok: false, errorCode: e.code, error: e.message };
+          throw e;
+        }
+      }
+      case 'toolScriptAuthorize': {
+        requireCap('scene.admin');
+        const { service } = requireTools();
+        try {
+          const script = service.authorizeScript(String(params['scriptId']), Number(params['version']), actor);
+          audits.push({ event: 'external-tools.script-authorize', scriptId: script.scriptId, version: script.version });
+          return { ok: true, script };
         } catch (e) {
           if (e instanceof ToolError) return { ok: false, errorCode: e.code, error: e.message };
           throw e;

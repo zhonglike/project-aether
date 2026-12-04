@@ -7,7 +7,7 @@
 import * as fs from 'node:fs';
 import { detectFormat, validateAsset } from '@aether/asset-pipeline';
 import type { LibraryStore } from '@aether/asset-library';
-import { layerFromCatalog, type LicenseRecord } from '@aether/engine-core';
+import { applyToolDeclaration, layerFromCatalog, type LicenseRecord } from '@aether/engine-core';
 import { gateModelBytes, normalizeOrigin, writeGlb, type QualityReport, type QualityWaiver } from '@aether/modeling';
 import { sha256Hex } from './security.js';
 import {
@@ -68,6 +68,14 @@ export function buildToolLicense(input: {
     modificationHistory: [
       { at: generatedAt, note: `external-tool:${def.id}${input.tool.version ? `@${input.tool.version}` : ''} task ${input.task.taskId} operation ${input.task.operationId} output sha256:${input.outputHash}` },
     ],
+    // Review #15 three-state: a tool's license claim is a declaration only.
+    // It is recorded separately from evidence and can never self-verify.
+    declaration: {
+      state: 'DECLARED',
+      ...(declared ? { declaredLicenseId: declared } : {}),
+      declaredBy: `external-tool:${def.id}`,
+      declaredAt: generatedAt,
+    },
   };
 }
 
@@ -177,10 +185,27 @@ export function governOutputs(
     if (!outcome.ok || !outcome.entry) {
       throw new ToolError(TOOL_ERR.OUTPUT_INVALID, `library import failed for ${p.name}: ${outcome.error ?? 'unknown'}`);
     }
+    // Review #15: a tool declaration landing on already-known content must
+    // not overwrite recorded license evidence. A conflicting claim moves the
+    // entry to CONFLICTED (quarantine) with the evidence preserved.
+    let entry = outcome.entry;
+    if (outcome.duplicate) {
+      const merged = applyToolDeclaration(entry.license, {
+        ...(tool.definition.declaredLicenseId ? { licenseId: tool.definition.declaredLicenseId } : {}),
+        declaredBy: `external-tool:${tool.definition.id}`,
+      });
+      if (merged.declaration?.state === 'CONFLICTED' && entry.license.declaration?.state !== 'CONFLICTED') {
+        const updated = deps.library.setLicense(
+          entry.assetId, merged,
+          `external tool ${tool.definition.id} declaration conflicts with recorded license evidence; quarantined (review #15)`,
+        );
+        if (updated.ok && updated.entry) entry = updated.entry;
+      }
+    }
     refs.push({
-      assetId: outcome.entry.assetId,
-      contentHash: outcome.entry.contentHash,
-      menu: deps.library.menuOf(outcome.entry),
+      assetId: entry.assetId,
+      contentHash: entry.contentHash,
+      menu: deps.library.menuOf(entry),
       name: p.name,
     });
   }

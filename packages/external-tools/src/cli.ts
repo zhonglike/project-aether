@@ -8,8 +8,9 @@ import { spawn } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import {
-  buildToolEnv, capText, collectOutputs, extractSuggestedCommands, redactLog, resolveInside,
+  buildToolEnv, capText, collectOutputs, extractSuggestedCommands, redactLog, resolveInside, sha256Hex,
 } from './security.js';
+import type { ScriptRegistry } from './scripts.js';
 import {
   TOOL_ERR, ToolError, type ProbeResult, type SecurityLimits, type ToolDefinition,
   type ToolTransport, type TransportContext, type TransportResult,
@@ -116,7 +117,10 @@ export function versionStatus(def: ToolDefinition, version?: string): { ok: bool
   return { ok: true, detail: `version ${version}` };
 }
 
-function substituteArg(arg: string, ctx: TransportContext, assetsDir: string, outputFile: string): string {
+function substituteArg(
+  arg: string, ctx: TransportContext, assetsDir: string, outputFile: string,
+  scripts?: ScriptRegistry, usedScripts?: { scriptId: string; version: number; sha256: string }[],
+): string {
   return arg.replace(/\{([^}]+)\}/g, (_whole, key: string) => {
     if (key === 'input') {
       const first = ctx.inputFiles[0];
@@ -143,13 +147,37 @@ function substituteArg(arg: string, ctx: TransportContext, assetsDir: string, ou
     if (key.startsWith('script:')) {
       const name = key.slice('script:'.length);
       if (!/^[\w][\w.-]*$/.test(name)) throw new ToolError(TOOL_ERR.VALIDATION, `invalid script name ${name}`);
+      // Review #15: script execution requires hash registration. When a
+      // registry is wired, the hash is re-verified here and unauthorized or
+      // changed scripts are refused before any process starts. A matching
+      // hash does not relax the sandbox below.
+      if (scripts) {
+        try {
+          const verified = scripts.verifyForExecution(name);
+          usedScripts?.push({ scriptId: name, version: verified.registration.version, sha256: verified.registration.sha256 });
+          return verified.path;
+        } catch (err) {
+          const latest = scripts.listScripts().filter((r) => r.scriptId === name).sort((a, b) => b.version - a.version)[0];
+          scripts.logExecution({
+            scriptId: name,
+            version: latest?.version ?? 0,
+            scriptSha256: latest?.sha256 ?? '',
+            taskId: ctx.task.taskId,
+            inputHashes: ctx.inputFiles.map((f) => sha256Hex(fs.readFileSync(f.path))),
+            outputHashes: [],
+            result: 'refused',
+            detail: err instanceof Error ? err.message : String(err),
+          });
+          throw err;
+        }
+      }
       return resolveInside(assetsDir, name);
     }
     throw new ToolError(TOOL_ERR.VALIDATION, `unknown argv placeholder {${key}}`);
   });
 }
 
-export function createCliTransport(opts: { assetsDir: string }): ToolTransport {
+export function createCliTransport(opts: { assetsDir: string; scripts?: ScriptRegistry }): ToolTransport {
   return {
     kind: 'cli',
     async probe(def: ToolDefinition): Promise<ProbeResult> {
@@ -191,7 +219,8 @@ export function createCliTransport(opts: { assetsDir: string }): ToolTransport {
       fs.mkdirSync(tmpDir, { recursive: true });
       const outputName = String(ctx.task.params['outputName'] ?? ctx.operation.defaultOutputName ?? 'output.bin');
       const outputFile = resolveInside(ctx.outputDir, outputName);
-      const args = ctx.operation.argsTemplate.map((a) => substituteArg(a, ctx, opts.assetsDir, outputFile));
+      const usedScripts: { scriptId: string; version: number; sha256: string }[] = [];
+      const args = ctx.operation.argsTemplate.map((a) => substituteArg(a, ctx, opts.assetsDir, outputFile, opts.scripts, usedScripts));
       const timeoutMs = Number(ctx.task.params['timeoutMs'] ?? ctx.limits.timeoutMs);
       const result = await runProcess(exePath, args, {
         cwd: ctx.workDir,
@@ -201,14 +230,27 @@ export function createCliTransport(opts: { assetsDir: string }): ToolTransport {
         signal: ctx.signal,
       });
       const log = capText(redactLog(`$ ${path.basename(exePath)} ${args.map((a) => JSON.stringify(a)).join(' ')}\n${result.stdout}\n${result.stderr}`), ctx.limits.maxLogBytes);
-      if (result.aborted || ctx.signal.aborted) throw new ToolError(TOOL_ERR.CANCELLED, 'tool task cancelled');
-      if (result.timedOut) throw new ToolError(TOOL_ERR.TIMEOUT, `tool timed out after ${timeoutMs}ms`, true);
-      if (result.spawnError) throw new ToolError(TOOL_ERR.TOOL_UNAVAILABLE, `tool spawn failed: ${result.spawnError}`);
+      const logScripts = (res: 'ok' | 'failed', outputHashes: string[], detail?: string) => {
+        if (!opts.scripts) return;
+        for (const s of usedScripts) {
+          opts.scripts.logExecution({
+            scriptId: s.scriptId, version: s.version, scriptSha256: s.sha256,
+            taskId: ctx.task.taskId,
+            inputHashes: ctx.inputFiles.map((f) => sha256Hex(fs.readFileSync(f.path))),
+            outputHashes, result: res, ...(detail ? { detail } : {}),
+          });
+        }
+      };
+      if (result.aborted || ctx.signal.aborted) { logScripts('failed', [], 'cancelled'); throw new ToolError(TOOL_ERR.CANCELLED, 'tool task cancelled'); }
+      if (result.timedOut) { logScripts('failed', [], `timeout after ${timeoutMs}ms`); throw new ToolError(TOOL_ERR.TIMEOUT, `tool timed out after ${timeoutMs}ms`, true); }
+      if (result.spawnError) { logScripts('failed', [], result.spawnError); throw new ToolError(TOOL_ERR.TOOL_UNAVAILABLE, `tool spawn failed: ${result.spawnError}`); }
       if (result.code !== 0) {
+        logScripts('failed', [], `exit code ${result.code}`);
         throw new ToolError(TOOL_ERR.TOOL_FAILED, `tool exited with code ${result.code}: ${capText(redactLog(result.stderr), 1024)}`);
       }
       const outputs = collectOutputs(ctx.outputDir, ctx.limits);
-      return { outputs, log, suggestedCommands: extractSuggestedCommands(`${result.stdout}\n${result.stderr}`) };
+      logScripts('ok', outputs.map((o) => o.sha256));
+      return { outputs, log, suggestedCommands: extractSuggestedCommands(`${result.stdout}\n${result.stderr}`), ...(usedScripts.length ? { scriptExecutions: usedScripts } : {}) };
     },
   };
 }
