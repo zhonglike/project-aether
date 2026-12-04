@@ -107,6 +107,9 @@ describe('M3 world builder', () => {
     expect(b['foundationDepth'] as number).toBeGreaterThanOrEqual(0.5);
   });
 
+  // Explicit timeout: town generation ×2 + full audit takes ~3.2s alone and
+  // ~5.9s under parallel suite load on the 1.5-core VM, exceeding vitest's
+  // 5s default (P3 re-verification 2026-12-04). Budget only; assertions unchanged.
   it('WB-T05: town generation is deterministic and audits clean', async () => {
     const a = await makeExecutor();
     await a.submit('world.generateTown', { prefix: 'town', cx: 0, cz: 0, radius: 55, seed: 3, buildingCount: 9 });
@@ -119,7 +122,7 @@ describe('M3 world builder', () => {
     const report = auditWorld(scene);
     expect(report.checked.buildings).toBe(houses.length);
     expect(report.issues.filter((i) => i.severity === 'error')).toHaveLength(0);
-  });
+  }, 30_000);
 
   it('WB-T06: auditor detects injected spatial errors with evidence', async () => {
     const { exec, submit } = await makeExecutor();
