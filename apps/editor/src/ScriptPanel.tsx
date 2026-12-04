@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Badge, Button, Checkbox, NumberInput, SectionTitle, Select, TextInput } from '@aether/editor-ui';
 import {
-  ALL_CAPABILITIES, NODE_DEFS, NODE_DEF_BY_TYPE, parseGraph, persistenceLabel, serializeGraph,
+  ALL_CAPABILITIES, NODE_DEFS, NODE_DEF_BY_TYPE, parseGraph, persistenceLabel, searchNodes, serializeGraph,
   type GraphDocument, type NodeCategory,
 } from '@aether/scripting';
 import { useEditor } from './store.js';
@@ -52,6 +52,7 @@ export function ScriptPanel() {
   const [connectError, setConnectError] = useState('');
   const [addCategory, setAddCategory] = useState<NodeCategory>('event');
   const [addType, setAddType] = useState('event.onStart');
+  const [nodeQuery, setNodeQuery] = useState('');
   const [newVarName, setNewVarName] = useState('');
   const [newVarType, setNewVarType] = useState<'number' | 'bool' | 'string' | 'vec3' | 'entity' | 'any'>('number');
   const [importText, setImportText] = useState('');
@@ -342,11 +343,40 @@ export function ScriptPanel() {
           </div>
 
           {dev && (
-            <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-              <Select value={addCategory} onChange={(v) => { setAddCategory(v as NodeCategory); setAddType(NODE_DEFS.find((d) => d.category === v)?.type ?? ''); }} options={categories.map((c) => ({ value: c, label: c }))} />
-              <Select value={addType} onChange={setAddType} options={addable.map((d) => ({ value: d.type, label: `${d.title} (${d.type})` }))} />
-              <Button onClick={() => update(addNode(draft, addType))}>添加节点</Button>
-              <Button onClick={() => update(addGroup(draft, `注释组 ${draft.groups.length + 1}`, selectedNode ? [selectedNode] : []))}>添加注释组</Button>
+            <div style={{ marginTop: 10 }}>
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                <span style={{ fontSize: 12 }}>搜索节点</span>
+                <span data-testid="node-search"><TextInput value={nodeQuery} onChange={setNodeQuery} placeholder="名称 / 分类 / 关键词，如 sfx、quest、audio" /></span>
+                <Select value={addCategory} onChange={(v) => { setAddCategory(v as NodeCategory); setAddType(NODE_DEFS.find((d) => d.category === v)?.type ?? ''); }} options={categories.map((c) => ({ value: c, label: c }))} />
+                <Select value={addType} onChange={setAddType} options={addable.map((d) => ({ value: d.type, label: `${d.title} (${d.type})` }))} />
+                <Button onClick={() => update(addNode(draft, addType))}>添加节点</Button>
+                <Button onClick={() => update(addGroup(draft, `注释组 ${draft.groups.length + 1}`, selectedNode ? [selectedNode] : []))}>添加注释组</Button>
+              </div>
+              {nodeQuery.trim() && (
+                <div data-testid="node-search-results" style={{ marginTop: 6, display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 220, overflowY: 'auto' }}>
+                  {searchNodes(nodeQuery, { permissions: draft.permissions, limit: 12 }).map((r) => (
+                    <div key={r.def.type} style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 12 }}>
+                      <Button
+                        onClick={() => {
+                          let g = addNode(draft, r.def.type);
+                          if (!r.permissionOk && r.missingCapability) {
+                            g = { ...g, permissions: [...new Set([...g.permissions, r.missingCapability])].sort() };
+                            setMessage(`已插入 ${r.def.title}，并添加所需权限 ${r.missingCapability}（保存时生效）`);
+                          }
+                          update(g);
+                        }}
+                      >插入</Button>
+                      <span>{r.def.title}</span>
+                      <span style={{ color: 'var(--aether-text-muted)' }}>{r.def.type} · {r.def.category}</span>
+                      {r.permissionOk ? <Badge>可用</Badge> : <Badge tone="warning">需权限 {r.missingCapability}</Badge>}
+                      {r.def.description && <span style={{ color: 'var(--aether-text-muted)' }}>{r.def.description}</span>}
+                    </div>
+                  ))}
+                  {searchNodes(nodeQuery, { permissions: draft.permissions }).length === 0 && (
+                    <div style={{ fontSize: 12, color: 'var(--aether-text-muted)' }}>无匹配节点（注册表共 {NODE_DEFS.length} 个）</div>
+                  )}
+                </div>
+              )}
             </div>
           )}
 

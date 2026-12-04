@@ -147,3 +147,23 @@
 - 实现：`packages/world-builder/src/variant.ts`（模板重建/reseed 重吸附双路径、variant 来源记录、randomSeed）；Core Host `worldVariant` IPC + 后端路由；面板随机种子/随机变体预览/按种子变体按钮，变体载入蓝图编辑器预览、确认后经既有 worldGenerate 单事务提交。
 - 测试：world-builder 35/35（F7-T01..T04：固定种子复现、reseed 路径、提交修订恰 +1 且单次 Undo 恢复原哈希、失败生成哈希/修订不变）；E2E `tests/e2e-f7-variant.mts` PASS（随机种子回显、预览零提交、Undo 恢复、失败零污染、面板种子显示，证据 `docs/evidence/features/f7-01-variant-preview.png`）。
 - 状态：IMPLEMENTED + TESTED + VERIFIED。
+
+---
+
+## 6. F8 — 脚本图节点搜索（scripting + 编辑器）
+
+### 设计与验收标准
+
+- `packages/scripting/src/search.ts`：`searchNodes(query, {permissions?, category?, limit?})` over 真实 NODE_DEFS 注册表：
+  - 匹配字段：type、title、category、description、capability、参数名、派生关键词（type 分段/标题词元）；
+  - 多词元 AND；排序：type 精确 > title 前缀 > title 包含 > 关键词 > 分类；
+  - 权限尊重：结果标注 permissionOk（capability ∈ 图 permissions 或无 capability）；不隐藏需权限节点但明确标记。
+- 编辑器 ScriptPanel：搜索框 + 结果列表（标题/type/分类/权限徽标），点击插入节点（经既有 addNode 纯函数）；插入需权限节点时同步把 capability 加入图 permissions 并明示。
+- 验收：名称/分类/关键词命中正确；结果全部来自真实注册表（无幻影节点）；权限标记正确；插入后图可解析且编译无 error（纯节点）；E2E 面板搜索插入可见。
+
+### 实施记录（2026-12-04）
+
+- 实现：`packages/scripting/src/search.ts`（searchNodes/nodeKeywords，多词元 AND、字段加权排序、权限标记）；ScriptPanel 搜索框+结果列表（插入/权限徽标），插入需权限节点同步加入图 permissions 并明示。
+- 测试：scripting 49/49（F8-T01..T06：注册表覆盖、无幻影、分类/关键词命中、权限标记、插入+接线后编译零 error）。E2E `tests/e2e-f8-node-search.mts` PASS（sfx 命中 audio.playSfx、需权限徽标、插入后节点数 1→2、无匹配零幻影；证据 `docs/evidence/features/f8-01-node-search.png`）。
+- 失败记录：F8-T06 初版未接线插入被编译器正确报 MISSING_INPUT（预期语义），测试改为接线后断言；M14-T36 在并行负载下偶发 executor timeout（与 F8 无关，重跑通过）。
+- 状态：IMPLEMENTED + TESTED + VERIFIED。
