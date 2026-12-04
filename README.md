@@ -46,7 +46,7 @@ Most engines assume a human clicks through an editor. Aether assumes an AI agent
 - **Terrain & world builder** — chunked heightfield terrain with LOD, roads/rivers/bridges/buildings, world audit with structured fix suggestions.
 - **Game runtime** — fixed-step simulation, character controller, NPC navigation, quests/interactables, save/load; standalone player shell.
 - **Performance lab** — reproducible benchmark suite with load-contamination control: every run classified VALID/CONTAMINATED/INVALID, formal claims require ≥3 independent-process VALID runs, contaminated samples never mixed into pass claims.
-- **Authoring helpers (F1–F10)** — `aether doctor` health check; asset reference report + deletion guard; duplicate asset finder with license-conflict flagging; Blueprint preset gallery (island/canyon/harbor/plains) and seed variants with preview-before-commit; script-graph node search; Hierarchy filtering; read-only Undo history timeline over WAL records; shortcut cheatsheet from a single-source catalog; Player PNG screenshot export.
+- **Authoring helpers** — `aether doctor` health check; asset reference report + deletion guard; duplicate asset finder with license-conflict flagging; Blueprint preset gallery (island/canyon/harbor/plains) and seed variants with preview-before-commit; script-graph node search; Hierarchy filtering; read-only Undo history timeline over WAL records; shortcut cheatsheet from a single-source catalog; Player PNG screenshot export.
 
 ## Architecture
 
