@@ -1260,6 +1260,213 @@ export const BUILTIN_COMMANDS: CommandDef[] = [
       state.settings['presets'] = presets;
     },
   },
+  {
+    type: 'scene.importConfig',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params) => {
+      const config = (params['config'] ?? {}) as { settings?: Record<string, unknown>; entities?: { id?: unknown }[] };
+      const write: Scope[] = [{ kind: 'collection', name: 'scene.entities' }];
+      for (const k of Object.keys(config.settings ?? {})) write.push({ kind: 'sceneSetting', key: k });
+      for (const e of config.entities ?? []) if (typeof e.id === 'string') write.push({ kind: 'existence', entityId: e.id });
+      return { read: [], write };
+    },
+    validate: (params, state, ctx) => {
+      const config = params['config'] as { settings?: unknown; entities?: unknown } | undefined;
+      if (!config || typeof config !== 'object') throw new AetherError(ERR.VALIDATION, 'config object required');
+      if (config.settings !== undefined && (typeof config.settings !== 'object' || config.settings === null || Array.isArray(config.settings))) {
+        throw new AetherError(ERR.VALIDATION, 'config.settings must be an object');
+      }
+      if (config.entities !== undefined) {
+        if (!Array.isArray(config.entities)) throw new AetherError(ERR.VALIDATION, 'config.entities must be an array');
+        const ids = new Set<string>();
+        for (const raw of config.entities as Record<string, unknown>[]) {
+          if (!raw || typeof raw !== 'object') throw new AetherError(ERR.VALIDATION, 'entity entries must be objects');
+          const id = raw['id'];
+          if (typeof id !== 'string' || id.length === 0) throw new AetherError(ERR.VALIDATION, 'entity.id must be a non-empty string');
+          if (ids.has(id)) throw new AetherError(ERR.VALIDATION, `duplicate entity id in import: ${id}`);
+          ids.add(id);
+          if (state.entities[id]?.locked === true) throw new AetherError(ERR.VALIDATION, `entity ${id} is locked; import refused`, { entityId: id });
+          const comps = raw['components'];
+          if (comps !== undefined) {
+            if (typeof comps !== 'object' || comps === null || Array.isArray(comps)) throw new AetherError(ERR.VALIDATION, `entity ${id} components must be an object`);
+            for (const [type, data] of Object.entries(comps as Record<string, Record<string, unknown>>)) {
+              const errors = ctx.registry.validate(type, data ?? {});
+              if (errors.length > 0) throw new AetherError(ERR.VALIDATION, errors.join('; '), { errors });
+            }
+          }
+        }
+        // Parent references must resolve (in state or in the import itself), no cycles.
+        for (const raw of config.entities as Record<string, unknown>[]) {
+          const parentId = raw['parentId'];
+          if (parentId !== undefined && parentId !== null && typeof parentId !== 'string') throw new AetherError(ERR.VALIDATION, 'parentId must be string|null');
+          if (typeof parentId === 'string' && !state.entities[parentId] && !ids.has(parentId)) {
+            throw new AetherError(ERR.VALIDATION, `parent ${parentId} not found for entity ${String(raw['id'])}`);
+          }
+        }
+      }
+    },
+    apply: (params, state, ctx) => {
+      const config = params['config'] as { settings?: Record<string, unknown>; entities?: Record<string, unknown>[] };
+      for (const [k, v] of Object.entries(config.settings ?? {})) state.settings[k] = structuredClone(v);
+      for (const raw of config.entities ?? []) {
+        const id = raw['id'] as string;
+        const existing = state.entities[id];
+        const e: EntityData = existing ?? emptyEntity(id, typeof raw['name'] === 'string' ? raw['name'] : id);
+        // Merge: known fields replaced when present; unknown keys preserved
+        // from both sides (imported unknown keys win, existing kept otherwise).
+        for (const [k, v] of Object.entries(raw)) {
+          if (k === 'components') continue;
+          (e as Record<string, unknown>)[k] = structuredClone(v);
+        }
+        if (typeof raw['name'] !== 'string') e.name = existing?.name ?? id;
+        if (!Array.isArray(e.tags)) e.tags = [];
+        if (raw['components'] && typeof raw['components'] === 'object') {
+          const comps: Record<string, Record<string, unknown>> = {};
+          for (const [type, data] of Object.entries(raw['components'] as Record<string, Record<string, unknown>>)) {
+            comps[type] = ctx.registry.create(type, data ?? {});
+          }
+          e.components = comps;
+        }
+        if (!e.components['Transform']) e.components['Transform'] = ctx.registry.create('Transform');
+        state.entities[id] = e;
+      }
+      // Cycle check on the merged hierarchy.
+      for (const e of Object.values(state.entities)) {
+        let cur: string | null = e.parentId;
+        const seen = new Set<string>([e.id]);
+        while (cur) {
+          if (seen.has(cur)) throw new AetherError(ERR.VALIDATION, `parent cycle at ${e.id}`);
+          seen.add(cur);
+          cur = state.entities[cur]?.parentId ?? null;
+        }
+      }
+    },
+  },
+  {
+    type: 'mod.install',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: () => ({ read: [], write: [{ kind: 'sceneSetting', key: 'mods' }] }),
+    validate: (params, state, ctx) => {
+      const m = params['manifest'] as Record<string, unknown> | undefined;
+      if (!m || typeof m !== 'object') throw new AetherError(ERR.VALIDATION, 'manifest object required');
+      const id = m['id'];
+      if (typeof id !== 'string' || !/^[a-z0-9][a-z0-9-_]*$/.test(id)) throw new AetherError(ERR.VALIDATION, 'manifest.id must be a slug (a-z0-9-_)');
+      if (typeof m['name'] !== 'string' || m['name'].length === 0) throw new AetherError(ERR.VALIDATION, 'manifest.name required');
+      if (typeof m['version'] !== 'string' || !/^\d+\.\d+\.\d+$/.test(m['version'])) throw new AetherError(ERR.VALIDATION, 'manifest.version must be x.y.z');
+      const mods = (state.settings['mods'] ?? {}) as Record<string, unknown>;
+      if (mods[id]) throw new AetherError(ERR.VALIDATION, `mod ${id} already installed (uninstall first)`, { modId: id });
+      if (m['settings'] !== undefined && (typeof m['settings'] !== 'object' || m['settings'] === null || Array.isArray(m['settings']))) {
+        throw new AetherError(ERR.VALIDATION, 'manifest.settings must be an object');
+      }
+      if (m['templates'] !== undefined) {
+        if (!Array.isArray(m['templates'])) throw new AetherError(ERR.VALIDATION, 'manifest.templates must be an array');
+        for (const tpl of m['templates'] as Record<string, unknown>[]) {
+          if (!tpl || typeof tpl['name'] !== 'string') throw new AetherError(ERR.VALIDATION, 'template.name required');
+          const comps = (tpl['components'] ?? {}) as Record<string, Record<string, unknown>>;
+          for (const [type, data] of Object.entries(comps)) {
+            const errors = ctx.registry.validate(type, data ?? {});
+            if (errors.length > 0) throw new AetherError(ERR.VALIDATION, errors.join('; '), { errors });
+          }
+        }
+      }
+    },
+    apply: (params, state) => {
+      const m = params['manifest'] as Record<string, unknown>;
+      const mods = { ...((state.settings['mods'] ?? {}) as Record<string, unknown>) };
+      mods[m['id'] as string] = {
+        id: m['id'], name: m['name'], version: m['version'],
+        ...(typeof m['description'] === 'string' ? { description: m['description'] } : {}),
+        settings: structuredClone((m['settings'] ?? {}) as Record<string, unknown>),
+        templates: structuredClone((m['templates'] ?? []) as unknown[]),
+        enabled: true,
+      };
+      state.settings['mods'] = mods;
+    },
+  },
+  {
+    type: 'mod.setEnabled',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: () => ({ read: [], write: [{ kind: 'sceneSetting', key: 'mods' }] }),
+    validate: (params, state) => {
+      const mods = (state.settings['mods'] ?? {}) as Record<string, unknown>;
+      if (!mods[str(params, 'modId')]) throw new AetherError(ERR.VALIDATION, `mod ${str(params, 'modId')} not installed`);
+      if (typeof params['enabled'] !== 'boolean') throw new AetherError(ERR.VALIDATION, 'enabled must be boolean');
+    },
+    apply: (params, state) => {
+      const mods = { ...((state.settings['mods'] ?? {}) as Record<string, Record<string, unknown>>) };
+      mods[str(params, 'modId')] = { ...mods[str(params, 'modId')], enabled: params['enabled'] };
+      state.settings['mods'] = mods;
+    },
+  },
+  {
+    type: 'mod.setSetting',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: () => ({ read: [], write: [{ kind: 'sceneSetting', key: 'mods' }] }),
+    validate: (params, state) => {
+      const mods = (state.settings['mods'] ?? {}) as Record<string, unknown>;
+      if (!mods[str(params, 'modId')]) throw new AetherError(ERR.VALIDATION, `mod ${str(params, 'modId')} not installed`);
+      str(params, 'key');
+    },
+    apply: (params, state) => {
+      const mods = { ...((state.settings['mods'] ?? {}) as Record<string, Record<string, unknown>>) };
+      const mod = { ...mods[str(params, 'modId')]! };
+      const settings = { ...((mod['settings'] ?? {}) as Record<string, unknown>) };
+      settings[str(params, 'key')] = structuredClone(params['value']);
+      mod['settings'] = settings;
+      mods[str(params, 'modId')] = mod;
+      state.settings['mods'] = mods;
+    },
+  },
+  {
+    type: 'mod.uninstall',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: () => ({ read: [], write: [{ kind: 'sceneSetting', key: 'mods' }] }),
+    validate: (params, state) => {
+      const mods = (state.settings['mods'] ?? {}) as Record<string, unknown>;
+      if (!mods[str(params, 'modId')]) throw new AetherError(ERR.VALIDATION, `mod ${str(params, 'modId')} not installed`);
+    },
+    apply: (params, state) => {
+      const mods = { ...((state.settings['mods'] ?? {}) as Record<string, unknown>) };
+      delete mods[str(params, 'modId')];
+      state.settings['mods'] = mods;
+    },
+  },
+  {
+    type: 'mod.instantiateTemplate',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params) => ({
+      read: [{ kind: 'sceneSetting', key: 'mods' }],
+      write: [{ kind: 'existence', entityId: str(params, 'entityId') }, { kind: 'collection', name: 'scene.entities' }],
+    }),
+    validate: (params, state) => {
+      const mods = (state.settings['mods'] ?? {}) as Record<string, { enabled?: boolean; templates?: { name: string }[] }>;
+      const mod = mods[str(params, 'modId')];
+      if (!mod) throw new AetherError(ERR.VALIDATION, `mod ${str(params, 'modId')} not installed`);
+      if (mod.enabled !== true) throw new AetherError(ERR.VALIDATION, `mod ${str(params, 'modId')} is disabled`);
+      if (!(mod.templates ?? []).some((t) => t.name === str(params, 'templateName'))) {
+        throw new AetherError(ERR.VALIDATION, `template ${str(params, 'templateName')} not found in mod`);
+      }
+      mustAbsent(state, str(params, 'entityId'));
+    },
+    apply: (params, state, ctx) => {
+      const mods = (state.settings['mods'] ?? {}) as Record<string, { templates?: { name: string; components?: Record<string, Record<string, unknown>> }[] }>;
+      const tpl = mods[str(params, 'modId')]!.templates!.find((t) => t.name === str(params, 'templateName'))!;
+      const e = emptyEntity(str(params, 'entityId'), typeof params['name'] === 'string' ? params['name'] : tpl.name);
+      for (const [type, data] of Object.entries(tpl.components ?? {})) {
+        e.components[type] = ctx.registry.create(type, data ?? {});
+      }
+      if (!e.components['Transform']) e.components['Transform'] = ctx.registry.create('Transform');
+      const pos = params['position'] as { x: number; y: number; z: number } | undefined;
+      if (pos && typeof pos.x === 'number') e.components['Transform']!['position'] = { x: pos.x, y: pos.y ?? 0, z: pos.z ?? 0 };
+      state.entities[e.id] = e;
+    },
+  },
 ];
 
 export class CommandRegistry {

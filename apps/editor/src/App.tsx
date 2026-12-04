@@ -14,6 +14,7 @@ import { HierarchyPanel } from './HierarchyPanel.js';
 import { InspectorPanel } from './InspectorPanel.js';
 import { PrefabPanel } from './PrefabPanel.js';
 import { ModePanel } from './ModePanel.js';
+import { ConfigPanel } from './ConfigPanel.js';
 import type { EntityData } from '@aether/engine-core';
 
 function AssetCard({ asset, sceneId, onPlace }: { asset: AssetInfo; sceneId: string; onPlace: () => void }) {
@@ -228,7 +229,7 @@ export function App() {
           {selected ? (
             <div style={{ marginTop: 16 }}>
               <Tabs
-                tabs={[{ id: 'components', label: t('panel.inspector') }, { id: 'prefab', label: 'Prefab' }, { id: 'mode', label: '预设/模式' }, { id: 'material', label: '材质' }, { id: 'terrain', label: '地形' }, { id: 'world', label: '世界' }, { id: 'json', label: 'JSON' }]}
+                tabs={[{ id: 'components', label: t('panel.inspector') }, { id: 'prefab', label: 'Prefab' }, { id: 'mode', label: '预设/模式' }, { id: 'material', label: '材质' }, { id: 'terrain', label: '地形' }, { id: 'world', label: '世界' }, { id: 'config', label: '配置/MOD' }, { id: 'json', label: 'JSON' }]}
                 active={inspectorTab} onChange={setInspectorTab}
               />
               <div style={{ display: 'flex', gap: 8, maxWidth: 520, marginTop: 12 }}>
@@ -238,7 +239,9 @@ export function App() {
                   <Icon name="trash" size={14} /> {t('action.delete')}
                 </Button>
               </div>
-              {inspectorTab === 'mode' ? (
+              {inspectorTab === 'config' ? (
+                <div style={{ marginTop: 12 }}><ConfigPanel /></div>
+              ) : inspectorTab === 'mode' ? (
                 <div style={{ marginTop: 12 }}><ModePanel /></div>
               ) : inspectorTab === 'prefab' ? (
                 <div style={{ marginTop: 12 }}><PrefabPanel /></div>

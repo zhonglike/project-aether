@@ -82,6 +82,11 @@ interface EditorState {
   savePreset: (name: string) => Promise<SubmitResult>;
   applyPreset: (presetId: string) => Promise<SubmitResult>;
   deletePreset: (presetId: string) => Promise<SubmitResult>;
+  importSceneConfig: (config: { settings?: unknown; entities?: unknown }) => Promise<SubmitResult>;
+  installMod: (manifest: Record<string, unknown>) => Promise<SubmitResult>;
+  setModEnabled: (modId: string, enabled: boolean) => Promise<SubmitResult>;
+  uninstallMod: (modId: string) => Promise<SubmitResult>;
+  instantiateModTemplate: (modId: string, templateName: string) => Promise<SubmitResult>;
   refreshAssets: () => Promise<void>;
   importAssetFile: (file: File) => Promise<void>;
   placeAsset: (asset: AssetInfo) => Promise<void>;
@@ -439,6 +444,18 @@ export const useEditor = create<EditorState>((set, get) => ({
   savePreset: async (name) => get().submit('preset.save', { presetId: `preset-${newUuid().slice(0, 8)}`, name }),
   applyPreset: async (presetId) => get().submit('preset.apply', { presetId }),
   deletePreset: async (presetId) => get().submit('preset.delete', { presetId }),
+  importSceneConfig: async (config) => get().submit('scene.importConfig', { config }),
+  installMod: async (manifest) => get().submit('mod.install', { manifest }),
+  setModEnabled: async (modId, enabled) => get().submit('mod.setEnabled', { modId, enabled }),
+  uninstallMod: async (modId) => get().submit('mod.uninstall', { modId }),
+  instantiateModTemplate: async (modId, templateName) => {
+    const entityId = `mod-${newUuid().slice(0, 8)}`;
+    const sel = get().selectedEntityId;
+    const pos = sel && get().mirror?.entities[sel] ? entityTransform(get().mirror!.entities[sel]!).position : { x: 0, y: 0, z: 0 };
+    const r = await get().submit('mod.instantiateTemplate', { modId, templateName, entityId, position: { x: pos.x + 2, y: pos.y, z: pos.z } });
+    if (r.status === 'committed') get().setSelection([entityId]);
+    return r;
+  },
   toggleLayerView: (layer) => {
     const cur = get().hiddenLayers;
     set({ hiddenLayers: cur.includes(layer) ? cur.filter((l) => l !== layer) : [...cur, layer] });

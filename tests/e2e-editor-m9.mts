@@ -201,6 +201,35 @@ st().setMode('developer');
 const pd = await st().deletePreset(presetId);
 assert(pd.status === 'committed', 'preset deleted');
 
+// --- Unit 8: JSON config + MOD ---------------------------------------------
+const exported = {
+  settings: structuredClone(st().mirror!.settings),
+  entities: Object.values(st().mirror!.entities).map((e) => structuredClone(e)),
+};
+const imp = await st().importSceneConfig({
+  settings: { runtime: { walkSpeed: 11 }, futureSetting: { a: [1] } },
+  entities: [{ id: 'm9-imported', name: 'Imported', parentId: null, tags: [], futureField: 'yes', components: { MeshRenderer: { primitive: 'sphere', material: 'stone' } } }],
+});
+assert(imp.status === 'committed', 'config import committed');
+assert(st().mirror!.entities['m9-imported']!['futureField'] === 'yes', 'unknown entity field preserved on import');
+assert((st().mirror!.settings['futureSetting'] as { a: number[] }).a[0] === 1, 'unknown setting preserved');
+const modR = await st().installMod({
+  id: 'm9-speed', name: 'M9 Speed', version: '1.0.0',
+  settings: { runtime: { walkSpeed: 15 } },
+  templates: [{ name: 'Turret', components: { MeshRenderer: { primitive: 'cylinder', material: 'stone' } } }],
+});
+assert(modR.status === 'committed', 'mod installed');
+const tpl = await st().instantiateModTemplate('m9-speed', 'Turret');
+assert(tpl.status === 'committed', 'mod template instantiated');
+const tplId = st().selectedIds[0]!;
+assert(st().mirror!.entities[tplId]!.components['MeshRenderer']!['primitive'] === 'cylinder', 'template components applied');
+await st().setModEnabled('m9-speed', false);
+const tpl2 = await st().instantiateModTemplate('m9-speed', 'Turret');
+assert(tpl2.status === 'rejected', 'disabled mod cannot instantiate templates');
+await st().uninstallMod('m9-speed');
+assert((st().mirror!.settings['mods'] as Record<string, unknown>)['m9-speed'] === undefined, 'mod uninstalled');
+void exported;
+
 // Save/close/reopen consistency.
 const sceneId = st().sceneId!;
 const hashBefore = JSON.stringify(st().mirror!.entities[ids[1]!]!.components);

@@ -18,7 +18,15 @@ export interface PlayerConfig {
 
 /** M9: scene-authored runtime parameters (settings.runtime) override defaults. */
 export function playerConfigFromScene(settings: Record<string, unknown> | undefined): PlayerConfig {
-  const r = (settings?.['runtime'] ?? {}) as Record<string, unknown>;
+  const r: Record<string, unknown> = { ...((settings?.['runtime'] ?? {}) as Record<string, unknown>) };
+  // M9 MOD extension point: enabled mods may contribute runtime parameters
+  // (settings.mods.<id>.settings.runtime), applied in install order.
+  const mods = (settings?.['mods'] ?? {}) as Record<string, { enabled?: boolean; settings?: Record<string, unknown> }>;
+  for (const mod of Object.values(mods)) {
+    if (mod.enabled !== true) continue;
+    const mr = (mod.settings?.['runtime'] ?? {}) as Record<string, unknown>;
+    for (const [k, v] of Object.entries(mr)) r[k] = v;
+  }
   const num = (k: string, d: number) => (typeof r[k] === 'number' && Number.isFinite(r[k] as number) ? (r[k] as number) : d);
   return {
     walkSpeed: num('walkSpeed', DEFAULT_PLAYER_CONFIG.walkSpeed),

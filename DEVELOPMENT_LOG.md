@@ -181,3 +181,10 @@
 - 运行时参数：settings.runtime 经 playerConfigFromScene 接入 GameRuntime 玩家控制器（walkSpeed/sprintMultiplier/eyeHeight/thirdPersonDistance）；RT-T17 实测位移随参数变化（runtime 28/28）。
 - 模式：ModePanel（预设管理、运行时参数、玩家默认配置、模式切换）；玩家模式编辑器全路径守卫（submit/事务/字段/预设/删除均 PLAYER_MODE 拒绝、revision 冻结，e2e 断言）；核心权限断言 M9-T06（无 grant actor PERMISSION_DENIED）；玩家模式 UI 隐藏创建/导入、Inspector 只读、Gizmo 分离、玩家配置为本地预览（不写场景）。
 - 验证：M9-T16..T18（engine-core 121/121）、RT-T17、e2e-editor-m9 U7 断言全过。
+
+## 2026-12-04 M9 单元 8：JSON 配置与 MOD 接口
+
+- 核心：scene.importConfig（settings 合并+实体 upsert，未知字段双向保留、组件注册表校验、锁定目标整单拒绝、父级解析+环检，单命令原子）；MOD 命令组 mod.install/setEnabled/setSetting/uninstall/instantiateTemplate（manifest slug/版本/模板校验，停用拒实例化）。
+- 运行时扩展点真实消费：playerConfigFromScene 合并启用 MOD 的 settings.runtime。
+- 编辑器：ConfigPanel（导出下载、文件/粘贴导入、MOD 安装/启停/卸载/模板放置）；MOD 接口定版 docs/MOD_INTERFACE.md（配置级、无代码执行，M27 前置兼容）。
+- 验证：M9-T19..T22（engine-core 125/125，含导出→导入往返、原子拒绝、MOD 生命周期）；e2e-editor-m9 U8 断言全过。

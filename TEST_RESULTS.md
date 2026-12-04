@@ -57,3 +57,5 @@
 - 2026-12-04 M9 U6：engine-core 118/118（M9-T10..T15）；e2e-editor-m9 U6 断言 PASS。
 
 - 2026-12-04 M9 U7：engine-core 121/121（M9-T16..T18）；runtime 28/28（RT-T17 参数位移）；e2e-editor-m9 U7 断言 PASS。
+
+- 2026-12-04 M9 U8：engine-core 125/125（M9-T19..T22）；e2e-editor-m9 U8 断言 PASS。

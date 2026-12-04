@@ -305,3 +305,92 @@ describe('M9 unit 7: presets', () => {
     expect(preset.settings['presets']).toBeUndefined();
   });
 });
+
+describe('M9 unit 8: JSON config import/export + MOD interface', () => {
+  it('M9-T19: importConfig merges settings + entities, preserves unknown fields', async () => {
+    const { ex } = makeExecutor();
+    await create(ex, 'keep');
+    const r = await ex.submit(cmdAt(ex, {
+      type: 'scene.importConfig',
+      params: {
+        config: {
+          settings: { runtime: { walkSpeed: 7 }, customUnknown: { nested: [1, 2, 3] } },
+          entities: [
+            { id: 'imported', name: 'Imported', parentId: null, tags: ['x'], futureField: 'kept', components: { Transform: { position: { x: 2, y: 0, z: 0 }, futureCompField: 42 } } },
+          ],
+        },
+      },
+    }));
+    expect(r.status).toBe('committed');
+    const s = ex.getState();
+    expect((s.settings['runtime'] as { walkSpeed: number }).walkSpeed).toBe(7);
+    expect(s.settings['customUnknown']).toEqual({ nested: [1, 2, 3] });
+    expect(s.entities['imported']!['futureField']).toBe('kept');
+    expect(s.entities['imported']!.components['Transform']!['futureCompField']).toBe(42);
+    expect(s.entities['keep']).toBeDefined();
+  });
+
+  it('M9-T20: export->import round-trip into a fresh scene reproduces settings+entities', async () => {
+    const { ex } = makeExecutor();
+    await create(ex, 'a');
+    await create(ex, 'b', { parentId: 'a' });
+    await ex.submit(cmdAt(ex, { type: 'scene.setSetting', params: { key: 'runtime', value: { walkSpeed: 5 } } }));
+    const src = ex.getState();
+    const exported = {
+      settings: structuredClone(src.settings),
+      entities: Object.values(src.entities).map((e) => structuredClone(e)),
+    };
+    const { ex: ex2 } = makeExecutor();
+    const r = await ex2.submit(cmdAt(ex2, { type: 'scene.importConfig', params: { config: exported } }));
+    expect(r.status).toBe('committed');
+    const dst = ex2.getState();
+    expect(dst.settings).toEqual(src.settings);
+    expect(Object.keys(dst.entities).sort()).toEqual(Object.keys(src.entities).sort());
+    expect(dst.entities['b']!.parentId).toBe('a');
+    expect(JSON.stringify(dst.entities['a']!.components)).toBe(JSON.stringify(src.entities['a']!.components));
+  });
+
+  it('M9-T21: importConfig rejects invalid component data and locked targets atomically', async () => {
+    const { ex } = makeExecutor();
+    await create(ex, 'e1');
+    await ex.submit(cmdAt(ex, { type: 'entity.setFlags', params: { entityId: 'e1', locked: true } }));
+    const before = JSON.stringify(ex.getState());
+    const r1 = await ex.submit(cmdAt(ex, { type: 'scene.importConfig', params: { config: { entities: [{ id: 'e1', name: 'Hacked' }] } } }));
+    expect(r1.status).toBe('rejected');
+    const r2 = await ex.submit(cmdAt(ex, { type: 'scene.importConfig', params: { config: { entities: [{ id: 'n1', components: { Camera: { fov: 999 } } }] } } }));
+    expect(r2.status).toBe('rejected');
+    expect(JSON.stringify(ex.getState())).toBe(before);
+  });
+
+  it('M9-T22: MOD install/setSetting/template/uninstall lifecycle + validation', async () => {
+    const { ex } = makeExecutor();
+    const bad = await ex.submit(cmdAt(ex, { type: 'mod.install', params: { manifest: { id: 'Bad ID!', name: 'X', version: '1.0.0' } } }));
+    expect(bad.status).toBe('rejected');
+    const ok = await ex.submit(cmdAt(ex, {
+      type: 'mod.install',
+      params: {
+        manifest: {
+          id: 'speed-mod', name: 'Speed Mod', version: '1.0.0',
+          settings: { runtime: { walkSpeed: 12 } },
+          templates: [{ name: 'Turret', components: { MeshRenderer: { primitive: 'cylinder', material: 'stone' }, Collider: { shape: 'cylinder' } } }],
+        },
+      },
+    }));
+    expect(ok.status).toBe('committed');
+    const dup = await ex.submit(cmdAt(ex, { type: 'mod.install', params: { manifest: { id: 'speed-mod', name: 'Again', version: '1.0.1' } } }));
+    expect(dup.status).toBe('rejected');
+    const inst = await ex.submit(cmdAt(ex, { type: 'mod.instantiateTemplate', params: { modId: 'speed-mod', templateName: 'Turret', entityId: 'turret1', position: { x: 3, y: 0, z: 0 } } }));
+    expect(inst.status).toBe('committed');
+    expect(ex.getState().entities['turret1']!.components['MeshRenderer']!['primitive']).toBe('cylinder');
+    await ex.submit(cmdAt(ex, { type: 'mod.setEnabled', params: { modId: 'speed-mod', enabled: false } }));
+    const inst2 = await ex.submit(cmdAt(ex, { type: 'mod.instantiateTemplate', params: { modId: 'speed-mod', templateName: 'Turret', entityId: 'turret2' } }));
+    expect(inst2.status).toBe('rejected');
+    await ex.submit(cmdAt(ex, { type: 'mod.setSetting', params: { modId: 'speed-mod', key: 'difficulty', value: 'hard' } }));
+    const mods = ex.getState().settings['mods'] as Record<string, { settings: Record<string, unknown> }>;
+    expect(mods['speed-mod']!.settings['difficulty']).toBe('hard');
+    const un = await ex.submit(cmdAt(ex, { type: 'mod.uninstall', params: { modId: 'speed-mod' } }));
+    expect(un.status).toBe('committed');
+    expect((ex.getState().settings['mods'] as Record<string, unknown>)['speed-mod']).toBeUndefined();
+    expect(ex.getState().entities['turret1']).toBeDefined(); // instantiated entities remain
+  });
+});
