@@ -130,3 +130,9 @@
 
 - 所有者批准 P2（选项确认「批准 P2，进入 Phase 3」）。批准范围与边界按 docs/PHASE3_KICKOFF.md：顺序 M9→M14→M15→M13→P3；RC-P1-01 按 Linux python-fcntl 路径 PASS；flock-cli NOT VERIFIED（TD-019）；Windows LockFileEx 未验证（TD-010）；模块正典口径以 docs/MODULE_MAPPING.md 为准（M15=Live Preview、M13=AI Visual Debugger，审查 #6 插件/CV 约束按 kickoff 映射落地）。
 - 第一动作：状态文件更新、桥接 #7 开工确认、M9 单元 1 盘点对齐开工。
+
+## 2026-12-04 Phase 3 启动：M9 单元 1 盘点对齐
+
+- 所有者 12:19 批准 P2，Phase 3 启动（M9→M14→M15→M13→P3）。
+- 单元 1 完成：逐文件盘点现有编辑器/命令/渲染/后端 API，差距表入 docs/evidence/m9/GAP_ANALYSIS.md（16 项：已有 9 类能力复用；缺口为多选/框选/Gizmo、Hierarchy 增强、Inspector 编辑、变换操作、Prefab、预设/模式、JSON 配置、MOD 接口、TD-013）。
+- 设计定版：选择模型 selectedIds；Gizmo 预览/提交分离（松手单事务、Esc 零命令）；锁定核心守卫（validate 拒绝、Undo delta 不受影响）；Prefab 数据模型（settings.prefabs 模板 + PrefabInstance/Member + 确定性成员 id + 单命令传播）；玩家模式双层守卫（编辑器 PLAYER_MODE + 核心 PERMISSION_DENIED 断言）。

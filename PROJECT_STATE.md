@@ -1,10 +1,10 @@
 # PROJECT_STATE.md — 当前项目状态
 
-更新：2026-12-04（**审查 #6 裁决：RC-P1-01 PASS、P2 PASS WITH ACTIONS，待所有者批准进入 Phase 3**；裁决存档 docs/reviews/P2_REVIEW_BRIDGE_006.md）
+更新：2026-12-04（**P2 已批准，Phase 3 进行中：M9 单元 1 盘点对齐完成**）
 
 ## 当前位置
 
-- 阶段：**Phase 2 完成，停在 P2；审查 #6 已裁决 PASS WITH ACTIONS**（LOCK-T19a/b/c、LOCK-T20 均 PASS），技术阻塞关闭，待所有者批准；批准前不启动 Phase 3
+- 阶段：**Phase 3 进行中（所有者 2026-12-04 12:19 批准 P2）**；M9 Editor 单元 1（盘点对齐）完成，差距表 docs/evidence/m9/GAP_ANALYSIS.md；顺序 M9→M14→M15→M13→P3 停等批准
 - P2 报告：docs/P2_REPORT.md；审查 #3–#6：docs/reviews/P2_REVIEW_BRIDGE_003.md … P2_REVIEW_BRIDGE_006.md；最终报告 docs/P2_FINAL_REPORT_006.md
 - RC-P1-01：**PASS（Linux python-fcntl 路径，审查 #6 裁决）**——WAL 持锁写入（持锁者==写入者）+ epoch++ 入 WAL 临界区 + 恢复运行最大值判过期 + excision 纵深；LOCK-T17..T20 全过。剩余标注：flock-cli 回退 **NOT VERIFIED**（未同等故障注入，TD-019）；Windows LockFileEx 未验证（TD-010）；全部失败/审查记录保留
 - 下一阶段（批准后）：Phase 3：M9 Editor → M14 Visual Scripting → M15 Live Preview → M13 AI Visual Debugger → P3（模块口径以 docs/MODULE_MAPPING.md 为准；审查 #6 三条新增约束已映射入 docs/PHASE3_KICKOFF.md）
@@ -19,7 +19,7 @@
 
 ## 未完成 / 待办
 
-- **所有者批准 P2**——审查 #6 建议批准（明确非代替签字）；批准后按 docs/PHASE3_KICKOFF.md 启动 M9，批准前不启动 Phase 3
+- **M9 单元 2–9**（选择/Gizmo→Hierarchy→Inspector→变换→Prefab→预设/模式→JSON/MOD→验收）；桥接 #7（GPT 审 M9 单元划分）进行中，修正到达后纳入
 - LOCK-T14 已标记 RESOLVED—TEST HARNESS SYNCHRONIZATION DEFECT（审查 #4 裁决），历史失败记录保留，见 KI-2026-12-03-D
 - 技术债务：TD-004..019（M1 LOD 接缝等、调色、程序化建筑、Windows LockFileEx、审查 #3 M3/M6 后续项、flock-cli 同等故障注入）
 - 外部条件：Provider 凭据（M4）、PC 配对（未授权）、Blender（未装）、WebGPU/光追真机验证

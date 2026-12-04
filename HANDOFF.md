@@ -1,6 +1,6 @@
 # HANDOFF.md — 交接文件
 
-更新：2026-12-04（审查 #6 裁决：RC-P1-01 PASS、P2 PASS WITH ACTIONS；待所有者批准，Phase 3 开工清单 docs/PHASE3_KICKOFF.md 已备好）
+更新：2026-12-04（P2 已批准，Phase 3 进行中：M9 单元 1 完成，差距表 docs/evidence/m9/GAP_ANALYSIS.md；桥接 #7 进行中）
 
 ## A. 项目身份
 
