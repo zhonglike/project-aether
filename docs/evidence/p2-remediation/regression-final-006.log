@@ -538,3 +538,49 @@ INFO:     127.0.0.1:59602 - "POST /api/scenes/1fff2b2c7ffa/commands HTTP/1.1" 20
 INFO:     127.0.0.1:59614 - "GET /api/scenes/1fff2b2c7ffa/state HTTP/1.1" 200 OK
   pre-crash revision 5 hash caaab2bcba8b…
   killed host pid 75610 (epoch 1)
+INFO:     127.0.0.1:59602 - "POST /api/scenes/1fff2b2c7ffa/open HTTP/1.1" 200 OK
+  ok: recovered revision 5 == 5
+INFO:     127.0.0.1:59614 - "GET /api/scenes/1fff2b2c7ffa/state HTTP/1.1" 200 OK
+  ok: recovered state hash identical (terrain + edits intact)
+  ok: fencing epoch advanced 1 -> 2
+INFO:     127.0.0.1:59602 - "POST /api/scenes/1fff2b2c7ffa/commands HTTP/1.1" 200 OK
+  ok: terrain.brush committed
+INFO:     127.0.0.1:59614 - "POST /api/scenes/1fff2b2c7ffa/undo HTTP/1.1" 200 OK
+  ok: undo after recovery committed
+INFO:     127.0.0.1:59602 - "GET /api/scenes/1fff2b2c7ffa/state HTTP/1.1" 200 OK
+  ok: undo restored exact pre-crash terrain hash
+IT01_PASS
+--- IT-01 (it01-terrain-recovery) exit=0 duration=7s
+=== IT-03/IT-04 (it03-it04-game) ===
+$ npx tsx tests/it03-it04-game.mts
+ok - player spawns grounded on terrain
+ok - walked to crystal-1 (town edge)
+ok - picked up crystal-1
+ok - walked the road to crystal-2
+ok - picked up crystal-2
+ok - reached bridge approach
+ok - crossed the bridge to the far side
+ok - stayed on deck over the river (minY 9.06 > deck 8.16)
+ok - walked to crystal-3
+ok - collect quest complete
+ok - quest reward granted
+ok - bridge-exit trigger fired during crossing (scene switch pending)
+IT03_PASS
+ok - save loaded after runtime restart
+ok - player position restored
+ok - inventory restored
+ok - quest state restored
+ok - consumed pickups restored
+ok - fired trigger state restored (no refire)
+ok - far-shore scene loaded, player grounded
+ok - inventory carried across scene switch
+ok - walked to far-shore crystal
+ok - far-shore crystal collected
+IT04_PASS
+--- IT-03/IT-04 (it03-it04-game) exit=0 duration=3s
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [73379]
+=== backend stopped ===
+OVERALL FAIL=0
