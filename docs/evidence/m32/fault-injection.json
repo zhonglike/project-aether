@@ -1,0 +1,101 @@
+{
+  "kind": "m32-fault-injection",
+  "evidenceClass": "REAL-RUNTIME",
+  "environment": {
+    "facts": {
+      "node": "v24.22.1",
+      "platform": "linux",
+      "arch": "x64",
+      "cpuCount": 4,
+      "cpuModel": "AMD EPYC 9D25 126-Core Processor",
+      "totalMemoryMiB": 7934,
+      "renderer": "",
+      "repoHead": "",
+      "extra": {}
+    },
+    "hash": "a40777773f6db36a9771f4fa0743d64b47f6979bbbdf8fa9de153f4c80e44c22",
+    "volatile": {
+      "rssMiB": 338.12,
+      "heapUsedMiB": 24.36,
+      "loadAvg1m": 1.36
+    },
+    "capturedAt": "2026-12-04T14:02:37.364Z"
+  },
+  "results": [
+    {
+      "id": "FI-01",
+      "name": "crash after WAL commit: committed entity survives SIGKILL + restart",
+      "verdict": "PASS",
+      "detail": "entity present after SIGKILL + restart",
+      "durationMs": 2999
+    },
+    {
+      "id": "FI-02",
+      "name": "crash mid-submit (before ACK): recovered state is consistent, never torn",
+      "verdict": "PASS",
+      "detail": "consistent: revision 1->1, entity present=false",
+      "durationMs": 2695
+    },
+    {
+      "id": "FI-03",
+      "name": "IPC timeout: SIGSTOP host -> call times out; SIGCONT -> host healthy",
+      "verdict": "PASS",
+      "detail": "timeout observed; host resumed and answered",
+      "durationMs": 1503
+    },
+    {
+      "id": "FI-04",
+      "name": "duplicate request: same commandId submitted twice applies once",
+      "verdict": "PASS",
+      "detail": "duplicate rejected/no-op (r2 code=n/a), revision stable at 2",
+      "durationMs": 19
+    },
+    {
+      "id": "FI-10",
+      "name": "WAL tail corruption: garbage bytes appended -> recovery truncates torn tail, commits intact",
+      "verdict": "PASS",
+      "detail": "recovered from torn WAL tail (/tmp/aether-m32fi-dX3PzK/scene1/wal/wal-000001.log,/tmp/aether-m32fi-dX3PzK/scene1/wal/wal.lock); new commits work",
+      "durationMs": 2784
+    },
+    {
+      "id": "FI-05",
+      "name": "permission revocation: revoked actor submit rejected, revision unchanged",
+      "verdict": "PASS",
+      "detail": "denied with PERMISSION_REVOKED; revision stable",
+      "durationMs": 101
+    },
+    {
+      "id": "FI-06",
+      "name": "corrupted diagnostic data: tampered QA report rejected by repair planner",
+      "verdict": "PASS",
+      "detail": "tampered reports rejected (STALE_OBJECT / STALE_DIAGNOSIS / unknown id)",
+      "durationMs": 124
+    },
+    {
+      "id": "FI-07",
+      "name": "missing asset reference: QA detector flags it; commercial export gate blocks",
+      "verdict": "PASS",
+      "detail": "ASSET_REF_MISSING flagged; export gate blocks commercial build",
+      "durationMs": 82
+    },
+    {
+      "id": "FI-08",
+      "name": "save corruption: corrupted main slot -> loadSave null + runtime unchanged; tmp corruption harmless",
+      "verdict": "PASS",
+      "detail": "two-phase save: tmp corruption harmless, main corruption rejected before any state mutation",
+      "durationMs": 421
+    },
+    {
+      "id": "FI-09",
+      "name": "partial module unavailability: preview worker crash -> state crashed, recover() restores running preview",
+      "verdict": "PASS",
+      "detail": "worker crash surfaced (state=crashed); recover() restored running preview with frames",
+      "durationMs": 2597
+    }
+  ],
+  "summary": {
+    "total": 10,
+    "pass": 10,
+    "fail": 0
+  }
+}

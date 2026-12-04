@@ -29,6 +29,9 @@ export class NpcAgent {
   private patrolIndex = 0;
   private lostTimer = 0;
   private repathTimer = 0;
+  private replanCooldown = 0;
+  private unreachableUntil = new Map<number, number>();
+  private elapsed = 0;
   private fsm: FiniteStateMachine<AgentCtx>;
   private perception: Perception;
   private talkTimer = 0;
@@ -50,6 +53,11 @@ export class NpcAgent {
       enter: () => { self.mode = 'patrol'; self.planPatrol(); },
       update: (_ctx, dt) => {
         if (self.perceivesPlayer()) return 'chase';
+        if (self.path.length === 0 && self.replanCooldown > 0) {
+          self.replanCooldown -= dt;
+          if (self.replanCooldown <= 0) self.planPatrol();
+          return null;
+        }
         if (self.followPath(dt, self.config.speed)) {
           self.patrolIndex = (self.patrolIndex + 1) % Math.max(1, self.patrolTargets().length);
           self.planPatrol();
@@ -73,6 +81,7 @@ export class NpcAgent {
           if (self.lostTimer > 3) return 'return';
         }
         self.followPath(dt, self.config.speed * 1.4);
+        if (self.path.length === 0 && self.lastKnownPlayer) self.faceToward(self.lastKnownPlayer);
         return null;
       },
     });
@@ -148,6 +157,7 @@ export class NpcAgent {
   }
 
   update(dt: number): void {
+    this.elapsed += dt;
     this.fsm.update(dt);
     // Terrain following (visual Y; nav is 2D).
     const grid = this.scene.terrain?.grid;
@@ -164,14 +174,38 @@ export class NpcAgent {
   private planPatrol(): void {
     const targets = this.patrolTargets();
     if (targets.length === 0) { this.path = []; return; }
-    const target = targets[this.patrolIndex % targets.length]!;
-    this.setPathTo(target);
+    // M32 TD-017: skip unreachable patrol points instead of steering
+    // through obstacles. Unreachable targets are remembered with a
+    // cooldown so a sealed target does not trigger a full A* search
+    // every frame; targets already reached are skipped outright.
+    for (let k = 0; k < targets.length; k++) {
+      const idx = (this.patrolIndex + k) % targets.length;
+      const target = targets[idx]!;
+      if ((this.unreachableUntil.get(idx) ?? 0) > this.elapsed) continue;
+      if (Math.hypot(target.x - this.position.x, target.z - this.position.z) < 0.5 && targets.length > 1) continue;
+      if (this.setPathTo(target)) {
+        this.patrolIndex = idx;
+        return;
+      }
+      this.unreachableUntil.set(idx, this.elapsed + 2);
+    }
+    this.path = [];
+    this.pathIndex = 0;
+    this.replanCooldown = 1;
   }
 
-  private setPathTo(target: Vec2): void {
-    const path = this.nav.findPath({ x: this.position.x, z: this.position.z }, target);
-    this.path = path ?? [target];
+  /** Plan a nav path; returns false when the target is unreachable
+   * (path cleared — never fall back to direct steering). */
+  private setPathTo(target: Vec2): boolean {
+    const path = this.nav.findPathToNearest({ x: this.position.x, z: this.position.z }, target);
+    if (!path) {
+      this.path = [];
+      this.pathIndex = 0;
+      return false;
+    }
+    this.path = path;
     this.pathIndex = 0;
+    return true;
   }
 
   private perceivesPlayer(): boolean {

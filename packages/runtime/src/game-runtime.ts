@@ -585,8 +585,11 @@ export class GameRuntime {
       this.player.pitch = pitch;
       this.player.cameraMode = cameraMode;
     }
+    let navDirty = false;
     for (const id of removedIds) {
-      if (!this.sourceScene.entities[id]) continue;
+      const existing = this.sourceScene.entities[id];
+      if (!existing) continue;
+      if (existing.components['Collider'] || existing.components['Building'] || existing.components['Npc']) navDirty = true;
       delete this.sourceScene.entities[id];
       delete this.renderScene.entities[id];
       if (this.world.hasBody(id)) this.world.removeEntity(id);
@@ -599,7 +602,6 @@ export class GameRuntime {
       }
       removed.push(id);
     }
-    let navDirty = false;
     for (const id of changedIds) {
       const fresh = scene.entities[id];
       if (!fresh) continue;
@@ -624,6 +626,10 @@ export class GameRuntime {
       }
       if (this.world.hasBody(id)) this.world.removeEntity(id);
       if (fresh.components['Collider']) this.world.addEntity(this.renderScene.entities[id]!);
+      // M32 TD-017: nav-relevant geometry changes (colliders/buildings
+      // added, moved or removed) must rebuild the NPC nav grid —
+      // otherwise agents keep paths through new obstacles.
+      if (fresh.components['Collider'] || fresh.components['Building']) navDirty = true;
       this.interactables = this.interactables.filter((i) => i.entityId !== id);
       this.triggers = this.triggers.filter((t) => t.entityId !== id);
       const inter = deriveInteractable(fresh);

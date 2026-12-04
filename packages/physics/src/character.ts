@@ -46,6 +46,20 @@ export class CharacterController {
     return best;
   }
 
+  /** Fan of upward rays around (x,z); nearest hit wins (ceiling clamp). */
+  private castUp(x: number, y: number, z: number, maxDistance: number): RayHit | null {
+    const o = this.radius * 0.55;
+    const origins: [number, number][] = [
+      [x, z], [x + o, z + o], [x - o, z - o], [x + o, z - o], [x - o, z + o],
+    ];
+    let best: RayHit | null = null;
+    for (const [ox, oz] of origins) {
+      const hit = this.world.raycast({ x: ox, y, z: oz }, { x: 0, y: 1, z: 0 }, maxDistance, this.entityId);
+      if (hit && (!best || hit.distance < best.distance)) best = hit;
+    }
+    return best;
+  }
+
   /** Move by desired horizontal velocity (units/sec); returns new state. */
   update(dt: number, moveX: number, moveZ: number, jump = false): CharacterState {
     const s = this.state;
@@ -65,7 +79,7 @@ export class CharacterController {
       if (amount === 0) return;
       const dir: Vec3 = axis === 'x' ? { x: Math.sign(amount), y: 0, z: 0 } : { x: 0, y: 0, z: Math.sign(amount) };
       const maxDist = this.radius + Math.abs(amount) + 0.02;
-      const perp = this.radius * 0.6;
+      const perp = this.radius - 0.05;
       const origins: Vec3[] = axis === 'x'
         ? [
             { x: s.position.x, y: s.position.y, z: s.position.z },
@@ -95,7 +109,24 @@ export class CharacterController {
     // Vertical: swept clamp — ray length grows with |dy| (no tunneling).
     const topY = s.position.y + this.height / 2;
     const floorHit = this.castDown(s.position.x, topY, s.position.z, this.height + Math.abs(dy) + 0.1);
-    s.position.y += dy;
+    // Ceiling clamp (M32 TD-016): upward motion stops at the first
+    // overhead surface; without this a jump passes through ceilings.
+    if (dy > 0) {
+      const ceilHit = this.castUp(s.position.x, s.position.y, s.position.z, this.height / 2 + dy + 0.05);
+      if (ceilHit) {
+        const maxCenterY = ceilHit.point.y - this.height / 2 - 0.01;
+        if (s.position.y + dy > maxCenterY) {
+          s.position.y = Math.max(s.position.y, maxCenterY);
+          s.velocityY = 0;
+        } else {
+          s.position.y += dy;
+        }
+      } else {
+        s.position.y += dy;
+      }
+    } else {
+      s.position.y += dy;
+    }
     if (floorHit) {
       const floorY = floorHit.point.y + this.height / 2;
       if (s.position.y < floorY) {

@@ -79,6 +79,35 @@ export class NavGrid {
     return null;
   }
 
+  /**
+   * Path to the target, or to the nearest reachable cell near it when
+   * the target cell itself is blocked/unreachable (e.g. chasing a
+   * player standing against a wall). Returns null only when no cell
+   * within maxRing cells is reachable from `from`.
+   */
+  findPathToNearest(from: Vec2, to: Vec2, maxRing = 4): Vec2[] | null {
+    const direct = this.findPath(from, to);
+    if (direct) return direct;
+    const goal = this.worldToCell(to);
+    for (let ring = 1; ring <= maxRing; ring++) {
+      const candidates: { x: number; z: number; d: number }[] = [];
+      for (let dx = -ring; dx <= ring; dx++) {
+        for (let dz = -ring; dz <= ring; dz++) {
+          if (Math.max(Math.abs(dx), Math.abs(dz)) !== ring) continue;
+          const cx = goal.x + dx, cz = goal.z + dz;
+          if (this.isBlocked(cx, cz)) continue;
+          candidates.push({ x: cx, z: cz, d: dx * dx + dz * dz });
+        }
+      }
+      candidates.sort((a, b) => a.d - b.d);
+      for (const c of candidates) {
+        const path = this.findPath(from, this.cellToWorld(c));
+        if (path) return path;
+      }
+    }
+    return null;
+  }
+
   /** Line-of-sight between two world points (sampled). */
   hasLineOfSight(a: Vec2, b: Vec2): boolean {
     const dist = Math.hypot(b.x - a.x, b.z - a.z);

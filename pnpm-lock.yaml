@@ -428,6 +428,19 @@ importers:
         specifier: ^24.0.0
         version: 24.19.4
 
+  packages/qa-lab:
+    dependencies:
+      '@aether/engine-core':
+        specifier: workspace:*
+        version: link:../engine-core
+      '@aether/perf-lab':
+        specifier: workspace:*
+        version: link:../perf-lab
+    devDependencies:
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.19.4
+
   packages/renderer:
     dependencies:
       '@aether/engine-core':
