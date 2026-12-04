@@ -410,3 +410,9 @@
 - 所有者将 GitHub 存储由私人仓库改为**开源公开仓库**，许可证选定 **Apache-2.0**。LICENSE（全文，Copyright 2026 zhonglike）、NOTICE（第三方声明）、README.md（英文主+中文简介，含许可说明：用 Aether 做的游戏归作者、AI 样本许可未核实不商用）已写入；各 package.json license 字段统一 Apache-2.0。
 - 公开前卫生处理（9b1172b）：私人桥接链接隐去、UA 域名更新、Chrome 路径环境变量化；密钥扫描干净。
 - 存储仍为连接器快照推送（文本全进、二进制证据留本地）；仓库需所有者在 GitHub 建为 Public（连接器无建仓权限，403）。
+
+## 2026-12-04 18:58 GitHub 开源仓库存储完成（审查 #17 前置条件达成）
+
+- 仓库 https://github.com/zhonglike/project-aether（Public，Apache-2.0；所有者建仓，初始提交仅含 LICENSE）。快照推送提交 8b53802d9fa7c161d45dd64c1b39cab69cf045d6（main）：428 个 UTF-8 文件 4.21MiB。51 个二进制文件（证据截图 48 + 纹理样本 3，17.01MiB）按快照限制留本地，清单见 docs/GITHUB_STORAGE_REPORT.md；本地 git 完整历史保留（快照不含历史）。
+- 恢复验证：HTTPS 全新克隆 428 文件与本地逐文件 SHA-256 一致（0 差异、无多余文件）；克隆内 pnpm install --frozen-lockfile 成功、engine-core 179/179 通过。密钥扫描干净（无密钥文件/令牌模式）；可见性 Public（所有者决定开源）。
+- 同步记录：~/workspace/project-aether.muse-github-snapshot-sync.json。Phase 5 前置条件达成，启动 M26。
