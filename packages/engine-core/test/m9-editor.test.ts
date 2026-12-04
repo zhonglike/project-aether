@@ -166,3 +166,102 @@ describe('M9 unit 5: transform ops + TD-013 fix transaction', () => {
     expect(JSON.stringify(ex.getState().entities)).toBe(hashBefore);
   });
 });
+
+describe('M9 unit 6: prefab lifecycle', () => {
+  async function makePrefabScene() {
+    const { ex } = makeExecutor();
+    await create(ex, 'house');
+    await ex.submit(cmdAt(ex, { type: 'component.set', params: { entityId: 'house', componentType: 'MeshRenderer', fields: { primitive: 'box', material: 'stone' } } }));
+    await create(ex, 'door', { parentId: 'house' });
+    await ex.submit(cmdAt(ex, { type: 'component.set', params: { entityId: 'door', componentType: 'Transform', fields: { position: { x: 0, y: 1, z: 2 } } } }));
+    const d = await ex.submit(cmdAt(ex, { type: 'prefab.define', params: { prefabId: 'house-pf', name: 'House', sourceEntityId: 'house' } }));
+    expect(d.status).toBe('committed');
+    return ex;
+  }
+
+  it('M9-T10: instantiate creates deterministic members with template values', async () => {
+    const ex = await makePrefabScene();
+    const r = await ex.submit(cmdAt(ex, { type: 'prefab.instantiate', params: { prefabId: 'house-pf', instanceId: 'inst1', position: { x: 10, y: 0, z: 0 } } }));
+    expect(r.status).toBe('committed');
+    const s = ex.getState();
+    expect(s.entities['inst1']!.components['MeshRenderer']!['material']).toBe('stone');
+    expect(s.entities['inst1:door']).toBeDefined();
+    expect(s.entities['inst1:door']!.parentId).toBe('inst1');
+    const pos = s.entities['inst1']!.components['Transform']!['position'] as { x: number };
+    expect(pos.x).toBe(10);
+    const pi = s.entities['inst1']!.components['PrefabInstance']!;
+    expect(pi['version']).toBe(1);
+    expect((pi['members'] as Record<string, string>)['door']).toBe('inst1:door');
+  });
+
+  it('M9-T11: override applies + records; revert restores template value', async () => {
+    const ex = await makePrefabScene();
+    await ex.submit(cmdAt(ex, { type: 'prefab.instantiate', params: { prefabId: 'house-pf', instanceId: 'inst1' } }));
+    const o = await ex.submit(cmdAt(ex, { type: 'prefab.setOverride', params: { instanceId: 'inst1', localId: 'house', componentType: 'MeshRenderer', field: 'material', value: 'wood' } }));
+    expect(o.status).toBe('committed');
+    expect(ex.getState().entities['inst1']!.components['MeshRenderer']!['material']).toBe('wood');
+    const pi = ex.getState().entities['inst1']!.components['PrefabInstance']!;
+    expect(((pi['overrides'] as Record<string, Record<string, Record<string, unknown>>>)['house']!['MeshRenderer']!['material'])).toBe('wood');
+    const rv = await ex.submit(cmdAt(ex, { type: 'prefab.revertOverride', params: { instanceId: 'inst1', localId: 'house', componentType: 'MeshRenderer', field: 'material' } }));
+    expect(rv.status).toBe('committed');
+    expect(ex.getState().entities['inst1']!.components['MeshRenderer']!['material']).toBe('stone');
+  });
+
+  it('M9-T12: prefab.update propagates template changes, preserves overrides, bumps version', async () => {
+    const ex = await makePrefabScene();
+    await ex.submit(cmdAt(ex, { type: 'prefab.instantiate', params: { prefabId: 'house-pf', instanceId: 'inst1' } }));
+    await ex.submit(cmdAt(ex, { type: 'prefab.instantiate', params: { prefabId: 'house-pf', instanceId: 'inst2' } }));
+    await ex.submit(cmdAt(ex, { type: 'prefab.setOverride', params: { instanceId: 'inst1', localId: 'door', componentType: 'Transform', field: 'position', value: { x: 9, y: 9, z: 9 } } }));
+    // Change source: material stone->brick, door moves, add window child.
+    await ex.submit(cmdAt(ex, { type: 'component.set', params: { entityId: 'house', componentType: 'MeshRenderer', fields: { material: 'brick' } } }));
+    await ex.submit(cmdAt(ex, { type: 'component.set', params: { entityId: 'door', componentType: 'Transform', fields: { position: { x: 1, y: 1, z: 1 } } } }));
+    await create(ex, 'window', { parentId: 'house' });
+    const revBefore = ex.currentRevision;
+    const u = await ex.submit(cmdAt(ex, { type: 'prefab.update', params: { prefabId: 'house-pf', sourceEntityId: 'house' } }));
+    expect(u.status).toBe('committed');
+    expect(ex.currentRevision).toBe(revBefore + 1);
+    const s = ex.getState();
+    expect(s.entities['inst1']!.components['MeshRenderer']!['material']).toBe('brick');
+    expect(s.entities['inst2']!.components['MeshRenderer']!['material']).toBe('brick');
+    const p1 = s.entities['inst1:door']!.components['Transform']!['position'] as { x: number };
+    expect(p1.x).toBe(9); // override preserved
+    const p2 = s.entities['inst2:door']!.components['Transform']!['position'] as { x: number };
+    expect(p2.x).toBe(1); // template propagated
+    expect(s.entities['inst1:window']).toBeDefined(); // new member created
+    expect(s.entities['inst1']!.components['PrefabInstance']!['version']).toBe(2);
+    // Undo restores pre-update propagation state.
+    const un = await ex.undo('owner');
+    expect(un.status).toBe('committed');
+    expect(ex.getState().entities['inst1']!.components['MeshRenderer']!['material']).toBe('stone');
+    expect(ex.getState().entities['inst1:window']).toBeUndefined();
+  });
+
+  it('M9-T13: prefab.update refused when a member is locked (atomic)', async () => {
+    const ex = await makePrefabScene();
+    await ex.submit(cmdAt(ex, { type: 'prefab.instantiate', params: { prefabId: 'house-pf', instanceId: 'inst1' } }));
+    await ex.submit(cmdAt(ex, { type: 'entity.setFlags', params: { entityId: 'inst1:door', locked: true } }));
+    const before = JSON.stringify(ex.getState());
+    const u = await ex.submit(cmdAt(ex, { type: 'prefab.update', params: { prefabId: 'house-pf', sourceEntityId: 'house' } }));
+    expect(u.status).toBe('rejected');
+    expect(JSON.stringify(ex.getState())).toBe(before);
+  });
+
+  it('M9-T14: prefab.delete detaches instances (entities stay, linkage removed)', async () => {
+    const ex = await makePrefabScene();
+    await ex.submit(cmdAt(ex, { type: 'prefab.instantiate', params: { prefabId: 'house-pf', instanceId: 'inst1' } }));
+    const d = await ex.submit(cmdAt(ex, { type: 'prefab.delete', params: { prefabId: 'house-pf' } }));
+    expect(d.status).toBe('committed');
+    const s = ex.getState();
+    expect(s.entities['inst1']).toBeDefined();
+    expect(s.entities['inst1']!.components['PrefabInstance']).toBeUndefined();
+    expect(s.entities['inst1:door']!.components['PrefabMember']).toBeUndefined();
+    expect((s.settings['prefabs'] as Record<string, unknown>)['house-pf']).toBeUndefined();
+  });
+
+  it('M9-T15: instantiate with colliding member ids is rejected', async () => {
+    const ex = await makePrefabScene();
+    await ex.submit(cmdAt(ex, { type: 'prefab.instantiate', params: { prefabId: 'house-pf', instanceId: 'inst1' } }));
+    const r = await ex.submit(cmdAt(ex, { type: 'prefab.instantiate', params: { prefabId: 'house-pf', instanceId: 'inst1' } }));
+    expect(r.status).toBe('rejected');
+  });
+});

@@ -146,6 +146,32 @@ await st().undo();
 assert(st().mirror!.entities[ids[1]!] !== undefined, 'undo restores deleted entities');
 await st().setEntityFlags([ids[0]!], { locked: false });
 
+// --- Unit 6: prefab flow via editor store ---------------------------------
+const src = await st().submit('entity.create', { name: 'M9-PrefabSrc' });
+assert(src.status === 'committed', 'prefab source created');
+const srcId = Object.values(st().mirror!.entities).find((e) => e.name === 'M9-PrefabSrc')!.id;
+await st().setComponentField([srcId], 'MeshRenderer', 'material', 'stone');
+const defR = await st().definePrefab(srcId, 'M9 House');
+assert(defR.status === 'committed', 'prefab defined');
+const prefabId = Object.keys(st().mirror!.settings['prefabs'] as Record<string, unknown>)[0]!;
+const instR = await st().instantiatePrefab(prefabId);
+assert(instR.status === 'committed', 'prefab instantiated');
+const instId = st().selectedIds[0]!;
+assert(st().mirror!.entities[instId]!.components['MeshRenderer']!['material'] === 'stone', 'instance inherits template material');
+// Inspector edit on instance member routes to override.
+const ov = await st().setComponentField([instId], 'MeshRenderer', 'material', 'wood');
+assert(ov.status === 'committed', 'member edit committed as override');
+const pi = st().mirror!.entities[instId]!.components['PrefabInstance']!;
+assert(((pi['overrides'] as Record<string, Record<string, Record<string, unknown>>>)[srcId]!['MeshRenderer']!['material']) === 'wood', 'override recorded on instance');
+// Update prefab from source: template material -> brick; override survives.
+await st().setComponentField([srcId], 'MeshRenderer', 'material', 'brick');
+const up = await st().updatePrefab(prefabId, srcId);
+assert(up.status === 'committed', 'prefab update committed');
+assert(st().mirror!.entities[instId]!.components['MeshRenderer']!['material'] === 'wood', 'override survives prefab update');
+const rv = await st().revertPrefabOverride(instId, srcId, 'MeshRenderer', 'material');
+assert(rv.status === 'committed', 'revert override committed');
+assert(st().mirror!.entities[instId]!.components['MeshRenderer']!['material'] === 'brick', 'revert restores updated template value');
+
 // Save/close/reopen consistency.
 const sceneId = st().sceneId!;
 const hashBefore = JSON.stringify(st().mirror!.entities[ids[1]!]!.components);

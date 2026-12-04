@@ -73,6 +73,11 @@ interface EditorState {
   duplicateSelected: () => Promise<SubmitResult | null>;
   deleteSelected: () => Promise<SubmitResult | null>;
   alignSelected: (axis: 'x' | 'y' | 'z', mode: 'min' | 'center' | 'max') => Promise<SubmitResult | null>;
+  definePrefab: (sourceEntityId: string, name: string) => Promise<SubmitResult>;
+  instantiatePrefab: (prefabId: string) => Promise<SubmitResult>;
+  updatePrefab: (prefabId: string, sourceEntityId: string) => Promise<SubmitResult>;
+  deletePrefab: (prefabId: string) => Promise<SubmitResult>;
+  revertPrefabOverride: (instanceId: string, localId: string, componentType?: string, field?: string) => Promise<SubmitResult>;
   refreshAssets: () => Promise<void>;
   importAssetFile: (file: File) => Promise<void>;
   placeAsset: (asset: AssetInfo) => Promise<void>;
@@ -301,8 +306,14 @@ export const useEditor = create<EditorState>((set, get) => ({
     }
     const usable = ids.filter((id) => get().mirror?.entities[id]);
     if (usable.length === 0) return { status: 'rejected', code: 'VALIDATION', message: 'no entities', commandId: '' };
-    if (usable.length === 1) return get().submit('component.set', { entityId: usable[0], componentType, fields: { [field]: value } });
-    return get().submitTransaction(usable.map((id) => ({ type: 'component.set', params: { entityId: id, componentType, fields: { [field]: value } } })));
+    // Prefab members edit through prefab.setOverride so overrides are recorded.
+    const toCommand = (id: string): { type: string; params: Record<string, unknown> } => {
+      const pm = get().mirror!.entities[id]!.components['PrefabMember'];
+      if (pm) return { type: 'prefab.setOverride', params: { instanceId: pm['instanceId'], localId: pm['localId'], componentType, field, value } };
+      return { type: 'component.set', params: { entityId: id, componentType, fields: { [field]: value } } };
+    };
+    if (usable.length === 1) { const c = toCommand(usable[0]!); return get().submit(c.type, c.params); }
+    return get().submitTransaction(usable.map(toCommand));
   },
   addComponent: async (ids, componentType) => {
     const usable = ids.filter((id) => get().mirror?.entities[id] && !get().mirror!.entities[id]!.components[componentType]);
@@ -404,6 +415,22 @@ export const useEditor = create<EditorState>((set, get) => ({
     });
     return get().commitTransforms(items);
   },
+  definePrefab: async (sourceEntityId, name) => {
+    const prefabId = `pf-${newUuid().slice(0, 8)}`;
+    return get().submit('prefab.define', { prefabId, name, sourceEntityId });
+  },
+  instantiatePrefab: async (prefabId) => {
+    const instanceId = `inst-${newUuid().slice(0, 8)}`;
+    const sel = get().selectedEntityId;
+    const pos = sel && get().mirror?.entities[sel] ? entityTransform(get().mirror!.entities[sel]!).position : { x: 0, y: 0, z: 0 };
+    const r = await get().submit('prefab.instantiate', { prefabId, instanceId, position: { x: pos.x + 2, y: pos.y, z: pos.z } });
+    if (r.status === 'committed') get().setSelection([instanceId]);
+    return r;
+  },
+  updatePrefab: async (prefabId, sourceEntityId) => get().submit('prefab.update', { prefabId, sourceEntityId }),
+  deletePrefab: async (prefabId) => get().submit('prefab.delete', { prefabId }),
+  revertPrefabOverride: async (instanceId, localId, componentType, field) =>
+    get().submit('prefab.revertOverride', { instanceId, localId, ...(componentType ? { componentType } : {}), ...(field ? { field } : {}) }),
   toggleLayerView: (layer) => {
     const cur = get().hiddenLayers;
     set({ hiddenLayers: cur.includes(layer) ? cur.filter((l) => l !== layer) : [...cur, layer] });

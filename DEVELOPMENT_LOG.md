@@ -168,3 +168,9 @@
 - transformMath.ts：纯 TS TRS 矩阵（compose/multiply/invert/decompose/worldMatrixOf/snap）。
 - TD-013：WorldPanel 一键修复改单事务（delete+rebuild 原子提交）；核心测试 M9-T07（重建失败全回滚、原路与地形不变）、M9-T08（有效修复单事务、Undo 恢复修复前状态逐字节）、M9-T09（批量变换一员非法全回滚）全过（engine-core 112/112）。
 - 验证：e2e-editor-m9 U5 断言全过（复制子树、对齐吸附 2.5、删除锁定跳过、Undo 恢复）。
+
+## 2026-12-04 M9 单元 6：Prefab
+
+- 核心命令：prefab.define（子树快照入 settings.prefabs，嵌套实例展平）、instantiate（确定性成员 id、位置记为覆写）、setOverride/revertOverride（字段级）、update（单命令原子传播：新成员创建/删除成员移除/覆写保留/版本+1，成员锁定则整单拒绝）、delete（实例分离保留实体）。组件 PrefabInstance/PrefabMember 入注册表。
+- 编辑器：PrefabPanel（建/实例化/以所选更新/删除/覆写列表+还原）；Inspector 改成员字段自动路由 prefab.setOverride。
+- 验证：M9-T10..T15 全过（实例化、覆写/还原、传播保覆写+Undo、锁定拒绝原子、删除分离、id 冲突拒绝；engine-core 118/118）；e2e-editor-m9 U6 断言全过。

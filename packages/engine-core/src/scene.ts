@@ -205,6 +205,23 @@ export function builtinRegistry(): ComponentRegistry {
       kinematic: { type: 'boolean', default: false },
     },
   });
+  // ---- M9 Prefab components ---------------------------------------------
+  r.register({
+    type: 'PrefabInstance',
+    fields: {
+      prefabId: { type: 'string', default: '' },
+      version: { type: 'number', default: 1, min: 1 },
+      members: { type: 'any', default: {} },   // localId -> entityId
+      overrides: { type: 'any', default: {} }, // localId -> componentType -> field -> value
+    },
+  });
+  r.register({
+    type: 'PrefabMember',
+    fields: {
+      instanceId: { type: 'string', default: '' },
+      localId: { type: 'string', default: '' },
+    },
+  });
   // ---- M3 World Builder components -------------------------------------
   r.register({
     type: 'Road',

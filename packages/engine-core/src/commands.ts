@@ -132,6 +132,106 @@ function applyBuilding(state: SceneData, ctx: CommandContext, entityId: string, 
   state.entities[e.id] = e;
 }
 
+
+// ---- M9 Prefab -------------------------------------------------------------
+export interface PrefabTemplateNode {
+  localId: string;
+  name: string;
+  parentLocalId: string | null;
+  tags: string[];
+  visible?: boolean;
+  layer?: string;
+  components: Record<string, Record<string, unknown>>;
+}
+export interface PrefabDef {
+  name: string;
+  version: number;
+  rootLocalId: string;
+  template: PrefabTemplateNode[];
+}
+export type PrefabOverrides = Record<string, Record<string, Record<string, unknown>>>;
+
+function prefabsOf(state: SceneData): Record<string, PrefabDef> {
+  const p = state.settings['prefabs'];
+  return (p && typeof p === 'object' ? p : {}) as Record<string, PrefabDef>;
+}
+function mustPrefab(state: SceneData, prefabId: string): PrefabDef {
+  const def = prefabsOf(state)[prefabId];
+  if (!def) throw new AetherError(ERR.VALIDATION, `prefab ${prefabId} not found`, { prefabId });
+  return def;
+}
+function snapshotTemplate(state: SceneData, sourceId: string): PrefabTemplateNode[] {
+  const nodes: PrefabTemplateNode[] = [];
+  const walk = (id: string, parentLocalId: string | null) => {
+    const e = mustEntity(state, id);
+    const components: Record<string, Record<string, unknown>> = {};
+    for (const [type, data] of Object.entries(e.components)) {
+      if (type === 'PrefabInstance' || type === 'PrefabMember') continue; // flatten nested instances
+      components[type] = structuredClone(data);
+    }
+    const node: PrefabTemplateNode = {
+      localId: id, name: e.name, parentLocalId, tags: [...e.tags], components,
+    };
+    if (e.visible !== undefined) node.visible = e.visible;
+    if (e.layer !== undefined) node.layer = e.layer;
+    nodes.push(node);
+    for (const child of Object.values(state.entities)) {
+      if (child.parentId === id) walk(child.id, id);
+    }
+  };
+  walk(sourceId, null);
+  return nodes;
+}
+function memberIdOf(instanceId: string, rootLocalId: string, localId: string): string {
+  return localId === rootLocalId ? instanceId : `${instanceId}:${localId}`;
+}
+function buildMemberComponents(
+  node: PrefabTemplateNode,
+  overrides: PrefabOverrides,
+  ctx: CommandContext,
+): Record<string, Record<string, unknown>> {
+  const out: Record<string, Record<string, unknown>> = {};
+  const ov = overrides[node.localId] ?? {};
+  const types = new Set([...Object.keys(node.components), ...Object.keys(ov)]);
+  for (const type of types) {
+    const base = node.components[type] ? structuredClone(node.components[type]) : ctx.registry.create(type);
+    const fields = ov[type] ?? {};
+    for (const [f, v] of Object.entries(fields)) base[f] = structuredClone(v);
+    out[type] = base;
+  }
+  return out;
+}
+function prefabFootprint(params: Record<string, unknown>, state: SceneData, extra: Scope[] = []): Footprint {
+  const write: Scope[] = [
+    { kind: 'sceneSetting', key: 'prefabs' },
+    { kind: 'collection', name: 'scene.entities' },
+    ...extra,
+  ];
+  const prefabId = typeof params['prefabId'] === 'string' ? params['prefabId'] : '';
+  const def = prefabsOf(state)[prefabId];
+  if (def) {
+    for (const e of Object.values(state.entities)) {
+      const pi = e.components['PrefabInstance'];
+      if (pi && pi['prefabId'] === prefabId) {
+        const members = (pi['members'] ?? {}) as Record<string, string>;
+        for (const mid of Object.values(members)) write.push({ kind: 'existence', entityId: mid });
+      }
+    }
+  }
+  return { read: [{ kind: 'sceneSetting', key: 'prefabs' }], write };
+}
+function mustInstance(state: SceneData, instanceId: string): { root: EntityData; def: PrefabDef; members: Record<string, string>; overrides: PrefabOverrides } {
+  const root = mustEntity(state, instanceId);
+  const pi = root.components['PrefabInstance'];
+  if (!pi || typeof pi['prefabId'] !== 'string') throw new AetherError(ERR.VALIDATION, `entity ${instanceId} is not a prefab instance`, { entityId: instanceId });
+  const def = mustPrefab(state, pi['prefabId'] as string);
+  return {
+    root, def,
+    members: (pi['members'] ?? {}) as Record<string, string>,
+    overrides: (pi['overrides'] ?? {}) as PrefabOverrides,
+  };
+}
+
 export const BUILTIN_COMMANDS: CommandDef[] = [
   {
     type: 'entity.create',
@@ -851,6 +951,237 @@ export const BUILTIN_COMMANDS: CommandDef[] = [
     assetRefs: (params) => {
       const result = params['result'] as { assetId: string; contentHash?: string };
       return [{ assetId: result.assetId, contentHash: result.contentHash }];
+    },
+  },
+  {
+    type: 'prefab.define',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params, state) => prefabFootprint(params, state),
+    validate: (params, state) => {
+      const prefabId = str(params, 'prefabId');
+      if (prefabsOf(state)[prefabId]) throw new AetherError(ERR.VALIDATION, `prefab ${prefabId} already exists`, { prefabId });
+      mustEntity(state, str(params, 'sourceEntityId'));
+    },
+    apply: (params, state) => {
+      const prefabId = str(params, 'prefabId');
+      const sourceId = str(params, 'sourceEntityId');
+      const prefabs = prefabsOf(state);
+      prefabs[prefabId] = {
+        name: typeof params['name'] === 'string' ? params['name'] : mustEntity(state, sourceId).name,
+        version: 1,
+        rootLocalId: sourceId,
+        template: snapshotTemplate(state, sourceId),
+      };
+      state.settings['prefabs'] = prefabs;
+    },
+  },
+  {
+    type: 'prefab.instantiate',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params, state) => {
+      const def = prefabsOf(state)[typeof params['prefabId'] === 'string' ? params['prefabId'] : ''];
+      const extra: Scope[] = [];
+      const instanceId = typeof params['instanceId'] === 'string' ? params['instanceId'] : '';
+      if (def && instanceId) for (const n of def.template) extra.push({ kind: 'existence', entityId: memberIdOf(instanceId, def.rootLocalId, n.localId) });
+      return prefabFootprint(params, state, extra);
+    },
+    validate: (params, state) => {
+      const def = mustPrefab(state, str(params, 'prefabId'));
+      const instanceId = str(params, 'instanceId');
+      for (const n of def.template) mustAbsent(state, memberIdOf(instanceId, def.rootLocalId, n.localId));
+      const parentId = params['parentId'];
+      if (parentId !== undefined && parentId !== null && typeof parentId !== 'string') throw new AetherError(ERR.VALIDATION, 'parentId must be string|null');
+      if (typeof parentId === 'string') mustEntity(state, parentId);
+    },
+    apply: (params, state, ctx) => {
+      const def = mustPrefab(state, str(params, 'prefabId'));
+      const instanceId = str(params, 'instanceId');
+      const overrides: PrefabOverrides = {};
+      const pos = params['position'] as { x: number; y: number; z: number } | undefined;
+      if (pos && typeof pos.x === 'number' && typeof pos.y === 'number' && typeof pos.z === 'number') {
+        overrides[def.rootLocalId] = { Transform: { position: { x: pos.x, y: pos.y, z: pos.z } } };
+      }
+      const members: Record<string, string> = {};
+      for (const node of def.template) {
+        const mid = memberIdOf(instanceId, def.rootLocalId, node.localId);
+        members[node.localId] = mid;
+        const e = emptyEntity(mid, node.localId === def.rootLocalId && typeof params['name'] === 'string' ? params['name'] : node.name,
+          node.parentLocalId === null
+            ? (typeof params['parentId'] === 'string' ? params['parentId'] : null)
+            : memberIdOf(instanceId, def.rootLocalId, node.parentLocalId));
+        e.tags = [...node.tags];
+        if (node.visible !== undefined) e.visible = node.visible;
+        if (node.layer !== undefined) e.layer = node.layer;
+        e.components = buildMemberComponents(node, overrides, ctx);
+        e.components['PrefabMember'] = ctx.registry.create('PrefabMember', { instanceId, localId: node.localId });
+        state.entities[mid] = e;
+      }
+      const root = state.entities[instanceId]!;
+      root.components['PrefabInstance'] = ctx.registry.create('PrefabInstance', {
+        prefabId: str(params, 'prefabId'), version: def.version, members, overrides,
+      });
+    },
+  },
+  {
+    type: 'prefab.setOverride',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params, state) => {
+      const extra: Scope[] = [];
+      try {
+        const { members } = mustInstance(state, str(params, 'instanceId'));
+        const mid = members[str(params, 'localId')];
+        if (mid) extra.push({ kind: 'field', entityId: mid, componentType: str(params, 'componentType'), field: str(params, 'field') });
+      } catch { /* validate reports */ }
+      return prefabFootprint(params, state, extra);
+    },
+    validate: (params, state, ctx) => {
+      const { members } = mustInstance(state, str(params, 'instanceId'));
+      const localId = str(params, 'localId');
+      const mid = members[localId];
+      if (!mid || !state.entities[mid]) throw new AetherError(ERR.VALIDATION, `prefab member ${localId} not found`, { localId });
+      mustUnlocked(state, mid);
+      const errors = ctx.registry.validate(str(params, 'componentType'), { [str(params, 'field')]: params['value'] });
+      if (errors.length > 0) throw new AetherError(ERR.VALIDATION, errors.join('; '), { errors });
+    },
+    apply: (params, state, ctx) => {
+      const { root, members, overrides } = mustInstance(state, str(params, 'instanceId'));
+      const localId = str(params, 'localId');
+      const type = str(params, 'componentType');
+      const field = str(params, 'field');
+      const member = mustEntity(state, members[localId]!);
+      const comp = member.components[type] ?? ctx.registry.create(type);
+      comp[field] = structuredClone(params['value']);
+      member.components[type] = comp;
+      overrides[localId] = overrides[localId] ?? {};
+      overrides[localId]![type] = overrides[localId]![type] ?? {};
+      overrides[localId]![type]![field] = structuredClone(params['value']);
+      root.components['PrefabInstance']!['overrides'] = overrides;
+    },
+  },
+  {
+    type: 'prefab.revertOverride',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params, state) => prefabFootprint(params, state),
+    validate: (params, state) => {
+      const { members } = mustInstance(state, str(params, 'instanceId'));
+      const mid = members[str(params, 'localId')];
+      if (!mid || !state.entities[mid]) throw new AetherError(ERR.VALIDATION, 'prefab member not found');
+      mustUnlocked(state, mid);
+    },
+    apply: (params, state, ctx) => {
+      const { root, def, members, overrides } = mustInstance(state, str(params, 'instanceId'));
+      const localId = str(params, 'localId');
+      const type = typeof params['componentType'] === 'string' ? params['componentType'] : undefined;
+      const field = typeof params['field'] === 'string' ? params['field'] : undefined;
+      if (type && field) {
+        if (overrides[localId]?.[type]) {
+          delete overrides[localId]![type]![field];
+          if (Object.keys(overrides[localId]![type]!).length === 0) delete overrides[localId]![type];
+          if (Object.keys(overrides[localId]!).length === 0) delete overrides[localId];
+        }
+      } else if (type) {
+        if (overrides[localId]) { delete overrides[localId]![type]; if (Object.keys(overrides[localId]!).length === 0) delete overrides[localId]; }
+      } else {
+        delete overrides[localId];
+      }
+      const node = def.template.find((n) => n.localId === localId)!;
+      const member = mustEntity(state, members[localId]!);
+      const rebuilt = buildMemberComponents(node, overrides, ctx);
+      rebuilt['PrefabMember'] = member.components['PrefabMember']!;
+      if (localId === def.rootLocalId) rebuilt['PrefabInstance'] = root.components['PrefabInstance']!;
+      member.components = rebuilt;
+      root.components['PrefabInstance']!['overrides'] = overrides;
+    },
+  },
+  {
+    type: 'prefab.update',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params, state) => prefabFootprint(params, state),
+    validate: (params, state) => {
+      mustPrefab(state, str(params, 'prefabId'));
+      mustEntity(state, str(params, 'sourceEntityId'));
+      // Atomic propagation refuses to touch locked members.
+      for (const e of Object.values(state.entities)) {
+        const pi = e.components['PrefabInstance'];
+        if (pi && pi['prefabId'] === str(params, 'prefabId')) {
+          const members = (pi['members'] ?? {}) as Record<string, string>;
+          for (const mid of Object.values(members)) {
+            if (state.entities[mid]?.locked === true) throw new AetherError(ERR.VALIDATION, `prefab member ${mid} is locked; update refused`, { entityId: mid });
+          }
+        }
+      }
+    },
+    apply: (params, state, ctx) => {
+      const prefabId = str(params, 'prefabId');
+      const sourceId = str(params, 'sourceEntityId');
+      const prefabs = prefabsOf(state);
+      const old = prefabs[prefabId]!;
+      const template = snapshotTemplate(state, sourceId);
+      const def: PrefabDef = { name: old.name, version: old.version + 1, rootLocalId: sourceId, template };
+      prefabs[prefabId] = def;
+      state.settings['prefabs'] = prefabs;
+      const newLocalIds = new Set(template.map((n) => n.localId));
+      for (const root of Object.values(state.entities)) {
+        const pi = root.components['PrefabInstance'];
+        if (!pi || pi['prefabId'] !== prefabId) continue;
+        const instanceId = root.id;
+        const oldMembers = (pi['members'] ?? {}) as Record<string, string>;
+        const overrides = (pi['overrides'] ?? {}) as PrefabOverrides;
+        for (const localId of Object.keys(overrides)) if (!newLocalIds.has(localId)) delete overrides[localId];
+        // Remove members dropped from the template.
+        for (const [localId, mid] of Object.entries(oldMembers)) {
+          if (!newLocalIds.has(localId) && mid !== instanceId) delete state.entities[mid];
+        }
+        const members: Record<string, string> = {};
+        for (const node of template) {
+          const mid = memberIdOf(instanceId, def.rootLocalId, node.localId);
+          members[node.localId] = mid;
+          const existing = state.entities[mid];
+          const parentId = node.parentLocalId === null
+            ? (existing ? existing.parentId : null)
+            : memberIdOf(instanceId, def.rootLocalId, node.parentLocalId);
+          const e = existing ?? emptyEntity(mid, node.name, parentId);
+          e.parentId = parentId;
+          e.tags = [...node.tags];
+          if (node.visible !== undefined) e.visible = node.visible; else delete e.visible;
+          if (node.layer !== undefined) e.layer = node.layer; else delete e.layer;
+          const rebuilt = buildMemberComponents(node, overrides, ctx);
+          rebuilt['PrefabMember'] = ctx.registry.create('PrefabMember', { instanceId, localId: node.localId });
+          e.components = rebuilt;
+          state.entities[mid] = e;
+        }
+        root.components['PrefabInstance'] = ctx.registry.create('PrefabInstance', {
+          prefabId, version: def.version, members, overrides,
+        });
+      }
+    },
+  },
+  {
+    type: 'prefab.delete',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params, state) => prefabFootprint(params, state),
+    validate: (params, state) => { mustPrefab(state, str(params, 'prefabId')); },
+    apply: (params, state) => {
+      const prefabId = str(params, 'prefabId');
+      const prefabs = prefabsOf(state);
+      delete prefabs[prefabId];
+      state.settings['prefabs'] = prefabs;
+      // Instances detach: entities stay, prefab linkage removed.
+      for (const e of Object.values(state.entities)) {
+        const pi = e.components['PrefabInstance'];
+        if (pi && pi['prefabId'] === prefabId) delete e.components['PrefabInstance'];
+        const pm = e.components['PrefabMember'];
+        if (pm) {
+          const root = state.entities[pm['instanceId'] as string];
+          if (!root || !root.components['PrefabInstance']) delete e.components['PrefabMember'];
+        }
+      }
     },
   },
 ];
