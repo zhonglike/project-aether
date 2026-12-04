@@ -204,3 +204,9 @@
 
 ## F9 Player 截图导出（2026-12-04）
 - 单元 unit-screenshot 14/14；E2E e2e-f9-screenshot PASS（真实下载 PNG 校验）。
+
+## F1–F10 批次收尾回归（2026-12-04）
+- 全量 `pnpm test`（AETHER_CHROME 已设）：engine-core 183/183、scripting 49/49、asset-library 35/35（3 skipped 既有）、world-builder 35/35、perf-lab 36/36、cli 8/8、asset-pipeline 19/19、physics 10/10、terrain 15/15、renderer 12/12、providers 17/17、runtime 39/39、modeling 54/54、preview 24/24、external-tools 38/38。
+- core-host：并行全量下 LOCK-T03 一次 kill-race 抖动（holder 先退出，kill ESRCH）；单独重跑 30/30 PASS，判定负载抖动非回归（批次未改锁代码；隔离定版归 M32）。
+- typecheck：触及包（engine-core/scripting/world-builder/asset-library/perf-lab/editor-ui/editor/player/core-host/cli）全绿。backend pytest 5 passed。
+- 回归 E2E：e2e-m5-world PASS、e2e-m16-library PASS、e2e-editor-m14 PASS。批次 E2E f1/f2/f3/f4/f5/f6/f7/f8/f9 + m26-perf 全 PASS。

@@ -1,8 +1,8 @@
-LOCK-T19a evidence 2026-12-04T11:32:29.662Z
-{"at":"2026-12-04T11:32:30.912Z","event":"A ready","epoch":1,"hostPid":1129146,"walHelperPid":1129246}
-{"at":"2026-12-04T11:32:30.962Z","event":"A paused inside WAL section","epoch":1,"walOffset":0,"commandId":"t19a-a","hookPhase":"inCsAfterEpochCheck"}
-{"at":"2026-12-04T11:32:30.962Z","event":"WAL helper killed","walHelperPid":1129246}
-{"at":"2026-12-04T11:32:32.200Z","event":"B takeover (WAL flock acquired after helper death)","epoch":2,"hostPid":1129485}
-{"at":"2026-12-04T11:32:32.213Z","event":"B committed + ACKed","epoch":2,"walOffset":779,"commandId":"t19a-b","stateHash":"356f992d5d14acf120ee9d7ae5b0d5b9582f68403216f876da3a795b6d3aba9f"}
-{"at":"2026-12-04T11:32:32.425Z","event":"A append refused (holder dead), exit 4, zero bytes","epoch":1,"walOffset":779,"commandId":"t19a-a"}
+LOCK-T19a evidence 2026-12-04T13:12:53.276Z
+{"at":"2026-12-04T13:12:55.032Z","event":"A ready","epoch":1,"hostPid":279534,"walHelperPid":279705}
+{"at":"2026-12-04T13:12:55.082Z","event":"A paused inside WAL section","epoch":1,"walOffset":0,"commandId":"t19a-a","hookPhase":"inCsAfterEpochCheck"}
+{"at":"2026-12-04T13:12:55.082Z","event":"WAL helper killed","walHelperPid":279705}
+{"at":"2026-12-04T13:12:56.775Z","event":"B takeover (WAL flock acquired after helper death)","epoch":2,"hostPid":280024}
+{"at":"2026-12-04T13:12:56.794Z","event":"B committed + ACKed","epoch":2,"walOffset":798,"commandId":"t19a-b","stateHash":"356f992d5d14acf120ee9d7ae5b0d5b9582f68403216f876da3a795b6d3aba9f"}
+{"at":"2026-12-04T13:12:56.988Z","event":"A append refused (holder dead), exit 4, zero bytes","epoch":1,"walOffset":798,"commandId":"t19a-a"}
 LOCK-T19a PASS: helper death in-section -> business host has no write path (holder==writer); successor acquired flock only after helper death; ACKed commit survives restart

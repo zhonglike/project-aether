@@ -57,3 +57,9 @@
 - M15 架构定版 docs/M15_ARCHITECTURE.md：真实 Worker 隔离（@aether/preview host-core + browser/node 传输）、热重载原子切换（Prepare→Quiesce→Swap 线性化点→Dispose fence）、场景增量 patch、崩溃真实终止+检查点恢复、资源计数。
 - 段 0 先行：M14-T42（持久事件/持久意图键永不淘汰+随存档）、ACTION-03（三路持久化语义+setPersistentField+UI 标注）、外部副作用禁入 flow.atomic（编译定位+运行时守卫）。持久化语义定版 docs/SCRIPT_PERSISTENCE.md。
 - 治理：GPT 代行批准（所有者授权）；凭据/花钱/PC 配对/发布/删数据归所有者；M15 完成由主 Agent 送桥接审查，不自批。
+
+## F1–F10 批次交接（2026-12-04）
+
+- 11 项全部完成并独立提交（b228a03 ACTION-01、dba6ba8 F10、94a4f37 F4、43916dd F5、46d4dfe F6、3b90267 F7、450e21f F8、dd66dd0 F1、ce3dbd5 F2、b121bf2 F3、d089ff8 F9）；报告 docs/FEATURES_F1_F10_REPORT.md，证据 docs/evidence/features/。
+- 待主 Agent：送桥接 #20（批次汇总 + M32 正式实施确认）；新提交按快照规则推送 GitHub。M32 入口准备 docs/M32_ENTRY_PREP.md（仅准备，未实施）。
+- 未验证边界不变：GPU 性能 NOT VERIFIED；API Provider/LLM 路径 PARTIALLY VERIFIED 待凭据；TD-010/019 未验证。

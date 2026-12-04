@@ -1,10 +1,10 @@
-LOCK-T20 evidence 2026-12-04T11:32:41.877Z
-{"at":"2026-12-04T11:32:42.963Z","event":"A ready","epoch":1,"hostPid":1132140}
-{"at":"2026-12-04T11:32:43.013Z","event":"A paused inside WAL section (epoch check passed, not yet written)","epoch":1,"walOffset":0,"commandId":"t20-a","hookPhase":"inCsAfterEpochCheck"}
-{"at":"2026-12-04T11:32:43.032Z","event":"A watchdog killed","epoch":1}
-{"at":"2026-12-04T11:32:45.646Z","event":"B blocked before epoch++ while A in section","observations":13,"epochFile":1,"bAlive":true}
-{"at":"2026-12-04T11:32:45.852Z","event":"A frame durable (epoch still current at write), ACK refused, exit 4","epoch":1,"walOffset":778,"commandId":"t20-a"}
-{"at":"2026-12-04T11:32:45.852Z","event":"B epoch++ + recovery after section released","epoch":2,"hostPid":1132423}
-{"at":"2026-12-04T11:32:45.867Z","event":"B retry exactly once + own commit ACKed","epoch":2,"revision":2,"stateHash":"2bd775c64f6d38bb1c74d9e1089d83586394213c94433bf1a4346260f720d3d5","walOffset":1556}
-{"at":"2026-12-04T11:32:47.207Z","event":"B restart: epoch-1 history frame + epoch-2 ACKed frame intact","revision":2,"stateHash":"2bd775c64f6d38bb1c74d9e1089d83586394213c94433bf1a4346260f720d3d5","walTailHash":"5d3df641731fa1f529b6ab66146714dbbe2acb1e96b4fed22ebeeddc513e6046"}
+LOCK-T20 evidence 2026-12-04T13:13:08.987Z
+{"at":"2026-12-04T13:13:11.335Z","event":"A ready","epoch":1,"hostPid":283549}
+{"at":"2026-12-04T13:13:11.386Z","event":"A paused inside WAL section (epoch check passed, not yet written)","epoch":1,"walOffset":0,"commandId":"t20-a","hookPhase":"inCsAfterEpochCheck"}
+{"at":"2026-12-04T13:13:11.447Z","event":"A watchdog killed","epoch":1}
+{"at":"2026-12-04T13:13:14.072Z","event":"B blocked before epoch++ while A in section","observations":13,"epochFile":1,"bAlive":true}
+{"at":"2026-12-04T13:13:14.276Z","event":"A frame durable (epoch still current at write), ACK refused, exit 4","epoch":1,"walOffset":797,"commandId":"t20-a"}
+{"at":"2026-12-04T13:13:14.276Z","event":"B epoch++ + recovery after section released","epoch":2,"hostPid":284095}
+{"at":"2026-12-04T13:13:14.292Z","event":"B retry exactly once + own commit ACKed","epoch":2,"revision":2,"stateHash":"2bd775c64f6d38bb1c74d9e1089d83586394213c94433bf1a4346260f720d3d5","walOffset":1594}
+{"at":"2026-12-04T13:13:16.337Z","event":"B restart: epoch-1 history frame + epoch-2 ACKed frame intact","revision":2,"stateHash":"2bd775c64f6d38bb1c74d9e1089d83586394213c94433bf1a4346260f720d3d5","walTailHash":"5d3df641731fa1f529b6ab66146714dbbe2acb1e96b4fed22ebeeddc513e6046"}
 LOCK-T20 PASS: epoch++ serialized inside WAL section (observed epoch unchanged while predecessor in-section); in-section frame recovered as history; all ACKed commits retained after restart

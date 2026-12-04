@@ -54,8 +54,9 @@
 | M38 External Tools | Phase 4 | APPROVED（审查 #15 PASS WITH ACTIONS；行动项已在 M5 前置段闭环：脚本哈希登记/许可三状态/TD-031+TD-024 补全；Blender 真实执行 PARTIALLY VERIFIED 待安装；远程工具/MCP 第三方 PARTIALLY VERIFIED） | docs/M38_REPORT.md |
 | M5 AI World Builder | Phase 4 | APPROVED（审查 #17 PASS WITH ACTIONS；LLM 规划 PARTIALLY VERIFIED 待凭据；TD-032 已于 M26 关闭） | docs/M5_REPORT.md |
 | M7 One-Prompt Game（复合） | Phase 4–5 | NOT STARTED | — |
-| M26 Perf Lab | Phase 5 | IMPLEMENTED（待桥接 #19 裁决：@aether/perf-lab 可复现基准/五档预设/瓶颈分析；TD-032/020/021 关闭、TD-007 基线保留；GPU 与真机 NOT VERIFIED） | docs/M26_REPORT.md、docs/evidence/m26/ |
-| M32 QA Lab | Phase 5 | NOT STARTED | — |
+| M26 Perf Lab | Phase 5 | PASS WITH ACTIONS（审查 #19）；ACTION-01 负载污染控制已闭环（b228a03：VALID/CONTAMINATED/INVALID、≥3 独立进程正式运行、暂停感知门控；GPU 与真机 NOT VERIFIED） | docs/M26_REPORT.md、docs/M26_PERF_LAB.md、docs/evidence/m26/ |
+| F1–F10 功能批次 | Phase 5 | IMPLEMENTED+TESTED+VERIFIED（11 项独立提交 dba6ba8..d089ff8，待桥接 #20 复核，未自批） | docs/FEATURES_F1_F10_REPORT.md、docs/evidence/features/ |
+| M32 QA Lab | Phase 5 | NOT STARTED（入口准备 docs/M32_ENTRY_PREP.md 已备，正式实施待桥接 #20 确认） | docs/M32_ENTRY_PREP.md |
 | M8 Export | Phase 5 | NOT STARTED | — |
 | M17 Multi-Platform | Phase 5 | NOT STARTED | — |
 | M34 Multiplayer | Phase 6 | NOT STARTED | — |

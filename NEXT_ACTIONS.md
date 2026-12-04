@@ -36,3 +36,10 @@ ForgeAX 转换器归 Phase 5 M8 子模块 M8-FX — ForgeAX Export Adapter，顺
 1. GitHub 私人仓库存储：密钥扫描 → 快照清单 → 建私人仓库 zhonglike/project-aether → 快照推送 → 恢复验证（回读校验+可见性）→ 同步记录 → 报告。快照不含本地 git 历史与二进制证据（本地保留）。
 2. 存储验证通过后启动 M26 Perf Lab（TD-032/020/021/007；可复现基准体系）。
 3. Phase 5 顺序：M26 → M32 → M8（含 M8-FX）→ M17；每模块完成送桥接裁决。
+
+
+## 当前动作（F1–F10 批次后，2026-12-04）
+
+1. 主 Agent 送桥接 #20：F1–F10 批次汇总（docs/FEATURES_F1_F10_REPORT.md）+ M32 正式实施确认请求。子 Agent 不发桥接消息、不自批。
+2. #20 确认后启动 M32 QA Lab，按 docs/M32_ENTRY_PREP.md 承接 TD-011/012/014/016/017 + M14-T35 隔离定版 + M13 检测核扩展；顺序 M32→M8（含 M8-FX）→M17 不变。
+3. 本地新提交（b228a03..d089ff8 及批次收尾提交）待主 Agent 按快照同步规则推送 GitHub（批次 ≤~5MB）。

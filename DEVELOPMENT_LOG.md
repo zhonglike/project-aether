@@ -441,3 +441,9 @@
 ## 2026-12-04 M26-ACTION-01 负载污染控制
 - perf-lab 新增负载监控（同步采样点+相位标注+测量段可用率）、VALID/CONTAMINATED/INVALID 分类、正式基准（≥3 独立进程 VALID、两两复现、全记录保留）、暂停统计与 p99 条件门控（地板 1.0ms 由 5 次干净运行噪声标定）、暂停帧占比 0.5% 污染预算、测量帧 9600。
 - 正式运行 formalPass=true；编辑器面板显示分类/污染警告/负载摘要。细节见 docs/M26_PERF_LAB.md 与 docs/FEATURES_F1_F10_REPORT.md §0。
+
+## 2026-12-04 F1–F10 功能批次（审查 #18/#19 定序，11 项独立提交）
+
+- 顺序 ACTION-01→F10→F4→F5→F6→F7→F8→F1→F2→F3→F9，每项独立提交+独立测试+E2E；汇总 docs/FEATURES_F1_F10_REPORT.md。
+- F10 doctor（dba6ba8）：只读健康检查 8/8。F4 引用报告（94a4f37）：六类引用+删除守卫。F5 重复查找（43916dd）：哈希组+近似候选+许可冲突标记，只出影响报告。F6 预设画廊（46d4dfe）：四模板地形感知装配+模板元数据。F7 变体（3b90267）：预览后单事务提交、单 Undo、失败零污染。F8 节点搜索（450e21f）：注册表加权搜索+权限标记+插入。F1 层级过滤（dd66dd0）：纯视图、零 M0 命令 E2E 断言。F2 历史时间线（ce3dbd5）：WAL 只读审计（帧信封时间戳不入 recordHash，EP-T10 回归通过）。F3 快捷键速查（b121bf2）：单一事实源目录、真实按键 E2E。F9 截图（d089ff8）：PNG 校验+受控下载、真实落盘验证。
+- 批次收尾：全量 pnpm test + typecheck、README 双语、CHANGELOG、FEATURE_ROADMAP 状态、M32 入口准备 docs/M32_ENTRY_PREP.md；待桥接 #20 复核，不自批、不启动 M32。

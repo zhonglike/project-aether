@@ -239,3 +239,27 @@
 - 实现：`apps/player/src/screenshot.ts`（PNG 校验/IHDR 解析/时间戳文件名冲突后缀/受控 Blob 下载）；暂停菜单「保存截图（F2）」+ F2 快捷键；成功/失败 toast。
 - 测试：单元 `tests/unit-screenshot.mts` 14/14；E2E `tests/e2e-f9-screenshot.mts` PASS（真实下载落盘 362KB、PNG 签名与 IHDR 尺寸与画布一致 1280×520、二次捕获文件名不冲突、失败 toast 可见；证据 `docs/evidence/features/f9-01-player-screenshot.png`，SwiftShader 渲染帧目检正常）。
 - 状态：IMPLEMENTED + TESTED + VERIFIED。
+
+---
+
+## 11. 批次汇总（2026-12-04）
+
+| # | 项目 | 提交 | 测试 | E2E | 状态 |
+|---|---|---|---|---|---|
+| 0 | M26-ACTION-01 污染控制 | b228a03 | perf-lab 36/36 | e2e-m26-perf PASS | IMPLEMENTED+TESTED+VERIFIED |
+| 1 | F10 aether doctor | dba6ba8 | cli 8/8 | 真实仓库运行 exit 0 | IMPLEMENTED+TESTED+VERIFIED |
+| 2 | F4 资产引用报告 | 94a4f37 | asset-library（F4-T01..T05） | e2e-f4 PASS + m16 回归 PASS | IMPLEMENTED+TESTED+VERIFIED |
+| 3 | F5 重复资产查找 | 43916dd | asset-library 35/35 | e2e-f5 PASS | IMPLEMENTED+TESTED+VERIFIED |
+| 4 | F6 预设画廊 | 46d4dfe | world-builder 31/31 | e2e-f6 PASS | IMPLEMENTED+TESTED+VERIFIED |
+| 5 | F7 种子变体 | 3b90267 | world-builder 35/35 | e2e-f7 PASS | IMPLEMENTED+TESTED+VERIFIED |
+| 6 | F8 节点搜索 | 450e21f | scripting 49/49 | e2e-f8 PASS | IMPLEMENTED+TESTED+VERIFIED |
+| 7 | F1 层级过滤 | dd66dd0 | unit 13/13 | e2e-f1 PASS（零 M0 断言） | IMPLEMENTED+TESTED+VERIFIED |
+| 8 | F2 历史时间线 | ce3dbd5 | engine-core 183/183 | e2e-f2 PASS（零变异断言） | IMPLEMENTED+TESTED+VERIFIED |
+| 9 | F3 快捷键速查 | b121bf2 | unit 13/13 | e2e-f3 PASS（真实按键） | IMPLEMENTED+TESTED+VERIFIED |
+| 10 | F9 Player 截图 | d089ff8 | unit 14/14 | e2e-f9 PASS（真实落盘 PNG） | IMPLEMENTED+TESTED+VERIFIED |
+
+批次回归：全量 `pnpm test`（AETHER_CHROME 已设）各包通过（engine-core 183、scripting 49、asset-library 35、world-builder 35、perf-lab 36、cli 8 等）；core-host LOCK-T03 在并行全量下一次 kill-race 抖动（holder 先退出，kill ESRCH），单独重跑 30/30 PASS，判定负载抖动非回归（批次未改锁代码）；typecheck 触及包全绿；backend pytest 5 passed；回归 E2E m5/m16/editor-m14 PASS。
+
+未验证边界（不变）：GPU 性能 NOT VERIFIED（SwiftShader）；API Provider/LLM 路径 PARTIALLY VERIFIED 待所有者凭据；TD-010 Windows 锁、TD-019 flock-cli NOT VERIFIED。批次内边界：F2 时间线覆盖 WAL 保留窗口、旧帧时间未知；F4 Core Host 层覆盖当前场景；F5 近似重复仅名称/字节信号。
+
+M32 入口准备：docs/M32_ENTRY_PREP.md（仅准备，未实施）。本批次未自批任何检查点，未启动 M32/M8/M17，未发送桥接消息。**批次已就绪，待主 Agent 送桥接 #20 复核。**

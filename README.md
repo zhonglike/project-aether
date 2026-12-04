@@ -45,6 +45,8 @@ Most engines assume a human clicks through an editor. Aether assumes an AI agent
 - **AI world building (M5)** — World Blueprint planning separated from execution, deterministic single-transaction world generation, terrain-aware placement, M13 quality loop, and a complete playable demo world (village + river + bridge + road network + forest + mountains) driven by visual-script gameplay.
 - **Terrain & world builder (M1/M3)** — chunked heightfield terrain with LOD, roads/rivers/bridges/buildings, world audit with structured fix suggestions.
 - **Game runtime (M6)** — fixed-step simulation, character controller, NPC navigation, quests/interactables, save/load; standalone player shell.
+- **Performance lab (M26)** — reproducible benchmark suite with load-contamination control: every run classified VALID/CONTAMINATED/INVALID, formal claims require ≥3 independent-process VALID runs, contaminated samples never mixed into pass claims.
+- **Authoring helpers (F1–F10)** — `aether doctor` health check; asset reference report + deletion guard; duplicate asset finder with license-conflict flagging; Blueprint preset gallery (island/canyon/harbor/plains) and seed variants with preview-before-commit; script-graph node search; Hierarchy filtering; read-only Undo history timeline over WAL records; shortcut cheatsheet from a single-source catalog; Player PNG screenshot export.
 
 ## Architecture
 
@@ -104,7 +106,7 @@ npx tsx tests/e2e-m5-world.mts             # end-to-end (needs CHROME env for he
 Aether is developed in phases (P0–P8) with hard checkpoints; each module ships with test evidence and an explicit status (IMPLEMENTED / PARTIALLY VERIFIED / VERIFIED). As of the P4 checkpoint:
 
 - **Phase 0–4 complete**: engine core & command pipeline, terrain/world/runtime, editor & visual scripting & live preview & visual debugger, and the full asset ecosystem (library, AI generation, 3D modeling, external tools, AI world building).
-- **Phase 5 in progress**: performance lab, QA lab, build & export (including a ForgeAX/Tiangong export adapter), multi-platform.
+- **Phase 5 in progress**: performance lab (M26) and the F1–F10 authoring-helper batch are complete and awaiting checkpoint review; QA lab, build & export (including a ForgeAX/Tiangong export adapter), and multi-platform remain.
 - Honest boundaries: real AI-provider end-to-end paths require the user's own provider credentials (interfaces and offline pipelines are verified; live provider calls are PARTIALLY VERIFIED without credentials). GPU performance and Windows-native verification require real hardware and are tracked as open items, not claimed.
 
 Development documents, module reports, and review archives live in `docs/`. Start with `docs/MODULE_MAPPING.md` for the module canon and `PROJECT_STATE.md` for current state.

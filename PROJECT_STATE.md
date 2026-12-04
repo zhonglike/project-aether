@@ -1,15 +1,15 @@
 # PROJECT_STATE.md — 当前项目状态
 
-更新：2026-12-04 晚（**P4 PASS WITH ACTIONS（审查 #17）；GitHub 开源存储（Apache-2.0）+恢复验证完成；Phase 5 已启动，M26 Perf Lab IMPLEMENTED 待桥接 #19 裁决；裁决通过后按序 M32→M8（含 M8-FX）→M17**）
+更新：2026-12-04 晚（**M26 PASS WITH ACTIONS（审查 #19）+ M26-ACTION-01 已闭环；F1–F10 功能批次全部完成（11 项独立提交），待桥接 #20 复核；M32 入口准备已备（docs/M32_ENTRY_PREP.md），正式实施待 #20 确认**）
 
 ## 当前位置
 
-- 阶段：**Phase 5 进行中**（P4 PASS WITH ACTIONS 审查 #17；Phase 4 五模块 M16/M4/M36/M38/M5 全部 APPROVED）；开源仓库 https://github.com/zhonglike/project-aether（快照 8b53802，恢复验证通过）；**M26 Perf Lab IMPLEMENTED**（@aether/perf-lab：可复现基准/环境指纹/冷热分离/四档规模曲线/五档预设/瓶颈分析；TD-032/020/021 关闭、TD-007 基线保留 OPEN；GPU NOT VERIFIED；docs/M26_REPORT.md）
+- 阶段：**Phase 5 进行中**（P4 PASS WITH ACTIONS 审查 #17；M26 PASS WITH ACTIONS 审查 #19）；开源仓库 https://github.com/zhonglike/project-aether（快照 8b53802，恢复验证通过）；**M26 Perf Lab + ACTION-01 污染控制完成**（VALID/CONTAMINATED/INVALID 分类、≥3 独立进程正式运行、暂停感知百分位门；TD-032/020/021 关闭、TD-007 OPEN；GPU NOT VERIFIED；docs/M26_PERF_LAB.md）；**F1–F10 批次完成**（docs/FEATURES_F1_F10_REPORT.md，提交 b228a03..d089ff8）
 - P3 报告：docs/P3_REPORT.md；M13 报告：docs/M13_REPORT.md；M15 报告：docs/M15_REPORT.md；审查 #7–#10：docs/reviews/
 - RC-P1-01：**PASS（Linux python-fcntl 路径，审查 #6 裁决）**——WAL 持锁写入（持锁者==写入者）+ epoch++ 入 WAL 临界区 + 恢复运行最大值判过期 + excision 纵深；LOCK-T17..T20 全过。剩余标注：flock-cli 回退 **NOT VERIFIED**（未同等故障注入，TD-019）；Windows LockFileEx 未验证（TD-010）；全部失败/审查记录保留
 - M38 主体已完成：@aether/external-tools（注册表+真实探测、CLI/HTTP/文件/MCP 四通道、任务可靠性、M2→M36→M16 治理链导入、安全隔离、架构断言无 SceneStore 写路径）+ Core Host IPC/后端 10 路由/编辑器「外部工具」面板 + 真实本地工具 E2E PASS（ffmpeg/python3/Node 真实执行、故障注入零污染、截图 docs/evidence/m38/）；Blender 未装标 PARTIALLY VERIFIED；全量回归 pnpm test exit 0（external-tools 30、modeling 54、engine-core 179 等）、E2E m38/m36/m4/m16 全 PASS
 - M5 已完成（IMPLEMENTED）：@aether/world-builder（Blueprint 模型/两层校验/版本存储、规则规划器、Agent 通道、单事务确定性生成、许可门控资产、M13 质量闭环、演示世界实玩）+ 编辑器「AI 世界构建」面板 + E2E 全链 PASS（138 实体、M13 零问题、重开哈希一致、整世界 Undo/Redo、商用排除、Agent 通道、Runtime 实玩、M15 预览运行）；LLM 规划 PARTIALLY VERIFIED 待凭据；TD-032 生成延迟
-- 下一步：M26 报告送桥接 #19 裁决；PASS 后启动 M32 QA Lab（顺序 M26→M32→M8→M17 不变）；F1–F10 功能增补按审查 #18 定序在 M26 裁决后启动（见 docs/FEATURE_ROADMAP.md）
+- 下一步：主 Agent 送桥接 #20（F1–F10 批次汇总 + M32 正式实施确认）；确认后启动 M32 QA Lab（顺序 M32→M8（含 M8-FX）→M17 不变）
 
 ## 已完成（有证据）
 
@@ -23,7 +23,7 @@
 
 ## 未完成 / 待办
 
-- **M26 IMPLEMENTED 待桥接 #19 裁决**；Blender 真实执行待安装验证（TD-028）；LLM 规划待所有者凭据；GPU/真机性能待用户 PC 验收
+- **F1–F10 批次待桥接 #20 复核**（未自批）；M32 正式实施待 #20 确认（入口准备 docs/M32_ENTRY_PREP.md）；Blender 真实执行待安装验证（TD-028）；LLM 规划待所有者凭据；GPU/真机性能待用户 PC 验收
 - M14 NL 真生成、M13 LLM 解释、M4/M36 API Provider 真实端到端待所有者凭据，凭据到达后按 docs/M4_PROVIDER_ONBOARDING.md / docs/M36_PROVIDER_ONBOARDING.md 验收
 - LOCK-T14 已标记 RESOLVED—TEST HARNESS SYNCHRONIZATION DEFECT（审查 #4 裁决），历史失败记录保留，见 KI-2026-12-03-D
 - 技术债务：TD-004..021（M1 LOD 接缝等、调色、程序化建筑、Windows LockFileEx、审查 #3 M3/M6 后续项、flock-cli 同等故障注入、预览帧全量变换/地形全量重载 LOW 两项）

@@ -2,6 +2,22 @@
 
 All notable changes to Project Aether 2.0 are recorded here. Versioning follows development checkpoints (P0–P8) until the first stable release.
 
+## Unreleased — M26 Perf Lab + F1–F10 feature batch (2026-12-04)
+
+- **M26 Perf Lab** — benchmark suite, entity-scale scenes, terrain patch metrics; load-contamination control (VALID/CONTAMINATED/INVALID classification, ≥3 independent-process formal runs, pause-aware percentile gates). GPU performance remains NOT VERIFIED (SwiftShader evidence only).
+- **F10 `aether doctor`** — read-only project health check (environment, dependencies, structure, config, asset references, licenses, test inventory).
+- **F4 Asset reference report** — reverse references across scenes/entities/prefabs/script graphs with deletion guard.
+- **F5 Duplicate asset finder** — content-hash groups + near-duplicate candidates with per-asset license conflict flagging; merge impact reports only.
+- **F6 Blueprint preset gallery** — island/canyon/harbor/plains templates with terrain-aware placement and template metadata.
+- **F7 Seed randomizer + variants** — preview-before-commit variant generation, single-transaction commit, single Undo.
+- **F8 Script graph node search** — ranked, permission-aware search over the node registry with one-click insert.
+- **F1 Hierarchy search/filter** — view-only filtering by name/component/tags/layer (zero M0 commands).
+- **F2 Undo history timeline** — read-only audit view over persisted WAL records (committed/rejected/undone/recovery-replayed).
+- **F3 Shortcut cheatsheet** — single-source shortcut catalog rendered per editor mode.
+- **F9 Player screenshot** — validated PNG export via controlled browser download (pause menu / F2).
+
+Details: `docs/FEATURES_F1_F10_REPORT.md`.
+
 ## v0.1.0 — P4 checkpoint (2026-12-04)
 
 Phase 4 (asset ecosystem) closed: P4 PASS WITH ACTIONS.

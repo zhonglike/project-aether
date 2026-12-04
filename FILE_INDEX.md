@@ -50,3 +50,4 @@ apps/editor、apps/player、packages/engine-core、packages/renderer、packages/
 
 - docs/COMMAND_PIPELINE.md、docs/RUNTIME_BOUNDARY.md（审查修复新增）
 - packages/perf-lab（M26 性能实验室）、docs/M26_PERF_LAB.md（设计）、docs/M26_REPORT.md（验收报告）、docs/evidence/m26/（基准报告/复现记录/截图）；tests/e2e-m26-perf.mts、tests/m26-benchmark.mts、tests/m26-worldgen-scale.mts
+- F1–F10 批次：docs/FEATURES_F1_F10_REPORT.md、docs/evidence/features/（截图/doctor 输出）、docs/M32_ENTRY_PREP.md；新增代码：tools/cli/src/doctor.ts、packages/asset-library/src/references.ts|duplicates.ts、packages/world-builder/src/presets.ts|variant.ts、packages/scripting/src/search.ts、apps/editor/src/hierarchyFilter.ts|HistoryPanel.tsx|shortcutsCatalog.ts|ShortcutsPanel.tsx、apps/player/src/screenshot.ts；E2E tests/e2e-f1..f9*.mts、单元 tests/unit-hierarchy-filter.mts|unit-shortcuts.mts|unit-screenshot.mts
