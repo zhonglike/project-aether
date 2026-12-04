@@ -1,0 +1,540 @@
+P2 review #5 final regression 2026-12-04T00:08:29Z node=v24.22.1 pnpm=12.25.1
+loadavg: 1.14 1.12 0.99 5/451 65495
+environment: VM Ubuntu 24.04.5, ~1.5 CPU cores, ~6GB RAM, no GPU, WebGL2=SwiftShader (real-GPU perf NOT VERIFIED)
+=== test @aether/engine-core ===
+$ pnpm --filter @aether/engine-core test
+$ vitest run
+
+ RUN  v3.2.7 /home/hatch/workspace/project-aether/packages/engine-core
+
+ ✓ test/wal-epoch.test.ts (12 tests) 413ms
+ ✓ test/store.test.ts (22 tests) 383ms
+ ✓ test/wal-lock.test.ts (7 tests) 2208ms
+   ✓ WalLock critical section (review #4 R3) > WL-T01: two lock instances mutually exclude; second acquires after release  808ms
+   ✓ WalLock critical section (review #4 R3) > WL-T07 (review #5): flock-cli holder writes with epoch check and mutual exclusion  699ms
+ ✓ test/cp-supplement.test.ts (10 tests) 137ms
+ ✓ test/executor.test.ts (33 tests) 166ms
+ ✓ test/foundation.test.ts (9 tests) 88ms
+ ✓ test/world.test.ts (10 tests) 7296ms
+   ✓ M3 world builder > WB-T01: road conforms to terrain with bounded grade  972ms
+   ✓ M3 world builder > WB-T02: river water sits below banks and above a descending bed  936ms
+   ✓ M3 world builder > WB-T03: bridge deck clears terrain, ends connect, piers grounded  862ms
+   ✓ M3 world builder > WB-T04: building on a slope is grounded with a reaching foundation  820ms
+   ✓ M3 world builder > WB-T05: town generation is deterministic and audits clean  1264ms
+   ✓ M3 world builder > WB-T06: auditor detects injected spatial errors with evidence  661ms
+   ✓ M3 world builder > WB-T07: fixing detected errors makes the re-audit clean  478ms
+   ✓ M3 world builder > WB-T08: world survives serialization round-trip with identical audit  499ms
+   ✓ M3 world builder > WB-T09 (IT-02): terrain change flags road, rebuild re-conforms it  507ms
+
+ Test Files  7 passed (7)
+      Tests  103 passed (103)
+   Start at  00:08:29
+   Duration  8.78s (transform 1.45s, setup 0ms, collect 3.41s, tests 10.69s, environment 2ms, prepare 1.53s)
+
+--- test @aether/engine-core exit=0 duration=9s
+=== test @aether/terrain ===
+$ pnpm --filter @aether/terrain test
+$ vitest run
+
+ RUN  v3.2.7 /home/hatch/workspace/project-aether/packages/terrain
+
+stdout | test/terrain.test.ts > M1 chunk geometry + scatter + IO > TER-T15: large terrain (257x257) chunk build performance
+[TER-T15] 257x257 generate 1140ms, chunk build 120ms, chunks 64, triangles 55552
+
+ ✓ test/terrain.test.ts (15 tests) 2396ms
+   ✓ M1 chunk geometry + scatter + IO > TER-T15: large terrain (257x257) chunk build performance  1262ms
+
+ Test Files  1 passed (1)
+      Tests  15 passed (15)
+   Start at  00:08:39
+   Duration  3.69s (transform 585ms, setup 0ms, collect 653ms, tests 2.40s, environment 0ms, prepare 118ms)
+
+--- test @aether/terrain exit=0 duration=5s
+=== test @aether/asset-pipeline ===
+$ pnpm --filter @aether/asset-pipeline test
+$ vitest run
+
+ RUN  v3.2.7 /home/hatch/workspace/project-aether/packages/asset-pipeline
+
+ ✓ test/pipeline.test.ts (19 tests) 5123ms
+   ✓ M2 thumbnails > PNG thumbnail is a real downscaled PNG via Chrome  3579ms
+   ✓ M2 hot reload watcher > new file in watched dir gets imported; bad file rejected with event  1504ms
+
+ Test Files  1 passed (1)
+      Tests  19 passed (19)
+   Start at  00:08:44
+   Duration  6.53s (transform 527ms, setup 0ms, collect 665ms, tests 5.12s, environment 0ms, prepare 222ms)
+
+--- test @aether/asset-pipeline exit=0 duration=8s
+=== test @aether/physics ===
+$ pnpm --filter @aether/physics test
+$ vitest run
+
+ RUN  v3.2.7 /home/hatch/workspace/project-aether/packages/physics
+
+ ✓ test/physics.test.ts (5 tests) 2568ms
+   ✓ M31 physics > dynamic box falls and rests on ground  593ms
+   ✓ M31 physics > stack of three boxes stays stable  594ms
+   ✓ M31 physics > character controller: falls to ground, walks, stops at wall, jumps  767ms
+ ✓ test/character.test.ts (2 tests) 4177ms
+   ✓ character controller robustness > CC-T01: walking along the z=0 vertex line stays grounded  2768ms
+   ✓ character controller robustness > CC-T02: fall from 40m clamps to terrain (no tunneling)  1397ms
+ ✓ test/terrain-collision.test.ts (3 tests) 5225ms
+   ✓ M1 terrain collision > TER-P01: ball rests on terrain surface at sampled height  1087ms
+   ✓ M1 terrain collision > TER-P02: raycast hits terrain at expected height  1206ms
+   ✓ M3 bridge deck collision > WB-P01: ball rests on bridge deck above the river  2706ms
+
+ Test Files  3 passed (3)
+      Tests  10 passed (10)
+   Start at  00:08:52
+   Duration  7.02s (transform 1.07s, setup 0ms, collect 2.47s, tests 11.97s, environment 1ms, prepare 887ms)
+
+--- test @aether/physics exit=0 duration=8s
+=== test @aether/runtime ===
+$ pnpm --filter @aether/runtime test
+$ vitest run
+
+ RUN  v3.2.7 /home/hatch/workspace/project-aether/packages/runtime
+
+ ✓ test/runtime.test.ts (11 tests) 45ms
+ ✓ test/game.test.ts (16 tests) 3277ms
+   ✓ M6 game runtime > RT-T01: player walks forward, stays grounded, sprint is faster  548ms
+
+ Test Files  2 passed (2)
+      Tests  27 passed (27)
+   Start at  00:09:00
+   Duration  4.95s (transform 1.21s, setup 0ms, collect 2.19s, tests 3.32s, environment 1ms, prepare 454ms)
+
+--- test @aether/runtime exit=0 duration=6s
+=== test @aether/renderer ===
+$ pnpm --filter @aether/renderer test
+$ vitest run
+
+ RUN  v3.2.7 /home/hatch/workspace/project-aether/packages/renderer
+
+stderr | test/renderer.test.ts > M31 renderer > capabilities are honest: no ray tracing / upscaling claimed on WebGL2
+THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.
+
+stderr | test/renderer.test.ts > M31 renderer > stats start at zero entities before sync
+THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.
+
+ ✓ test/renderer.test.ts (3 tests) 23ms
+ ✓ test/materials.test.ts (9 tests) 11ms
+
+ Test Files  2 passed (2)
+      Tests  12 passed (12)
+   Start at  00:09:05
+   Duration  1.39s (transform 737ms, setup 0ms, collect 1.53s, tests 34ms, environment 0ms, prepare 348ms)
+
+--- test @aether/renderer exit=0 duration=2s
+=== test @aether/core-host ===
+$ pnpm --filter @aether/core-host test
+$ vitest run
+
+ RUN  v3.2.7 /home/hatch/workspace/project-aether/services/core-host
+
+ ✓ test/lock-supplement.test.ts (16 tests) 46305ms
+   ✓ RC-P1-01 L6-L12 supplement > LOCK-T07 (L6): flock holder death is detected; host stops writes  1486ms
+   ✓ RC-P1-01 L6-L12 supplement > LOCK-T08 (L7): after crash takeover, a third host is still refused  5768ms
+   ✓ RC-P1-01 L6-L12 supplement > LOCK-T09 (L9): filesystem write failure refuses commit, revision unchanged, recovery consistent  2443ms
+   ✓ RC-P1-01 L6-L12 supplement > LOCK-T10 (L10): IPC disconnect + resubmit same commandId commits exactly once  1172ms
+   ✓ RC-P1-01 L6-L12 supplement > LOCK-T11 (L11): paused host loses lock, successor takes over, resumed zombie cannot write  2682ms
+   ✓ RC-P1-01 L6-L12 supplement > LOCK-T12 (L12): permission revocation survives takeover; revoked actor stays rejected  1738ms
+   ✓ RC-P1-01 L6-L12 supplement > LOCK-T13 (L11 evidence): SIGSTOP alone does NOT release flock; paused host retains authority  6194ms
+   ✓ RC-P1-01 L6-L12 supplement > LOCK-T14 (fencing race): lock lost mid-commit never double-ACKs; exactly one commit survives  2140ms
+   ✓ RC-P1-01 L6-L12 supplement > LOCK-T15 (P2-R1 fence #3): watchdog dies after fence #2; old host never ACKs, successor commits exactly once  2247ms
+   ✓ RC-P1-01 L6-L12 supplement > LOCK-T16 (P2-R3 WAL mutual exclusion): zombie and successor race the same commandId; valid prefix, exactly once  3014ms
+   ✓ RC-P1-01 L6-L12 supplement > LOCK-T17 (review #4 R3 counterexample): zombie paused at WAL entry cannot append after takeover; successor ACK survives  2615ms
+   ✓ RC-P1-01 L6-L12 supplement > LOCK-T18 (R1 addendum): watchdog dies after fence #3; linearized ACK is truthful, retry exactly once, zombie refused after  2334ms
+   ✓ RC-P1-01 L6-L12 supplement > LOCK-T19a (review #5 helper death): helper killed in-section before append; zombie writes nothing, successor ACK survives  2615ms
+   ✓ RC-P1-01 L6-L12 supplement > LOCK-T19b (review #5 helper death): helper dies mid-append; partial frame truncated, never ACKed  2655ms
+   ✓ RC-P1-01 L6-L12 supplement > LOCK-T19c (review #5 helper death): helper dies after durable append; ACK truthful, next write refused  2675ms
+   ✓ RC-P1-01 L6-L12 supplement > LOCK-T20 (review #5 epoch ordering): epoch++ waits for WAL section; in-section frame becomes history, never truncated  4523ms
+ ✓ test/lock.test.ts (6 tests) 22040ms
+   ✓ RC-P1-01 single-writer lock > LOCK-T01: concurrent startup race — exactly one host becomes authoritative (3 rounds)  14747ms
+   ✓ RC-P1-01 single-writer lock > LOCK-T02: crash (SIGKILL) recovery — new host takes over, epoch+1, committed state preserved  1918ms
+   ✓ RC-P1-01 single-writer lock > LOCK-T03: zombie host cannot write after takeover (flock holder killed, successor acquires)  1953ms
+   ✓ RC-P1-01 single-writer lock > LOCK-T04: fencing epoch file supersession stops writes even with flock intact  927ms
+   ✓ RC-P1-01 single-writer lock > LOCK-T05: stale artifacts (dead owner files, no flock holder) do not block startup  913ms
+   ✓ RC-P1-01 single-writer lock > LOCK-T06: filesystem behavior — tmpfs scene dir works; unwritable dir fails cleanly  1580ms
+ ✓ test/host.test.ts (8 tests) 12561ms
+   ✓ core host IPC + authority lock > starts, handshakes, submits commands, serves state  833ms
+   ✓ core host IPC + authority lock > CP-T49: second Core Host cannot become authoritative  4668ms
+   ✓ core host IPC + authority lock > CP-T50: stale lock (dead pid) recovered with incremented fencing epoch  1876ms
+   ✓ core host IPC + authority lock > CP-T51: PID reuse does not block takeover (start-time mismatch)  1825ms
+   ✓ core host IPC + authority lock > CP-T52: lock loss stops writes  816ms
+   ✓ core host IPC + authority lock > CP-T77: unauthenticated / wrong-epoch / actor-mismatch IPC rejected  818ms
+   ✓ core host IPC + authority lock > CP-T78/CP-T53: reconnect after disconnect (backend restart) converges via commandId dedupe; single authority  825ms
+   ✓ core host IPC + authority lock > CP-T55: mirror disconnect + resync via getChanges  897ms
+
+ Test Files  3 passed (3)
+      Tests  30 passed (30)
+   Start at  00:09:08
+   Duration  82.27s (transform 362ms, setup 0ms, collect 509ms, tests 80.91s, environment 1ms, prepare 270ms)
+
+--- test @aether/core-host exit=0 duration=83s
+=== IT-02 (WB-T09) explicit re-run ===
+$ pnpm --filter @aether/engine-core exec vitest run test/world.test.ts -t WB-T09
+
+ RUN  v3.2.7 /home/hatch/workspace/project-aether/packages/engine-core
+
+ ✓ test/world.test.ts (10 tests | 9 skipped) 642ms
+   ✓ M3 world builder > WB-T09 (IT-02): terrain change flags road, rebuild re-conforms it  640ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed | 9 skipped (10)
+   Start at  00:10:31
+   Duration  1.88s (transform 443ms, setup 0ms, collect 561ms, tests 642ms, environment 0ms, prepare 156ms)
+
+--- IT-02 (WB-T09) explicit re-run exit=0 duration=3s
+=== LOCK-T17..T20 explicit re-run ===
+$ pnpm --filter @aether/core-host exec vitest run test/lock-supplement.test.ts -t LOCK-T17|LOCK-T18|LOCK-T19|LOCK-T20
+
+ RUN  v3.2.7 /home/hatch/workspace/project-aether/services/core-host
+
+ ✓ test/lock-supplement.test.ts (16 tests | 10 skipped) 17962ms
+   ✓ RC-P1-01 L6-L12 supplement > LOCK-T17 (review #4 R3 counterexample): zombie paused at WAL entry cannot append after takeover; successor ACK survives  2682ms
+   ✓ RC-P1-01 L6-L12 supplement > LOCK-T18 (R1 addendum): watchdog dies after fence #3; linearized ACK is truthful, retry exactly once, zombie refused after  2334ms
+   ✓ RC-P1-01 L6-L12 supplement > LOCK-T19a (review #5 helper death): helper killed in-section before append; zombie writes nothing, successor ACK survives  2828ms
+   ✓ RC-P1-01 L6-L12 supplement > LOCK-T19b (review #5 helper death): helper dies mid-append; partial frame truncated, never ACKed  2907ms
+   ✓ RC-P1-01 L6-L12 supplement > LOCK-T19c (review #5 helper death): helper dies after durable append; ACK truthful, next write refused  2684ms
+   ✓ RC-P1-01 L6-L12 supplement > LOCK-T20 (review #5 epoch ordering): epoch++ waits for WAL section; in-section frame becomes history, never truncated  4525ms
+
+ Test Files  1 passed (1)
+      Tests  6 passed | 10 skipped (16)
+   Start at  00:10:33
+   Duration  18.74s (transform 398ms, setup 0ms, collect 482ms, tests 17.96s, environment 0ms, prepare 103ms)
+
+--- LOCK-T17..T20 explicit re-run exit=0 duration=19s
+=== backend pytest ===
+$ bash -c cd services/backend && .venv/bin/python -m pytest tests/ -q
+.....                                                                    [100%]
+=============================== warnings summary ===============================
+.venv/lib/python3.12/site-packages/fastapi/testclient.py:1
+  /home/hatch/workspace/project-aether/services/backend/.venv/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+5 passed, 1 warning in 10.99s
+--- backend pytest exit=0 duration=13s
+=== tsc @aether/engine-core ===
+$ pnpm --filter @aether/engine-core exec tsc --noEmit -p tsconfig.json
+--- tsc @aether/engine-core exit=0 duration=3s
+=== tsc @aether/terrain ===
+$ pnpm --filter @aether/terrain exec tsc --noEmit -p tsconfig.json
+--- tsc @aether/terrain exit=0 duration=3s
+=== tsc @aether/asset-pipeline ===
+$ pnpm --filter @aether/asset-pipeline exec tsc --noEmit -p tsconfig.json
+--- tsc @aether/asset-pipeline exit=0 duration=4s
+=== tsc @aether/physics ===
+$ pnpm --filter @aether/physics exec tsc --noEmit -p tsconfig.json
+--- tsc @aether/physics exit=0 duration=3s
+=== tsc @aether/runtime ===
+$ pnpm --filter @aether/runtime exec tsc --noEmit -p tsconfig.json
+--- tsc @aether/runtime exit=0 duration=4s
+=== tsc @aether/renderer ===
+$ pnpm --filter @aether/renderer exec tsc --noEmit -p tsconfig.json
+--- tsc @aether/renderer exit=0 duration=4s
+=== tsc @aether/core-host ===
+$ pnpm --filter @aether/core-host exec tsc --noEmit -p tsconfig.json
+--- tsc @aether/core-host exit=0 duration=5s
+=== tsc @aether/editor ===
+$ pnpm --filter @aether/editor exec tsc --noEmit -p tsconfig.json
+--- tsc @aether/editor exit=0 duration=5s
+=== tsc @aether/player ===
+$ pnpm --filter @aether/player exec tsc --noEmit -p tsconfig.json
+--- tsc @aether/player exit=0 duration=5s
+=== player build ===
+$ pnpm --filter @aether/player build
+$ vite build
+vite v6.4.6 building for production...
+transforming...
+✓ 52 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                    3.93 kB │ gzip:     1.55 kB
+dist/assets/index-Bd447BDZ.js  5,059.22 kB │ gzip: 1,836.32 kB
+
+(!) Some chunks are larger than 2000 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 4.38s
+--- player build exit=0 duration=5s
+=== starting backend (AETHER_DEV=1 AETHER_DATA_DIR=/tmp/aether-e2e-data) ===
+backend pid=73379
+INFO:     Started server process [73379]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
+INFO:     127.0.0.1:37300 - "GET /health HTTP/1.1" 404 Not Found
+backend health-check done healthy=1
+=== e2e-editor ===
+$ npx tsx tests/e2e-editor.mts
+INFO:     127.0.0.1:37308 - "GET /api/dev/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37322 - "GET /api/projects HTTP/1.1" 200 OK
+  ok: editor session initialized
+INFO:     127.0.0.1:37308 - "POST /api/projects HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37322 - "GET /api/projects/7aa3f5bf8b4f/scenes HTTP/1.1" 200 OK
+  ok: project created + selected
+INFO:     127.0.0.1:37308 - "POST /api/projects/7aa3f5bf8b4f/scenes HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37322 - "GET /api/projects/7aa3f5bf8b4f/scenes HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37308 - "POST /api/scenes/c6e0df4c194c/open HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37322 - "GET /api/scenes/c6e0df4c194c/state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37308 - "GET /api/scenes/c6e0df4c194c/assets HTTP/1.1" 200 OK
+  ok: scene created + opened
+  ok: fresh scene revision 0
+INFO:     127.0.0.1:37322 - "POST /api/scenes/c6e0df4c194c/commands HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37308 - "GET /api/scenes/c6e0df4c194c/changes?since=0 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37322 - "GET /api/scenes/c6e0df4c194c/status HTTP/1.1" 200 OK
+  ok: entity.create committed via editor
+  ok: mirror shows created entity
+INFO:     127.0.0.1:37308 - "POST /api/scenes/c6e0df4c194c/commands HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37322 - "GET /api/scenes/c6e0df4c194c/changes?since=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37308 - "GET /api/scenes/c6e0df4c194c/status HTTP/1.1" 200 OK
+  ok: rename committed
+  ok: mirror reflects rename
+INFO:     127.0.0.1:37322 - "POST /api/scenes/c6e0df4c194c/undo HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37308 - "GET /api/scenes/c6e0df4c194c/changes?since=2 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37322 - "GET /api/scenes/c6e0df4c194c/status HTTP/1.1" 200 OK
+  ok: undo restores name in mirror
+INFO:     127.0.0.1:37308 - "POST /api/scenes/c6e0df4c194c/checkpoint HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37322 - "POST /api/scenes/c6e0df4c194c/close HTTP/1.1" 200 OK
+  ok: scene closed
+INFO:     127.0.0.1:37308 - "POST /api/scenes/c6e0df4c194c/open HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37322 - "GET /api/scenes/c6e0df4c194c/state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37308 - "GET /api/scenes/c6e0df4c194c/assets HTTP/1.1" 200 OK
+  ok: reopen recovers entity (create->save->close->reopen)
+  ok: revision preserved across reopen
+INFO:     127.0.0.1:37322 - "POST /api/scenes/c6e0df4c194c/checkpoint HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37308 - "POST /api/scenes/c6e0df4c194c/close HTTP/1.1" 200 OK
+E2E PASS
+--- e2e-editor exit=0 duration=2s
+=== e2e-assets ===
+$ npx tsx tests/e2e-assets.mts
+INFO:     127.0.0.1:48476 - "GET /api/dev/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48478 - "GET /api/projects HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48476 - "POST /api/projects HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48478 - "GET /api/projects/de5ea3d90aaf/scenes HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48476 - "POST /api/projects/de5ea3d90aaf/scenes HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48478 - "GET /api/projects/de5ea3d90aaf/scenes HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48476 - "POST /api/scenes/9b21267db820/open HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48478 - "GET /api/scenes/9b21267db820/state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48476 - "GET /api/scenes/9b21267db820/assets HTTP/1.1" 200 OK
+  ok: scene open
+INFO:     127.0.0.1:48478 - "POST /api/scenes/9b21267db820/assets/import HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48476 - "GET /api/scenes/9b21267db820/assets HTTP/1.1" 200 OK
+  ok: asset imported (资产已导入：tri.glb（glb）)
+  ok: asset format glb
+  ok: asset metadata triangles=1
+  ok: asset kind model
+INFO:     127.0.0.1:48478 - "POST /api/scenes/9b21267db820/assets/import HTTP/1.1" 200 OK
+  ok: garbage rejected (资产导入被拒：unsupported or unrecognized format (first bytes: 1 2 3))
+INFO:     127.0.0.1:48476 - "POST /api/scenes/9b21267db820/commands HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48478 - "GET /api/scenes/9b21267db820/changes?since=0 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48476 - "GET /api/scenes/9b21267db820/status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48478 - "POST /api/scenes/9b21267db820/commands HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48476 - "GET /api/scenes/9b21267db820/changes?since=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48478 - "GET /api/scenes/9b21267db820/status HTTP/1.1" 200 OK
+  ok: asset placed on entity (MeshRenderer.mesh) ({"assetId":"6e0bcb54-fa6d-4f3b-a239-bf7ff885745c","contentHash":"7035fbe794593f9970383c658c9d2a5aaca3eae5b39e4ce3828736db65078b55"})
+INFO:     127.0.0.1:48476 - "GET /api/scenes/9b21267db820/assets/6e0bcb54-fa6d-4f3b-a239-bf7ff885745c/thumbnail HTTP/1.1" 200 OK
+  ok: thumbnail served
+INFO:     127.0.0.1:48478 - "POST /api/scenes/9b21267db820/checkpoint HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48476 - "POST /api/scenes/9b21267db820/close HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48478 - "POST /api/scenes/9b21267db820/open HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48476 - "GET /api/scenes/9b21267db820/state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48478 - "GET /api/scenes/9b21267db820/assets HTTP/1.1" 200 OK
+  ok: assets persist after reopen
+  ok: placement persists after reopen
+M2 E2E PASS
+--- e2e-assets exit=0 duration=1s
+=== e2e-materials ===
+$ npx tsx tests/e2e-materials.mts
+INFO:     127.0.0.1:48484 - "GET /api/dev/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48496 - "GET /api/projects HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48484 - "POST /api/projects HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48496 - "GET /api/projects/11171bfbaf96/scenes HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48484 - "POST /api/projects/11171bfbaf96/scenes HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48496 - "GET /api/projects/11171bfbaf96/scenes HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48484 - "POST /api/scenes/0c8cf1c3bb71/open HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48496 - "GET /api/scenes/0c8cf1c3bb71/state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48484 - "GET /api/scenes/0c8cf1c3bb71/assets HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48496 - "POST /api/scenes/0c8cf1c3bb71/commands HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48484 - "GET /api/scenes/0c8cf1c3bb71/changes?since=0 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48496 - "GET /api/scenes/0c8cf1c3bb71/status HTTP/1.1" 200 OK
+  ok: material in mirror after edit
+INFO:     127.0.0.1:48484 - "POST /api/scenes/0c8cf1c3bb71/commands HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48496 - "GET /api/scenes/0c8cf1c3bb71/changes?since=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48484 - "GET /api/scenes/0c8cf1c3bb71/status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48496 - "POST /api/scenes/0c8cf1c3bb71/commands HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48484 - "GET /api/scenes/0c8cf1c3bb71/changes?since=2 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48496 - "GET /api/scenes/0c8cf1c3bb71/status HTTP/1.1" 200 OK
+  ok: material applied to entity
+INFO:     127.0.0.1:48484 - "POST /api/scenes/0c8cf1c3bb71/undo HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48496 - "GET /api/scenes/0c8cf1c3bb71/changes?since=3 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48484 - "GET /api/scenes/0c8cf1c3bb71/status HTTP/1.1" 200 OK
+  ok: undo removes material application
+INFO:     127.0.0.1:48496 - "POST /api/scenes/0c8cf1c3bb71/redo HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48484 - "GET /api/scenes/0c8cf1c3bb71/changes?since=4 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48496 - "GET /api/scenes/0c8cf1c3bb71/status HTTP/1.1" 200 OK
+  ok: redo restores material application
+INFO:     127.0.0.1:48484 - "POST /api/scenes/0c8cf1c3bb71/checkpoint HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48496 - "POST /api/scenes/0c8cf1c3bb71/close HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48484 - "POST /api/scenes/0c8cf1c3bb71/open HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48496 - "GET /api/scenes/0c8cf1c3bb71/state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48484 - "GET /api/scenes/0c8cf1c3bb71/assets HTTP/1.1" 200 OK
+  ok: material survives close/reopen byte-identical
+  ok: entity material survives reopen
+M33 E2E PASS
+--- e2e-materials exit=0 duration=2s
+=== e2e-terrain ===
+$ npx tsx tests/e2e-terrain.mts
+INFO:     127.0.0.1:48500 - "GET /api/dev/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48508 - "GET /api/projects HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48500 - "POST /api/projects HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48508 - "GET /api/projects/cdce0c44fce1/scenes HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48500 - "POST /api/projects/cdce0c44fce1/scenes HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48508 - "GET /api/projects/cdce0c44fce1/scenes HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48500 - "POST /api/scenes/482174d5040b/open HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48508 - "GET /api/scenes/482174d5040b/state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48500 - "GET /api/scenes/482174d5040b/assets HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48508 - "POST /api/scenes/482174d5040b/commands HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48500 - "GET /api/scenes/482174d5040b/changes?since=0 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48508 - "GET /api/scenes/482174d5040b/status HTTP/1.1" 200 OK
+ok - terrain.generate committed ()
+ok - mirror has terrain grid
+ok - terrain is real geometry (225 distinct heights)
+INFO:     127.0.0.1:48500 - "POST /api/scenes/482174d5040b/commands HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48508 - "GET /api/scenes/482174d5040b/changes?since=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48500 - "GET /api/scenes/482174d5040b/status HTTP/1.1" 200 OK
+ok - terrain.brush committed
+INFO:     127.0.0.1:48508 - "POST /api/scenes/482174d5040b/commands HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48500 - "GET /api/scenes/482174d5040b/changes?since=2 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48508 - "GET /api/scenes/482174d5040b/status HTTP/1.1" 200 OK
+ok - terrain.paint committed
+ok - brush changed heights
+INFO:     127.0.0.1:48500 - "POST /api/scenes/482174d5040b/undo HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48508 - "GET /api/scenes/482174d5040b/changes?since=3 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48500 - "GET /api/scenes/482174d5040b/status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48508 - "POST /api/scenes/482174d5040b/undo HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48500 - "GET /api/scenes/482174d5040b/changes?since=4 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48508 - "GET /api/scenes/482174d5040b/status HTTP/1.1" 200 OK
+ok - undo restored generated heights exactly
+INFO:     127.0.0.1:48500 - "POST /api/scenes/482174d5040b/redo HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48508 - "GET /api/scenes/482174d5040b/changes?since=5 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48500 - "GET /api/scenes/482174d5040b/status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48508 - "POST /api/scenes/482174d5040b/transactions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48500 - "GET /api/scenes/482174d5040b/changes?since=6 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48508 - "GET /api/scenes/482174d5040b/status HTTP/1.1" 200 OK
+ok - scatter placed 2432 objects
+ok - mirror shows 2432 scatter entities
+ok - all scatter grounded on terrain (2432/2432)
+INFO:     127.0.0.1:48500 - "GET /api/scenes/482174d5040b/state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48508 - "POST /api/scenes/482174d5040b/checkpoint HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48500 - "POST /api/scenes/482174d5040b/checkpoint HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48508 - "POST /api/scenes/482174d5040b/close HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48500 - "POST /api/scenes/482174d5040b/open HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48508 - "GET /api/scenes/482174d5040b/state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48500 - "GET /api/scenes/482174d5040b/assets HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48508 - "GET /api/scenes/482174d5040b/state HTTP/1.1" 200 OK
+ok - reopen state hash identical
+ok - reopen revision identical
+ok - terrain grid survives reopen
+E2E_TERRAIN_PROJECT=cdce0c44fce1 E2E_TERRAIN_SCENE=482174d5040b
+E2E_TERRAIN_PASS
+--- e2e-terrain exit=0 duration=10s
+=== e2e-world ===
+$ npx tsx tests/e2e-world.mts
+INFO:     127.0.0.1:59584 - "GET /api/dev/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59592 - "GET /api/projects HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59584 - "POST /api/projects HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59592 - "GET /api/projects/c88c3171d32f/scenes HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59584 - "POST /api/projects/c88c3171d32f/scenes HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59592 - "GET /api/projects/c88c3171d32f/scenes HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59584 - "POST /api/scenes/f82b7c6a666d/open HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59592 - "GET /api/scenes/f82b7c6a666d/state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59584 - "GET /api/scenes/f82b7c6a666d/assets HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59592 - "POST /api/scenes/f82b7c6a666d/commands HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59584 - "GET /api/scenes/f82b7c6a666d/changes?since=0 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59592 - "GET /api/scenes/f82b7c6a666d/status HTTP/1.1" 200 OK
+ok - terrain.generate committed ()
+INFO:     127.0.0.1:59584 - "POST /api/scenes/f82b7c6a666d/commands HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59592 - "GET /api/scenes/f82b7c6a666d/changes?since=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59584 - "GET /api/scenes/f82b7c6a666d/status HTTP/1.1" 200 OK
+ok - world.generateTown committed ()
+ok - town has 6 buildings
+ok - town has a road
+INFO:     127.0.0.1:59592 - "POST /api/scenes/f82b7c6a666d/commands HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59584 - "GET /api/scenes/f82b7c6a666d/changes?since=2 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59592 - "GET /api/scenes/f82b7c6a666d/status HTTP/1.1" 200 OK
+ok - world.buildRiver committed ()
+INFO:     127.0.0.1:59584 - "POST /api/scenes/f82b7c6a666d/commands HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59592 - "GET /api/scenes/f82b7c6a666d/changes?since=3 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59584 - "GET /api/scenes/f82b7c6a666d/status HTTP/1.1" 200 OK
+ok - world.buildBridge committed ()
+INFO:     127.0.0.1:59592 - "POST /api/scenes/f82b7c6a666d/commands HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59584 - "GET /api/scenes/f82b7c6a666d/changes?since=4 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59592 - "GET /api/scenes/f82b7c6a666d/status HTTP/1.1" 200 OK
+ok - world.buildRoad committed ()
+ok - audit clean after build (0 issues, 0 errors)
+INFO:     127.0.0.1:59584 - "POST /api/scenes/f82b7c6a666d/commands HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59592 - "GET /api/scenes/f82b7c6a666d/changes?since=5 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59584 - "GET /api/scenes/f82b7c6a666d/status HTTP/1.1" 200 OK
+ok - component.set committed ()
+ok - audit flags injected floating building (1 issues)
+ok - issue carries evidence + fix suggestion
+INFO:     127.0.0.1:59592 - "POST /api/scenes/f82b7c6a666d/commands HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59584 - "GET /api/scenes/f82b7c6a666d/changes?since=6 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59592 - "GET /api/scenes/f82b7c6a666d/status HTTP/1.1" 200 OK
+ok - entity.delete committed ()
+INFO:     127.0.0.1:59584 - "POST /api/scenes/f82b7c6a666d/commands HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59592 - "GET /api/scenes/f82b7c6a666d/changes?since=7 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59584 - "GET /api/scenes/f82b7c6a666d/status HTTP/1.1" 200 OK
+ok - world.placeBuilding fix committed ()
+ok - audit clean for fixed building ()
+INFO:     127.0.0.1:59592 - "POST /api/scenes/f82b7c6a666d/undo HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59584 - "GET /api/scenes/f82b7c6a666d/changes?since=8 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59592 - "GET /api/scenes/f82b7c6a666d/status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59584 - "POST /api/scenes/f82b7c6a666d/undo HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59592 - "GET /api/scenes/f82b7c6a666d/changes?since=9 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59584 - "GET /api/scenes/f82b7c6a666d/status HTTP/1.1" 200 OK
+ok - undo restores injected error
+INFO:     127.0.0.1:59592 - "POST /api/scenes/f82b7c6a666d/redo HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59584 - "GET /api/scenes/f82b7c6a666d/changes?since=10 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59592 - "GET /api/scenes/f82b7c6a666d/status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59584 - "POST /api/scenes/f82b7c6a666d/redo HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59592 - "GET /api/scenes/f82b7c6a666d/changes?since=11 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59584 - "GET /api/scenes/f82b7c6a666d/status HTTP/1.1" 200 OK
+ok - redo restores fix
+INFO:     127.0.0.1:59592 - "GET /api/scenes/f82b7c6a666d/state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59584 - "POST /api/scenes/f82b7c6a666d/checkpoint HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59592 - "POST /api/scenes/f82b7c6a666d/checkpoint HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59584 - "POST /api/scenes/f82b7c6a666d/close HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59592 - "POST /api/scenes/f82b7c6a666d/open HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59584 - "GET /api/scenes/f82b7c6a666d/state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59592 - "GET /api/scenes/f82b7c6a666d/assets HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59584 - "GET /api/scenes/f82b7c6a666d/state HTTP/1.1" 200 OK
+ok - reopen state hash identical
+ok - reopen revision identical
+ok - audit still clean after reopen
+E2E WORLD PASS (scene f82b7c6a666d, revision 12, hash ec3e3e707ac2)
+--- e2e-world exit=0 duration=6s
+=== IT-01 (it01-terrain-recovery) ===
+$ env AETHER_DATA_DIR=/tmp/aether-e2e-data npx tsx tests/it01-terrain-recovery.mts
+INFO:     127.0.0.1:59602 - "GET /api/dev/session HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59614 - "POST /api/projects HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59602 - "POST /api/projects/2dbd44183a8e/scenes HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59614 - "POST /api/scenes/1fff2b2c7ffa/open HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59602 - "POST /api/scenes/1fff2b2c7ffa/commands HTTP/1.1" 200 OK
+  ok: terrain.generate committed
+INFO:     127.0.0.1:59614 - "POST /api/scenes/1fff2b2c7ffa/commands HTTP/1.1" 200 OK
+  ok: terrain.brush committed
+INFO:     127.0.0.1:59602 - "POST /api/scenes/1fff2b2c7ffa/commands HTTP/1.1" 200 OK
+  ok: terrain.brush committed
+INFO:     127.0.0.1:59614 - "POST /api/scenes/1fff2b2c7ffa/commands HTTP/1.1" 200 OK
+  ok: terrain.paint committed
+INFO:     127.0.0.1:59602 - "POST /api/scenes/1fff2b2c7ffa/commands HTTP/1.1" 200 OK
+  ok: terrain.carveChannel committed
+INFO:     127.0.0.1:59614 - "GET /api/scenes/1fff2b2c7ffa/state HTTP/1.1" 200 OK
+  pre-crash revision 5 hash caaab2bcba8b…
+  killed host pid 75610 (epoch 1)

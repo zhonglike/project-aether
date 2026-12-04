@@ -20,6 +20,7 @@
 - KI-RISK-1：规格体量为多月级平台；以 P 检查点分段交付，Foundation Release（P2–P3）先成可用产品。
 - KI-RISK-2：FBX/USD/BLEND 转换依赖外部转换器可用性；不可用时如实标 UNSUPPORTED 并给替代路径（用户 PC 转换）。
 - KI-2026-12-03-A：RC-P1-01 经桥接 #2 判定 BLOCKED（L11 叙述与 flock 语义冲突、fencing 原子性未证）。整改已完成（LOCK-T13/T14、双检+回滚、WAL_EXTERNAL_CHANGE），本地全绿；裁决待桥接 #3。在此之前 M3 权威集成验收按「待锁安全闭环」标注（M3 本身功能证据完整）。
+- KI-2026-12-03-A 更新（2026-12-04 审查 #5 后）：R1/R2/R4/R5 已 PASS；R3 最后两场景（epoch 推进排序、辅助进程死亡）已整改（持锁写入 + epoch++ 入临界区 + LOCK-T19/T20），最终报告 docs/P2_FINAL_REPORT_006.md 待桥接 #6 复审。复审前 RC-P1-01 保持 BLOCKED→整改完成待复审，不宣称 VERIFIED。残余 liveness 边界：Host 临界区中途被 SIGSTOP 且 watchdog 同时被杀时接管有界等待后重生重试（恢复前不 ACK，无 ACKed-loss），见 docs/RC-P1-01_FENCING_CHAIN.md。
 - KI-2026-12-03-B：地形色彩偏淡（雪线+环境光，M1 遗留，TD-008）；M3 建筑程序化盒体、道路纯色（TD-009）。视觉真实感待 M16 资产与材质调优，不阻塞功能验收。
 - KI-2026-12-03-C：IT-01 测试需 AETHER_DATA_DIR 与后端数据目录一致（默认 /tmp/aether-m1-data）；环境不一致时报 ENOENT scandir，非产品缺陷。
 - KI-2026-12-03-D：LOCK-T14 偶发失败**根因已判定为测试钩子同步缺陷**（固定 1200ms 睡眠 + Atomics.wait 阻塞事件循环致 flockChild exit 事件滞后，fence #2 在接管 epoch++ 前通过；A 的 ACK 线性化有效，无双写/分叉/丢失）。修复：钩子轮询 authority.epoch 接管就绪（断言不变）。修复后负载下 13 次连续干净运行（T14 单测 10/10 + lock-supplement 全套 3/3，失败率 0/13），证据 docs/evidence/p2-remediation/LOCK-T14-loop.log 与 LOCK-T14_ROOT_CAUSE.md。原 FLAKY/INVESTIGATING 标记按审查 #3 要求在本记录后解除；若再现双写/取代后旧 ACK/revision 分叉/已 ACK 丢失，立即升级关键阻塞。

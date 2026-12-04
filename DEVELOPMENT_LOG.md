@@ -104,3 +104,11 @@
 - R2：LOCK-T14 标记 RESOLVED—TEST HARNESS SYNCHRONIZATION DEFECT（KI-2026-12-03-D，历史保留）；证据补字段（接管 epoch/钩子阶段/PID/WAL offset/commandId）；负载循环 5/5（LOCK-T14-loop2.log）。
 - R5：最终回归 FAIL=0（docs/evidence/p2-remediation/regression-final.log）：engine-core 97、terrain 15、asset-pipeline 19、physics 10、runtime 27、renderer 12、core-host 26、backend 5；IT-02（WB-T09）显式重跑 PASS 单列；LOCK-T17/T18 显式重跑 PASS；tsc 9 包、player build、e2e 五件套、IT-01/03/04 全 PASS。无辅助进程/Host 泄漏。
 - 最终报告 docs/P2_FINAL_REPORT.md（桥接 #5 待发稿，发送由主 Agent 执行）；FENCING_CHAIN R3 部分重写；PROJECT_STATE/TASK_LEDGER/NEXT_ACTIONS/HANDOFF/KNOWN_ISSUES 同步。RC-P1-01 不自称 VERIFIED，P2 不自批，Phase 3 未启动。
+
+## 2026-12-04 P2 审查 #5 最后两项验证完成（待桥接 #6 复审）
+
+- 审查 #5（07:56，存档 docs/reviews/P2_REVIEW_BRIDGE_005.md）：R1/R2/R4/R5 PASS；R3 PASS WITH ACTIONS，两场景未证——epoch++ 在 WAL 临界区外、WAL 辅助进程死亡时持锁者≠写入者。审查者倾向：T19/T20 通过则 RC-P1-01 PASS、建议批准 P2。
+- 改造（commit 15165df）：(1) 接管顺序改为权威 flock → WAL flock → epoch++ → 恢复 → 复核 → 释放（AuthorityLock.beforeEpochAdvance 钩子 + SceneStore 接管临界区 API）；(2) WAL 全部变更改由持锁辅助进程执行（APPEND/TRUNCATE/REWRITE/FSYNC/UNLINK 协议，辅助进程内 epoch 文件校验+fstat+write+fsync；业务 Host 无 WAL 写路径；flock-cli 改常驻 sh 持锁进程同协议；none-degraded 不变）；(3) 恢复过期判定改运行最大值，manifest floor 不截断链有效历史帧 + floor-0 绕链 excision；(4) watchdog/辅助进程存活检查改 /proc 状态感知（僵尸 Z 视为已死，同步检出不依赖事件循环）；(5) T14/T16 kill-after-write 钩子位置随持锁写入移至帧耐久+临界区释放后（断言未改）。
+- 测试（commit 2a0748e）：LOCK-T19a/b/c、LOCK-T20、WL-T04..T07、EP-T11/T12 全过；证据 docs/evidence/p2-remediation/LOCK-T19a/b/c.log、LOCK-T20.log。本轮真实缺陷：辅助进程存活检查对僵尸误判致 WL-T05 首跑超时 → /proc 状态感知修复（失败过程保留）。
+- 最终回归 FAIL=0（docs/evidence/p2-remediation/regression-final-006.log）：engine-core 103、terrain 15、asset-pipeline 19、physics 10、runtime 27、renderer 12、core-host 30、backend 5；IT-02 与 LOCK-T17..T20 显式重跑 PASS；tsc 9 包、player build、e2e 五件套、IT-01/03/04 全 PASS。
+- 最终报告 docs/P2_FINAL_REPORT_006.md（桥接 #6 待发稿，发送由主 Agent 执行）；FENCING_CHAIN 与 PLATFORM_SUPPORT 已更新；状态文档同步。RC-P1-01 不自称 VERIFIED，P2 不自批，Phase 3 未启动。
