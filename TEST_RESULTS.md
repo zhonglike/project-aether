@@ -61,3 +61,9 @@
 - 2026-12-04 M9 U8：engine-core 125/125（M9-T19..T22）；e2e-editor-m9 U8 断言 PASS。
 
 - 2026-12-04 M9 U9 验收：engine-core 138/138（M9-T23..T35）；runtime 29/29（RT-T18）；unit-transform-math 15 项 PASS；e2e-editor-m9 + e2e-m9-crossmodule PASS；全量回归见 docs/evidence/m9/regression-2026-12-04.log。
+
+## 2026-12-04 M9-T36
+- `pnpm --filter @aether/engine-core test` → 142/142（含 M9-T36a..d）
+- `npx tsx tests/unit-batch-delete.mts` → PASS（9 项）
+- `npx tsx tests/e2e-editor-m9.mts`（后端 127.0.0.1:8000）→ E2E M9 PASS（含 T36 报告/字节一致/locked-descendant 断言）
+- editor tsc → 绿

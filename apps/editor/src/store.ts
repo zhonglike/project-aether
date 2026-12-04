@@ -4,6 +4,7 @@ import { create } from 'zustand';
 import { applyDelta, builtinRegistry, emptyScene, newUuid, type SceneData } from '@aether/engine-core';
 import { apiClient, currentActor, type AssetInfo, type Project, type SceneInfo, type SubmitResult } from './api.js';
 import { applyToPoint, compose, decompose, hasShear, invert, multiply, snapValue, worldMatrixOf } from './transformMath.js';
+import { describeBatchDelete, planBatchDelete, type BatchDeleteReport } from './batchDelete.js';
 
 export type WorldTool = 'road' | 'river' | 'bridge' | 'lake' | null;
 export type GizmoMode = 'translate' | 'rotate' | 'scale';
@@ -30,6 +31,8 @@ interface EditorState {
   writeBlocked: boolean;
   writeBlockedReason: string;
   lastResult: string;
+  /** Structured report of the last batch delete (M9-T36): deleted/skipped/failed kept distinct. */
+  lastBatchDelete: BatchDeleteReport | null;
   selectedEntityId: string | null;
   selectedIds: string[];
   mode: EditorMode;
@@ -113,6 +116,7 @@ export const useEditor = create<EditorState>((set, get) => ({
   writeBlocked: false,
   writeBlockedReason: '',
   lastResult: '',
+  lastBatchDelete: null,
   selectedEntityId: null,
   selectedIds: [],
   mode: 'developer',
@@ -414,25 +418,27 @@ export const useEditor = create<EditorState>((set, get) => ({
   deleteSelected: async () => {
     const { selectedIds, mirror } = get();
     if (!mirror || selectedIds.length === 0) return null;
-    const selected = new Set(selectedIds);
-    const roots = selectedIds.filter((id) => {
-      const e = mirror.entities[id];
-      if (!e || e.locked === true) return false;
-      let cur = e.parentId;
-      while (cur) { if (selected.has(cur)) return false; cur = mirror.entities[cur]?.parentId ?? null; }
-      return true;
-    });
-    const skipped = selectedIds.length - roots.length;
-    if (roots.length === 0) {
-      set({ lastResult: '已拒绝：所选实体均已锁定' });
-      return { status: 'rejected', code: 'VALIDATION', message: 'all selected locked', commandId: '' };
+    // M9-T36 five rules: locked objects are filtered before the transaction
+    // is built and reported per id with reason; the rest go in ONE atomic
+    // transaction; any failure rolls back everything; the report keeps
+    // deleted / skipped / failed distinct; Undo restores only the deleted.
+    const plan = planBatchDelete(selectedIds, mirror.entities);
+    if (plan.deleteIds.length === 0) {
+      const report: BatchDeleteReport = { deleted: [], skipped: plan.skipped };
+      set({ lastBatchDelete: report, lastResult: describeBatchDelete(report) });
+      return { status: 'rejected', code: 'VALIDATION', message: 'all selected skipped (locked/missing/blocked)', commandId: '' };
     }
-    const r = roots.length === 1
-      ? await get().submit('entity.delete', { entityId: roots[0] })
-      : await get().submitTransaction(roots.map((id) => ({ type: 'entity.delete', params: { entityId: id } })));
+    const r = await get().submitTransaction(plan.deleteIds.map((id) => ({ type: 'entity.delete', params: { entityId: id } })));
     if (r.status === 'committed') {
+      const report: BatchDeleteReport = { deleted: plan.deleteIds, skipped: plan.skipped };
       get().setSelection([]);
-      if (skipped > 0) set({ lastResult: `已删除 ${roots.length} 个实体（跳过 ${skipped} 个锁定/子级）` });
+      set({ lastBatchDelete: report, lastResult: describeBatchDelete(report) });
+    } else {
+      const report: BatchDeleteReport = {
+        deleted: [], skipped: plan.skipped,
+        failed: { code: r.code ?? 'UNKNOWN', message: r.message ?? '' },
+      };
+      set({ lastBatchDelete: report, lastResult: describeBatchDelete(report) });
     }
     return r;
   },

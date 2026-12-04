@@ -135,16 +135,37 @@ assert(al?.status === 'committed', 'align committed');
 assert(st().revision === revA + 1, 'align is one transaction');
 const xs = ids.map((id) => entityTransform(st().mirror!.entities[id]!).position.x);
 assert(xs.every((x) => Math.abs(x - 2.5) < 1e-9), `align center snapped to grid (xs=${xs.join(',')})`);
-// Delete multi with locked skip.
+// Delete multi with locked skip (M9-T36 five rules).
 await st().setEntityFlags([ids[0]!], { locked: true });
+const lockedBytes = JSON.stringify(st().mirror!.entities[ids[0]!]);
 st().setSelection(ids);
+const revDel = st().revision;
 const del = await st().deleteSelected();
 assert(del?.status === 'committed', 'delete selected committed');
+assert(st().revision === revDel + 1, 'batch delete is one atomic transaction');
 assert(st().mirror!.entities[ids[0]!] !== undefined, 'locked entity survives delete');
 assert(st().mirror!.entities[ids[1]!] === undefined && st().mirror!.entities[ids[2]!] === undefined, 'unlocked selected deleted');
+// Rule 4: structured report distinguishes deleted vs skipped with reasons.
+const rep = st().lastBatchDelete!;
+assert(rep.deleted.length === 2 && rep.skipped.length === 1 && rep.skipped[0]!.id === ids[0] && rep.skipped[0]!.reason === 'locked', 'batch delete report distinguishes deleted/skipped');
+assert(st().lastResult.includes('锁定'), 'batch delete message names skip reason');
 await st().undo();
 assert(st().mirror!.entities[ids[1]!] !== undefined, 'undo restores deleted entities');
+// Rule 5: undo restores only the deleted; the locked entity is byte-identical.
+assert(JSON.stringify(st().mirror!.entities[ids[0]!]) === lockedBytes, 'locked entity byte-identical after delete+undo');
 await st().setEntityFlags([ids[0]!], { locked: false });
+// Locked-descendant: parent with locked child is skipped entirely.
+await st().submit('entity.setParent', { entityId: ids[2]!, parentId: ids[1]! });
+await st().setEntityFlags([ids[2]!], { locked: true });
+st().setSelection([ids[1]!]);
+const revLD = st().revision;
+const ld = await st().deleteSelected();
+assert(ld?.status === 'rejected', 'delete of root with locked descendant rejected');
+assert(st().revision === revLD, 'locked-descendant delete changes nothing');
+assert(st().lastBatchDelete!.skipped[0]!.reason === 'locked-descendant', 'locked-descendant reason reported');
+assert(st().mirror!.entities[ids[1]!] !== undefined && st().mirror!.entities[ids[2]!] !== undefined, 'parent and locked child both survive');
+await st().setEntityFlags([ids[2]!], { locked: false });
+await st().submit('entity.setParent', { entityId: ids[2]!, parentId: null });
 
 // --- Unit 6: prefab flow via editor store ---------------------------------
 const src = await st().submit('entity.create', { name: 'M9-PrefabSrc' });

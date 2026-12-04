@@ -202,3 +202,9 @@
 - GPT 裁决（存档 docs/reviews/M9_REVIEW_BRIDGE_008.md）：M9 PASS WITH ACTIONS 批准、M14 批准开工；剪切定版与已知限制接受。
 - 行动项 M9-T36：批量删除锁定语义统一（构建前筛选报告、剩余原子事务、任一异常全回滚、Undo 只恢复实删对象）+ 测试，先行闭环。
 - M14 五验收门（Graph/Compiler-Validator/Executor/诊断/M0 权限）入实施；NL 核心先行、凭据归所有者。
+
+## 2026-12-04 M9-T36 闭环（审查 #8 行动项）
+
+- 核查差距：旧批量删除把锁定/子级/缺失混为一计数、拒绝路径丢跳过信息、锁定子孙未处理（删根会重挂载锁定子级）。
+- 修正：新增纯计划函数 planBatchDelete（逐 id 原因：locked/missing/descendant-of-selected/locked-descendant；根含锁定子孙则整根跳过）；deleteSelected 统一单事务提交；结构化报告 lastBatchDelete 区分已删/跳过/失败，失败保留选择与跳过信息。
+- 测试：M9-T36a（事务含锁定目标整单拒绝零变化）、T36b（缺失目标整单拒绝）、T36c（一事务删除+Undo 只恢复实删、锁定字节一致）、T36d（删父 Undo 精确恢复锁定子级）；unit-batch-delete 9 项；e2e-editor-m9 T36 断言。engine-core 142/142、editor tsc 绿、e2e PASS。

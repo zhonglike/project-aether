@@ -630,3 +630,88 @@ describe('M9 bridge#7 gates: M3 bridge connectivity audit', () => {
     expect(auditWorld(ex.getState()).issues.filter((i) => i.type === 'BRIDGE_DISCONNECTED')).toEqual([]);
   });
 });
+
+describe('M9-T36: batch delete locked semantics (review #8 action item)', () => {
+  it('M9-T36a: transaction with a locked target rejects whole batch, zero change', async () => {
+    const { ex } = makeExecutor();
+    await create(ex, 'a');
+    await create(ex, 'b');
+    await create(ex, 'c');
+    await ex.submit(cmdAt(ex, { type: 'entity.setFlags', params: { entityId: 'b', locked: true } }));
+    const before = JSON.stringify(ex.getState());
+    const revBefore = ex.currentRevision;
+    // Simulates a target locked after the editor built its plan: the whole
+    // transaction must roll back, never delete a/c and report success.
+    const r = await tx(ex, [
+      { type: 'entity.delete', params: { entityId: 'a' } },
+      { type: 'entity.delete', params: { entityId: 'b' } },
+      { type: 'entity.delete', params: { entityId: 'c' } },
+    ]);
+    expect(r.status).toBe('rejected');
+    expect(ex.currentRevision).toBe(revBefore);
+    expect(JSON.stringify(ex.getState())).toBe(before);
+  });
+
+  it('M9-T36b: transaction with a missing target rejects whole batch, zero change', async () => {
+    const { ex } = makeExecutor();
+    await create(ex, 'a');
+    await create(ex, 'c');
+    const before = JSON.stringify(ex.getState());
+    const revBefore = ex.currentRevision;
+    const r = await tx(ex, [
+      { type: 'entity.delete', params: { entityId: 'a' } },
+      { type: 'entity.delete', params: { entityId: 'ghost' } },
+      { type: 'entity.delete', params: { entityId: 'c' } },
+    ]);
+    expect(r.status).toBe('rejected');
+    expect(ex.currentRevision).toBe(revBefore);
+    expect(JSON.stringify(ex.getState())).toBe(before);
+  });
+
+  it('M9-T36c: filtered batch deletes unlocked in one revision; undo restores only deleted, locked byte-identical', async () => {
+    const { ex } = makeExecutor();
+    await create(ex, 'a');
+    await create(ex, 'b');
+    await create(ex, 'c');
+    await ex.submit(cmdAt(ex, { type: 'entity.setFlags', params: { entityId: 'b', locked: true } }));
+    const lockedBefore = JSON.stringify(ex.getState().entities['b']);
+    const revBefore = ex.currentRevision;
+    // Editor plan (rule 1) filters b out; remaining [a, c] one transaction.
+    const r = await tx(ex, [
+      { type: 'entity.delete', params: { entityId: 'a' } },
+      { type: 'entity.delete', params: { entityId: 'c' } },
+    ]);
+    expect(r.status).toBe('committed');
+    expect(ex.currentRevision).toBe(revBefore + 1);
+    expect(ex.getState().entities['a']).toBeUndefined();
+    expect(ex.getState().entities['c']).toBeUndefined();
+    expect(JSON.stringify(ex.getState().entities['b'])).toBe(lockedBefore);
+    const u = await ex.undo('owner');
+    expect(u.status).toBe('committed');
+    expect(ex.getState().entities['a']).toBeDefined();
+    expect(ex.getState().entities['c']).toBeDefined();
+    expect(JSON.stringify(ex.getState().entities['b'])).toBe(lockedBefore);
+    const rd = await ex.redo('owner');
+    expect(rd.status).toBe('committed');
+    expect(ex.getState().entities['a']).toBeUndefined();
+    expect(JSON.stringify(ex.getState().entities['b'])).toBe(lockedBefore);
+  });
+
+  it('M9-T36d: undo of parent delete restores locked child parentId exactly', async () => {
+    const { ex } = makeExecutor();
+    await create(ex, 'p');
+    await create(ex, 'kid', { parentId: 'p' });
+    await ex.submit(cmdAt(ex, { type: 'entity.setFlags', params: { entityId: 'kid', locked: true } }));
+    const kidBefore = JSON.stringify(ex.getState().entities['kid']);
+    // Core single delete of parent promotes the locked child (M9-T24 policy);
+    // the editor batch plan refuses this root (locked-descendant), but the
+    // core undo must still restore the child byte-identically.
+    const r = await ex.submit(cmdAt(ex, { type: 'entity.delete', params: { entityId: 'p' } }));
+    expect(r.status).toBe('committed');
+    expect(ex.getState().entities['kid']!.parentId).toBeNull();
+    const u = await ex.undo('owner');
+    expect(u.status).toBe('committed');
+    expect(ex.getState().entities['p']).toBeDefined();
+    expect(JSON.stringify(ex.getState().entities['kid'])).toBe(kidBefore);
+  });
+});

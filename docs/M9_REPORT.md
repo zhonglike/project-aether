@@ -10,7 +10,7 @@
 | 2 选择与 Gizmo | 多选（Ctrl 切换/Shift 框选）、TransformControls 质心代理、拖动本地预览、松手单事务提交、Esc 取消零命令、吸附、World/Local 空间、Center/Pivot 枢轴、剪切检测警告 | e2e-editor-m9（取消零命令/提交恰一事务/Undo/Redo）；`tests/unit-transform-math.mts`（往返/剪切/相对变换/吸附边界 15 项）；截图 m9-01/02 |
 | 3 Hierarchy | entity.setFlags（visible/locked/layer）、锁定守卫、成组/解组/重挂载单事务、层级视图过滤（本地） | M9-T01..T06、T23..T25；e2e 分组/锁定拒绝/层持久化 |
 | 4 Inspector | 注册表 schema 驱动编辑器（vec3/数值/布尔/颜色/字符串/assetRef/any JSON）、本地校验拒绝不提交、多选共同组件混合值、组件增删 | e2e U4（越界本地拒绝 revision 不变）；M9-T26..T28 |
-| 5 变换操作 | 复制子树、批量删除（锁定跳过并报告）、世界空间对齐（min/center/max，含吸附与旋转父级）、快捷键 | M9-T07..T09；e2e U5 + 旋转父级对齐断言 |
+| 5 变换操作 | 复制子树、批量删除（M9-T36 五规则定版，见下）、世界空间对齐（min/center/max，含吸附与旋转父级）、快捷键 | M9-T07..T09、M9-T36a..d；e2e U5 + 旋转父级对齐断言；unit-batch-delete |
 | 6 Prefab | define/instantiate/setOverride/revertOverride/update/delete；确定性成员 ID；更新单事务原子传播、覆写保留、锁定成员整单拒绝、版本冲突拒绝 | M9-T10..T15、T31..T33；e2e U6；截图 m9-03 |
 | 7 预设与模式 | preset.save/apply/delete；settings.runtime 接入 GameRuntime 玩家控制器；开发者/玩家双模式、玩家模式全路径守卫 | M9-T16..T18；RT-T17（参数改变位移）、RT-T18（编辑/运行隔离）；e2e U7 + 玩家撤销惰性断言；截图 m9-04/06 |
 | 8 JSON 配置与 MOD | scene.importConfig（原子、未知字段保留、版本/格式/深度/原型污染/冒号 ID 守卫）；导出 JSON；MOD 配置级定版（install/enable/setSetting/uninstall/模板实例化；启用 MOD 的 runtime 参数真实合并） | M9-T19..T22、T34；`docs/MOD_INTERFACE.md`；e2e U8；截图 m9-05 |
@@ -62,3 +62,7 @@
 - flock-cli 回退 NOT VERIFIED（TD-019）、Windows LockFileEx 未验证（TD-010）；Windows 导出仍门控。
 - VM 无 GPU：截图为 SwiftShader 渲染，帧率/高级渲染不在本机验收范围（KI-ENV-1/2）；真机视觉验收待所有者 PC。
 - 桥连接检查仅在场景有道路时启用（无路场景的桥按地形垫连接语义，不误报）。
+
+## 审查 #8 行动项 M9-T36 闭环（2026-12-04）
+
+批量删除锁定语义按五规则定版并验证：①锁定对象在事务构建前筛选并逐 id 报告原因（locked/missing/descendant-of-selected/locked-descendant，`apps/editor/src/batchDelete.ts` 纯计划函数）；②剩余未锁定对象以一个原子事务提交（统一走 submitTransaction）；③剩余对象任一异常（事务中含锁定/缺失目标）整单拒绝、revision 与状态字节不变（M9-T36a/b）；④结果报告结构化区分已删/跳过/失败（store.lastBatchDelete + 文案明示，失败不伪装部分成功）；⑤Undo 只恢复实删对象，锁定对象删除+撤销后字节一致（M9-T36c、e2e 断言）。严格化定版：所选根的子树含锁定实体时该根整体跳过（locked-descendant）——删除根会重挂载锁定子级，等于改动锁定对象；核心单删父级仍按 M9-T24 提升策略，Undo 精确恢复锁定子级 parentId（M9-T36d）。证据：engine-core 142/142（M9-T36a..d）、unit-batch-delete 9 项、e2e-editor-m9 T36 断言全过。
