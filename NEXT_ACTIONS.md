@@ -13,3 +13,9 @@
 - 方式：GitHub 连接器快照推送（本机 git 推送通道被代理拦：SSH 22/443 均断，HTTPS 推送无令牌通路）。新建私人仓库 zhonglike/project-aether，推全部文本文件（代码+文档+测试）；47 个二进制文件（证据截图 PNG + samples/agent-generated 3 张 webp，约 15MiB）快照推不了、留本地，推送时向所有者明示清单；本地完整 git 历史保留。
 - 推送前复查：密钥扫描（2026-12-04 已扫：无 .env/密钥文件、无 sk-/ghp_ 模式命中）、文件清单重生成（manifest 排除 *.muse-github-snapshot-sync.json）、目标仓库确认为空/新建。
 - 完成后回报仓库链接与快照提交 SHA，并把 sync 记录写到仓库同级 project-aether.muse-github-snapshot-sync.json。
+
+## 所有者提案（2026-12-04 17:59）：Aether → ForgeAX 天工转换器
+
+- 顺序：先完成 M5+P4 → 存 GitHub 私人仓库 → 再实施转换器。桥接 #16 已送 GPT 裁决可行性/路线/模块归属/验收标准（实施等裁决+P4+仓库存储后启动）。
+- 需求：转换 Aether 项目到 ForgeAX 天工引擎（造化插件）项目；默认输出路径=默认盘根目录 aether_game_build/game(数字)（自动编号），支持自定义路径；一键安装包（Windows 等）。
+- 本机事实：ForgeAX SDK 0.5.1 已装并实测（init/new/check/build/package，web-zip/single-html/tauri）；项目形态 forge.json(schemaVersion 3.0.0)+template.json(game-3d)+package.json(@forgeax/engine, three)+assets/+TS 源码；造化插件 fast_upload 跳过验证、上传≠发布、裸包缺 zaohua-platform-sdk 桥可能异常，插件侧验证在所有者 PC；@forgeax/game 0.4.2 与 SDK 0.5.1 错位记录在案。
