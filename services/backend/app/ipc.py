@@ -85,8 +85,18 @@ class IpcClient:
             self._sock.settimeout(timeout)
             req_id = self._next_id
             self._next_id += 1
-            self._send({"id": req_id, "method": method, "params": params or {}})
-            resp = self._recv()
+            try:
+                self._send({"id": req_id, "method": method, "params": params or {}})
+                resp = self._recv()
+            except (socket.timeout, TimeoutError) as e:
+                # The response stream is desynchronized after a timeout:
+                # drop the socket so the next call reconnects cleanly
+                # instead of reading a stale frame as its own response.
+                self.close()
+                raise IpcError("IPC_TIMEOUT", f"{method} timed out after {timeout}s") from e
+            except OSError as e:
+                self.close()
+                raise IpcError("IPC_CLOSED", f"{method} transport failed: {e}") from e
             if not resp.get("ok"):
                 raise IpcError(resp.get("code", "INTERNAL"), resp.get("message", "host error"))
             return resp.get("result") or {}

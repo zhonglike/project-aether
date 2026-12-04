@@ -497,6 +497,9 @@ importers:
       '@aether/providers':
         specifier: workspace:*
         version: link:../../packages/providers
+      '@aether/world-builder':
+        specifier: workspace:*
+        version: link:../../packages/world-builder
     devDependencies:
       '@types/node':
         specifier: ^26.6.11

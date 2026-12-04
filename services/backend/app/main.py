@@ -194,6 +194,31 @@ class ToolTaskCreate(BaseModel):
     maxAttempts: int | None = None
 
 
+class WorldPlan(BaseModel):
+    text: str
+    seed: int | None = None
+    mode: str | None = None
+    name: str | None = None
+
+
+class WorldBlueprintBody(BaseModel):
+    blueprint: dict | None = None
+    blueprintId: str | None = None
+    version: int | None = None
+
+
+class WorldRepair(BaseModel):
+    authorized: bool = False
+
+
+class WorldRollback(BaseModel):
+    version: int
+
+
+class WorldAgentCollect(BaseModel):
+    requirementId: str
+
+
 class ToolApproveSuggestion(BaseModel):
     index: int = 0
 
@@ -552,6 +577,121 @@ def modeling_lod(scene_id: str, asset_id: str, x_aether_token: str | None = Head
     scene = scene_or_404(scene_id)
     client = host_client(scene, actor)
     return ipc_or_502(lambda: client.call("modelingLod", {"assetId": asset_id}))
+
+
+# ---- M5 AI world building ---------------------------------------------------
+
+
+@app.post("/api/scenes/{scene_id}/world/plan")
+def world_plan(scene_id: str, body: WorldPlan, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    return ipc_or_502(lambda: client.call("worldPlan", body.model_dump(exclude_none=True)))
+
+
+@app.post("/api/scenes/{scene_id}/world/validate")
+def world_validate(scene_id: str, body: WorldBlueprintBody, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    return ipc_or_502(lambda: client.call("worldValidate", body.model_dump(exclude_none=True), timeout=60.0))
+
+
+@app.get("/api/scenes/{scene_id}/world/demo")
+def world_demo(scene_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    return ipc_or_502(lambda: client.call("worldDemo", {}))
+
+
+@app.post("/api/scenes/{scene_id}/world/generate")
+def world_generate(scene_id: str, body: WorldBlueprintBody, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.call("worldGenerate", body.model_dump(exclude_none=True), timeout=300.0))
+    report = result.get("report") or {}
+    db.audit(actor, scene_id, "world.generate", {"blueprintId": report.get("blueprintId"), "blueprintHash": report.get("blueprintHash"), "ok": result.get("ok")})
+    return result
+
+
+@app.get("/api/scenes/{scene_id}/world/quality")
+def world_quality(scene_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    return ipc_or_502(lambda: client.call("worldQuality", {}, timeout=120.0))
+
+
+@app.post("/api/scenes/{scene_id}/world/repair")
+def world_repair(scene_id: str, body: WorldRepair, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.call("worldRepair", body.model_dump(exclude_none=True), timeout=300.0))
+    db.audit(actor, scene_id, "world.repair", {"authorized": body.authorized, "fixed": result.get("fixedCount"), "ok": result.get("ok")})
+    return result
+
+
+@app.get("/api/scenes/{scene_id}/world/blueprints")
+def world_blueprints(scene_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    return ipc_or_502(lambda: client.call("worldBlueprintList", {}))
+
+
+@app.post("/api/scenes/{scene_id}/world/blueprints")
+def world_blueprint_save(scene_id: str, body: WorldBlueprintBody, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.call("worldBlueprintSave", body.model_dump(exclude_none=True)))
+    saved = result.get("saved") or {}
+    db.audit(actor, scene_id, "world.blueprint-save", {"blueprintId": saved.get("blueprintId"), "version": saved.get("version"), "ok": result.get("ok")})
+    return result
+
+
+@app.get("/api/scenes/{scene_id}/world/blueprints/{blueprint_id}")
+def world_blueprint_get(scene_id: str, blueprint_id: str, version: int | None = None, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    params = {"blueprintId": blueprint_id}
+    if version is not None:
+        params["version"] = version
+    return ipc_or_502(lambda: client.call("worldBlueprintGet", params))
+
+
+@app.post("/api/scenes/{scene_id}/world/blueprints/{blueprint_id}/rollback")
+def world_blueprint_rollback(scene_id: str, blueprint_id: str, body: WorldRollback, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.call("worldBlueprintRollback", {"blueprintId": blueprint_id, "version": body.version}))
+    db.audit(actor, scene_id, "world.blueprint-rollback", {"blueprintId": blueprint_id, "version": body.version, "ok": result.get("ok")})
+    return result
+
+
+@app.post("/api/scenes/{scene_id}/world/agent/requirement")
+def world_agent_requirement(scene_id: str, body: WorldPlan, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.call("worldAgentRequirement", body.model_dump(exclude_none=True)))
+    manifest = result.get("manifest") or {}
+    db.audit(actor, scene_id, "world.agent-requirement", {"requirementId": manifest.get("requirementId"), "ok": result.get("ok")})
+    return result
+
+
+@app.post("/api/scenes/{scene_id}/world/agent/collect")
+def world_agent_collect(scene_id: str, body: WorldAgentCollect, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    return ipc_or_502(lambda: client.call("worldAgentCollect", body.model_dump(exclude_none=True)))
 
 
 # ---- M38 external tools -----------------------------------------------------

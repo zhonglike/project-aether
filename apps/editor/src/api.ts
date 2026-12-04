@@ -86,6 +86,30 @@ export const apiClient = {
     api<{ ok: boolean; error?: string }>(`/api/scenes/${sceneId}/generation/tasks/${taskId}/cancel`, { method: 'POST' }),
   generationRetry: (sceneId: string, taskId: string) =>
     api<{ ok: boolean; error?: string }>(`/api/scenes/${sceneId}/generation/tasks/${taskId}/retry`, { method: 'POST' }),
+  worldPlan: (sceneId: string, body: { text: string; seed?: number; mode?: string; name?: string }) =>
+    api<WorldPlanResult>(`/api/scenes/${sceneId}/world/plan`, { method: 'POST', body: JSON.stringify(body) }),
+  worldValidate: (sceneId: string, blueprint: unknown) =>
+    api<WorldValidateResult>(`/api/scenes/${sceneId}/world/validate`, { method: 'POST', body: JSON.stringify({ blueprint }) }),
+  worldDemo: (sceneId: string) =>
+    api<{ ok: boolean; blueprint: unknown }>(`/api/scenes/${sceneId}/world/demo`),
+  worldGenerate: (sceneId: string, body: { blueprint?: unknown; blueprintId?: string; version?: number }) =>
+    api<WorldGenerateResult>(`/api/scenes/${sceneId}/world/generate`, { method: 'POST', body: JSON.stringify(body) }),
+  worldQuality: (sceneId: string) =>
+    api<WorldQualityResult>(`/api/scenes/${sceneId}/world/quality`),
+  worldRepair: (sceneId: string, authorized: boolean) =>
+    api<WorldRepairResult>(`/api/scenes/${sceneId}/world/repair`, { method: 'POST', body: JSON.stringify({ authorized }) }),
+  worldBlueprints: (sceneId: string) =>
+    api<{ ok: boolean; blueprints: WorldBlueprintInfo[] }>(`/api/scenes/${sceneId}/world/blueprints`),
+  worldBlueprintSave: (sceneId: string, blueprint: unknown) =>
+    api<{ ok: boolean; saved?: WorldBlueprintInfo; error?: string }>(`/api/scenes/${sceneId}/world/blueprints`, { method: 'POST', body: JSON.stringify({ blueprint }) }),
+  worldBlueprintGet: (sceneId: string, blueprintId: string, version?: number) =>
+    api<{ ok: boolean; blueprint?: unknown; error?: string }>(`/api/scenes/${sceneId}/world/blueprints/${blueprintId}${version ? `?version=${version}` : ''}`),
+  worldBlueprintRollback: (sceneId: string, blueprintId: string, version: number) =>
+    api<{ ok: boolean; saved?: WorldBlueprintInfo; error?: string }>(`/api/scenes/${sceneId}/world/blueprints/${blueprintId}/rollback`, { method: 'POST', body: JSON.stringify({ version }) }),
+  worldAgentRequirement: (sceneId: string, body: { text: string; seed?: number; mode?: string }) =>
+    api<{ ok: boolean; manifest?: WorldAgentManifest; error?: string }>(`/api/scenes/${sceneId}/world/agent/requirement`, { method: 'POST', body: JSON.stringify(body) }),
+  worldAgentCollect: (sceneId: string, requirementId: string) =>
+    api<WorldPlanResult>(`/api/scenes/${sceneId}/world/agent/collect`, { method: 'POST', body: JSON.stringify({ requirementId }) }),
   modelingGenerators: (sceneId: string) =>
     api<{ generators: ModelingGeneratorInfo[] }>(`/api/scenes/${sceneId}/modeling/generators`),
   modelingQuality: (sceneId: string, assetId: string) =>
@@ -316,3 +340,48 @@ export interface ImportAssetResult {
 export function currentActor(): string {
   return actor;
 }
+
+
+// ---- M5 AI world building ----
+export interface WorldBlueprintIssue { code: string; severity: string; message: string; refId?: string }
+export interface WorldPlanResult {
+  ok: boolean; blueprint?: unknown; trace?: { rule: string; detail: string }[];
+  warnings?: string[]; planner?: string; error?: string; errorCode?: string; issues?: WorldBlueprintIssue[];
+}
+export interface WorldValidateResult { ok: boolean; issues: WorldBlueprintIssue[]; error?: string }
+export interface WorldAssetReport {
+  generated: { assetId: string; generator: string; name: string }[];
+  libraryUsed: { assetId: string; name: string; menu: string }[];
+  excluded: { assetId: string; name: string; menu: string; reason: string }[];
+  fallbacks: string[];
+  qualityRejected: { subject: string; errors: string[] }[];
+}
+export interface WorldGenerationReport {
+  blueprintId: string; blueprintVersion: number; blueprintHash: string; transactionId: string;
+  revision: number; sceneHash: string; commandCount: number; entityCount: number;
+  counts: { buildings: number; vegetation: number; rocks: number; roads: number; bridges: number; pois: number };
+  assetReport: WorldAssetReport; warnings: string[];
+}
+export interface WorldGenerateResult { ok: boolean; report?: WorldGenerationReport; error?: string; errorCode?: string; issues?: WorldBlueprintIssue[] }
+export interface WorldQualityIssue {
+  issueId: string; type: string; severity: string; objectId: string;
+  measured: Record<string, number>; evidence: string;
+  fix: { kind: string; autoFixable: boolean; description: string };
+}
+export interface WorldQualityResult {
+  ok: boolean;
+  report: {
+    revision: number; sceneHash: string; issueCount: number;
+    byType: Record<string, number>; bySeverity: Record<string, number>; fixableCount: number;
+    config: Record<string, number>; diagnosticsHash: string; reportHash: string;
+    issues: WorldQualityIssue[];
+  };
+}
+export interface WorldRepairResult {
+  ok: boolean; authorized: boolean; fixedCount: number;
+  rejected: { issueId: string; code: string; reason: string }[];
+  before: { issueCount: number; reportHash: string }; after: { issueCount: number; reportHash: string };
+  revision: number; sceneHash: string;
+}
+export interface WorldBlueprintInfo { blueprintId: string; version: number; name: string; contentHash: string; savedAt: string }
+export interface WorldAgentManifest { requirementId: string; text: string; seed: number; mode: string; requestHash: string; createdAt: string }

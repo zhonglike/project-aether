@@ -18,6 +18,14 @@ import { procedural3dProvider, gateModelBytes, GENERATORS, readGlb, buildLodChai
 import {
   ExternalToolService, ScriptRegistry, ToolError, ToolRegistry, createTransports, type ToolDefinition,
 } from '@aether/external-tools';
+import {
+  BlueprintStore, BlueprintStoreError, PlannerError, WorldGenerationError,
+  collectWorldBlueprint, demoBlueprint, diffBlueprints, generateWorld,
+  parseBlueprint, planFromRequirement, repairWorld, runWorldQuality,
+  terrainParamsFor, validateAgainstTerrain, validateBlueprint,
+  writeWorldRequirement, type WorldRequirementManifest,
+} from '@aether/world-builder';
+import { generateTerrain } from '@aether/engine-core';
 import { fileURLToPath } from 'node:url';
 import { AuthorityLock } from './lock.js';
 
@@ -263,6 +271,22 @@ async function main(): Promise<void> {
   lock.onLost = () => {
     audits.push({ event: 'authority-lock-lost' });
   };
+  // M5 AI World Building: blueprint store + agent channel per scene.
+  const blueprintStore = new BlueprintStore(path.join(args.sceneDir, 'world-blueprints'));
+  const worldAgentDir = path.join(args.sceneDir, 'world-agent');
+  const worldDeps = (): { executor: typeof executor; library: LibraryStore; readAssetBytes: (id: string) => Uint8Array | null; actor: string } => ({
+    executor,
+    library,
+    readAssetBytes: (id: string) => store.assets.read(id),
+    actor: 'owner',
+  });
+  const worldError = (e: unknown): { ok: false; errorCode: string; error: string; issues?: unknown } => {
+    if (e instanceof WorldGenerationError || e instanceof PlannerError) {
+      return { ok: false, errorCode: e.code, error: e.message, issues: e.issues };
+    }
+    if (e instanceof BlueprintStoreError) return { ok: false, errorCode: e.code, error: e.message };
+    throw e;
+  };
 
   let commitsSinceCheckpoint = 0;
   const maybeCheckpoint = (): void => {
@@ -301,7 +325,7 @@ async function main(): Promise<void> {
       throw new AetherError(ERR.IPC_ACTOR, `actor ${req.actor} does not match session-bound actor ${boundActor}`);
     }
     const actor = boundActor;
-    const isWrite = ['submit', 'submitTransaction', 'undo', 'redo', 'grant', 'revoke', 'checkpoint', 'stageAsset', 'publishAsset', 'importAsset', 'libraryImport', 'librarySetLicense', 'libraryRecoverStaging', 'libraryDownload', 'generationCreate', 'generationCancel', 'generationRetry', 'toolsDiscover', 'toolsRegister', 'toolsProbe', 'toolsSetEnabled', 'toolTaskCreate', 'toolTaskCancel', 'toolTaskRetry', 'toolTaskApproveSuggestion', 'toolScriptRegister', 'toolScriptAuthorize'].includes(method);
+    const isWrite = ['submit', 'submitTransaction', 'undo', 'redo', 'grant', 'revoke', 'checkpoint', 'stageAsset', 'publishAsset', 'importAsset', 'libraryImport', 'librarySetLicense', 'libraryRecoverStaging', 'libraryDownload', 'generationCreate', 'generationCancel', 'generationRetry', 'toolsDiscover', 'toolsRegister', 'toolsProbe', 'toolsSetEnabled', 'toolTaskCreate', 'toolTaskCancel', 'toolTaskRetry', 'toolTaskApproveSuggestion', 'toolScriptRegister', 'toolScriptAuthorize', 'worldBlueprintSave', 'worldBlueprintRollback', 'worldGenerate', 'worldRepair', 'worldAgentRequirement'].includes(method);
     if (isWrite) lock.assertOwned();
     const requireCap = (capability: string): void => {
       if (!executor.permissions.has(actor, capability)) {
@@ -696,6 +720,122 @@ async function main(): Promise<void> {
           if (e instanceof ToolError) return { ok: false, errorCode: e.code, error: e.message };
           throw e;
         }
+      }
+      case 'worldPlan': {
+        try {
+          const plan = planFromRequirement(String(params['text'] ?? ''), {
+            ...(typeof params['seed'] === 'number' ? { seed: params['seed'] } : {}),
+            ...(params['mode'] === 'commercial' || params['mode'] === 'noncommercial' ? { mode: params['mode'] } : {}),
+            ...(typeof params['name'] === 'string' ? { name: params['name'] } : {}),
+          });
+          return { ok: true, blueprint: plan.blueprint, trace: plan.trace, warnings: plan.warnings, planner: plan.planner };
+        } catch (e) { return worldError(e); }
+      }
+      case 'worldValidate': {
+        const parsed = parseBlueprint(params['blueprint']);
+        if (!parsed.ok || !parsed.blueprint) return { ok: false, errorCode: 'BLUEPRINT_INVALID', error: parsed.errors.join('; '), issues: [] };
+        const issues = validateBlueprint(parsed.blueprint);
+        const grid = generateTerrain(terrainParamsFor(parsed.blueprint));
+        issues.push(...validateAgainstTerrain(parsed.blueprint, grid));
+        return { ok: !issues.some((i) => i.severity === 'error'), issues };
+      }
+      case 'worldDemo': {
+        return { ok: true, blueprint: demoBlueprint() };
+      }
+      case 'worldBlueprintList': {
+        return { ok: true, blueprints: blueprintStore.list() };
+      }
+      case 'worldBlueprintSave': {
+        requireCap('scene.edit');
+        try {
+          const parsed = parseBlueprint(params['blueprint']);
+          if (!parsed.ok || !parsed.blueprint) return { ok: false, errorCode: 'BLUEPRINT_INVALID', error: parsed.errors.join('; ') };
+          const saved = blueprintStore.save(parsed.blueprint);
+          audits.push({ event: 'world.blueprint-save', blueprintId: saved.blueprintId, version: saved.version });
+          return { ok: true, saved };
+        } catch (e) { return worldError(e); }
+      }
+      case 'worldBlueprintGet': {
+        try {
+          const blueprint = blueprintStore.get(String(params['blueprintId']), typeof params['version'] === 'number' ? params['version'] : undefined);
+          return { ok: true, blueprint };
+        } catch (e) { return worldError(e); }
+      }
+      case 'worldBlueprintDiff': {
+        try {
+          const id = String(params['blueprintId']);
+          const diff = diffBlueprints(blueprintStore.get(id, Number(params['from'])), blueprintStore.get(id, Number(params['to'])));
+          return { ok: true, diff };
+        } catch (e) { return worldError(e); }
+      }
+      case 'worldBlueprintRollback': {
+        requireCap('scene.edit');
+        try {
+          const saved = blueprintStore.rollback(String(params['blueprintId']), Number(params['version']));
+          audits.push({ event: 'world.blueprint-rollback', blueprintId: saved.blueprintId, version: saved.version });
+          return { ok: true, saved };
+        } catch (e) { return worldError(e); }
+      }
+      case 'worldGenerate': {
+        requireCap('scene.edit');
+        try {
+          let blueprint: unknown = params['blueprint'];
+          if (blueprint === undefined && typeof params['blueprintId'] === 'string') {
+            blueprint = blueprintStore.get(params['blueprintId'], typeof params['version'] === 'number' ? params['version'] : undefined);
+          }
+          const report = await generateWorld({ ...worldDeps(), actor }, blueprint);
+          maybeCheckpoint();
+          audits.push({ event: 'world.generate', blueprintId: report.blueprintId, blueprintHash: report.blueprintHash, revision: report.revision, entities: report.entityCount });
+          return { ok: true, report };
+        } catch (e) { return worldError(e); }
+      }
+      case 'worldQuality': {
+        const report = runWorldQuality(executor);
+        return {
+          ok: true,
+          report: {
+            revision: report.revision, sceneHash: report.sceneHash, issueCount: report.issueCount,
+            byType: report.byType, bySeverity: report.bySeverity, fixableCount: report.fixableCount,
+            config: report.config, diagnosticsHash: report.diagnosticsHash, reportHash: report.reportHash,
+            issues: report.diagnostics.issues.slice(0, 200),
+          },
+        };
+      }
+      case 'worldRepair': {
+        const authorized = params['authorized'] === true;
+        if (authorized) requireCap('scene.admin');
+        const report = runWorldQuality(executor);
+        const result = await repairWorld(executor, report, { authorized, actor });
+        if (authorized && result.fixedCount > 0) maybeCheckpoint();
+        audits.push({ event: 'world.repair', authorized, fixed: result.fixedCount, before: result.before.issueCount, after: result.after.issueCount });
+        return {
+          ok: true, authorized, fixedCount: result.fixedCount, rejected: result.rejected,
+          before: { issueCount: result.before.issueCount, reportHash: result.before.reportHash },
+          after: { issueCount: result.after.issueCount, reportHash: result.after.reportHash },
+          revision: result.revision, sceneHash: result.sceneHash,
+        };
+      }
+      case 'worldAgentRequirement': {
+        requireCap('scene.edit');
+        const requirementId = `world-req-${Date.now().toString(36)}`;
+        const manifest = writeWorldRequirement(worldAgentDir, {
+          requirementId,
+          text: String(params['text'] ?? ''),
+          ...(typeof params['seed'] === 'number' ? { seed: params['seed'] } : {}),
+          ...(params['mode'] === 'commercial' || params['mode'] === 'noncommercial' ? { mode: params['mode'] } : {}),
+        });
+        audits.push({ event: 'world.agent-requirement', requirementId });
+        return { ok: true, manifest };
+      }
+      case 'worldAgentCollect': {
+        try {
+          const requirementId = String(params['requirementId']);
+          const manifestFile = path.join(worldAgentDir, 'requests', `${requirementId}.json`);
+          if (!fs.existsSync(manifestFile)) return { ok: false, errorCode: 'NOT_FOUND', error: `requirement ${requirementId} not found` };
+          const manifest = JSON.parse(fs.readFileSync(manifestFile, 'utf8')) as WorldRequirementManifest;
+          const plan = collectWorldBlueprint(worldAgentDir, manifest);
+          return { ok: true, blueprint: plan.blueprint, trace: plan.trace, warnings: plan.warnings, planner: plan.planner };
+        } catch (e) { return worldError(e); }
       }
       default:
         throw new AetherError(ERR.VALIDATION, `unknown method ${method}`);
