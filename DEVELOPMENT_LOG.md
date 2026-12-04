@@ -196,3 +196,9 @@
 - M3 新增 BRIDGE_DISCONNECTED 审计检查（桥端距路 >4m）；一键修复抽取 buildFixCommands（桥吸附路端重建）；跨模块专项 e2e-m9-crossmodule 全过（Gizmo→M0→审计→单事务修复→双 Undo→重启哈希一致），TD-013 闭环证据。
 - 测试：M9-T23..T35（engine-core 138/138）、RT-T18 隔离、unit-transform-math、e2e 全套+IT-01/03/04 全绿；截图 6 张目检；全量回归日志 docs/evidence/m9/regression-2026-12-04.log。
 - 报告：docs/M9_REPORT.md（逐项回应桥接 #7）。M9 九单元完成，待桥接审查裁决后进 M14（不自批）。
+
+## 2026-12-04 13:16 审查 #8：M9 批准，M14 开工
+
+- GPT 裁决（存档 docs/reviews/M9_REVIEW_BRIDGE_008.md）：M9 PASS WITH ACTIONS 批准、M14 批准开工；剪切定版与已知限制接受。
+- 行动项 M9-T36：批量删除锁定语义统一（构建前筛选报告、剩余原子事务、任一异常全回滚、Undo 只恢复实删对象）+ 测试，先行闭环。
+- M14 五验收门（Graph/Compiler-Validator/Executor/诊断/M0 权限）入实施；NL 核心先行、凭据归所有者。
