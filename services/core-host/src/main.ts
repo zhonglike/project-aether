@@ -14,6 +14,7 @@ import { AssetPipeline, makeThumbnail } from '@aether/asset-pipeline';
 import { LibraryStore, adapterById, defaultJsonTransport, defaultTransport } from '@aether/asset-library';
 import { checkExport, type LicenseRecord } from '@aether/engine-core';
 import { GenerationService, testDoubleProvider, createAgentProvider, DECLARED_PROVIDERS, GenerationError, type GenerationKind } from '@aether/providers';
+import { procedural3dProvider, gateGlbBytes, GENERATORS, readGlb, buildLodChain, budgetReport, collisionBox, collisionHullPoints, collisionTrimesh, triangleCount } from '@aether/modeling';
 import { AuthorityLock } from './lock.js';
 
 const PROTOCOL_VERSION = 1;
@@ -207,10 +208,17 @@ async function main(): Promise<void> {
   const library = new LibraryStore(args.sceneDir, store.assets);
   const generation = new GenerationService(
     library,
-    [testDoubleProvider, createAgentProvider({ baseDir: path.join(args.sceneDir, 'generation', 'agent-channel') }), ...DECLARED_PROVIDERS],
+    [testDoubleProvider, createAgentProvider({ baseDir: path.join(args.sceneDir, 'generation', 'agent-channel') }), procedural3dProvider, ...DECLARED_PROVIDERS],
     {
       queueDir: path.join(args.sceneDir, 'generation'),
       readAssetBytes: (assetId) => store.assets.read(assetId) ?? undefined,
+      // M36 quality gate: every model output must pass geometry quality
+      // checks before it may enter the library (review #13).
+      outputGate: (kind, name, bytes) => {
+        if (kind !== 'model') return { ok: true, errors: [] };
+        const gate = gateGlbBytes(bytes);
+        return { ok: gate.ok, errors: gate.errors };
+      },
     },
   );
   lock.onLost = () => {
@@ -452,6 +460,44 @@ async function main(): Promise<void> {
         const result = generation.queue.retry(String(params['taskId']));
         audits.push({ event: 'generation.retry', taskId: String(params['taskId']), ok: result.ok });
         return result;
+      }
+      case 'modelingGenerators': {
+        return {
+          generators: GENERATORS.map((g) => ({
+            id: g.id, displayName: g.displayName, category: g.category, description: g.description, params: g.params,
+          })),
+        };
+      }
+      case 'modelingQuality': {
+        const assetId = String(params['assetId']);
+        const bytes = store.assets.read(assetId);
+        if (!bytes) return { ok: false, error: `asset ${assetId} not found` };
+        const gate = gateGlbBytes(bytes);
+        return { ok: gate.ok, errors: gate.errors, report: gate.report ?? null, parseError: gate.parseError ?? null };
+      }
+      case 'modelingLod': {
+        const assetId = String(params['assetId']);
+        const bytes = store.assets.read(assetId);
+        if (!bytes) return { ok: false, error: `asset ${assetId} not found` };
+        try {
+          const { mesh } = readGlb(bytes);
+          const chain = buildLodChain(mesh, [0.5, 0.25]);
+          const hull = collisionHullPoints(mesh);
+          const tri = collisionTrimesh(mesh, 512);
+          return {
+            ok: true,
+            faces: triangleCount(mesh),
+            budget: budgetReport(mesh),
+            lod: chain.map((l) => ({ faces: l.faceCountAfter, maxError: l.maxError, cellSize: l.cellSize })),
+            collision: {
+              box: collisionBox(mesh),
+              hullPoints: hull.kind === 'hull-points' ? hull.points.length / 3 : 0,
+              trimeshFaces: tri.kind === 'trimesh' ? tri.indices.length / 3 : 0,
+            },
+          };
+        } catch (e) {
+          return { ok: false, error: (e as Error).message };
+        }
       }
       default:
         throw new AetherError(ERR.VALIDATION, `unknown method ${method}`);

@@ -32,6 +32,12 @@ export interface GenerationServiceOptions {
   env?: NodeJS.ProcessEnv;
   /** Read input asset bytes (for providers accepting inputs). */
   readAssetBytes?: (assetId: string) => Uint8Array | undefined;
+  /**
+   * M36 quality gate hook: runs on every output (after format validation,
+   * before any library import). A failing gate rejects the whole task with
+   * OUTPUT_INVALID and leaves the library untouched.
+   */
+  outputGate?: (kind: GenerationKind, name: string, bytes: Uint8Array) => { ok: boolean; errors: string[] };
 }
 
 export class GenerationService {
@@ -136,6 +142,10 @@ export class GenerationService {
         ? 'agent-mediated real generation; Meta generated-content terms not verified in this project'
         : undefined;
 
+    // Pass 1: validate + quality-gate EVERY output before importing any.
+    // A failure anywhere rejects the task with zero library pollution
+    // (multi-output tasks are all-or-nothing at the gate).
+    const prepared: { out: (typeof outputs)[number]; license: ReturnType<typeof buildGenerationLicense> }[] = [];
     for (const out of outputs) {
       const outputHash = createHash('sha256').update(out.bytes).digest('hex');
       if (task.kind === 'description') {
@@ -153,6 +163,12 @@ export class GenerationService {
       if (!validation.ok) {
         throw new GenerationError(ERR.OUTPUT_INVALID, `generated output ${out.name} failed format validation: ${(validation.errors ?? []).join('; ')}`);
       }
+      if (this.opts.outputGate) {
+        const gate = this.opts.outputGate(task.kind, out.name, out.bytes);
+        if (!gate.ok) {
+          throw new GenerationError(ERR.OUTPUT_INVALID, `generated output ${out.name} failed the M36 quality gate: ${gate.errors.join('; ')}`);
+        }
+      }
       const license = buildGenerationLicense({
         providerId: provider.id,
         providerDisplayName: provider.displayName,
@@ -163,6 +179,11 @@ export class GenerationService {
         generatedAt,
         ...(forceNote ? { forceUnverifiedNote: forceNote } : {}),
       });
+      prepared.push({ out, license });
+    }
+
+    // Pass 2: import (each import is atomic in the library store).
+    for (const { out, license } of prepared) {
       const outcome = this.library.importAsset(out.bytes, out.name, {
         license,
         sourceKind: 'ai-generated',

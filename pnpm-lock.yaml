@@ -317,6 +317,9 @@ importers:
         specifier: workspace:*
         version: link:../providers
     devDependencies:
+      '@aether/asset-library':
+        specifier: workspace:*
+        version: link:../asset-library
       '@aether/physics':
         specifier: workspace:*
         version: link:../physics
@@ -438,6 +441,9 @@ importers:
       '@aether/engine-core':
         specifier: workspace:*
         version: link:../../packages/engine-core
+      '@aether/modeling':
+        specifier: workspace:*
+        version: link:../../packages/modeling
       '@aether/providers':
         specifier: workspace:*
         version: link:../../packages/providers

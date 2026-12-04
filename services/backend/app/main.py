@@ -491,6 +491,30 @@ def generation_retry(scene_id: str, task_id: str, x_aether_token: str | None = H
     return result
 
 
+@app.get("/api/scenes/{scene_id}/modeling/generators")
+def modeling_generators(scene_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    return ipc_or_502(lambda: client.call("modelingGenerators", {}))
+
+
+@app.get("/api/scenes/{scene_id}/modeling/quality/{asset_id}")
+def modeling_quality(scene_id: str, asset_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    return ipc_or_502(lambda: client.call("modelingQuality", {"assetId": asset_id}))
+
+
+@app.get("/api/scenes/{scene_id}/modeling/lod/{asset_id}")
+def modeling_lod(scene_id: str, asset_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    return ipc_or_502(lambda: client.call("modelingLod", {"assetId": asset_id}))
+
+
 @app.post("/api/scenes/{scene_id}/checkpoint")
 def checkpoint(scene_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
     actor = authenticate(x_aether_token, x_aether_actor)

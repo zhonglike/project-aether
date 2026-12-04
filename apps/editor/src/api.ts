@@ -86,6 +86,12 @@ export const apiClient = {
     api<{ ok: boolean; error?: string }>(`/api/scenes/${sceneId}/generation/tasks/${taskId}/cancel`, { method: 'POST' }),
   generationRetry: (sceneId: string, taskId: string) =>
     api<{ ok: boolean; error?: string }>(`/api/scenes/${sceneId}/generation/tasks/${taskId}/retry`, { method: 'POST' }),
+  modelingGenerators: (sceneId: string) =>
+    api<{ generators: ModelingGeneratorInfo[] }>(`/api/scenes/${sceneId}/modeling/generators`),
+  modelingQuality: (sceneId: string, assetId: string) =>
+    api<ModelingQualityInfo>(`/api/scenes/${sceneId}/modeling/quality/${assetId}`),
+  modelingLod: (sceneId: string, assetId: string) =>
+    api<ModelingLodInfo>(`/api/scenes/${sceneId}/modeling/lod/${assetId}`),
 };
 
 export interface ProviderInfo {
@@ -112,6 +118,35 @@ export interface GenerationTaskInfo {
   textOutput?: string;
   testFixture: boolean;
   createdAt: string;
+}
+
+export interface ModelingGeneratorInfo {
+  id: string;
+  displayName: string;
+  category: string;
+  description: string;
+  params: { name: string; kind: 'number' | 'enum' | 'boolean'; label: string; default: number | string | boolean; min?: number; max?: number; options?: string[] }[];
+}
+
+export interface ModelingQualityInfo {
+  ok: boolean;
+  errors?: string[];
+  parseError?: string | null;
+  report?: {
+    verdict: string;
+    reportHash: string;
+    issues: { id: string; type: string; severity: string; message: string }[];
+    metrics: { triangles: number; vertices: number; boundaryEdges: number; selfIntersections: number; uvOverlapRatio: number; uvCoverage: number };
+  } | null;
+}
+
+export interface ModelingLodInfo {
+  ok: boolean;
+  error?: string;
+  faces?: number;
+  budget?: { faces: number; vertices: number; textureMemoryBytes: number; drawCalls: number; ok: boolean; violations: string[] };
+  lod?: { faces: number; maxError: number; cellSize: number }[];
+  collision?: { hullPoints: number; trimeshFaces: number };
 }
 
 export interface LibraryEntryInfo {

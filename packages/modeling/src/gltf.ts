@@ -280,7 +280,7 @@ export function readGlb(bytes: Uint8Array): GlbReadResult {
   const jsonLen = dv.getUint32(12, true);
   const json = JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + jsonLen))) as GltfJson & Record<string, any>;
   let binStart = 20 + jsonLen;
-  let bin = new Uint8Array(0);
+  let bin: Uint8Array<ArrayBufferLike> = new Uint8Array(0);
   if (binStart + 8 <= bytes.length) {
     const binLen = dv.getUint32(binStart, true);
     bin = bytes.subarray(binStart + 8, binStart + 8 + binLen);

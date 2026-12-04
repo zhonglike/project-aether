@@ -35,6 +35,14 @@ export interface ProviderModel {
   outputTermsNote: string;
   /** True only when output terms were verified against provider docs. */
   outputTermsVerified: boolean;
+  /**
+   * True only when the weights/code license was independently verified
+   * (e.g. the generator code lives in this repository — M36 procedural
+   * provider). External providers leave this false: a declared license id
+   * alone is not verification.
+   */
+  weightsTermsVerified?: boolean;
+  codeTermsVerified?: boolean;
 }
 
 export interface GenerationRequest {
@@ -161,6 +169,20 @@ export const DECLARED_PROVIDERS: GenerationProvider[] = [
     }],
     capabilities: () => [
       { kind: 'model', formats: ['glb'], params: ['seed'], acceptsInputs: true, limits: 'declared only; not verified' },
+    ],
+  }),
+  declaredProvider({
+    id: 'meshy',
+    displayName: 'Meshy 3D (declared, unverified)',
+    verification: 'UNVERIFIED',
+    credentialRef: 'MESHY_API_KEY',
+    models: [{
+      modelId: 'meshy-4', displayName: 'Meshy 4 (declared)',
+      outputTermsNote: 'output terms not yet verified against current provider terms',
+      outputTermsVerified: false,
+    }],
+    capabilities: () => [
+      { kind: 'model', formats: ['glb'], params: ['seed', 'topology'], acceptsInputs: true, limits: 'declared only; not verified; M36 quality gate applies to any real output before library import' },
     ],
   }),
 ];

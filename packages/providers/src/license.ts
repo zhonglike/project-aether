@@ -43,14 +43,18 @@ export function buildGenerationLicense(input: {
       : unverifiedLayer(model.outputLicenseId ?? 'unknown', model.outputTermsNote);
   const weightsLayer: LicenseLayer = force
     ? unverifiedLayer(model.weightsLicenseId ?? 'unknown', force)
-    : model.weightsLicenseId
-      ? layerFromCatalog(model.weightsLicenseId, 'unverified', 'weights license id declared by provider; not independently verified')
-      : unverifiedLayer('unknown', 'model weights license not disclosed by provider');
+    : model.weightsLicenseId && model.weightsTermsVerified
+      ? layerFromCatalog(model.weightsLicenseId, 'verified', 'weights/generator license independently verified (generator code is part of this repository)')
+      : model.weightsLicenseId
+        ? layerFromCatalog(model.weightsLicenseId, 'unverified', 'weights license id declared by provider; not independently verified')
+        : unverifiedLayer('unknown', 'model weights license not disclosed by provider');
   const codeLayer: LicenseLayer = force
     ? unverifiedLayer(model.codeLicenseId ?? 'unknown', force)
-    : model.codeLicenseId
-      ? layerFromCatalog(model.codeLicenseId, 'unverified', 'model code license id declared by provider; not independently verified')
-      : unverifiedLayer('unknown', 'model code license not disclosed by provider');
+    : model.codeLicenseId && model.codeTermsVerified
+      ? layerFromCatalog(model.codeLicenseId, 'verified', 'model code license independently verified (code is part of this repository)')
+      : model.codeLicenseId
+        ? layerFromCatalog(model.codeLicenseId, 'unverified', 'model code license id declared by provider; not independently verified')
+        : unverifiedLayer('unknown', 'model code license not disclosed by provider');
   // Input provenance: a non-commercial or unverified input taints the
   // output layer's commercial terms via the record note; the judgement
   // stays quarantine because generated layers are unverified unless the

@@ -79,6 +79,11 @@ const UNKNOWN_TERMS: LicenseTerms = {
 
 /** Known license catalog: structured terms per license id. */
 export const LICENSE_CATALOG: Record<string, { name: string; url: string; terms: LicenseTerms }> = {
+  'Aether-Procedural-1.0': {
+    name: 'Aether Procedural Output 1.0',
+    url: 'internal://aether/procedural-output-1.0',
+    terms: { commercialUse: 'allowed', attributionRequired: false, shareAlike: false, modificationsAllowed: true, redistributionAllowed: true, embedInCommercialGame: 'allowed', restrictions: ['generator-code-is-part-of-project-aether; output rights belong to the project owner; owner-supplied parameters'] },
+  },
   'CC0-1.0': {
     name: 'CC0 1.0 Universal',
     url: 'https://creativecommons.org/publicdomain/zero/1.0/',

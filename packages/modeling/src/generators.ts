@@ -158,7 +158,7 @@ const furnitureGenerator: GeneratorDef = {
       const lx = 0.62 * s, lz = 0.37 * s;
       [[-lx, -lz], [lx, -lz], [-lx, lz], [lx, lz]].forEach(([x, z], i) => {
         b.beginSolid(`leg-${i}`); b.beginGroup('legs', 1);
-        b.box(x, 0.36 * s, z, 0.07 * s, 0.72 * s, 0.07 * s, cell(1 + i));
+        b.box(x!, 0.36 * s, z!, 0.07 * s, 0.72 * s, 0.07 * s, cell(1 + i));
       });
       b.beginSolid('apron'); b.beginGroup('apron', 1);
       b.box(0, 0.66 * s, 0, 1.24 * s, 0.1 * s, 0.74 * s, cell(5));
@@ -168,7 +168,7 @@ const furnitureGenerator: GeneratorDef = {
       const l = 0.19 * s;
       [[-l, -l], [l, -l], [-l, l], [l, l]].forEach(([x, z], i) => {
         b.beginSolid(`leg-${i}`); b.beginGroup('legs', 1);
-        b.box(x, 0.225 * s, z, 0.05 * s, 0.45 * s, 0.05 * s, cell(1 + i));
+        b.box(x!, 0.225 * s, z!, 0.05 * s, 0.45 * s, 0.05 * s, cell(1 + i));
       });
       b.beginSolid('back'); b.beginGroup('back', 0);
       b.box(0, 0.75 * s, -0.2 * s, 0.45 * s, 0.55 * s, 0.05 * s, cell(5));
@@ -244,7 +244,7 @@ const propGenerator: GeneratorDef = {
       const post = w * 0.44;
       [[-post, -post], [post, -post], [-post, post], [post, post]].forEach(([x, z], i) => {
         b.beginSolid(`post-${i}`); b.beginGroup('frame', 0);
-        b.box(x, size * 0.5, z, size * 0.045, size * 0.84, size * 0.045, cell(3 + i));
+        b.box(x!, size * 0.5, z!, size * 0.045, size * 0.84, size * 0.045, cell(3 + i));
       });
     } else {
       materials = [mat('wood', [1, 1, 1, 1], 0, 0.8, woodTex)];
