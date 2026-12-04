@@ -5,6 +5,10 @@ import { stateHash, type SceneData } from '@aether/engine-core';
 import { createFromTemplate } from '@aether/runtime';
 import { captureEnvironment, memorySnapshot, type RendererFingerprint } from './environment.js';
 import { runColdWarm, PerfTimeoutError } from './frame-collector.js';
+import {
+  FORMAL_METHODOLOGY, LoadMonitor, classifyRun, methodologyHash,
+  type LoadThresholds, type LoadWindow, type RunClassification,
+} from './load-monitor.js';
 import { QUALITY_PRESETS, type QualityPresetId } from './presets.js';
 import { estimateRender } from './render-estimate.js';
 import {
@@ -29,6 +33,56 @@ export interface BenchmarkOptions {
   renderer?: Partial<RendererFingerprint>;
   deadlineMs?: number;
   onProgress?: (stage: string) => void;
+  /** M26-ACTION-01: load thresholds override (default: calibrated). */
+  loadThresholds?: LoadThresholds | undefined;
+  /** M26-ACTION-01: inject a monitor (tests); default creates one. */
+  loadMonitor?: LoadMonitor;
+}
+
+/** Failure info attached to errors thrown by runBenchmark so callers
+ * (formal runner) can retain the failed run's load record. */
+export interface BenchmarkFailureInfo {
+  loadWindow: LoadWindow;
+  classification: RunClassification;
+}
+
+export async function runBenchmark(opts: BenchmarkOptions = {}): Promise<PerfReport> {
+  const monitor = opts.loadMonitor ?? new LoadMonitor();
+  await monitor.start();
+  let partial: Awaited<ReturnType<typeof runBenchmarkBody>>;
+  try {
+    partial = await runBenchmarkBody(opts, monitor);
+  } catch (e) {
+    const loadWindow = monitor.stop();
+    const err = e instanceof Error ? e : new Error(String(e));
+    const classification = classifyRun({
+      completed: false,
+      error: err.message,
+      timedOut: err instanceof PerfTimeoutError,
+      load: loadWindow,
+      thresholds: opts.loadThresholds,
+    });
+    Object.assign(err, { loadWindow, classification } satisfies BenchmarkFailureInfo);
+    throw err;
+  }
+  const loadWindow = monitor.stop();
+  const measuredFrames = opts.measuredFrames ?? FORMAL_METHODOLOGY.measuredFrames;
+  const actualSamples = partial.scenes.reduce((a, s) => a + s.warmFrame.count, 0);
+  const classification = classifyRun({
+    completed: true,
+    expectedSamples: measuredFrames * partial.scenes.length,
+    actualSamples,
+    measuredPauseFramePct: partial.scenes.reduce((a, s) => Math.max(a, s.pause?.pauseFramePct ?? 0), 0),
+    load: loadWindow,
+    thresholds: opts.loadThresholds,
+  });
+  return finalizeReport({
+    ...partial,
+    methodology: FORMAL_METHODOLOGY,
+    methodologyHash: methodologyHash(),
+    load: loadWindow,
+    classification,
+  });
 }
 
 function sceneSummary(scene: SceneData, cold: Awaited<ReturnType<typeof runColdWarm>>['cold'], warm: Awaited<ReturnType<typeof runColdWarm>>['warm']): SceneRunSummary {
@@ -41,21 +95,22 @@ function sceneSummary(scene: SceneData, cold: Awaited<ReturnType<typeof runColdW
     loadMs: warm.loadMs,
     coldFrame: roundedStats(cold.frameStats),
     warmFrame: roundedStats(warm.frameStats),
+    pause: warm.pause,
     memoryDeltaMiB: Math.round((warm.memory.atEnd.rssMiB - warm.memory.beforeLoad.rssMiB) * 100) / 100,
     playerTravelMeters: Math.round(warm.playerTravelMeters * 100) / 100,
     renderEstimate: estimateRender(scene, QUALITY_PRESETS.medium),
   };
 }
 
-export async function runBenchmark(opts: BenchmarkOptions = {}): Promise<PerfReport> {
+async function runBenchmarkBody(opts: BenchmarkOptions, monitor: LoadMonitor) {
   const deadline = Date.now() + (opts.deadlineMs ?? 900_000);
   const check = (where: string) => {
     if (Date.now() > deadline) throw new PerfTimeoutError(`benchmark exceeded deadline at ${where}`);
   };
-  const progress = opts.onProgress ?? (() => {});
-  const warmupFrames = opts.warmupFrames ?? 120;
-  const measuredFrames = opts.measuredFrames ?? 2400;
-  const frameOpts = { warmupFrames, measuredFrames, deadlineMs: 180_000 };
+  const progress = (stage: string) => { monitor.sampleNow('other'); (opts.onProgress ?? (() => {}))(stage); };
+  const warmupFrames = opts.warmupFrames ?? FORMAL_METHODOLOGY.warmupFrames;
+  const measuredFrames = opts.measuredFrames ?? FORMAL_METHODOLOGY.measuredFrames;
+  const frameOpts = { warmupFrames, measuredFrames, deadlineMs: 180_000, loadMonitor: monitor };
 
   const environment = await captureEnvironment(opts.renderer);
   const scenes: SceneRunSummary[] = [];
@@ -64,7 +119,7 @@ export async function runBenchmark(opts: BenchmarkOptions = {}): Promise<PerfRep
   // Process warm-up (discarded): settles JIT/WASM so measured scenes
   // are not polluted by first-touch compilation in a cold process.
   progress('process-warmup');
-  await runColdWarm(buildScaleScene(SCALE_TIERS[0]!.spec), { warmupFrames: 60, measuredFrames: 300, deadlineMs: 120_000 });
+  await runColdWarm(buildScaleScene(SCALE_TIERS[1]!.spec), { ...FORMAL_METHODOLOGY.processWarmup, deadlineMs: 120_000, loadMonitor: monitor });
   check('process warmup');
 
   // Reference scenes: two runtime templates (real M6 scenes). Scene and
@@ -181,8 +236,8 @@ export async function runBenchmark(opts: BenchmarkOptions = {}): Promise<PerfRep
     terrainScale,
   });
 
-  return finalizeReport({
-    reportVersion: 1,
+  return {
+    reportVersion: 1 as const,
     environment,
     config: {
       warmupFrames,
@@ -198,5 +253,5 @@ export async function runBenchmark(opts: BenchmarkOptions = {}): Promise<PerfRep
     terrainPatch,
     terrainScale,
     bottlenecks,
-  });
+  };
 }

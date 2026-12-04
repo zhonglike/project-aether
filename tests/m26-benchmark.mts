@@ -1,55 +1,56 @@
-// M26 evidence benchmark: full runBenchmark twice in SEPARATE processes
-// (both runs are cold-process runs; a same-process second run would be
-// JIT-warm and not comparable), then compareReports within the
-// versioned tolerance (docs/M26_PERF_LAB.md). Writes report JSON +
-// readable summary + reproducibility record to docs/evidence/m26/.
-// Evidence class on this VM is automated-load (no renderer in-process);
-// GPU stays NOT_VERIFIED.
-// Run: npx tsx tests/m26-benchmark.mts
-import { spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { compareReports, renderReportSummary, runBenchmark, type PerfReport } from '../packages/perf-lab/src/index.js';
+// M26 evidence benchmark (M26-ACTION-01 formal form): runs the formal
+// benchmark — independent child processes until >=3 VALID runs (max 5
+// attempts), every attempt retained with its load window and
+// classification. Writes per-run reports + formal aggregate +
+// reproducibility record to docs/evidence/m26/. Evidence class on this
+// VM is automated-load (no renderer in-process); GPU stays
+// NOT_VERIFIED. Run: npx tsx tests/m26-benchmark.mts
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { renderReportSummary, runFormalBenchmark } from '../packages/perf-lab/src/index.js';
 
 const OUT = 'docs/evidence/m26';
 mkdirSync(OUT, { recursive: true });
 
-const runArg = process.argv.find((a) => a.startsWith('--run='));
-if (runArg) {
-  const n = runArg.split('=')[1];
-  const t0 = Date.now();
-  const report = await runBenchmark({
-    measureLegacyDryRun: true,
-    onProgress: (s) => console.log(`  [run${n} ${Math.round((Date.now() - t0) / 1000)}s] ${s}`),
-  });
-  writeFileSync(`${OUT}/perf-report${n === '1' ? '' : `-run${n}`}.json`, JSON.stringify(report, null, 2));
-  if (n === '1') writeFileSync(`${OUT}/perf-summary.md`, renderReportSummary(report));
-  console.log(`run ${n} done: report ${report.reportHash.slice(0, 12)} in ${Math.round((Date.now() - t0) / 1000)}s`);
-  process.exit(0);
-}
+const t0 = Date.now();
+const result = await runFormalBenchmark({
+  benchmark: { measureLegacyDryRun: true },
+  runTimeoutMs: 900_000,
+  onProgress: (m) => console.log(`[${Math.round((Date.now() - t0) / 1000)}s] ${m}`),
+});
 
-for (const n of ['1', '2']) {
-  console.log(`benchmark run ${n} (separate process)...`);
-  const r = spawnSync('npx', ['tsx', 'tests/m26-benchmark.mts', `--run=${n}`], { stdio: 'inherit', timeout: 900_000 });
-  if (r.status !== 0) {
-    console.error(`benchmark run ${n} failed (status ${r.status})`);
-    process.exit(1);
-  }
+for (const r of result.records) {
+  if (r.report) writeFileSync(`${OUT}/perf-report-${r.runId}.json`, JSON.stringify(r.report, null, 2));
 }
-
-const first = JSON.parse(readFileSync(`${OUT}/perf-report.json`, 'utf8')) as PerfReport;
-const second = JSON.parse(readFileSync(`${OUT}/perf-report-run2.json`, 'utf8')) as PerfReport;
-const cmp = compareReports(first, second);
-writeFileSync(`${OUT}/reproducibility.json`, JSON.stringify({
-  firstReportHash: first.reportHash,
-  secondReportHash: second.reportHash,
-  configHash: first.configHash,
-  environmentFingerprint: first.environment.fingerprintHash,
-  tolerance: 'p50 25% relative; mean/p95/p99 25% relative or 0.5ms absolute floor; max/min recorded not gated; counts/hashes exact',
-  comparison: cmp,
+const firstValid = result.records.find((r) => r.classification.classification === 'VALID' && r.report);
+if (firstValid?.report) {
+  writeFileSync(`${OUT}/perf-report.json`, JSON.stringify(firstValid.report, null, 2));
+  writeFileSync(`${OUT}/perf-summary.md`, renderReportSummary(firstValid.report));
+}
+writeFileSync(`${OUT}/formal-benchmark.json`, JSON.stringify({
+  methodologyHash: result.methodologyHash,
+  aggregate: result.aggregate,
+  records: result.records.map((r) => ({
+    runId: r.runId, attempt: r.attempt, pid: r.pid,
+    startedAt: r.startedAt, endedAt: r.endedAt,
+    classification: r.classification,
+    reportHash: r.report?.reportHash ?? null,
+    loadSummary: r.load?.summary ?? null,
+    parallelTaskState: r.load?.parallelTaskState ?? null,
+    error: r.error ?? null,
+  })),
 }, null, 2));
-console.log(`reproducible=${cmp.ok}`);
-if (!cmp.ok) {
-  console.error(`REPRODUCIBILITY FAILURES:\n${cmp.failures.join('\n')}`);
+writeFileSync(`${OUT}/reproducibility.json`, JSON.stringify({
+  methodologyHash: result.methodologyHash,
+  tolerance: 'p50 25% relative or 0.1ms floor; mean/p95/p99 25% relative or 0.5ms absolute floor; max/min recorded not gated; counts/hashes exact; CONTAMINATED/INVALID runs excluded from claims',
+  validRuns: result.records.filter((r) => r.classification.classification === 'VALID').map((r) => r.report?.reportHash),
+  pairwise: result.aggregate.pairwise,
+  formalPass: result.aggregate.formalPass,
+  failures: result.aggregate.failures,
+}, null, 2));
+
+console.log(`formalPass=${result.aggregate.formalPass} valid=${result.aggregate.validCount} contaminated=${result.aggregate.contaminatedCount} invalid=${result.aggregate.invalidCount}`);
+if (!result.aggregate.formalPass) {
+  console.error(`FORMAL BENCHMARK FAILURES:\n${result.aggregate.failures.join('\n')}`);
   process.exit(1);
 }
-console.log('M26 EVIDENCE BENCHMARK PASS');
+console.log('M26 FORMAL BENCHMARK PASS');

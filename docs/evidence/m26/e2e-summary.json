@@ -28,8 +28,8 @@
     "bottleneck findings include BN-WORLDGEN with method/evidence/disposition",
     "perf/report returns the last run",
     "browser renderer is SwiftShader (labeled, not GPU evidence): ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
-    "low preset live: 37 fps · 2.9 ms · 62 draws · 13992 tris · 138 entitiesquality low · pr 0.75 · shadow off · tex 1.5 MiB · 9 textures",
-    "ultra preset live: 21 fps · 16.4 ms · 363 draws · 114416 tris · 138 entitiesquality ultra · pr 2 · shadow 4096 · tex 72.0 MiB · 33 textures",
+    "low preset live: 33 fps · 86.7 ms · 150 draws · 30280 tris · 138 entitiesquality low · pr 0.75 · shadow off · tex 5.0 MiB · 23 textures",
+    "ultra preset live: 17 fps · 22.8 ms · 363 draws · 114416 tris · 138 entitiesquality ultra · pr 2 · shadow 4096 · tex 71.0 MiB · 30 textures",
     "renderer reports real draw calls and triangles",
     "ultra draws at least as many calls as low (shadow pass active)",
     "panel preset switch persisted to scene settings",
@@ -38,24 +38,24 @@
     "panel report covers TD-032/020/021/007"
   ],
   "apiBenchmark": {
-    "reportHash": "7bde67b5f06da0b7d6febb536ac39d2a161e1c91754a62b747d42917a9fa2d60",
-    "worldgenTotalMs": 7409.1873570000025,
+    "reportHash": "d4518c465d9ef75c59cc21ecde36ba64bf9aed300ab3a21d2b27d8a39d8a5ed3",
+    "worldgenTotalMs": 1365.708971,
     "stagesMs": {
-      "planning": 1.0696769999995013,
-      "parse-validate+terrain-mirror": 159.03854099999808,
-      "asset-sourcing": 6811.088493999996,
-      "placement": 44.23633300000438,
-      "commit": 280.01251599999887,
-      "finalize": 40.90230200000224,
-      "quality-diagnose": 71.52312600000005
+      "planning": 1.1349210000007588,
+      "parse-validate+terrain-mirror": 146.6893710000004,
+      "asset-sourcing": 820.1619739999987,
+      "placement": 22.911584000001312,
+      "commit": 278.24567299999944,
+      "finalize": 39.208027000000584,
+      "quality-diagnose": 55.60118700000021
     },
     "previewSavingPct": 98.85046235860698,
-    "terrainPatchSpeedup": 1.035612134394246
+    "terrainPatchSpeedup": 1.6625056677198067
   },
   "browserRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
   "browserPresetStats": {
-    "low": "37 fps · 2.9 ms · 62 draws · 13992 tris · 138 entitiesquality low · pr 0.75 · shadow off · tex 1.5 MiB · 9 textures",
-    "ultra": "21 fps · 16.4 ms · 363 draws · 114416 tris · 138 entitiesquality ultra · pr 2 · shadow 4096 · tex 72.0 MiB · 33 textures"
+    "low": "33 fps · 86.7 ms · 150 draws · 30280 tris · 138 entitiesquality low · pr 0.75 · shadow off · tex 5.0 MiB · 23 textures",
+    "ultra": "17 fps · 22.8 ms · 363 draws · 114416 tris · 138 entitiesquality ultra · pr 2 · shadow 4096 · tex 71.0 MiB · 30 textures"
   },
   "screenshots": [
     "m26-01-preset-low.png",

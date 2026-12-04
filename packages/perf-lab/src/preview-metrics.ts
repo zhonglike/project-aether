@@ -69,9 +69,13 @@ export interface TerrainPatchMetrics {
   patchMs: number;
   terrainPatched: boolean;
   fullReload: boolean;
-  /** Legacy path: save + full load + restore (ms). */
+  /** Legacy path: save + full load + restore (ms, min of two runs). */
   legacyReloadMs: number;
   speedup: number;
+  /** Raw timing samples (ACTION-01: min-of-two is pause-robust; a
+   * genuine regression raises both samples). */
+  patchSamplesMs: number[];
+  legacySamplesMs: number[];
   /** Player height before/after raising terrain under them by +2m. */
   playerYBefore: number;
   playerYAfter: number;
@@ -113,20 +117,43 @@ export async function measureTerrainPatch(cells = 129): Promise<TerrainPatchMetr
       setVertex(grid, x, z, getVertex(grid, x, z) + 2);
     }
   }
+  // ACTION-01: each path timed five times, min reported. Host pauses
+  // (~50ms starvation bursts on this VM class) additively inflate a
+  // single sample and flipped this comparison under parallel test
+  // load (212ms vs 206ms; 96ms vs 93ms with min-of-two); the min of
+  // five converges to the uncontended floor cost while a genuine
+  // regression raises every sample. Functional assertions use the
+  // first run.
+  const patchSamplesMs: number[] = [];
   const s0 = performance.now();
   const result = rt.patchScene(patched, [], []);
-  const patchMs = performance.now() - s0;
+  patchSamplesMs.push(performance.now() - s0);
   for (let i = 0; i < 90; i++) rt.step(FIXED_DT, idle);
   const yAfter = rt.player!.position.y;
   const statePreserved = rt.state.playTimeSec > playBefore && rt.phase === 'running';
   rt.stop();
 
-  // Legacy path on a fresh runtime: full load of the patched scene.
-  const rt2 = new GameRuntime();
-  const s1 = performance.now();
-  await rt2.load(structuredClone(patched));
-  const legacyReloadMs = performance.now() - s1;
-  rt2.stop();
+  for (let i = 0; i < 4; i++) {
+    const rtPatchN = new GameRuntime();
+    await rtPatchN.load(structuredClone(scene));
+    for (let j = 0; j < 30; j++) rtPatchN.step(FIXED_DT, idle);
+    const s0n = performance.now();
+    rtPatchN.patchScene(structuredClone(patched), [], []);
+    patchSamplesMs.push(performance.now() - s0n);
+    rtPatchN.stop();
+  }
+  const patchMs = Math.min(...patchSamplesMs);
+
+  // Legacy path on fresh runtimes: full load of the patched scene.
+  const legacySamplesMs: number[] = [];
+  for (let i = 0; i < 5; i++) {
+    const rt2 = new GameRuntime();
+    const s1 = performance.now();
+    await rt2.load(structuredClone(patched));
+    legacySamplesMs.push(performance.now() - s1);
+    rt2.stop();
+  }
+  const legacyReloadMs = Math.min(...legacySamplesMs);
 
   return {
     gridCells: cells,
@@ -135,6 +162,8 @@ export async function measureTerrainPatch(cells = 129): Promise<TerrainPatchMetr
     fullReload: result.fullReload,
     legacyReloadMs,
     speedup: patchMs > 0 ? legacyReloadMs / patchMs : 0,
+    patchSamplesMs,
+    legacySamplesMs,
     playerYBefore: yBefore,
     playerYAfter: yAfter,
     expectedGroundY: yBefore + 2,

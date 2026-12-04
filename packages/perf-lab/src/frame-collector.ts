@@ -7,7 +7,8 @@
 import { FIXED_DT, GameRuntime, type InputFrame } from '@aether/runtime';
 import type { SceneData } from '@aether/engine-core';
 import { memorySnapshot } from './environment.js';
-import { summarize, type SampleStats } from './stats.js';
+import type { LoadMonitor } from './load-monitor.js';
+import { pauseStats, summarize, type PauseStats, type SampleStats } from './stats.js';
 
 export class PerfTimeoutError extends Error {
   constructor(message: string) {
@@ -22,6 +23,8 @@ export interface FrameRunResult {
   /** Per-frame CPU time of rt.step(FIXED_DT) in ms (raw samples). */
   frameCpuMs: number[];
   frameStats: SampleStats;
+  /** Host-pause statistics over the measured frames (canon v2). */
+  pause: PauseStats;
   /** Memory before load / after warmup / at end (MiB). */
   memory: { beforeLoad: ReturnType<typeof memorySnapshot>; afterWarmup: ReturnType<typeof memorySnapshot>; atEnd: ReturnType<typeof memorySnapshot> };
   entityCount: number;
@@ -57,6 +60,10 @@ export interface FrameRunOptions {
   /** Wall-clock deadline for the whole run (ms). Default 120s. */
   deadlineMs?: number;
   inputFor?: (frame: number) => InputFrame;
+  /** M26-ACTION-01: synchronous load sampling at frame-loop points
+   * (an interval timer cannot fire while this loop blocks the event
+   * loop). The measured loop is bracketed as a measured span. */
+  loadMonitor?: LoadMonitor;
 }
 
 export async function runFrames(scene: SceneData, opts: FrameRunOptions = {}): Promise<FrameRunResult> {
@@ -77,17 +84,23 @@ export async function runFrames(scene: SceneData, opts: FrameRunOptions = {}): P
   if (!rt.player) throw new Error('runtime has no player after load (scene lacks PlayerStart?)');
   const startPos = { ...rt.player.position };
 
+  const mon = opts.loadMonitor;
   for (let i = 0; i < warmup; i++) {
     rt.step(FIXED_DT, inputFor(i));
-    if (i % 30 === 0) checkDeadline('warmup');
+    if (i % 30 === 0) { checkDeadline('warmup'); mon?.sampleNow('other'); }
   }
   const afterWarmup = memorySnapshot();
   const samples: number[] = [];
-  for (let i = 0; i < measured; i++) {
-    const s = performance.now();
-    rt.step(FIXED_DT, inputFor(warmup + i));
-    samples.push(performance.now() - s);
-    if (i % 60 === 0) checkDeadline('measured');
+  mon?.beginMeasuredSpan();
+  try {
+    for (let i = 0; i < measured; i++) {
+      const s = performance.now();
+      rt.step(FIXED_DT, inputFor(warmup + i));
+      samples.push(performance.now() - s);
+      if (i % 30 === 0) { checkDeadline('measured'); mon?.sampleNow('measured'); }
+    }
+  } finally {
+    mon?.endMeasuredSpan();
   }
   const atEnd = memorySnapshot();
   const endPos = rt.player.position;
@@ -96,6 +109,7 @@ export async function runFrames(scene: SceneData, opts: FrameRunOptions = {}): P
     loadMs,
     frameCpuMs: samples,
     frameStats: summarize(samples, { frameTimeMs: true }),
+    pause: pauseStats(samples),
     memory: { beforeLoad, afterWarmup, atEnd },
     entityCount: Object.keys(scene.entities).length,
     npcCount: rt.npcs.size,

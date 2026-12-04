@@ -166,3 +166,9 @@
 | 9 | 回归 E2E：e2e-m5-world、e2e-m15-preview、e2e-m13-diagnostics、e2e-world、e2e-terrain | 全部 PASS（exit 0） | docs/evidence/m5、m15、m13 |
 
 失败记录（保留）：① 复现容差初版纯 25% 相对门两次失败（模板随机 ID、亚毫秒帧时噪声、300 帧窗尾部不稳）→ 修订为确定性 ID+绝对下限+进程预热+2400 帧窗后通过（docs/M26_PERF_LAB.md 修订记录）。② 地形补丁首测玩家穿隧（2m 抬升埋没胶囊）→ patchScene 增玩家抬升修复。③ 无 Chrome 的 PATH 下 asset-pipeline 缩略图单测环境性失败（spawn google-chrome ENOENT），补 AETHER_CHROME/PATH 后全绿；与 M26 无关。④ 纹理噪声优化以优化前后 GLB SHA-256 一致验证位精确（house 416fc159…、vegetation ef062b1d…、rock 6e69085a…）。
+
+## M26-ACTION-01（2026-12-04）
+- `pnpm --filter @aether/perf-lab test`：36/36（既有 18 未弱化 + 新增 18）。
+- 正式基准 `tests/m26-benchmark.mts`：formalPass=true（3 独立进程 VALID、两两复现全绿、methodologyHash 0a749b99d441）；v1/v2 首轮/v3 失败记录保留于 docs/evidence/m26/formal-benchmark-v*-failed.json。
+- E2E `tests/e2e-m26-perf.mts`：PASS（面板对节流运行正确显示 CONTAMINATED+原因）。
+- 失败记录：M26-T11 被并行测试负载翻转两次（212/206ms、96/93ms）→ patch 计时五样本取最小后稳定（独立运行 patch 25–37ms vs legacy 48–117ms）。

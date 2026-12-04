@@ -15,6 +15,11 @@ const PRESETS = ['low', 'medium', 'high', 'ultra', 'custom'] as const;
 const PRESET_LABEL: Record<string, string> = {
   low: '低', medium: '中', high: '高', ultra: '极高', custom: '自定义',
 };
+const CLASS_LABEL: Record<string, string> = {
+  VALID: '有效（VALID）',
+  CONTAMINATED: '受负载污染（CONTAMINATED）',
+  INVALID: '无效（INVALID）',
+};
 const EVIDENCE_LABEL: Record<string, string> = {
   'automated-load': '自动化负载（无渲染器）',
   'software-rendering': '软件渲染基线（SwiftShader，非 GPU 性能）',
@@ -207,8 +212,20 @@ export function PerfPanel() {
             <Badge>GPU {r.environment.gpuStatus}</Badge>{' '}
             <Badge>报告 {r.reportHash.slice(0, 12)}</Badge>{' '}
             <Badge>配置 {r.configHash.slice(0, 12)}</Badge>{' '}
-            <Badge>环境指纹 {r.environment.fingerprintHash.slice(0, 12)}</Badge>
+            <Badge>环境指纹 {r.environment.fingerprintHash.slice(0, 12)}</Badge>{' '}
+            <Badge>运行分类 {r.classification ? CLASS_LABEL[r.classification.classification] ?? r.classification.classification : '未记录（非正式证据）'}</Badge>
+            {r.methodologyHash && <>{' '}<Badge>方法论 {r.methodologyHash.slice(0, 12)}</Badge></>}
           </div>
+          {r.classification && r.classification.classification !== 'VALID' && (
+            <div data-testid="perf-classification-warning" style={{ fontSize: 12, color: '#e0a86c', marginBottom: 8 }}>
+              本次运行{CLASS_LABEL[r.classification.classification]}：{r.classification.reasons.join('；')}。受污染/无效运行的数值仅供诊断，不得作为正式性能证据。
+            </div>
+          )}
+          {r.load?.summary && (
+            <div data-testid="perf-load-summary" style={{ fontSize: 11, color: '#9a9a9a', marginBottom: 10 }}>
+              负载控制：测量窗 CPU 可用率 {r.load.summary.measuredAvailability ?? '—'}（最差段 {r.load.summary.minMeasuredAvailability ?? '—'}）· 外部 CPU 均值 {(r.load.summary.meanExternalCpuRatio * 100).toFixed(1)}% · 负载均值/核 {r.load.summary.meanLoadAvgPerCore} · 最低可用内存 {Math.round(r.load.summary.minFreeMemoryMiB)} MiB · 并行任务 {r.load.parallelTaskState === 'external-load-present' ? '检测到外部负载' : '未检测到'}
+            </div>
+          )}
           <div style={{ fontSize: 11, color: '#9a9a9a', marginBottom: 10 }}>
             {r.environment.cpuModel} · {r.environment.cpuCount} 核 · {Math.round(r.environment.totalMemoryMiB)} MiB · Node {r.environment.nodeVersion} · {r.environment.platform}/{r.environment.arch}
             <br />渲染后端 {r.environment.renderer.backend}（{r.environment.renderer.api}）{r.environment.renderer.rendererString ? ` · ${r.environment.renderer.rendererString}` : ''} · {r.environment.gpuNote}

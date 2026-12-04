@@ -883,7 +883,7 @@ async function main(): Promise<void> {
           deadlineMs: 900_000,
         });
         lastPerfReport = report;
-        audits.push({ event: 'perf.run', reportHash: report.reportHash, evidence: report.environment.evidenceClass });
+        audits.push({ event: 'perf.run', reportHash: report.reportHash, evidence: report.environment.evidenceClass, classification: report.classification?.classification ?? 'unrecorded' });
         return { ok: true, report };
       }
       case 'perfReport': {

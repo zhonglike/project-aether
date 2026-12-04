@@ -1,0 +1,41 @@
+{
+  "methodologyHash": "919718e1eef22876d503be78d323398eb666b64bd0502adee4c3596ab786b4ef",
+  "tolerance": "p50 25% relative or 0.1ms floor; mean/p95/p99 25% relative or 0.5ms absolute floor; max/min recorded not gated; counts/hashes exact; CONTAMINATED/INVALID runs excluded from claims",
+  "validRuns": [
+    "83ce861366dd6834174790bdcefd229902511b52e82bca4a8cc17e29ce5286f1",
+    "28341bc2f2400372a72d402c8115ed7adc046d95c062e5367f1cd3ba6c890666",
+    "bb33b7e6f2b26bd825c3d64ffbe8c2ae602802eda6c1834e0a24deec779dcd03"
+  ],
+  "pairwise": [
+    {
+      "a": "formal-run-1",
+      "b": "formal-run-2",
+      "ok": false,
+      "failures": [
+        "scene perf-scale-800-257 warm frame p99: deviation 56.9% exceeds 25% and 0.5ms floor (2.519 vs 1.085)"
+      ]
+    },
+    {
+      "a": "formal-run-1",
+      "b": "formal-run-3",
+      "ok": false,
+      "failures": [
+        "scene perf-scale-2000-257 warm frame p99: deviation 26.3% exceeds 25% and 0.5ms floor (7.055 vs 9.567)"
+      ]
+    },
+    {
+      "a": "formal-run-2",
+      "b": "formal-run-3",
+      "ok": false,
+      "failures": [
+        "scene perf-scale-800-257 warm frame p99: deviation 64.9% exceeds 25% and 0.5ms floor (1.085 vs 3.092)"
+      ]
+    }
+  ],
+  "formalPass": false,
+  "failures": [
+    "pairwise formal-run-1 vs formal-run-2: scene perf-scale-800-257 warm frame p99: deviation 56.9% exceeds 25% and 0.5ms floor (2.519 vs 1.085)",
+    "pairwise formal-run-1 vs formal-run-3: scene perf-scale-2000-257 warm frame p99: deviation 26.3% exceeds 25% and 0.5ms floor (7.055 vs 9.567)",
+    "pairwise formal-run-2 vs formal-run-3: scene perf-scale-800-257 warm frame p99: deviation 64.9% exceeds 25% and 0.5ms floor (1.085 vs 3.092)"
+  ]
+}

@@ -437,3 +437,7 @@
 - TD-020 关闭（增量帧：813 实体节省 98.9%）；TD-021 关闭（同拓扑补丁 33ms vs 重载 73ms，拓扑变更仍重载）；TD-007 保留 OPEN（513² 基线已测）。
 - 复现容差两次实测失败后修订口径（确定性 ID/绝对下限/进程预热/2400 帧窗），独立进程双跑复现通过。GPU 标 NOT VERIFIED（SwiftShader 基线）。
 - 证据：perf-lab 18/18、preview 24/24、全包 pnpm test exit 0、typecheck exit 0、pytest 5 passed、e2e-m26-perf PASS、回归 E2E（m5/m15/m13/world/terrain）PASS。报告 docs/M26_REPORT.md，待桥接 #19 裁决；不启动 M32。
+
+## 2026-12-04 M26-ACTION-01 负载污染控制
+- perf-lab 新增负载监控（同步采样点+相位标注+测量段可用率）、VALID/CONTAMINATED/INVALID 分类、正式基准（≥3 独立进程 VALID、两两复现、全记录保留）、暂停统计与 p99 条件门控（地板 1.0ms 由 5 次干净运行噪声标定）、暂停帧占比 0.5% 污染预算、测量帧 9600。
+- 正式运行 formalPass=true；编辑器面板显示分类/污染警告/负载摘要。细节见 docs/M26_PERF_LAB.md 与 docs/FEATURES_F1_F10_REPORT.md §0。

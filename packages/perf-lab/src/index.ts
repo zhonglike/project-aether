@@ -8,3 +8,5 @@ export * from './worldgen-profiler.js';
 export * from './preview-metrics.js';
 export * from './report.js';
 export * from './benchmark.js';
+export * from './load-monitor.js';
+export * from './formal-benchmark.js';

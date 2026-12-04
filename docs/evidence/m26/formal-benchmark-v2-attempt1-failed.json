@@ -1,0 +1,219 @@
+{
+  "methodologyHash": "05a5746ff63d6b26b8fb59488d3de304319b86d87192ee12e7715e9a9b809471",
+  "aggregate": {
+    "validCount": 2,
+    "contaminatedCount": 3,
+    "invalidCount": 0,
+    "requiredValidRuns": 3,
+    "formalPass": false,
+    "failures": [
+      "only 2 VALID runs (need 3); 3 contaminated, 0 invalid retained for diagnosis"
+    ],
+    "scenes": [
+      {
+        "sceneId": "perf-scale-2000-257",
+        "validRuns": 2,
+        "warmP50Median": 0.912,
+        "warmP95Median": 1.239,
+        "warmP95Min": 1.239,
+        "warmP95Max": 1.521,
+        "loadMsMedian": 217.73654799999895
+      },
+      {
+        "sceneId": "perf-scale-250-129",
+        "validRuns": 2,
+        "warmP50Median": 0.135,
+        "warmP95Median": 0.182,
+        "warmP95Min": 0.182,
+        "warmP95Max": 0.224,
+        "loadMsMedian": 69.92175899999984
+      },
+      {
+        "sceneId": "perf-scale-50-65",
+        "validRuns": 2,
+        "warmP50Median": 0.05,
+        "warmP95Median": 0.104,
+        "warmP95Min": 0.104,
+        "warmP95Max": 0.111,
+        "loadMsMedian": 22.25186399999984
+      },
+      {
+        "sceneId": "perf-scale-800-257",
+        "validRuns": 2,
+        "warmP50Median": 0.362,
+        "warmP95Median": 0.474,
+        "warmP95Min": 0.474,
+        "warmP95Max": 0.54,
+        "loadMsMedian": 164.11819399999968
+      },
+      {
+        "sceneId": "perf-template-fps",
+        "validRuns": 2,
+        "warmP50Median": 0.032,
+        "warmP95Median": 0.046,
+        "warmP95Min": 0.046,
+        "warmP95Max": 0.053,
+        "loadMsMedian": 13.459922000000006
+      },
+      {
+        "sceneId": "perf-template-rpg",
+        "validRuns": 2,
+        "warmP50Median": 0.034,
+        "warmP95Median": 0.052,
+        "warmP95Min": 0.052,
+        "warmP95Max": 0.076,
+        "loadMsMedian": 26.57111000000009
+      }
+    ],
+    "pairwise": [
+      {
+        "a": "formal-run-3",
+        "b": "formal-run-5",
+        "ok": true,
+        "failures": []
+      }
+    ]
+  },
+  "records": [
+    {
+      "runId": "formal-run-1",
+      "attempt": 1,
+      "pid": 1928,
+      "startedAt": "2026-12-04T12:14:37.417Z",
+      "endedAt": "2026-12-04T12:15:14.649Z",
+      "classification": {
+        "classification": "CONTAMINATED",
+        "reasons": [
+          "host pauses consumed 31.6% of measured wall, above 5% pause budget (environment throttled the run)"
+        ]
+      },
+      "reportHash": "a72a4e668e702b87d9b8f951a66d23a2d056651982b034b6e1bebb64a9a66301",
+      "loadSummary": {
+        "meanSystemBusyRatio": 0.3596,
+        "meanOwnCpuRatio": 0.3334,
+        "meanExternalCpuRatio": 0.1792,
+        "maxExternalCpuRatio": 0.9428,
+        "meanLoadAvgPerCore": 0.765,
+        "maxLoadAvgPerCore": 0.8675,
+        "minFreeMemoryMiB": 1016.23,
+        "measuredAvailability": 0.9291,
+        "minMeasuredAvailability": 0.7281,
+        "measuredSpans": 14
+      },
+      "parallelTaskState": "external-load-present",
+      "error": null
+    },
+    {
+      "runId": "formal-run-2",
+      "attempt": 2,
+      "pid": 2171,
+      "startedAt": "2026-12-04T12:15:14.660Z",
+      "endedAt": "2026-12-04T12:15:52.366Z",
+      "classification": {
+        "classification": "CONTAMINATED",
+        "reasons": [
+          "host pauses consumed 30.8% of measured wall, above 5% pause budget (environment throttled the run)"
+        ]
+      },
+      "reportHash": "61a364441b6c1b4d10678ede93196f83c890272cff65254042c61815e2c4adf6",
+      "loadSummary": {
+        "meanSystemBusyRatio": 0.398,
+        "meanOwnCpuRatio": 0.303,
+        "meanExternalCpuRatio": 0.2104,
+        "maxExternalCpuRatio": 0.9635,
+        "meanLoadAvgPerCore": 0.5378,
+        "maxLoadAvgPerCore": 0.6075,
+        "minFreeMemoryMiB": 1282.17,
+        "measuredAvailability": 0.9269,
+        "minMeasuredAvailability": 0.6892,
+        "measuredSpans": 14
+      },
+      "parallelTaskState": "external-load-present",
+      "error": null
+    },
+    {
+      "runId": "formal-run-3",
+      "attempt": 3,
+      "pid": 2618,
+      "startedAt": "2026-12-04T12:15:52.373Z",
+      "endedAt": "2026-12-04T12:16:22.672Z",
+      "classification": {
+        "classification": "VALID",
+        "reasons": [
+          "completed with complete samples; measured-window availability and external load within calibrated thresholds"
+        ]
+      },
+      "reportHash": "3a7875161f1614aab0cec1e205071f02a5f08191b4d3387b23d87613d42e7cc3",
+      "loadSummary": {
+        "meanSystemBusyRatio": 0.3556,
+        "meanOwnCpuRatio": 0.3425,
+        "meanExternalCpuRatio": 0.1548,
+        "maxExternalCpuRatio": 0.8347,
+        "meanLoadAvgPerCore": 0.6313,
+        "maxLoadAvgPerCore": 0.65,
+        "minFreeMemoryMiB": 1229.86,
+        "measuredAvailability": 1,
+        "minMeasuredAvailability": 0.9994,
+        "measuredSpans": 14
+      },
+      "parallelTaskState": "external-load-present",
+      "error": null
+    },
+    {
+      "runId": "formal-run-4",
+      "attempt": 4,
+      "pid": 2684,
+      "startedAt": "2026-12-04T12:16:22.679Z",
+      "endedAt": "2026-12-04T12:16:53.360Z",
+      "classification": {
+        "classification": "CONTAMINATED",
+        "reasons": [
+          "host pauses consumed 24.9% of measured wall, above 5% pause budget (environment throttled the run)"
+        ]
+      },
+      "reportHash": "00463e0357628ff59d479d5905b72cef6acf55cd7290940bb46b039743f90f62",
+      "loadSummary": {
+        "meanSystemBusyRatio": 0.2746,
+        "meanOwnCpuRatio": 0.3486,
+        "meanExternalCpuRatio": 0.0994,
+        "maxExternalCpuRatio": 0.7575,
+        "meanLoadAvgPerCore": 0.5711,
+        "maxLoadAvgPerCore": 0.6525,
+        "minFreeMemoryMiB": 1132.64,
+        "measuredAvailability": 1,
+        "minMeasuredAvailability": 1,
+        "measuredSpans": 14
+      },
+      "parallelTaskState": "external-load-present",
+      "error": null
+    },
+    {
+      "runId": "formal-run-5",
+      "attempt": 5,
+      "pid": 2798,
+      "startedAt": "2026-12-04T12:16:53.368Z",
+      "endedAt": "2026-12-04T12:17:23.239Z",
+      "classification": {
+        "classification": "VALID",
+        "reasons": [
+          "completed with complete samples; measured-window availability and external load within calibrated thresholds"
+        ]
+      },
+      "reportHash": "78e9cd8d7238de2a0a3a965c8d981ec97c168623feec05fd7839fefeaf082ec2",
+      "loadSummary": {
+        "meanSystemBusyRatio": 0.2567,
+        "meanOwnCpuRatio": 0.3532,
+        "meanExternalCpuRatio": 0.0862,
+        "maxExternalCpuRatio": 0.8327,
+        "meanLoadAvgPerCore": 0.6067,
+        "maxLoadAvgPerCore": 0.6525,
+        "minFreeMemoryMiB": 1066.07,
+        "measuredAvailability": 1,
+        "minMeasuredAvailability": 1,
+        "measuredSpans": 14
+      },
+      "parallelTaskState": "external-load-present",
+      "error": null
+    }
+  ]
+}

@@ -5,8 +5,9 @@
 // percentiles within 25%).
 import { canonicalStringify, sha256Hex } from '@aether/engine-core';
 import type { EnvironmentFingerprint } from './environment.js';
+import type { FormalMethodology, LoadWindow, RunClassification } from './load-monitor.js';
 import type { RenderEstimate } from './render-estimate.js';
-import { compareStats, round3, roundedStats, type SampleStats } from './stats.js';
+import { compareStats, round3, roundedStats, type PauseStats, type SampleStats } from './stats.js';
 import type { PreviewFrameMetrics, TerrainPatchMetrics, TerrainScalePoint } from './preview-metrics.js';
 import type { WorldgenProfile } from './worldgen-profiler.js';
 
@@ -19,6 +20,8 @@ export interface SceneRunSummary {
   loadMs: number;
   coldFrame: SampleStats;
   warmFrame: SampleStats;
+  /** Warm-run host-pause statistics (canon v2; optional for old reports). */
+  pause?: PauseStats;
   memoryDeltaMiB: number;
   playerTravelMeters: number;
   renderEstimate: RenderEstimate;
@@ -84,6 +87,14 @@ export interface PerfReport {
   terrainPatch: TerrainPatchMetrics | null;
   terrainScale: TerrainScalePoint[];
   bottlenecks: BottleneckFinding[];
+  /** M26-ACTION-01 load contamination control. Present on every
+   * runBenchmark-produced report; optional in the type so pre-ACTION-01
+   * reports (and hand-built fixtures) remain readable. A report
+   * without classification must not be cited as formal evidence. */
+  methodology?: FormalMethodology;
+  methodologyHash?: string;
+  load?: LoadWindow;
+  classification?: RunClassification;
   /** sha256 of canonical report content excluding createdAt/reportHash. */
   reportHash: string;
 }
@@ -112,6 +123,16 @@ export interface ReportComparison {
 export function compareReports(a: PerfReport, b: PerfReport): ReportComparison {
   const failures: string[] = [];
   const notes: string[] = [];
+  // M26-ACTION-01: a CONTAMINATED/INVALID run can never support a
+  // reproducibility claim, however close its numbers look.
+  for (const [label, r] of [['first', a], ['second', b]] as const) {
+    if (r.classification && r.classification.classification !== 'VALID') {
+      failures.push(`${label} report classification is ${r.classification.classification} (${r.classification.reasons.join('; ')}) — not formal evidence`);
+    }
+  }
+  if (a.methodologyHash && b.methodologyHash && a.methodologyHash !== b.methodologyHash) {
+    failures.push(`methodology hash differs (${a.methodologyHash.slice(0, 8)} vs ${b.methodologyHash.slice(0, 8)})`);
+  }
   if (a.configHash !== b.configHash) failures.push(`config hash differs (${a.configHash.slice(0, 8)} vs ${b.configHash.slice(0, 8)})`);
   if (a.environment.fingerprintHash !== b.environment.fingerprintHash) {
     notes.push('environment fingerprint differs — timing comparison is cross-environment');
@@ -124,8 +145,14 @@ export function compareReports(a: PerfReport, b: PerfReport): ReportComparison {
     if (sa.entityCount !== sb.entityCount) failures.push(`scene ${sa.sceneId} entity count differs`);
     if (sa.renderEstimate.drawCalls !== sb.renderEstimate.drawCalls) failures.push(`scene ${sa.sceneId} draw-call estimate differs`);
     if (sa.renderEstimate.triangles !== sb.renderEstimate.triangles) failures.push(`scene ${sa.sceneId} triangle estimate differs`);
-    const cmp = compareStats(sa.warmFrame, sb.warmFrame);
+    const cmp = compareStats(sa.warmFrame, sb.warmFrame, {
+      pauseSharePctA: sa.pause?.pauseSharePct ?? 0,
+      pauseSharePctB: sb.pause?.pauseSharePct ?? 0,
+    });
     for (const f of cmp.failures) failures.push(`scene ${sa.sceneId} warm frame ${f}`);
+    if ((sa.pause?.pauseSharePct ?? 0) >= 1 || (sb.pause?.pauseSharePct ?? 0) >= 1) {
+      notes.push(`scene ${sa.sceneId}: p99 pause-dominated (pause share ${sa.pause?.pauseSharePct ?? 0}% / ${sb.pause?.pauseSharePct ?? 0}% of measured wall) — p99 recorded with spread, tail claim rests on p95 + pause budget (canon v2)`);
+    }
   }
   if (a.worldgen && b.worldgen) {
     if (a.worldgen.entityCount !== b.worldgen.entityCount) failures.push('worldgen entity count differs');
@@ -211,10 +238,20 @@ export function renderReportSummary(report: PerfReport): string {
   lines.push(`- evidence: ${report.environment.evidenceClass} (GPU: ${report.environment.gpuStatus})`);
   lines.push(`- env: ${report.environment.platform}/${report.environment.arch} node ${report.environment.nodeVersion} cpu ${report.environment.cpuModel} x${report.environment.cpuCount} mem ${report.environment.totalMemoryMiB}MiB`);
   lines.push(`- renderer: ${report.environment.renderer.backend} ${report.environment.renderer.api}${report.environment.renderer.rendererString ? ` (${report.environment.renderer.rendererString})` : ''}`);
+  if (report.classification) {
+    lines.push(`- run classification: ${report.classification.classification} (${report.classification.reasons.join('; ')})`);
+  } else {
+    lines.push('- run classification: none recorded (pre-ACTION-01 report — not formal evidence)');
+  }
+  if (report.load?.summary) {
+    const s = report.load.summary;
+    lines.push(`- load: availability ${s.measuredAvailability ?? 'n/a'} (worst span ${s.minMeasuredAvailability ?? 'n/a'}), external CPU mean ${(s.meanExternalCpuRatio * 100).toFixed(1)}%, loadavg/core mean ${s.meanLoadAvgPerCore}, min free mem ${Math.round(s.minFreeMemoryMiB)}MiB, parallel tasks: ${report.load.parallelTaskState}`);
+  }
+  if (report.methodologyHash) lines.push(`- methodology: ${report.methodologyHash.slice(0, 12)}`);
   lines.push('');
   lines.push('## Scenes (warm frame CPU ms)');
   for (const s of report.scenes) {
-    lines.push(`- ${s.sceneName}: load ${round3(s.loadMs)}ms, p50 ${round3(s.warmFrame.p50)} p95 ${round3(s.warmFrame.p95)} p99 ${round3(s.warmFrame.p99)} max ${round3(s.warmFrame.max)} (fps@p95 ${round3(s.warmFrame.fpsFromP95 ?? 0)}), draws~${s.renderEstimate.drawCalls} tris~${s.renderEstimate.triangles}`);
+    lines.push(`- ${s.sceneName}: load ${round3(s.loadMs)}ms, p50 ${round3(s.warmFrame.p50)} p95 ${round3(s.warmFrame.p95)} p99 ${round3(s.warmFrame.p99)} max ${round3(s.warmFrame.max)} (fps@p95 ${round3(s.warmFrame.fpsFromP95 ?? 0)}), draws~${s.renderEstimate.drawCalls} tris~${s.renderEstimate.triangles}${s.pause ? `, host pauses ${s.pause.pauseFrames} frames/${round3(s.pause.pauseMs)}ms (${round3(s.pause.pauseSharePct)}% of measured wall)` : ''}`);
   }
   lines.push('');
   lines.push('## Scaling');

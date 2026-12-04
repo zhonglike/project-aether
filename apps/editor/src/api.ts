@@ -216,6 +216,16 @@ export interface PerfReportInfo {
   terrainPatch: { gridCells: number; patchMs: number; terrainPatched: boolean; fullReload: boolean; legacyReloadMs: number; speedup: number; playerYBefore: number; playerYAfter: number; expectedGroundY: number; statePreserved: boolean } | null;
   terrainScale: { cells: number; vertices: number; gridBytes: number; chunkCount: number; chunkTriangles: number; chunkBuildMs: number; heightfieldBuildMs: number; runtimeLoadMs: number; frameStats: PerfFrameStatsInfo }[];
   bottlenecks: { id: string; title: string; method: string; evidence: string; disposition: string }[];
+  methodologyHash?: string;
+  classification?: { classification: string; reasons: string[] };
+  load?: {
+    telemetry: string; parallelTaskState: string;
+    summary: {
+      meanExternalCpuRatio: number; maxExternalCpuRatio: number;
+      meanLoadAvgPerCore: number; minFreeMemoryMiB: number;
+      measuredAvailability: number | null; minMeasuredAvailability: number | null;
+    } | null;
+  };
 }
 
 export interface PerfRunResult {

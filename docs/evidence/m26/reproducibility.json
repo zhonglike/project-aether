@@ -1,14 +1,31 @@
 {
-  "firstReportHash": "5443d19617ff530f901f089dc767576fc6bebea7a5aedc78062f8a7ae235c8bf",
-  "secondReportHash": "915ff2dc8aa1228c04cc7fc8e33155122c8e7e50b87b045546df16d6401b6f70",
-  "configHash": "cacc6b9dcea93431ae8c519e48e4f9218198f980d4193e00ba99c1e146cb9537",
-  "environmentFingerprint": "4f006010634cd324dec5a9d07ff9ce342aaca3f13136115dbe88658cfd4fd86c",
-  "tolerance": "p50 25% relative; mean/p95/p99 25% relative or 0.5ms absolute floor; max/min recorded not gated; counts/hashes exact",
-  "comparison": {
-    "ok": true,
-    "failures": [],
-    "notes": [
-      "worldgen stage share order differs (asset-sourcing,commit,parse-validate+terrain-mirror,quality-diagnose,finalize,placement,planning vs asset-sourcing,commit,parse-validate+terrain-mirror,quality-diagnose,placement,finalize,planning)"
-    ]
-  }
+  "methodologyHash": "0a749b99d441d38b867b0332720e22cd818d5f4f2c978e77d7bc529174906430",
+  "tolerance": "p50 25% relative or 0.1ms floor; mean/p95/p99 25% relative or 0.5ms absolute floor; max/min recorded not gated; counts/hashes exact; CONTAMINATED/INVALID runs excluded from claims",
+  "validRuns": [
+    "a6b69976bc02bf77ce8738654e958a726586f5861e9fbd295a8380e9bc9091fb",
+    "db52eebc21768cc7fe16363381972b3768396fb95c5a7c37c2e07c3aace585a1",
+    "9e543a0b2bfbeb7f1d7fdf31c8f7d99017cc76da2d6f7b09f3bc7a92e3121c47"
+  ],
+  "pairwise": [
+    {
+      "a": "formal-run-1",
+      "b": "formal-run-2",
+      "ok": true,
+      "failures": []
+    },
+    {
+      "a": "formal-run-1",
+      "b": "formal-run-3",
+      "ok": true,
+      "failures": []
+    },
+    {
+      "a": "formal-run-2",
+      "b": "formal-run-3",
+      "ok": true,
+      "failures": []
+    }
+  ],
+  "formalPass": true,
+  "failures": []
 }

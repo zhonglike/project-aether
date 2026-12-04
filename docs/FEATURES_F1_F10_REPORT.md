@@ -1,0 +1,38 @@
+# F1–F10 功能批次 + M26-ACTION-01 报告
+
+授权：所有者指令 2026-12-04 + 审查 #18（功能与治理）+ 审查 #19（M26 PASS WITH ACTIONS，F1–F10 批准启动）。实施顺序（严格逐项独立提交）：M26-ACTION-01 → F10 → F4 → F5 → F6 → F7 → F8 → F1 → F2 → F3 → F9。
+
+统一验收门（审查 #18/#19）：每项先设计与验收标准 → 单元+集成测试 → 真实功能验证（非 Mock）→ UI 项端到端路径（截图目检、SwiftShader 标注）→ 受影响模块回归（批次末全量 `pnpm test` + typecheck）→ 失败注入/权限/完整性测试（适用时）→ 双语文案。场景写入经 M0；资产入库经 M16/M36 治理；不弱化失败断言。
+
+---
+
+## 0. M26-ACTION-01 — Benchmark Load Contamination Control
+
+### 设计
+
+- 新模块 `packages/perf-lab/src/load-monitor.ts`：
+  - `LoadMonitor`：运行期间按固定间隔（250ms）采样系统 CPU 忙碌率（`os.cpus()` 时间差分）、本进程 CPU 率（`process.cpuUsage()` 差分）、外部 CPU 率（系统忙碌 − 本进程，归一化到全机容量）、1 分钟负载均值及其每核值、可用内存（`os.freemem`）、本进程 RSS；采样窗记录起止时间、样本数与汇总（均值/峰值/最小可用内存）；并行任务状态由外部 CPU 率与负载均值得出（`none-detected` / `external-load-present`）。
+  - `classifyRun()`：三分类——`INVALID`（未完成：错误/超时/样本不完整/负载遥测不可用）、`CONTAMINATED`（负载超阈值，逐项给出原因）、`VALID`。污染样本保留在记录中、永不静默丢弃、永不混入通过宣称。
+  - `FORMAL_METHODOLOGY`：固定方法论（进程预热 60/300 帧、场景预热 120 帧、测量 2400 帧、采样间隔 250ms、正式运行需 ≥3 次独立进程 VALID、容差口径与 stats.ts 定版一致）+ `methodologyHash`。
+- `runBenchmark` 集成：全程负载采样；报告新增 `methodology` / `load` / `classification` 字段；样本完整性校验（每场景 warm 帧数 == 测量帧数，否则 INVALID）。
+- 新模块 `packages/perf-lab/src/formal-benchmark.ts`：`runFormalBenchmark()` 逐次 spawn 独立子进程（`formal-child.ts` 入口，带超时强杀），保留全部运行记录（VALID/CONTAMINATED/INVALID 含失败与超时）；`aggregateFormalRuns()` 仅以 VALID 运行聚合（每场景中位数 + 跨度、VALID 间两两 `compareReports`），`formalPass` 要求 ≥3 VALID 且两两容差通过。
+- 阈值依据：实测噪声标定（空闲 vs 1/2/4 个 CPU 燃烧进程下帧时 p95 偏差与外部 CPU 率关系），标定数据写入 `docs/M26_PERF_LAB.md` 负载污染控制节；阈值取在 p95 偏差逼近容差门（25% 或 0.5ms 下限）之前。
+- 编辑器「性能」面板显示运行分类与负载摘要；CONTAMINATED 时明示「非正式证据」。
+
+### 验收标准
+
+1. 分类逻辑单测：合成负载窗覆盖 VALID/CONTAMINATED（各阈值）/INVALID（错误、超时、样本不全、遥测不可用）全部分支，原因逐项可读。
+2. 污染处理：污染记录保留且不进入聚合；严格阈值下正式运行 formalPass=false 且记录完整。
+3. ≥3 独立进程聚合：真实子进程运行（pid 互异且 ≠ 父进程），每轮报告+负载窗+分类齐全；聚合中位数/跨度正确。
+4. 既有 perf-lab 18/18 不弱化保持绿；报告哈希/比较语义不破坏（新字段可选兼容旧报告）。
+5. 阈值有实测标定依据文档。
+
+### 实施记录（2026-12-04）
+
+- 实现：`load-monitor.ts`（同步采样点 + 定时器双通道、相位标注、测量段可用率）、`formal-benchmark.ts`（独立子进程 ≥3 VALID、两两复现、全记录保留）、`formal-child.ts`；报告新增 methodology/methodologyHash/load/classification（旧报告兼容）；compareReports 对非 VALID/方法论不一致拒作正式证据；编辑器面板分类徽标+污染警告+负载摘要；审计事件带 classification。
+- 标定：两轮实测（空闲/1/2/4 燃烧进程）。setInterval 在同步帧循环中无法触发 → 改同步采样点；loadAvgPerCore 在配额下不可判别 → 只记录不门控。阈值：可用率 ≥0.70、最差段 ≥0.60、外部均值 ≤0.40、可用内存 ≥256MiB。
+- 方法论 v2（v1 正式运行失败驱动，失败记录保留 `formal-benchmark-v1-failed.json`）：暂停统计（>max(10×p50,5ms)）；p99 条件门控（暂停 ms 占比 <1% 时门控，地板 1.0ms 由 5 次干净 VALID 运行噪声标定：最大两两差 0.78ms）；暂停帧占比 >0.5% → CONTAMINATED；测量帧 9600；尝试上限 8；进程预热中规模 120/1200。GC 排除（Scavenge ≤3.2ms）、客体 cgroup 无节流计数 → 暂停为宿主级饥饿，客体仅能以可用率+暂停占比代理（未验证边界：宿主 steal 不可见）。
+- 测试：`pnpm --filter @aether/perf-lab test` 36/36（既有 18 未弱化 + 新增 18：分类分支、聚合、真实采样、独立进程正式运行、不可能阈值全污染、暂停统计、p99 地板）；M26-T11 曾被并行负载翻转两次 → patch 计时五样本取最小（独立运行 25–37ms vs 48–117ms，优势真实）。
+- 正式证据：`tests/m26-benchmark.mts` → formalPass=true（3 VALID、两两全绿、methodologyHash 0a749b99d441）；E2E `tests/e2e-m26-perf.mts` PASS，面板对节流运行正确显示 CONTAMINATED+原因（证据 `docs/evidence/features/action01-panel-contaminated.png`，SwiftShader）。
+- 变更文件：packages/perf-lab/src/{load-monitor,formal-benchmark,formal-child}.ts（新）、{frame-collector,benchmark,report,stats,index,preview-metrics}.ts、test/load-control.test.ts（新）；apps/editor/src/{PerfPanel.tsx,api.ts}；services/core-host/src/main.ts；tests/m26-benchmark.mts；docs/M26_PERF_LAB.md、docs/evidence/m26/*。
+- 状态：IMPLEMENTED + TESTED + VERIFIED（正式运行与 E2E 均实测）。GPU 性能仍 NOT VERIFIED（不变）。
