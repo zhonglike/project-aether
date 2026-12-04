@@ -100,6 +100,14 @@ cd services/backend && .venv/bin/python -m pytest tests/ -q
 npx tsx tests/e2e-m5-world.mts             # 端到端（需 CHROME 环境变量指向无头 Chrome）
 ```
 
+## 在 Ubuntu 服务器上部署
+
+Aether 可在 Ubuntu 上运行（在 Ubuntu 24.04 上开发与验证）：Python 后端 + Node Core Host 作为服务，编辑器与 Player 为静态站点。部署包（安装脚本、systemd 服务、nginx 示例、更新脚本）在 `deploy/ubuntu/`；见 [docs/DEPLOY_UBUNTU.md](docs/DEPLOY_UBUNTU.md)。
+
+**启动更新检查：** 每次启动引擎都会检查 GitHub 是否有新版本，有新版时明确提示（编辑器内有可关闭的提醒）。是否更新由你决定——检查永不阻塞启动，也永不自动更新。
+
+Aether 是本地优先、单写者设计：服务默认只绑本机回环。如需公网访问，请放在带 TLS 与认证的反向代理之后；目前还没有多用户账号系统。
+
 ## 项目状态
 
 Aether 按阶段带硬审查检查点开发；每个子系统都带测试证据与明确的验证状态。当前状态：
