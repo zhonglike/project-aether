@@ -192,3 +192,6 @@
 
 ## F8 脚本图节点搜索（2026-12-04）
 - scripting：49/49（F8-T01..T06）。E2E e2e-f8-node-search PASS。备注：M14-T36 并行负载下偶发 timeout，重跑通过。
+
+## F1 Hierarchy 搜索/过滤（2026-12-04）
+- 单元 unit-hierarchy-filter 13/13；E2E e2e-f1-hierarchy-filter PASS（零 M0 命令断言）。

@@ -3,28 +3,8 @@
 // through the M0 command pipeline via the editor store.
 import { useMemo, useState } from 'react';
 import { Button, Icon, TextInput } from '@aether/editor-ui';
-import type { EntityData } from '@aether/engine-core';
 import { useEditor } from './store.js';
-
-interface Row { entity: EntityData; depth: number }
-
-function flatten(entities: Record<string, EntityData>): Row[] {
-  const byParent = new Map<string | null, EntityData[]>();
-  for (const e of Object.values(entities)) {
-    const list = byParent.get(e.parentId) ?? [];
-    list.push(e);
-    byParent.set(e.parentId, list);
-  }
-  const rows: Row[] = [];
-  const walk = (parentId: string | null, depth: number) => {
-    for (const e of (byParent.get(parentId) ?? []).sort((a, b) => a.name.localeCompare(b.name))) {
-      rows.push({ entity: e, depth });
-      walk(e.id, depth + 1);
-    }
-  };
-  walk(null, 0);
-  return rows;
-}
+import { filterHierarchy } from './hierarchyFilter.js';
 
 export function HierarchyPanel() {
   const mirror = useEditor((s) => s.mirror);
@@ -35,7 +15,9 @@ export function HierarchyPanel() {
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameText, setRenameText] = useState('');
   const [layerText, setLayerText] = useState('');
-  const rows = useMemo(() => (mirror ? flatten(mirror.entities) : []), [mirror]);
+  const [filterQuery, setFilterQuery] = useState('');
+  const rows = useMemo(() => (mirror ? filterHierarchy(mirror.entities, filterQuery) : []), [mirror, filterQuery]);
+  const matchCount = rows.filter((r) => r.matched).length;
   const layers = useMemo(() => {
     const set = new Set<string>(['Default']);
     if (mirror) for (const e of Object.values(mirror.entities)) set.add(e.layer ?? 'Default');
@@ -49,6 +31,17 @@ export function HierarchyPanel() {
   };
   return (
     <div>
+      <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 6 }}>
+        <span data-testid="hierarchy-filter" style={{ flex: 1 }}>
+          <TextInput value={filterQuery} onChange={setFilterQuery} placeholder="过滤：名称 / 组件 / 标签 / 图层" />
+        </span>
+        {filterQuery && (
+          <>
+            <span style={{ fontSize: 11, color: 'var(--aether-text-muted)' }}>{matchCount} 命中</span>
+            <Button onClick={() => setFilterQuery('')}>清除</Button>
+          </>
+        )}
+      </div>
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 6 }}>
         {layers.map((l) => (
           <button key={l} onClick={() => st.getState().toggleLayerView(l)}
@@ -64,8 +57,8 @@ export function HierarchyPanel() {
           </button>
         ))}
       </div>
-      <div style={{ maxHeight: 320, overflowY: 'auto' }}>
-        {rows.map(({ entity: e, depth }) => {
+      <div data-testid="hierarchy-list" style={{ maxHeight: 320, overflowY: 'auto' }}>
+        {rows.map(({ entity: e, depth, matched }) => {
           const selected = selectedIds.includes(e.id);
           const isGroup = e.tags.includes('group');
           const isPrefab = Boolean(e.components['PrefabInstance']);
@@ -77,7 +70,7 @@ export function HierarchyPanel() {
                 display: 'flex', alignItems: 'center', gap: 4, padding: '3px 6px', borderRadius: 5,
                 marginLeft: depth * 14, cursor: 'pointer', fontSize: 13,
                 background: selected ? 'var(--aether-bg-active)' : 'transparent',
-                opacity: e.visible === false ? 0.45 : 1,
+                opacity: e.visible === false ? 0.45 : matched ? 1 : 0.55,
               }}>
               <Icon name={isGroup ? 'folder' : 'cube'} size={13} />
               {renamingId === e.id ? (

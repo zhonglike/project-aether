@@ -167,3 +167,21 @@
 - 测试：scripting 49/49（F8-T01..T06：注册表覆盖、无幻影、分类/关键词命中、权限标记、插入+接线后编译零 error）。E2E `tests/e2e-f8-node-search.mts` PASS（sfx 命中 audio.playSfx、需权限徽标、插入后节点数 1→2、无匹配零幻影；证据 `docs/evidence/features/f8-01-node-search.png`）。
 - 失败记录：F8-T06 初版未接线插入被编译器正确报 MISSING_INPUT（预期语义），测试改为接线后断言；M14-T36 在并行负载下偶发 executor timeout（与 F8 无关，重跑通过）。
 - 状态：IMPLEMENTED + TESTED + VERIFIED。
+
+---
+
+## 7. F1 — Hierarchy 搜索/过滤（编辑器）
+
+### 设计与验收标准
+
+- 纯函数 `apps/editor/src/hierarchyFilter.ts`：按实体名、组件类型、标签、图层、ID 匹配（大小写不敏感子串，多词元 AND）；命中后代的祖先以 context 行保留（弱化显示），保持树形可读。
+- 视图专用：过滤状态为面板本地 state，不调用 store.submit、不发 M0 命令；E2E 断言过滤前后场景 stateHash 与 revision 不变。
+- 状态一致性：选中（selectedIds）、隐藏（visible=false 半透明）、锁定（🔒）渲染逻辑在过滤下不变；被过滤掉的选中实体不丢失选中态（store 不动）。
+- 验收：单元测试覆盖名称/组件/标签/祖先保留/空查询；E2E 过滤零命令断言 + 截图。
+
+### 实施记录（2026-12-04）
+
+- 实现：`apps/editor/src/hierarchyFilter.ts`（名称/组件/标签/图层/ID 多词元匹配、祖先 context 行保留）；HierarchyPanel 过滤框+命中计数+清除，context 行弱化，选中/隐藏/锁定渲染不变。
+- 测试：单元 `tests/unit-hierarchy-filter.mts` 13/13；E2E `tests/e2e-f1-hierarchy-filter.mts` PASS（真实鼠标选中后过滤：非命中行隐藏、命中计数、过滤前后 stateHash/revision 不变=零 M0 命令、清除后选中保留；证据 `docs/evidence/features/f1-01-hierarchy-filter.png`）。
+- 失败记录：E2E 初版程序化 .click() 未触发选中（改 CDP 真实鼠标事件）；断言初版作用域过宽（Inspector 同含实体名，改限定 hierarchy-list）。
+- 状态：IMPLEMENTED + TESTED + VERIFIED。
