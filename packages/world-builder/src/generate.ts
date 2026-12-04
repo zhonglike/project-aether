@@ -367,6 +367,11 @@ export async function generateWorld(deps: WorldGenerationDeps, input: WorldBluep
       if (waterDistance(p) < minWater) continue;
       if (roadDistance(p) < 4) continue;
       if (bp.settlements.some((s) => dist(p, s.center) < s.radius * 0.9)) continue;
+      // POI clearance (M32): scatter must not seal gameplay points into
+      // pockets narrower than the player capsule — a POI ringed by
+      // colliders is unreachable in play even when each placement is
+      // individually legal.
+      if (bp.pois.some((poi) => dist(p, poi.position) < 3.5)) continue;
       const isRock = zone.kind === 'rocks' || (zone.kind === 'mixed' && rng() < 0.3);
       const asset = isRock ? rockAsset : (rng() < 0.75 ? treeAsset : bushAsset);
       if (!asset) continue;

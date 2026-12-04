@@ -74,37 +74,21 @@ export class CharacterController {
     const dz = moveZ * dt;
     const dy = s.velocityY * dt;
 
-    // Wall check per axis (slide along walls). Fan: center + side offsets.
-    const tryAxis = (axis: 'x' | 'z', amount: number) => {
-      if (amount === 0) return;
-      const dir: Vec3 = axis === 'x' ? { x: Math.sign(amount), y: 0, z: 0 } : { x: 0, y: 0, z: Math.sign(amount) };
-      const maxDist = this.radius + Math.abs(amount) + 0.02;
-      const perp = this.radius - 0.05;
-      const origins: Vec3[] = axis === 'x'
-        ? [
-            { x: s.position.x, y: s.position.y, z: s.position.z },
-            { x: s.position.x, y: s.position.y, z: s.position.z + perp },
-            { x: s.position.x, y: s.position.y, z: s.position.z - perp },
-          ]
-        : [
-            { x: s.position.x, y: s.position.y, z: s.position.z },
-            { x: s.position.x + perp, y: s.position.y, z: s.position.z },
-            { x: s.position.x - perp, y: s.position.y, z: s.position.z },
-          ];
-      let nearest: RayHit | null = null;
-      for (const o of origins) {
-        const hit = this.world.raycast(o, dir, maxDist, this.entityId);
-        if (hit && (!nearest || hit.distance < nearest.distance)) nearest = hit;
-      }
-      if (nearest) {
-        const allowed = Math.max(0, nearest.distance - this.radius - 0.01);
-        s.position[axis] += Math.sign(amount) * allowed;
-      } else {
-        s.position[axis] += amount;
-      }
-    };
-    tryAxis('x', dx);
-    tryAxis('z', dz);
+    // Horizontal movement: exact capsule sweep via Rapier's
+    // KinematicCharacterController (M32 TD-016). Sliding, autostep
+    // (<=0.55m; taller obstacles block) and corner rounding are
+    // computed against the real capsule shape. The previous ray-fan
+    // approximation false-blocked at convex corners — offset rays
+    // clip faces the true capsule clears — wedging the character in
+    // corner notches (M5-T07 regression, M32-T105).
+    {
+      const moved = this.world.computeCharacterMovement(this.entityId, { x: dx, y: 0, z: dz });
+      s.position.x += moved.x;
+      s.position.z += moved.z;
+      // Autostep may lift the capsule; vertical handling below
+      // (floor clamp) settles the final height.
+      if (moved.y > 0) s.position.y += moved.y;
+    }
 
     // Vertical: swept clamp — ray length grows with |dy| (no tunneling).
     const topY = s.position.y + this.height / 2;

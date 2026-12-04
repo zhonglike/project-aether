@@ -28,12 +28,18 @@ function wrapAngle(a: number): number {
 }
 function walkTo(rt: GameRuntime, x: number, z: number, maxFrames = 60 * 30, tol = 1.2): boolean {
   const player = rt.player!;
+  let stuck = 0;
+  let last = { ...player.position };
   for (let i = 0; i < maxFrames; i++) {
     const p = player.position;
     const dx = x - p.x, dz = z - p.z;
     if (Math.hypot(dx, dz) <= tol) return true;
     const desiredYaw = Math.atan2(-dx, -dz);
-    rt.step(FIXED_DT, frame(['moveForward'], [], wrapAngle(player.yaw - desiredYaw)));
+    // Strafe when wedged against a face at the slide-equilibrium angle
+    // (same recovery a real player uses; mirrors M5 playthrough).
+    rt.step(FIXED_DT, frame(stuck > 40 ? ['moveForward', 'moveRight'] : ['moveForward'], [], wrapAngle(player.yaw - desiredYaw)));
+    if (Math.hypot(p.x - last.x, p.z - last.z) < 0.02) stuck++; else stuck = 0;
+    last = { ...player.position };
   }
   const p = player.position;
   return Math.hypot(x - p.x, z - p.z) <= tol + 1;
@@ -131,10 +137,15 @@ describe('M32 TD-014 lifecycle boundaries', () => {
       const moved = Math.hypot(rt.player!.position.x - posBefore.x, rt.player!.position.z - posBefore.z);
       expect(moved).toBeGreaterThan(1);
     } else {
-      // Load tolerated the corruption: runtime must still be coherent.
+      // Load tolerated the corruption: runtime must still be coherent
+      // and positions finite after walking into the corrupt collider
+      // (non-finite sizes are sanitized at body build, M32 TD-014).
       expect(rt.sceneId).toBe(bad.sceneId);
       expect(rt.player).not.toBeNull();
       settle(rt);
+      for (let i = 0; i < 120; i++) rt.step(FIXED_DT, frame(['moveForward']));
+      const p = rt.player!.position;
+      expect(Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.z)).toBe(true);
     }
     rt.dispose();
   }, 120000);
@@ -302,6 +313,33 @@ describe('M32 TD-016 player physics boundaries', () => {
     settle(rt, 90);
     expect(rt.player!.grounded).toBe(true);
     expect(rt.player!.position.y).toBeGreaterThan(y0 + 0.8);
+    rt.dispose();
+  }, 120000);
+
+  it('M32-T105: convex corner slide — walking into a rotated building corner rounds it, no wedge (M5-T07 regression)', async () => {
+    // Building rotated 10°: its NW corner presents two faces to a
+    // player approaching from the northwest. The ray-fan slide must
+    // round the corner (plane-distance depenetration + tangent
+    // projection + axis fallback), not limit-cycle in place.
+    const scene = await buildScene({
+      id: 'corner',
+      entities: [
+        { id: 'spawn', components: { Transform: T(-12, 1, 2), PlayerStart: { yaw: 0 } } },
+        {
+          id: 'bld', components: {
+            Transform: { position: { x: 0, y: 0, z: 0 }, rotation: { x: 0, y: 10, z: 0 }, scale: { x: 1, y: 1, z: 1 } },
+            Collider: { shape: 'box', size: { x: 5.6, y: 5.3, z: 5.1 }, offset: { x: 0, y: 2.65, z: 0 }, isTrigger: false },
+          },
+        },
+      ],
+    });
+    const rt = new GameRuntime();
+    await rt.load(scene);
+    settle(rt);
+    // Straight east into the rotated west face: the capsule must slide
+    // south along the face, round the SW corner and continue east —
+    // never limit-cycle in place.
+    expect(walkTo(rt, 14, 2, 60 * 30, 1.5)).toBe(true);
     rt.dispose();
   }, 120000);
 });

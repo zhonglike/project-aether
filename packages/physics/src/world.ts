@@ -125,6 +125,12 @@ export class PhysicsWorld {
     const rot = vec3(t?.['rotation'], { x: 0, y: 0, z: 0 });
     const scale = vec3(t?.['scale'], { x: 1, y: 1, z: 1 });
     const size = vec3(collider['size'], { x: 1, y: 1, z: 1 });
+    // Corrupt-scene hardening (M32 TD-014): non-finite collider sizes
+    // (NaN/Infinity from a hand-edited scene) must not reach Rapier —
+    // a NaN cuboid silently never collides. Fall back to unit size.
+    if (!Number.isFinite(size.x) || size.x <= 0) size.x = 1;
+    if (!Number.isFinite(size.y) || size.y <= 0) size.y = 1;
+    if (!Number.isFinite(size.z) || size.z <= 0) size.z = 1;
     const shape = typeof collider['shape'] === 'string' ? collider['shape'] : 'box';
     const kinematic = rb?.['kinematic'] === true;
     const mass = typeof rb?.['mass'] === 'number' ? rb['mass'] : 1;
@@ -233,11 +239,40 @@ export class PhysicsWorld {
     entry.body.setNextKinematicTranslation({ x: p.x + delta.x, y: p.y + delta.y, z: p.z + delta.z });
   }
 
+  private characterController: RAPIER.KinematicCharacterController | null = null;
+
+  /**
+   * Exact capsule sweep for character movement (M32 TD-016): Rapier's
+   * KinematicCharacterController computes the collision-free portion
+   * of `desired` with sliding and autostep. The previous ray-fan
+   * approximation false-blocked at convex corners (offset rays clip
+   * faces the true capsule clears), wedging the character.
+   */
+  computeCharacterMovement(entityId: string, desired: Vec3): Vec3 {
+    const entry = this.bodies.get(entityId);
+    if (!entry || !this.world) return desired;
+    if (!this.characterController) {
+      this.characterController = this.world.createCharacterController(0.01);
+      this.characterController.setSlideEnabled(true);
+      this.characterController.enableAutostep(0.55, 0.2, true);
+      this.characterController.setMaxSlopeClimbAngle(50 * Math.PI / 180);
+    }
+    this.characterController.computeColliderMovement(entry.collider, desired);
+    const m = this.characterController.computedMovement();
+    return { x: m.x, y: m.y, z: m.z };
+  }
+
   raycast(origin: Vec3, direction: Vec3, maxDistance: number, excludeEntityId?: string): { entityId: string; distance: number; point: Vec3 } | null {
+    const hit = this.raycastWithNormal(origin, direction, maxDistance, excludeEntityId);
+    if (!hit) return null;
+    return { entityId: hit.entityId, distance: hit.distance, point: hit.point };
+  }
+
+  raycastWithNormal(origin: Vec3, direction: Vec3, maxDistance: number, excludeEntityId?: string): { entityId: string; distance: number; point: Vec3; normal: Vec3 } | null {
     if (!this.world) return null;
     const ray = new RAPIER.Ray(origin, direction);
     const exclude = excludeEntityId ? this.bodies.get(excludeEntityId)?.collider : undefined;
-    const hit = this.world.castRay(ray, maxDistance, true, undefined, undefined, exclude);
+    const hit = this.world.castRayAndGetNormal(ray, maxDistance, true, undefined, undefined, exclude);
     if (!hit) return null;
     let entityId = this.entityForCollider(hit.collider.handle);
     if (!entityId && this.terrainCollider && hit.collider.handle === this.terrainCollider.handle) {
@@ -245,7 +280,11 @@ export class PhysicsWorld {
     }
     if (!entityId) return null;
     const point = ray.pointAt(hit.timeOfImpact);
-    return { entityId, distance: hit.timeOfImpact, point: { x: point.x, y: point.y, z: point.z } };
+    return {
+      entityId, distance: hit.timeOfImpact,
+      point: { x: point.x, y: point.y, z: point.z },
+      normal: { x: hit.normal.x, y: hit.normal.y, z: hit.normal.z },
+    };
   }
 
   bodyCount(): number {
