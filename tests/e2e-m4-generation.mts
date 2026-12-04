@@ -12,7 +12,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import * as path from 'node:path';
 
-const CHROME = process.env.CHROME ?? '/home/hatch/workspace/voxel-jam-2026/chrome-linux64/chrome';
+const CHROME = process.env.CHROME ?? 'chromium';
 const BASE = 'http://127.0.0.1:8000';
 const EDITOR = 'http://127.0.0.1:5173';
 const CDP_PORT = 9337;

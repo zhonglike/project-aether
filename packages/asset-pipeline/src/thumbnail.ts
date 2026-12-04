@@ -14,7 +14,7 @@ export interface Thumbnail {
 
 const CHROME_CANDIDATES = [
   process.env['AETHER_CHROME'] ?? '',
-  '/home/hatch/workspace/voxel-jam-2026/chrome-linux64/chrome',
+  'chromium',
   'chromium',
   'google-chrome',
 ].filter(Boolean);

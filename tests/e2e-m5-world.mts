@@ -26,7 +26,7 @@ import {
   fulfillWorldRequirement, planFromRequirement, type WorldRequirementManifest,
 } from '../packages/world-builder/src/index.js';
 
-const CHROME = process.env.CHROME ?? '/home/hatch/workspace/voxel-jam-2026/chrome-linux64/chrome';
+const CHROME = process.env.CHROME ?? 'chromium';
 const BASE = 'http://127.0.0.1:8000';
 const EDITOR = 'http://127.0.0.1:5173';
 const CDP_PORT = 9341;

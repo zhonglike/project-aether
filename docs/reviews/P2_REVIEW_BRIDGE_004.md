@@ -1,6 +1,6 @@
 # P2 复审裁决 — 桥接审查 #4（ChatGPT）
 
-- 来源：ChatGPT 对话「AI游戏引擎功能规划 (3)」https://chatgpt.com/c/6b1169c0-fcf0-83ec-a2d4-a0c70574b7b0
+- 来源：ChatGPT 对话「AI游戏引擎功能规划 (3)」ChatGPT review bridge (private conversation, link withheld)
 - 桥接第 4 条发送：2026-12-04 07:31 CST（P2 复审报告 docs/P2_REREVIEW_REPORT.md）
 - 回复生成：2026-12-04 07:31–07:36 CST（浏览器实测 4 分钟，页面显示思考 1m 18s）
 - 审查性质：ChatGPT 未直接访问仓库，为基于报告的技术审查；P2 最终批准仍归所有者。
@@ -360,4 +360,4 @@ P2：BLOCKED，Phase 3 未获批准
 
 ---
 
-回复出处页面：https://chatgpt.com/c/6b1169c0-fcf0-83ec-a2d4-a0c70574b7b0（最新一条回复）。
+回复出处页面：ChatGPT review bridge (private conversation, link withheld)（最新一条回复）。

@@ -1,6 +1,6 @@
 # P2 独立技术审查 — 桥接审查 #3（ChatGPT）
 
-- 来源：ChatGPT 对话「AI游戏引擎功能规划 (3)」https://chatgpt.com/c/6b1169c0-fcf0-83ec-a2d4-a0c70574b7b0
+- 来源：ChatGPT 对话「AI游戏引擎功能规划 (3)」ChatGPT review bridge (private conversation, link withheld)
 - 桥接第 3 条发送：2026-12-04 07:11 CST（所有者 07:08 指示「去问 GPT」，桥接为本次审查重开）
 - 回复生成：2026-12-04 07:09–07:14 CST（浏览器实测 4 分钟，页面显示思考 1m 9s）
 - 审查性质：ChatGPT 未直接访问仓库/测试日志/运行环境，为基于报告的技术审查，非其亲自复跑的 VERIFIED 结论；P2 最终批准仍归所有者。

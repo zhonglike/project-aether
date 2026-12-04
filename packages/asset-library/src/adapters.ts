@@ -29,7 +29,7 @@ export interface RemoteAsset {
 export type Transport = (url: string) => Promise<Uint8Array>;
 export type JsonTransport = (url: string) => Promise<unknown>;
 
-export const AETHER_USER_AGENT = 'Aether/0.1 (Project Aether asset library; +https://zhonglike.tech)';
+export const AETHER_USER_AGENT = 'Aether/0.1 (Project Aether asset library; +https://github.com/zhonglike/project-aether)';
 
 export interface FetchTrace {
   url: string;

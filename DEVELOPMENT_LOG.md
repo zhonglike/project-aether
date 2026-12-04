@@ -95,7 +95,7 @@
 
 - 所有者指示：「有问题就问 GPT 就行，到 GPT 上下文了就按照他的指示开新聊天」。
 - 落地：技术问题与审查裁决经桥接问 GPT 并按其技术指示执行整改；GPT 对话上下文满时按 GPT 指示开新对话续审（新对话首条带项目状态摘要续接，审查存档仍入 docs/reviews/ 并注明对话链接变更）；P 检查点跨越仍须所有者明确批准，GPT 裁决不替代所有者批准。
-- 当前对话：AI游戏引擎功能规划 (3)（chatgpt.com/c/6b1169c0-fcf0-83ec-a2d4-a0c70574b7b0），桥接已至第 4 条。
+- 当前对话：AI游戏引擎功能规划 (3)（ChatGPT review bridge (private conversation, link withheld)），桥接已至第 4 条。
 
 ## 2026-12-04 P2 审查 #4 最终整改完成（待桥接 #5 复审）
 
@@ -221,7 +221,7 @@
 
 ## 2026-12-04 13:51 审查 #9：M14 批准，M15 开工（新桥接对话）
 
-- 原桥接对话上下文满，按所有者指示点「新聊天」续审：新对话「AI游戏引擎功能规划 (4)」https://chatgpt.com/c/6b125493-4e2c-83ec-a98c-fc9d1f7fc7bc（后续桥接走此对话）。
+- 原桥接对话上下文满，按所有者指示点「新聊天」续审：新对话「AI游戏引擎功能规划 (4)」ChatGPT review bridge (private conversation, link withheld)（后续桥接走此对话）。
 - GPT 裁决（存档 docs/reviews/M14_REVIEW_BRIDGE_009.md）：M9-T36 PASS 关闭；M14 PASS WITH ACTIONS 批准（A/B/D PASS，C/E PASS WITH ACTIONS）；M15 批准开工（五方面 + M15-T01 热重载原子切换）；M13 等待 M15；P3 未到达。
 - M14 行动项（非阻塞）：M14-T42 seenEvents 淘汰与持久化幂等、ACTION-03 setComponentField 持久化边界、外部副作用原子块规则——先行闭环后 M15 实施。
 

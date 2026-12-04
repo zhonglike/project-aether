@@ -4,7 +4,7 @@
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 
-const CHROME = process.env.CHROME ?? '/home/hatch/workspace/voxel-jam-2026/chrome-linux64/chrome';
+const CHROME = process.env.CHROME ?? 'chromium';
 const PORT = 9333;
 const project = process.env.DEMO_PROJECT;
 const scene = process.env.DEMO_SCENE;
