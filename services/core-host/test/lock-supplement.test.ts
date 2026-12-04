@@ -57,7 +57,16 @@ function killWatchdog(): void {
   const info = JSON.parse(fs.readFileSync(path.join(sceneDir, 'authority.lock.json'), 'utf8')) as { flockPid: number };
   const kids = execSync(`pgrep -P ${info.flockPid} || true`, { encoding: 'utf8' }).trim().split('\n').filter(Boolean);
   for (const k of kids) { try { process.kill(parseInt(k, 10), 'SIGKILL'); } catch { /* gone */ } }
-  process.kill(info.flockPid, 'SIGKILL');
+  // M32 LOCK-T03: flock(1) exits itself once its watchdog shell dies;
+  // ESRCH here means "already exited" and is acceptable only when the
+  // holder is confirmed gone. A surviving holder is abnormal: throw.
+  try {
+    process.kill(info.flockPid, 'SIGKILL');
+  } catch (e) {
+    let gone = false;
+    try { process.kill(info.flockPid, 0); } catch (e2) { gone = (e2 as NodeJS.ErrnoException).code === 'ESRCH'; }
+    if ((e as NodeJS.ErrnoException).code !== 'ESRCH' || !gone) throw e;
+  }
 }
 
 function writeEvidence(name: string, lines: string[]): void {

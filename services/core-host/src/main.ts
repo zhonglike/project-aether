@@ -122,7 +122,12 @@ async function main(): Promise<void> {
       const info = JSON.parse(fs.readFileSync(path.join(args.sceneDir, 'authority.lock.json'), 'utf8')) as { flockPid: number };
       const kids = execSync(`pgrep -P ${info.flockPid} || true`, { encoding: 'utf8' }).trim().split('\n').filter(Boolean);
       for (const k of kids) { try { process.kill(parseInt(k, 10), 'SIGKILL'); } catch { /* gone */ } }
-      process.kill(info.flockPid, 'SIGKILL');
+      // flock(1) exits itself once its watchdog shell dies (M32
+      // LOCK-T03): ESRCH = already exited, fine; the takeover poll
+      // below is the real proof of lock release either way.
+      try { process.kill(info.flockPid, 'SIGKILL'); } catch (e) {
+        if ((e as NodeJS.ErrnoException).code !== 'ESRCH') throw e;
+      }
     } catch { /* best effort */ }
   };
   const waitTakeover = (): void => {

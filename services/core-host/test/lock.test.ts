@@ -197,11 +197,27 @@ describe('RC-P1-01 single-writer lock', () => {
     // inherits the locked fd): A stays alive but loses the kernel lock.
     const lockInfo = JSON.parse(fs.readFileSync(path.join(sceneDir, 'authority.lock.json'), 'utf8')) as { flockPid: number };
     const { execSync } = await import('node:child_process');
+    // M32 LOCK-T03 classification: flock(1) exits on its own once its -c
+    // watchdog shell dies, so kill(flockPid) after killing the kids can
+    // throw ESRCH (test/process-exit race, reproduced deterministically
+    // in tests/m32-lock-t03-probe.mts; kernel lock released in both
+    // orders). ESRCH is acceptable ONLY when the holder is confirmed
+    // gone; a holder still alive after SIGKILL is abnormal and must
+    // fail the test. Real lock state is proven by the takeover
+    // assertions below (epoch+1, AUTHORITY_LOCK_LOST), not by kill().
+    const pidGone = (pid: number): boolean => {
+      try { process.kill(pid, 0); return false; } catch (e) { return (e as NodeJS.ErrnoException).code === 'ESRCH'; }
+    };
     try {
       const kids = execSync(`pgrep -P ${lockInfo.flockPid} || true`, { encoding: 'utf8' }).trim().split('\n').filter(Boolean);
       for (const k of kids) { try { process.kill(parseInt(k, 10), 'SIGKILL'); } catch { /* gone */ } }
     } catch { /* no children */ }
-    process.kill(lockInfo.flockPid, 'SIGKILL');
+    try {
+      process.kill(lockInfo.flockPid, 'SIGKILL');
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== 'ESRCH' || !pidGone(lockInfo.flockPid)) throw e;
+    }
+    await waitFor(() => pidGone(lockInfo.flockPid), 5000);
     await new Promise((r) => setTimeout(r, 300));
     // Successor B acquires the flock and advances the epoch.
     const pB = startHost(sockB);

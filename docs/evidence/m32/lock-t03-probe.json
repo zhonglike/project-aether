@@ -1,0 +1,10 @@
+{
+  "at": "2026-12-04T13:36:09.747Z",
+  "flockPid": 607433,
+  "kids": [
+    607434
+  ],
+  "esrchReproduced": true,
+  "successorAcquired": true,
+  "conclusion": "flock(1) exits when its -c watchdog shell dies; kill(flockPid) after that throws ESRCH. Kernel lock released in both orders; successor acquisition unaffected. Classification: test/process-exit race (harness), not a lock defect."
+}
