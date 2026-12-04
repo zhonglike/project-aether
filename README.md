@@ -1,5 +1,7 @@
 # Project Aether 2.0
 
+**English** | [简体中文](README.zh-CN.md)
+
 **An AI-native 3D game development platform — built so AI can make complete games, and humans can verify them.**
 
 Project Aether 2.0 is a game engine and toolchain designed from the ground up for AI-driven development: a custom ECS engine with a transactional command pipeline, a full editor, visual scripting, AI asset generation, license-governed asset management, AI world building, and a playable runtime — all running locally in the browser, with game export on the roadmap.

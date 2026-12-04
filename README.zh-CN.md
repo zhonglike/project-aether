@@ -1,0 +1,125 @@
+# Project Aether 2.0
+
+[English](README.md) | **简体中文**
+
+**AI 原生 3D 游戏开发平台——让 AI 能做出完整游戏，也让每一步都可验证。**
+
+Project Aether 2.0 是从零为 AI 驱动开发设计的游戏引擎与工具链：自研 ECS 引擎与事务式命令管线、完整编辑器、可视化脚本、AI 资产生成、许可治理资产管理、AI 世界构建与可玩运行时，全部在本地浏览器运行，游戏导出在路线图上。
+
+**▶ [在线预览](https://zhonglike.tech/aether/)** — 可玩演示 + 编辑器界面预览。
+
+![AI 世界构建——一句话需求生成的演示世界](docs/images/world-building.svg)
+
+*AI 世界构建（M5）：村庄+河流+桥+道路网+森林的演示世界由一句话自然语言需求生成，带 M13 质量检查与可视化脚本玩法。*
+
+![Aether Studio 编辑器](docs/images/editor.svg)
+
+*Aether Studio 编辑器：带 Gizmo 的视口、层级树、模式驱动的检查器。*
+
+![可视化脚本](docs/images/script-graph.svg)
+
+*可视化脚本（M14）：开门与任务逻辑节点图，编译为确定性执行计划。*
+
+![可玩运行时](docs/images/gameplay.svg)
+
+*可玩运行时（M6）：演示世界中的任务 HUD——收集水晶、与村民对话、打开大门。*
+
+## 为什么做 Aether
+
+多数引擎假设由人点击编辑器。Aether 假设由 AI Agent 构建——因此每次编辑都是可序列化、可撤销的**命令（Command）**；每个 AI 输出在通过校验前都视为**不可信输入**；每项资产都带**机器可查的许可数据**；每个「完成」宣称都有可复现的测试支撑。结果是：AI 可以生成世界、脚本或模型，而系统能证明它做了什么、能回滚、能把未授权内容挡在商用构建之外。
+
+## 功能
+
+- **自研 ECS 引擎核心** — `engine-core` 零 DOM/Three.js 依赖；版本化规范场景 JSON，未知字段保留，迁移链完整。
+- **事务式命令管线（M0）** — 所有编辑都是命令；WAL + fsync 后才应用/确认，哈希链提交，崩溃恢复，带 fencing epoch 的单写者权威。
+- **完整编辑器** — 选择与 Gizmo（预览/提交分离）、层级树、模式驱动检查器、带覆写的 Prefab、带恶意输入防护的 JSON/MOD 配置导入。
+- **可视化脚本（M14）** — 55 节点图 → 确定性编译器 → 带预算执行器；三层事件幂等（持久化键永不淘汰）；节点级诊断与可复现轨迹哈希。
+- **实时预览（M15）** — 游戏运行时在隔离 Worker 中运行；热重载走 准备 → 静默 → 原子切换，带提交记录恢复；泄漏计数与五场景崩溃矩阵。
+- **AI 视觉调试器（M13）** — 确定性几何检测器（悬空/穿地/道路与桥梁连通/越界），反例集零误报，授权后单事务批量修复带 Undo。
+- **许可治理资产库（M16）** — 许可是一等数据：四层判定（资产/模型权重/模型代码/生成结果）、商用与不可商用双菜单、License Unverified 隔离区、带 LICENSES 清单的导出门控。
+- **AI 资产生成（M4）** — Provider 任务模型（队列/取消/超时/重试/恢复）、入库许可继承、Agent 中介通道（连接的 AI Agent 经哈希校验文件通道履约生成任务）。
+- **专业 3D（M36）** — 几何质量套件（流形/法线/UV/自交检测带缺陷夹具）、参数化生成器、PBR、LOD、Rapier 验证碰撞体、GLB 往返。
+- **外部工具集成（M38）** — CLI / HTTP / 文件投递 / MCP 四通道隔离，脚本哈希登记强制，治理链导入；外部工具永远不能直接写权威场景。
+- **AI 世界构建（M5）** — World Blueprint 规划与执行分离，确定性单事务世界生成，地形感知装配，M13 质量闭环，以及完整可玩演示世界（村庄+河流+桥+道路网+森林+山地），玩法由可视化脚本驱动。
+- **地形与世界构建器（M1/M3）** — 分块高度场地形带 LOD，道路/河流/桥梁/建筑，带结构化修复建议的世界审计。
+- **游戏运行时（M6）** — 固定步长模拟、角色控制器、NPC 导航、任务/交互、存档/读档；独立 Player 外壳。
+
+## 架构
+
+```
+apps/editor        React + TypeScript + Vite 编辑器（localhost）
+apps/player        独立运行时外壳（导出目标）
+packages/
+  engine-core      ECS、场景模型、序列化、命令、诊断、许可模型
+  renderer         渲染抽象 + Three.js WebGL2 后端
+  physics          Rapier 物理封装（固定 60 Hz）
+  runtime          游戏运行时（控制器/NPC/任务/存档）
+  terrain          分块地形几何、LOD、散布
+  scripting        可视化脚本图 → 编译器 → 执行器
+  preview          Worker 隔离实时预览与热重载
+  asset-pipeline   导入/校验/登记
+  asset-library    许可治理资产库与来源适配器
+  providers        AI 生成 Provider 框架与任务队列
+  modeling         3D 质量套件、生成器、GLB IO、LOD/碰撞体
+  external-tools   外部工具注册表与通道隔离
+  world-builder    World Blueprint、规划、生成执行器
+  core-host        权威宿主进程（单写者、WAL、IPC）
+  editor-ui        设计系统组件
+  agent-tools      Agent 工具定义（Gateway / CLI / MCP）
+services/backend   Python FastAPI + SQLite
+tests/             跨包集成与 E2E 测试
+docs/              规格、模块报告、审查存档、证据
+```
+
+设计不变量：后端 Core Host 持有唯一权威场景状态（编辑器是只读镜像）；M0 是唯一场景写路径；AI 输出校验前不可信；未知许可永不默认商用。
+
+## 快速开始
+
+要求：Node.js 24+、pnpm 12+、Python 3.12+。
+
+```bash
+pnpm install
+
+# 后端（Core Host + API）
+AETHER_DEV=1 AETHER_DATA_DIR=./data services/backend/.venv/bin/uvicorn app.main:app \
+  --app-dir services/backend --host 127.0.0.1 --port 8000
+
+# 编辑器
+pnpm --filter @aether/editor dev   # http://127.0.0.1:5173
+```
+
+运行测试：
+
+```bash
+pnpm test                                  # 全部包
+pnpm --filter @aether/engine-core test     # 单个包
+cd services/backend && .venv/bin/python -m pytest tests/ -q
+npx tsx tests/e2e-m5-world.mts             # 端到端（需 CHROME 环境变量指向无头 Chrome）
+```
+
+## 项目状态
+
+Aether 按阶段（P0–P8）带硬检查点开发；每个模块都带测试证据与明确状态（IMPLEMENTED / PARTIALLY VERIFIED / VERIFIED）。截至 P4 检查点：
+
+- **Phase 0–4 已完成**：引擎核心与命令管线、地形/世界/运行时、编辑器与可视化脚本与实时预览与视觉调试器，以及完整资产生态（资产库、AI 生成、3D 建模、外部工具、AI 世界构建）。
+- **Phase 5 进行中**：性能实验室、QA 实验室、构建与导出（含 ForgeAX/天工导出适配器）、多平台。
+- 诚实边界：真实 AI Provider 端到端路径需要用户自己的 Provider 凭据（接口与离线管线已验证；无凭据时真实调用为 PARTIALLY VERIFIED）。GPU 性能与 Windows 原生验证需要真实硬件，作为开放项跟踪、不宣称已完成。
+
+开发文档、模块报告与审查存档在 `docs/`。模块定版见 `docs/MODULE_MAPPING.md`，当前状态见 `PROJECT_STATE.md`。
+
+## 许可证
+
+Project Aether 2.0 采用 **Apache License, Version 2.0**。全文见 [LICENSE](LICENSE)。
+
+- 你可以在 Apache-2.0 条款下使用、修改与再分发 Aether，包括商用（保留许可证与署名声明；标注改动文件）。
+- **用 Aether 做的游戏归你自己。** 引擎许可证不索取你的游戏内容、资产或代码。（导入游戏的资产保留其自身许可证——Aether 资产库会跟踪并把未授权内容挡在商用导出之外。）
+- 第三方依赖（Three.js、Rapier、React、FastAPI 等）保留其自身许可证；见 [NOTICE](NOTICE)。
+- `samples/` 下的样本资产是开发夹具。生成条款未能核实的 AI 生成样本在资产库中标为 License Unverified，**未获商用许可**。
+
+## 参与贡献
+
+欢迎提交 Issue 与 Pull Request。请保持本项目的证据纪律：共享子系统改动需要回归测试，状态宣称必须与实际验证一致。本仓库的开发规则见 `AGENTS.md`。
+
+---
+
+*Project Aether 2.0 — 让 AI 能做出完整游戏，也让每一步都可验证、可回滚。*
