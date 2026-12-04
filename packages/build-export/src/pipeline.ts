@@ -149,13 +149,18 @@ export function buildProject(project: BuildProject, opts: BuildOptions): BuildRe
       const bytes = readFileSync(f.abs);
       writeOut(f.rel, bytes, 'runtime');
     }
-    // Scenes (cached per scene hash).
+    // Scenes (cached per scene hash). The player shell boots 'scene1';
+    // the primary scene is aliased to scene1.json when its id differs.
     for (const s of project.scenes) {
       const json = canonicalStringify(s);
       const inputHash = BuildCache.inputHash('scene', { scene: sha256Hex(json) });
       let bytes = cache.get(inputHash);
       if (bytes) cacheHits++; else { cacheMisses++; bytes = new TextEncoder().encode(json); cache.put(inputHash, bytes); }
       writeOut(`scenes/${s.sceneId}.json`, bytes, 'scene');
+    }
+    const primary = project.scenes[0];
+    if (primary && primary.sceneId !== 'scene1') {
+      writeOut('scenes/scene1.json', new TextEncoder().encode(canonicalStringify(primary)), 'scene');
     }
     // Graphs.
     for (const g of project.graphs) {

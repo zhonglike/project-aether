@@ -158,7 +158,37 @@ export const apiClient = {
     api<PerfRunResult>(`/api/scenes/${sceneId}/perf/run`, { method: 'POST', body: JSON.stringify(body) }),
   perfReport: (sceneId: string) =>
     api<PerfRunResult>(`/api/scenes/${sceneId}/perf/report`),
+  exportBuild: (sceneId: string, body: { target: string; commercial: boolean }) =>
+    api<ExportBuildResult>(`/api/scenes/${sceneId}/export/build`, { method: 'POST', body: JSON.stringify(body) }),
+  exportStates: (sceneId: string, buildId: string) =>
+    api<{ ok: boolean; states: { state: string; at: string }[] }>(`/api/scenes/${sceneId}/export/states?buildId=${encodeURIComponent(buildId)}`),
+  exportForgeax: (sceneId: string, body: { commercial: boolean; runSdk: boolean }) =>
+    api<ExportForgeaxResult>(`/api/scenes/${sceneId}/export/forgeax`, { method: 'POST', body: JSON.stringify(body) }),
 };
+
+export interface ExportBuildResult {
+  ok: boolean;
+  buildId: string;
+  stage: string;
+  errors: string[];
+  outputDir?: string;
+  manifest?: { reproducibilityHash: string; files: number };
+}
+
+export interface ExportForgeaxResult {
+  ok: boolean;
+  stage: string;
+  errors: string[];
+  publishDir?: string;
+  report?: {
+    gates: { G1: string; G2: string; G3: string; G4: string; G5: string };
+    structureCoverage: { entitiesTotal: number; entitiesMapped: number; ratio: number };
+    assetCoverage: { assetsTotal: number; assetsMapped: number; ratio: number };
+    graphCoverage: { graphId: string; byCount: number; byImportance: number }[];
+    degraded: { graphId: string; nodeId: string; type: string; note: string }[];
+    hostCompatibility: string;
+  };
+}
 
 export interface QualitySettingsInfo {
   pixelRatio: number;

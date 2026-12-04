@@ -31,6 +31,7 @@ import {
   QUALITY_PRESETS, qualityFromSceneSettings, resolveQuality, runBenchmark,
   type PerfReport, type QualityPresetId, type QualitySettings,
 } from '@aether/perf-lab';
+import { allocateOutputDir, buildProject, BuildStateStore, convertToForgeax, type BuildAsset } from '@aether/build-export';
 import { fileURLToPath } from 'node:url';
 import { AuthorityLock } from './lock.js';
 
@@ -338,7 +339,7 @@ async function main(): Promise<void> {
       throw new AetherError(ERR.IPC_ACTOR, `actor ${req.actor} does not match session-bound actor ${boundActor}`);
     }
     const actor = boundActor;
-    const isWrite = ['submit', 'submitTransaction', 'undo', 'redo', 'grant', 'revoke', 'checkpoint', 'stageAsset', 'publishAsset', 'importAsset', 'libraryImport', 'librarySetLicense', 'libraryRecoverStaging', 'libraryDownload', 'generationCreate', 'generationCancel', 'generationRetry', 'toolsDiscover', 'toolsRegister', 'toolsProbe', 'toolsSetEnabled', 'toolTaskCreate', 'toolTaskCancel', 'toolTaskRetry', 'toolTaskApproveSuggestion', 'toolScriptRegister', 'toolScriptAuthorize', 'worldBlueprintSave', 'worldBlueprintRollback', 'worldGenerate', 'worldRepair', 'worldAgentRequirement', 'perfSetPreset'].includes(method);
+    const isWrite = ['submit', 'submitTransaction', 'undo', 'redo', 'grant', 'revoke', 'checkpoint', 'stageAsset', 'publishAsset', 'importAsset', 'libraryImport', 'librarySetLicense', 'libraryRecoverStaging', 'libraryDownload', 'generationCreate', 'generationCancel', 'generationRetry', 'toolsDiscover', 'toolsRegister', 'toolsProbe', 'toolsSetEnabled', 'toolTaskCreate', 'toolTaskCancel', 'toolTaskRetry', 'toolTaskApproveSuggestion', 'toolScriptRegister', 'toolScriptAuthorize', 'worldBlueprintSave', 'worldBlueprintRollback', 'worldGenerate', 'worldRepair', 'worldAgentRequirement', 'perfSetPreset', 'exportBuild', 'exportConvertForgeax'].includes(method);
     if (isWrite) lock.assertOwned();
     const requireCap = (capability: string): void => {
       if (!executor.permissions.has(actor, capability)) {
@@ -957,6 +958,54 @@ async function main(): Promise<void> {
       }
       case 'perfReport': {
         return { ok: true, report: lastPerfReport };
+      }
+      case 'exportBuild': {
+        // M8: transactional build of the current scene. Write-gated by
+        // scene.admin; output allocated under the scene data dir.
+        requireCap('scene.admin');
+        const target = params['target'] === 'windows-portable' ? 'windows-portable' : 'web';
+        const commercial = params['commercial'] === true;
+        const state = executor.getState();
+        const graphsRaw = state.settings['graphs'] ?? {};
+        const graphs = (Array.isArray(graphsRaw) ? graphsRaw : Object.values(graphsRaw as Record<string, unknown>)) as { graphId: string }[];
+        const assets: BuildAsset[] = [];
+        for (const e of library.list({})) {
+          const bytes = store.assets.read(e.assetId);
+          if (bytes) assets.push({ assetId: e.assetId, name: e.name, bytes, ext: e.format, license: e.license });
+        }
+        const playerBundleDir = process.env.AETHER_PLAYER_DIST ?? path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'apps', 'player', 'dist');
+        const alloc = allocateOutputDir({ root: path.join(args.sceneDir, 'builds'), sourceProjectDir: args.sceneDir }, `export-${Date.now()}`);
+        const result = buildProject(
+          { name: state.name, scenes: [state], graphs: graphs.map((g) => ({ graphId: g.graphId, document: g })), assets, playerBundleDir, commitSha: 'host', engineVersion: '0.1.0' },
+          { target, commercial, outputDir: alloc.dir, cacheDir: path.join(args.sceneDir, 'build-cache'), stateDir: path.join(args.sceneDir, 'build-states') },
+        );
+        audits.push({ event: 'export.build', ok: result.ok, buildId: result.buildId, target });
+        return { ok: result.ok, buildId: result.buildId, stage: result.stage, errors: result.errors, outputDir: result.outputDir, manifest: result.manifest ? { reproducibilityHash: result.manifest.reproducibilityHash, files: result.manifest.files.length } : undefined };
+      }
+      case 'exportStates': {
+        const store2 = new BuildStateStore(path.join(args.sceneDir, 'build-states'));
+        const buildId = String(params['buildId'] ?? '');
+        return { ok: true, states: buildId ? store2.read(buildId) : [] };
+      }
+      case 'exportConvertForgeax': {
+        requireCap('scene.admin');
+        const sdkDir = process.env.AETHER_FORGEAX_SDK ?? '';
+        if (!sdkDir) throw new AetherError(ERR.VALIDATION, 'ForgeAX SDK not configured (AETHER_FORGEAX_SDK)');
+        const state = executor.getState();
+        const graphsRaw = state.settings['graphs'] ?? {};
+        const graphs = (Array.isArray(graphsRaw) ? graphsRaw : Object.values(graphsRaw as Record<string, unknown>)) as never[];
+        const assets: BuildAsset[] = [];
+        for (const e of library.list({})) {
+          const bytes = store.assets.read(e.assetId);
+          if (bytes) assets.push({ assetId: e.assetId, name: e.name, bytes, ext: e.format, license: e.license });
+        }
+        const alloc = allocateOutputDir({ root: path.join(args.sceneDir, 'builds'), sourceProjectDir: args.sceneDir }, `forgeax-${Date.now()}`);
+        const result = convertToForgeax(state, graphs, assets, {
+          sdkDir, stagingDir: alloc.dir + '.staging', publishDir: alloc.dir,
+          commercial: params['commercial'] === true, runSdk: params['runSdk'] !== false, sdkTimeoutMs: 1_200_000,
+        });
+        audits.push({ event: 'export.forgeax', ok: result.ok });
+        return { ok: result.ok, stage: result.stage, errors: result.errors, report: result.report, publishDir: result.publishDir };
       }
       default:
         throw new AetherError(ERR.VALIDATION, `unknown method ${method}`);

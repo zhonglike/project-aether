@@ -229,6 +229,16 @@ class PerfRun(BaseModel):
     scaleTierIds: list[str] | None = None
 
 
+class ExportBuild(BaseModel):
+    target: str = "web"
+    commercial: bool = False
+
+
+class ExportForgeax(BaseModel):
+    commercial: bool = False
+    runSdk: bool = True
+
+
 class PerfPreset(BaseModel):
     preset: str
     custom: dict | None = None
@@ -825,6 +835,38 @@ def perf_report(scene_id: str, x_aether_token: str | None = Header(None), x_aeth
     scene = scene_or_404(scene_id)
     client = host_client(scene, actor)
     return ipc_or_502(lambda: client.call("perfReport", {}))
+
+
+
+# ---- M8 Build & Export -------------------------------------------------------
+
+
+@app.post("/api/scenes/{scene_id}/export/build")
+def export_build(scene_id: str, body: ExportBuild, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.call("exportBuild", body.model_dump(exclude_none=True), timeout=600.0))
+    db.audit(actor, scene_id, "export.build", {"buildId": result.get("buildId"), "ok": result.get("ok"), "target": body.target})
+    return result
+
+
+@app.get("/api/scenes/{scene_id}/export/states")
+def export_states(scene_id: str, buildId: str = "", x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    return ipc_or_502(lambda: client.call("exportStates", {"buildId": buildId}))
+
+
+@app.post("/api/scenes/{scene_id}/export/forgeax")
+def export_forgeax(scene_id: str, body: ExportForgeax, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.call("exportConvertForgeax", body.model_dump(exclude_none=True), timeout=1500.0))
+    db.audit(actor, scene_id, "export.forgeax", {"ok": result.get("ok")})
+    return result
 
 
 # ---- M38 external tools -----------------------------------------------------

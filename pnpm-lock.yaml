@@ -554,6 +554,9 @@ importers:
       '@aether/asset-pipeline':
         specifier: workspace:*
         version: link:../../packages/asset-pipeline
+      '@aether/build-export':
+        specifier: workspace:*
+        version: link:../../packages/build-export
       '@aether/engine-core':
         specifier: workspace:*
         version: link:../../packages/engine-core
