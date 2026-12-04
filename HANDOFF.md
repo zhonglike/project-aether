@@ -1,12 +1,12 @@
 # HANDOFF.md — 交接文件
 
-更新：2026-12-04（Phase 4：M16 APPROVED 审查 #12；M4 APPROVED 审查 #13；M36 IMPLEMENTED 待桥接第 13 条裁决，docs/M36_REPORT.md；桥接对话「AI游戏引擎功能规划 (4)」https://chatgpt.com/c/6b125493-4e2c-83ec-a98c-fc9d1f7fc7bc）
+更新：2026-12-04（Phase 4：M16 APPROVED 审查 #12；M4 APPROVED 审查 #13；M36 APPROVED 审查 #14；M38 实施中（前置段 7454e33 已提交），完成后 docs/M38_REPORT.md 送桥接裁决；桥接对话「AI游戏引擎功能规划 (4)」https://chatgpt.com/c/6b125493-4e2c-83ec-a98c-fc9d1f7fc7bc）
 
 ## A. 项目身份
 
 - 项目：Project Aether 2.0（AI 原生 3D 游戏开发平台，localhost 网页运行，AI 能做出完整游戏并打包导出）
 - 仓库：~/workspace/project-aether（git，pnpm monorepo）
-- 当前阶段：Phase 4 进行中（P3 PASS 审查 #11；M16 APPROVED 审查 #12；M4 APPROVED 审查 #13；M36 IMPLEMENTED 待裁决，docs/M36_REPORT.md；神经 3D/API Provider PARTIALLY VERIFIED 待所有者凭据）
+- 当前阶段：Phase 4 进行中（P3 PASS 审查 #11；M16 APPROVED 审查 #12；M4 APPROVED 审查 #13；M36 APPROVED（审查 #14）；M38 前置段已提交 7454e33（UV 意图/豁免/哈希/TD-025·026·027 回归）；神经 3D/API Provider PARTIALLY VERIFIED 待所有者凭据）
 - P 检查点状态：P0/P1/P2/P3 已批准（P3 审查 #11 PASS，Phase 3 收官；flock-cli NOT VERIFIED TD-019；Windows 未验证 TD-010）；M16 裁决前不启动 M4
 - 治理：PART 13 自主持续开发 + Chrome ChatGPT 审查桥（对话「AI游戏引擎功能规划 (4)」https://chatgpt.com/c/6b125493-4e2c-83ec-a98c-fc9d1f7fc7bc）；所有者 2026-12-04 授权 P 检查点批准与技术 go/no-go 由 GPT 裁决代行（例外：凭据/花钱/PC 配对/公开发布/删数据归所有者）；永不自批
 

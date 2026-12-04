@@ -349,3 +349,15 @@
 
 - GPT 裁决（存档 docs/reviews/M36_REVIEW_BRIDGE_014.md）：M36 PASS WITH ACTIONS；许可依据限定接受（Aether-Procedural-1.0 仅限已审查生成器）；质量门阈值接受附行动（有意重叠区分/豁免记录/警告可见/阈值入报告哈希）；TD-025/026/027 跟踪；GPU NOT VERIFIED、神经 Provider PARTIALLY VERIFIED。
 - M38 批准：工具注册/发现/能力识别、四接入方式安全隔离、任务可靠性、治理链导入、禁绕 M0、安全隔离、工具不可用降级、证据类别区分（Mock/录制/本地真实/远程真实）。
+
+## 2026-12-04 M38 前置段（审查 #14 质量门行动项）提交 7454e33
+
+- UV 重叠区分意外/有意（material/group uvIntent：unique/mirrored/shared）；报告含实际比例、256×256 光栅口径、受影响 UV 区域（M38-T01/T02）。
+- 豁免机制：QualityWaiver（id/issueType/原因/范围）；无效与不可豁免类型显式报错；透明/双面/装饰特殊网格声明降级并在报告可见（M38-T03/T04/T06）。
+- 部件穿插：production 警告、strict 阻断；编辑器质量面板显示全部问题（移除 8 条截断）+ UV 明细 + 豁免；导出门 qualityWarnings 与 LICENSES 清单保留警告/豁免（M38-T16/T17）。
+- 报告哈希：算法版本 m36-quality-v2 + 阈值 + 豁免 + 证据入哈希，可复现（M38-T05）。
+- TD-025：LOD 聚类键含法线桶+UV 桶（保硬边/UV 接缝/薄片），新增表面误差与轮廓误差（M38-T07..T10）；QEM/真机视觉仍开放（TD-025 部分关闭）。
+- TD-026 关闭：内部面 BVH + 自适应包围盒网格相交（修复大网格 Set 爆炸）；43k 面球体全检查约 2s（M38-T11）。
+- TD-027 关闭：GLB 场景图遍历（多 mesh/多节点、TRS+matrix 烘焙、负缩放绕序翻转、法线逆转置、strip/fan、多皮肤合并）；新增 OBJ/STL/glTF 模型门（M38-T12..T15）。morph targets/稀疏 accessor 显式 unsupported。
+- 质量摘要经 GenerationService 写入资产库 metadata，导出门可见；Core Host 模型门统一 gateModelBytes。
+- 测试：modeling 54/54、engine-core 179/179、providers 17/17、asset-library 24/24（3 跳过）；tsc（modeling/engine-core/providers/asset-library/core-host/editor）全绿。证据类别：合成夹具 + 本地真实解析执行。
