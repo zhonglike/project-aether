@@ -79,6 +79,7 @@ export function ExternalToolsPanel() {
   const createTask = async (): Promise<void> => {
     if (!sceneId || !tool) return;
     const input = entries.find((e) => e.assetId === inputAssetId);
+    const inputName = input?.name ?? 'input';
     setBusy(true);
     try {
       const r = await apiClient.externalToolTaskCreate(sceneId, {
@@ -88,7 +89,7 @@ export function ExternalToolsPanel() {
           ...(outputName ? { outputName } : {}),
           ...(normalizeOrigin ? { normalizeOrigin: true } : {}),
         },
-        inputs: input ? [{ assetId: input.assetId, role: 'input', name: input.name }] : [],
+        inputs: inputAssetId ? [{ assetId: inputAssetId, role: 'input', name: inputName }] : [],
         idempotencyKey: `tools-${toolId}-${operationId}-${inputAssetId}-${outputName}-${normalizeOrigin}-${Date.now()}`,
       });
       if (!r.ok) { toast.push(`工具任务创建失败：${r.errorCode ?? ''} ${r.error ?? ''}`); return; }
