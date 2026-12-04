@@ -1,0 +1,38 @@
+# NEXT_ACTIONS.md
+
+更新：2026-12-04（Phase 4：M36 APPROVED 审查 #14；M38 IMPLEMENTED 待桥接裁决）
+
+1. M38 已完成（0245fd2/8ac5539/1e53218）：docs/M38_REPORT.md 送桥接第 15 条裁决；PASS 后按 Phase 4 序进 M5（需所有者 Provider 凭据，凭据前 PARTIALLY VERIFIED）；PASS WITH ACTIONS/BLOCKED 按清单整改复审。**裁决前不启动 M5。**
+2. M36 审查 #14 行动项已在前置段闭环（7454e33）：UV 意图/豁免/警告可见/哈希入阈值/TD-025·026·027 回归。
+3. 神经 3D Provider（tripo/meshy）真实集成待所有者凭据：接入清单 docs/M36_PROVIDER_ONBOARDING.md，一键验收 tests/m36-provider-acceptance.mts（无凭据 BLOCKED 退出码 2）。M4 API Provider 同理（docs/M4_PROVIDER_ONBOARDING.md）。
+4. 悬置：TD-019 flock-cli（NOT VERIFIED）、TD-010 Windows LockFileEx、TD-020/021/022/024（LOW）、TD-025 PARTIALLY CLOSED（QEM/真机视觉开放）、TD-028 Blender 真实执行待安装、TD-029 MTL 参数、TD-030 第三方 MCP/远程工具待端点；TD-026/027 已关闭。A 类待决（A3 凭据/A4 规划 LLM/A5 PC 配对/A6 Blender/A7 资产源/A8 发布分期）。
+
+## 所有者指令（2026-12-04 17:23）：Phase 4 做完后存 GitHub 私人仓库
+
+- 时机：P4 裁决通过（Phase 4 完成）后一次性执行，不提前。
+- 方式：GitHub 连接器快照推送（本机 git 推送通道被代理拦：SSH 22/443 均断，HTTPS 推送无令牌通路）。新建私人仓库 zhonglike/project-aether，推全部文本文件（代码+文档+测试）；47 个二进制文件（证据截图 PNG + samples/agent-generated 3 张 webp，约 15MiB）快照推不了、留本地，推送时向所有者明示清单；本地完整 git 历史保留。
+- 推送前复查：密钥扫描（2026-12-04 已扫：无 .env/密钥文件、无 sk-/ghp_ 模式命中）、文件清单重生成（manifest 排除 *.muse-github-snapshot-sync.json）、目标仓库确认为空/新建。
+- 完成后回报仓库链接与快照提交 SHA，并把 sync 记录写到仓库同级 project-aether.muse-github-snapshot-sync.json。
+
+## 所有者提案（2026-12-04 17:59）：Aether → ForgeAX 天工转换器
+
+- 顺序：先完成 M5+P4 → 存 GitHub 私人仓库 → 再实施转换器。桥接 #16 已送 GPT 裁决可行性/路线/模块归属/验收标准（实施等裁决+P4+仓库存储后启动）。
+- 需求：转换 Aether 项目到 ForgeAX 天工引擎（造化插件）项目；默认输出路径=默认盘根目录 aether_game_build/game(数字)（自动编号），支持自定义路径；一键安装包（Windows 等）。
+- 本机事实：ForgeAX SDK 0.5.1 已装并实测（init/new/check/build/package，web-zip/single-html/tauri）；项目形态 forge.json(schemaVersion 3.0.0)+template.json(game-3d)+package.json(@forgeax/engine, three)+assets/+TS 源码；造化插件 fast_upload 跳过验证、上传≠发布、裸包缺 zaohua-platform-sdk 桥可能异常，插件侧验证在所有者 PC；@forgeax/game 0.4.2 与 SDK 0.5.1 错位记录在案。
+
+## M8-FX 登记（审查 #16，2026-12-04）
+
+ForgeAX 转换器归 Phase 5 M8 子模块 M8-FX — ForgeAX Export Adapter，顺序 M26 → M32 → M8（含 M8-FX）→ M17。实施前置：M5 完成、P4 通过、GitHub 私人仓库存储完成。裁决细节见 docs/reviews/FORGEAX_PROPOSAL_BRIDGE_016.md。
+
+## M5/P4 后续（2026-12-04）
+
+- 主 Agent 送 docs/P4_REPORT.md + docs/M5_REPORT.md 经桥接第 17 条裁决（#16 为 ForgeAX 提案，CONCEPT APPROVED — IMPLEMENTATION DEFERRED）。
+- 桥接验收时主 Agent 实际经 Agent 通道提交一个世界需求走通（API: POST /world/agent/requirement → 在场景目录 world-agent/ 履约 Blueprint 文件 → POST /world/agent/collect → 生成），作为 Agent 通道真实验收证据（E2E 已以测试进程履约全链）。
+- P4 PASS 后：① 按所有者指令存 GitHub 私人仓库 zhonglike/project-aether（快照推送，见下节细则）；② 启动 Phase 5：M26→M32→M8（含 M8-FX）→M17。
+- P4 BLOCKED/PASS WITH ACTIONS：按清单整改复审，不启动 Phase 5。
+
+## 当前动作（审查 #17 后，2026-12-04）
+
+1. GitHub 私人仓库存储：密钥扫描 → 快照清单 → 建私人仓库 zhonglike/project-aether → 快照推送 → 恢复验证（回读校验+可见性）→ 同步记录 → 报告。快照不含本地 git 历史与二进制证据（本地保留）。
+2. 存储验证通过后启动 M26 Perf Lab（TD-032/020/021/007；可复现基准体系）。
+3. Phase 5 顺序：M26 → M32 → M8（含 M8-FX）→ M17；每模块完成送桥接裁决。

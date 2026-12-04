@@ -1,0 +1,286 @@
+// Rapier physics wrapper (ADR-005: fixed 60Hz step).
+// Builds bodies from scene components (Transform + Collider + Rigidbody),
+// syncs transforms back, provides character controller + raycast queries.
+import RAPIER from '@dimforge/rapier3d-compat';
+import type { EntityData, SceneData, TerrainGrid } from '@aether/engine-core';
+import { gridToArray } from '@aether/engine-core';
+
+export interface Vec3 { x: number; y: number; z: number }
+
+export interface CollisionEvent {
+  a: string;
+  b: string;
+  started: boolean;
+}
+
+interface BodyEntry {
+  entityId: string;
+  body: RAPIER.RigidBody;
+  collider: RAPIER.Collider;
+  kinematic: boolean;
+}
+
+function vec3(v: unknown, fallback: Vec3): Vec3 {
+  if (v && typeof v === 'object') {
+    const o = v as Record<string, unknown>;
+    return {
+      x: typeof o['x'] === 'number' ? o['x'] : fallback.x,
+      y: typeof o['y'] === 'number' ? o['y'] : fallback.y,
+      z: typeof o['z'] === 'number' ? o['z'] : fallback.z,
+    };
+  }
+  return fallback;
+}
+
+export class PhysicsWorld {
+  private world: RAPIER.World | null = null;
+  private bodies = new Map<string, BodyEntry>();
+  private eventQueue: RAPIER.EventQueue | null = null;
+  private accumulator = 0;
+  readonly fixedDt = 1 / 60;
+  collisions: CollisionEvent[] = [];
+
+  async init(gravity: Vec3 = { x: 0, y: -9.81, z: 0 }): Promise<void> {
+    await RAPIER.init();
+    this.world = new RAPIER.World(gravity);
+    this.eventQueue = new RAPIER.EventQueue(true);
+  }
+
+  /** Build bodies for all entities with Collider (Rigidbody optional -> static). */
+  buildFromScene(scene: SceneData): void {
+    if (!this.world) throw new Error('PhysicsWorld not initialized');
+    if (scene.terrain?.grid) this.addHeightfield(scene.terrain.grid);
+    for (const entity of Object.values(scene.entities)) {
+      if (entity.components['Collider']) this.addEntity(entity);
+      if (entity.components['Bridge']) this.addBridgeDeck(entity);
+    }
+  }
+
+  /** Static deck collider for a bridge (M3): walkable box along the span. */
+  addBridgeDeck(entity: EntityData): void {
+    if (!this.world) throw new Error('PhysicsWorld not initialized');
+    const bridge = entity.components['Bridge']!;
+    const from = bridge['from'] as { x: number; z: number };
+    const to = bridge['to'] as { x: number; z: number };
+    const deck = bridge['deckHeight'] as number;
+    const width = bridge['width'] as number;
+    const len = Math.hypot(to.x - from.x, to.z - from.z);
+    const angle = Math.atan2(to.x - from.x, to.z - from.z);
+    const body = this.world.createRigidBody(
+      RAPIER.RigidBodyDesc.fixed().setTranslation((from.x + to.x) / 2, deck - 0.2, (from.z + to.z) / 2),
+    );
+    const q = { x: 0, y: Math.sin(angle / 2), z: 0, w: Math.cos(angle / 2) };
+    body.setRotation(q, false);
+    const collider = this.world.createCollider(
+      RAPIER.ColliderDesc.cuboid(width / 2, 0.2, len / 2).setFriction(0.9),
+      body,
+    );
+    this.bodies.set(entity.id, { entityId: entity.id, body, collider, kinematic: false });
+  }
+
+  private terrainCollider: RAPIER.Collider | null = null;
+
+  /**
+   * Add (or replace) a static heightfield collider from a terrain grid (M1).
+   * Rapier heightfields are centered at the body origin and span
+   * [-0.5, 0.5] * scale; heights are column-major (index = col * nrows + row,
+   * col -> x, row -> z). We center the body on the grid and scale so vertex
+   * spacing equals cellSize; height values are absolute meters.
+   */
+  addHeightfield(grid: TerrainGrid): void {
+    if (!this.world) throw new Error('PhysicsWorld not initialized');
+    if (this.terrainCollider) {
+      this.world.removeCollider(this.terrainCollider, false);
+      this.terrainCollider = null;
+    }
+    const nrows = grid.depth;
+    const ncols = grid.width;
+    const rowMajor = gridToArray(grid);
+    const colMajor = new Float32Array(nrows * ncols);
+    for (let z = 0; z < nrows; z++) {
+      for (let x = 0; x < ncols; x++) colMajor[x * nrows + z] = rowMajor[z * ncols + x]!;
+    }
+    const scale = {
+      x: (ncols - 1) * grid.cellSize,
+      y: 1,
+      z: (nrows - 1) * grid.cellSize,
+    };
+    const desc = RAPIER.ColliderDesc.heightfield(nrows - 1, ncols - 1, colMajor, scale);
+    const centerX = grid.originX + ((ncols - 1) * grid.cellSize) / 2;
+    const centerZ = grid.originZ + ((nrows - 1) * grid.cellSize) / 2;
+    desc.setTranslation(centerX, 0, centerZ);
+    desc.setFriction(0.9);
+    this.terrainCollider = this.world.createCollider(desc);
+  }
+
+  hasTerrain(): boolean { return this.terrainCollider !== null; }
+
+  addEntity(entity: EntityData): void {
+    if (!this.world) throw new Error('PhysicsWorld not initialized');
+    const collider = entity.components['Collider'];
+    if (!collider) return;
+    const rb = entity.components['Rigidbody'];
+    const t = entity.components['Transform'];
+    const pos = vec3(t?.['position'], { x: 0, y: 0, z: 0 });
+    const rot = vec3(t?.['rotation'], { x: 0, y: 0, z: 0 });
+    const scale = vec3(t?.['scale'], { x: 1, y: 1, z: 1 });
+    const size = vec3(collider['size'], { x: 1, y: 1, z: 1 });
+    const shape = typeof collider['shape'] === 'string' ? collider['shape'] : 'box';
+    const kinematic = rb?.['kinematic'] === true;
+    const mass = typeof rb?.['mass'] === 'number' ? rb['mass'] : 1;
+
+    const quat = eulerToQuat(rot);
+    let desc: RAPIER.RigidBodyDesc;
+    if (!rb) desc = RAPIER.RigidBodyDesc.fixed();
+    else if (kinematic) desc = RAPIER.RigidBodyDesc.kinematicPositionBased();
+    else desc = RAPIER.RigidBodyDesc.dynamic();
+    desc.setTranslation(pos.x, pos.y, pos.z).setRotation(quat);
+    const body = this.world.createRigidBody(desc);
+
+    let shapeDesc: RAPIER.ColliderDesc;
+    if (shape === 'sphere') {
+      shapeDesc = RAPIER.ColliderDesc.ball((size.x * scale.x) / 2);
+    } else if (shape === 'capsule') {
+      shapeDesc = RAPIER.ColliderDesc.capsule((size.y * scale.y) / 4, (size.x * scale.x) / 2);
+    } else {
+      shapeDesc = RAPIER.ColliderDesc.cuboid((size.x * scale.x) / 2, (size.y * scale.y) / 2, (size.z * scale.z) / 2);
+    }
+    if (collider['isTrigger'] === true) shapeDesc.setSensor(true);
+    const offset = vec3(collider['offset'], { x: 0, y: 0, z: 0 });
+    if (offset.x !== 0 || offset.y !== 0 || offset.z !== 0) {
+      shapeDesc.setTranslation(offset.x * scale.x, offset.y * scale.y, offset.z * scale.z);
+    }
+    shapeDesc.setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS);
+    if (rb && !kinematic) shapeDesc.setMass(mass);
+    const col = this.world.createCollider(shapeDesc, body);
+    this.bodies.set(entity.id, { entityId: entity.id, body, collider: col, kinematic });
+  }
+
+  hasBody(entityId: string): boolean { return this.bodies.has(entityId); }
+
+  /** Apply an impulse to a dynamic body. Returns false when no dynamic body exists. */
+  applyImpulse(entityId: string, impulse: Vec3): boolean {
+    const entry = this.bodies.get(entityId);
+    if (!entry || entry.kinematic) return false;
+    entry.body.applyImpulse({ x: impulse.x, y: impulse.y, z: impulse.z }, true);
+    return true;
+  }
+
+  removeEntity(entityId: string): void {
+    const entry = this.bodies.get(entityId);
+    if (!entry || !this.world) return;
+    this.world.removeRigidBody(entry.body);
+    this.bodies.delete(entityId);
+  }
+
+  /** Advance by frame dt using fixed-step accumulation. Returns steps run. */
+  step(frameDt: number): number {
+    if (!this.world || !this.eventQueue) throw new Error('PhysicsWorld not initialized');
+    this.accumulator += Math.min(frameDt, 0.25);
+    let steps = 0;
+    while (this.accumulator >= this.fixedDt) {
+      this.world.timestep = this.fixedDt;
+      this.world.step(this.eventQueue);
+      this.accumulator -= this.fixedDt;
+      steps++;
+    }
+    this.drainEvents();
+    return steps;
+  }
+
+  private drainEvents(): void {
+    if (!this.eventQueue) return;
+    this.eventQueue.drainCollisionEvents((h1, h2, started) => {
+      const a = this.entityForCollider(h1);
+      const b = this.entityForCollider(h2);
+      if (a && b) this.collisions.push({ a, b, started });
+    });
+  }
+
+  private entityForCollider(handle: number): string | null {
+    for (const entry of this.bodies.values()) {
+      if (entry.collider.handle === handle) return entry.entityId;
+    }
+    return null;
+  }
+
+  getTransform(entityId: string): { position: Vec3; rotation: Vec3 } | null {
+    const entry = this.bodies.get(entityId);
+    if (!entry) return null;
+    const p = entry.body.translation();
+    const q = entry.body.rotation();
+    return { position: { x: p.x, y: p.y, z: p.z }, rotation: quatToEuler(q) };
+  }
+
+  /** Write physics transforms back into a SceneData copy (runtime state). */
+  syncToScene(scene: SceneData): void {
+    for (const [id, entry] of this.bodies) {
+      const entity = scene.entities[id];
+      if (!entity || entry.kinematic || !entity.components['Rigidbody']) continue;
+      const p = entry.body.translation();
+      const q = entry.body.rotation();
+      const t = (entity.components['Transform'] ??= {});
+      t['position'] = { x: p.x, y: p.y, z: p.z };
+      t['rotation'] = quatToEuler(q);
+    }
+  }
+
+  /** Move a kinematic body (character controller base). */
+  moveKinematic(entityId: string, delta: Vec3): void {
+    const entry = this.bodies.get(entityId);
+    if (!entry) return;
+    const p = entry.body.translation();
+    entry.body.setNextKinematicTranslation({ x: p.x + delta.x, y: p.y + delta.y, z: p.z + delta.z });
+  }
+
+  raycast(origin: Vec3, direction: Vec3, maxDistance: number, excludeEntityId?: string): { entityId: string; distance: number; point: Vec3 } | null {
+    if (!this.world) return null;
+    const ray = new RAPIER.Ray(origin, direction);
+    const exclude = excludeEntityId ? this.bodies.get(excludeEntityId)?.collider : undefined;
+    const hit = this.world.castRay(ray, maxDistance, true, undefined, undefined, exclude);
+    if (!hit) return null;
+    let entityId = this.entityForCollider(hit.collider.handle);
+    if (!entityId && this.terrainCollider && hit.collider.handle === this.terrainCollider.handle) {
+      entityId = 'terrain';
+    }
+    if (!entityId) return null;
+    const point = ray.pointAt(hit.timeOfImpact);
+    return { entityId, distance: hit.timeOfImpact, point: { x: point.x, y: point.y, z: point.z } };
+  }
+
+  bodyCount(): number {
+    return this.bodies.size;
+  }
+
+  dispose(): void {
+    this.world?.free();
+    this.world = null;
+    this.bodies.clear();
+  }
+}
+
+function eulerToQuat(e: Vec3): { x: number; y: number; z: number; w: number } {
+  const d = Math.PI / 180;
+  const cx = Math.cos((e.x * d) / 2), sx = Math.sin((e.x * d) / 2);
+  const cy = Math.cos((e.y * d) / 2), sy = Math.sin((e.y * d) / 2);
+  const cz = Math.cos((e.z * d) / 2), sz = Math.sin((e.z * d) / 2);
+  return {
+    x: sx * cy * cz + cx * sy * sz,
+    y: cx * sy * cz - sx * cy * sz,
+    z: cx * cy * sz + sx * sy * cz,
+    w: cx * cy * cz - sx * sy * sz,
+  };
+}
+
+function quatToEuler(q: { x: number; y: number; z: number; w: number }): Vec3 {
+  const r = 180 / Math.PI;
+  const sinr = 2 * (q.w * q.x + q.y * q.z);
+  const cosr = 1 - 2 * (q.x * q.x + q.y * q.y);
+  const x = Math.atan2(sinr, cosr) * r;
+  const sinp = 2 * (q.w * q.y - q.z * q.x);
+  const y = (Math.abs(sinp) >= 1 ? Math.sign(sinp) * 90 : Math.asin(sinp) * r);
+  const siny = 2 * (q.w * q.z + q.x * q.y);
+  const cosy = 1 - 2 * (q.y * q.y + q.z * q.z);
+  const z = Math.atan2(siny, cosy) * r;
+  return { x, y, z };
+}

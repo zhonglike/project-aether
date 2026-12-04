@@ -1,0 +1,21 @@
+== pnpm why three (who depends on three) ==
+three@0.187.0
+└── @aether/renderer@0.1.0 (dependencies)
+
+Found 1 version of three
+
+== pnpm why react ==
+react@19.3.1
+├── @aether/editor@0.1.0 (dependencies)
+├── @aether/editor-ui@0.1.0 (dependencies)
+├─┬ react-dom@19.3.1
+│ └── @aether/editor@0.1.0 (dependencies)
+└─┬ zustand@5.1.0
+  └── @aether/editor@0.1.0 (dependencies)
+
+Found 1 version of react
+
+== lockfile importer: packages/engine-core ==
+  packages/engine-core: {}
+
+  packages/physics:

@@ -1,0 +1,26 @@
+{
+  "dependencies": {
+    "@aether/engine-core": "workspace:*",
+    "@aether/runtime": "workspace:*",
+    "@aether/scripting": "workspace:*"
+  },
+  "description": "M15 live preview & hot reload: isolated Worker host, versioned protocol, atomic script swap client",
+  "devDependencies": {
+    "@types/node": "^24.0.0"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./node": "./src/node-transport.ts"
+  },
+  "main": "src/index.ts",
+  "name": "@aether/preview",
+  "private": true,
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "type": "module",
+  "types": "src/index.ts",
+  "version": "0.1.0",
+  "license": "Apache-2.0"
+}

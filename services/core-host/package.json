@@ -1,0 +1,24 @@
+{
+  "name": "@aether/core-host",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "src/main.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "start": "tsx src/main.ts"
+  },
+  "dependencies": {
+    "@aether/asset-library": "workspace:*",
+    "@aether/asset-pipeline": "workspace:*",
+    "@aether/engine-core": "workspace:*",
+    "@aether/modeling": "workspace:*",
+    "@aether/providers": "workspace:*",
+    "@aether/external-tools": "workspace:*",
+    "@aether/world-builder": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11"
+  }
+}

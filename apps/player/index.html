@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Aether Player — Riverside Town</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; background: #0a0a0a; color: #f2f2f2; font-family: "Segoe UI", system-ui, sans-serif; }
+  #game { position: fixed; inset: 0; }
+  canvas { display: block; width: 100%; height: 100%; }
+  .hud { position: fixed; z-index: 10; pointer-events: none; }
+  #quests { top: 16px; left: 16px; background: rgba(10,10,10,.72); border: 1px solid #333; border-radius: 10px; padding: 12px 14px; min-width: 230px; }
+  #quests h2 { font-size: 13px; letter-spacing: .12em; color: #bbb; margin-bottom: 8px; font-weight: 600; }
+  .quest { font-size: 14px; margin: 4px 0; display: flex; justify-content: space-between; gap: 16px; }
+  .quest.done { color: #8f8; text-decoration: line-through; }
+  .quest .prog { color: #ddd; font-variant-numeric: tabular-nums; }
+  #inventory { bottom: 16px; left: 16px; background: rgba(10,10,10,.72); border: 1px solid #333; border-radius: 10px; padding: 10px 14px; font-size: 14px; }
+  #prompt { left: 50%; bottom: 18%; transform: translateX(-50%); background: rgba(10,10,10,.8); border: 1px solid #555; border-radius: 999px; padding: 8px 18px; font-size: 15px; display: none; }
+  #prompt b { color: #7fd4ff; }
+  #crosshair { left: 50%; top: 50%; transform: translate(-50%,-50%); width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,.85); box-shadow: 0 0 0 2px rgba(0,0,0,.35); }
+  #toast { left: 50%; top: 12%; transform: translateX(-50%); background: rgba(10,10,10,.85); border: 1px solid #555; border-radius: 10px; padding: 10px 20px; font-size: 16px; display: none; max-width: 70%; text-align: center; }
+  #status { top: 16px; right: 16px; text-align: right; font-size: 13px; color: #bbb; background: rgba(10,10,10,.6); border: 1px solid #333; border-radius: 10px; padding: 10px 12px; }
+  #help { bottom: 16px; right: 16px; font-size: 12px; color: #999; text-align: right; line-height: 1.7; }
+  #pause { inset: 0; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.55); pointer-events: auto; }
+  #pause .panel { background: #111; border: 1px solid #444; border-radius: 14px; padding: 28px 34px; text-align: center; min-width: 300px; }
+  #pause h1 { font-size: 20px; margin-bottom: 6px; letter-spacing: .06em; }
+  #pause p { color: #aaa; font-size: 13px; margin-bottom: 18px; }
+  #pause button { display: block; width: 100%; margin: 8px 0; padding: 11px; font-size: 15px; background: #f2f2f2; color: #111; border: none; border-radius: 8px; cursor: pointer; }
+  #pause button.secondary { background: #222; color: #eee; border: 1px solid #444; }
+  #loading { inset: 0; display: flex; align-items: center; justify-content: center; background: #0a0a0a; font-size: 16px; color: #bbb; }
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div class="hud" id="quests"><h2>任务</h2><div id="quest-list"></div></div>
+<div class="hud" id="inventory">背包：空</div>
+<div class="hud" id="prompt"></div>
+<div class="hud" id="crosshair"></div>
+<div class="hud" id="toast"></div>
+<div class="hud" id="status"></div>
+<div class="hud" id="help">WASD 移动 · Shift 疾跑 · 空格 跳跃<br/>E 交互 · C 视角 · 鼠标拖动/锁定视角 · Esc 暂停</div>
+<div class="hud" id="pause"><div class="panel">
+  <h1>已暂停</h1><p>Aether Player · Riverside Town</p>
+  <button id="btn-resume">继续游戏</button>
+  <button id="btn-save" class="secondary">保存进度</button>
+  <button id="btn-load" class="secondary">读取进度</button>
+  <button id="btn-restart" class="secondary">重新开始</button>
+</div></div>
+<div class="hud" id="loading">正在加载世界…</div>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

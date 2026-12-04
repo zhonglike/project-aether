@@ -1,0 +1,839 @@
+"""Project Aether 2.0 backend — FastAPI + SQLite + Core Host orchestration.
+
+Bind: 127.0.0.1 only (localhost product). API auth: X-Aether-Token header
+equals the backend token (data dir, 0600). Actor binding: the API token
+authenticates the local session; actor defaults to 'owner'. Additional actor
+tokens may be configured via AETHER_ACTOR_TOKENS (JSON {actor: token}).
+"""
+import os
+import secrets
+import uuid
+from pathlib import Path
+
+from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
+
+from .db import Database
+from .host_manager import HostManager
+from .ipc import IpcError
+
+DATA_DIR = Path(os.environ.get("AETHER_DATA_DIR", Path(__file__).resolve().parents[3] / "data"))
+DEV_MODE = os.environ.get("AETHER_DEV", "1") == "1"
+
+
+def load_or_create_token() -> str:
+    p = DATA_DIR / "backend-token"
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    if p.exists():
+        return p.read_text().strip()
+    token = secrets.token_hex(24)
+    p.write_text(token)
+    os.chmod(p, 0o600)
+    return token
+
+
+TOKEN = load_or_create_token()
+ACTOR_TOKENS: dict[str, str] = {}
+_env_actor_tokens = os.environ.get("AETHER_ACTOR_TOKENS")
+if _env_actor_tokens:
+    import json as _json
+    ACTOR_TOKENS = _json.loads(_env_actor_tokens)
+
+db = Database(DATA_DIR / "aether.db")
+hosts = HostManager(DATA_DIR, TOKEN)
+
+from contextlib import asynccontextmanager
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    yield
+    hosts.shutdown()
+
+
+app = FastAPI(title="Aether Backend", version="0.1.0", lifespan=lifespan)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+def authenticate(x_aether_token: str | None, x_aether_actor: str | None) -> str:
+    """Return the bound actor for this session or raise 401."""
+    if x_aether_actor and x_aether_actor != "owner":
+        expected = ACTOR_TOKENS.get(x_aether_actor)
+        if expected and x_aether_token == expected:
+            return x_aether_actor
+        raise HTTPException(status_code=401, detail="invalid actor token")
+    if x_aether_token != TOKEN:
+        raise HTTPException(status_code=401, detail="invalid token")
+    return "owner"
+
+
+def scene_or_404(scene_id: str) -> dict:
+    scene = db.get_scene(scene_id)
+    if not scene:
+        raise HTTPException(status_code=404, detail="scene not found")
+    return scene
+
+
+def host_client(scene: dict, actor: str):
+    try:
+        return hosts.client_for(scene["project_id"], scene["id"], scene["name"], actor)
+    except Exception as e:
+        raise HTTPException(status_code=503, detail=f"core host unavailable: {e}")
+
+
+def ipc_or_502(fn):
+    try:
+        return fn()
+    except IpcError as e:
+        raise HTTPException(status_code=502, detail=f"{e.code}: {e.message}")
+
+
+# ---- models ---------------------------------------------------------------
+
+class CreateProject(BaseModel):
+    name: str
+
+
+class CreateScene(BaseModel):
+    name: str
+
+
+class SubmitCommand(BaseModel):
+    command: dict
+
+
+class SubmitTransaction(BaseModel):
+    transaction: dict
+
+
+class UndoRequest(BaseModel):
+    targetCommandId: str | None = None
+    force: bool = False
+    confirm: bool = False
+
+
+class PermissionRequest(BaseModel):
+    actor: str
+    capability: str
+
+
+class AssetUpload(BaseModel):
+    name: str
+    base64: str
+
+
+class LibraryImport(BaseModel):
+    name: str
+    base64: str
+    license: dict
+    sourceKind: str | None = None
+    sourceDetail: str | None = None
+    tags: list[str] | None = None
+    category: str | None = None
+
+
+class LibrarySetLicense(BaseModel):
+    license: dict
+    note: str = "license updated"
+
+
+class LibraryRecover(BaseModel):
+    action: str = "adopt"
+
+
+class LibrarySearchRemote(BaseModel):
+    provider: str
+    query: str = ""
+
+
+class LibraryDownload(BaseModel):
+    provider: str
+    remote: dict
+    license: dict
+
+
+class LibraryExportCheck(BaseModel):
+    commercial: bool = True
+
+
+class GenerationCreate(BaseModel):
+    kind: str
+    providerId: str
+    modelId: str
+    prompt: str
+    negativePrompt: str | None = None
+    params: dict | None = None
+    inputs: list | None = None
+    idempotencyKey: str | None = None
+
+
+class ToolRegister(BaseModel):
+    definition: dict
+
+
+class ToolProbe(BaseModel):
+    toolId: str | None = None
+
+
+class ToolSetEnabled(BaseModel):
+    enabled: bool
+
+
+class ToolTaskCreate(BaseModel):
+    toolId: str
+    operationId: str
+    params: dict | None = None
+    inputs: list | None = None
+    idempotencyKey: str | None = None
+    maxAttempts: int | None = None
+
+
+class WorldPlan(BaseModel):
+    text: str
+    seed: int | None = None
+    mode: str | None = None
+    name: str | None = None
+
+
+class WorldBlueprintBody(BaseModel):
+    blueprint: dict | None = None
+    blueprintId: str | None = None
+    version: int | None = None
+
+
+class WorldRepair(BaseModel):
+    authorized: bool = False
+
+
+class WorldRollback(BaseModel):
+    version: int
+
+
+class WorldAgentCollect(BaseModel):
+    requirementId: str
+
+
+class ToolApproveSuggestion(BaseModel):
+    index: int = 0
+
+
+class ToolScriptRegister(BaseModel):
+    name: str
+    content: str
+    sourceDetail: str | None = None
+    dependencies: list[str] | None = None
+    capabilities: list[str] | None = None
+    permissions: list[str] | None = None
+
+
+class ToolScriptAuthorize(BaseModel):
+    scriptId: str
+    version: int
+
+
+# ---- routes ---------------------------------------------------------------
+
+@app.get("/api/health")
+def health():
+    return {"ok": True, "service": "aether-backend"}
+
+
+@app.get("/api/dev/session")
+def dev_session():
+    if not DEV_MODE:
+        raise HTTPException(status_code=404, detail="not found")
+    return {"token": TOKEN, "actor": "owner"}
+
+
+@app.post("/api/projects")
+def create_project(body: CreateProject, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    project_id = uuid.uuid4().hex[:12]
+    db.create_project(project_id, body.name)
+    db.audit(actor, None, "project.create", {"projectId": project_id, "name": body.name})
+    return {"id": project_id, "name": body.name}
+
+
+@app.get("/api/projects")
+def list_projects(x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    authenticate(x_aether_token, x_aether_actor)
+    return {"projects": db.list_projects()}
+
+
+@app.post("/api/projects/{project_id}/scenes")
+def create_scene(project_id: str, body: CreateScene, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    if not db.get_project(project_id):
+        raise HTTPException(status_code=404, detail="project not found")
+    scene_id = uuid.uuid4().hex[:12]
+    db.create_scene(scene_id, project_id, body.name)
+    db.audit(actor, scene_id, "scene.create", {"projectId": project_id, "name": body.name})
+    return {"id": scene_id, "projectId": project_id, "name": body.name}
+
+
+@app.get("/api/projects/{project_id}/scenes")
+def list_scenes(project_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    authenticate(x_aether_token, x_aether_actor)
+    return {"scenes": db.list_scenes(project_id)}
+
+
+@app.post("/api/scenes/{scene_id}/open")
+def open_scene(scene_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    status = ipc_or_502(lambda: client.call("status"))
+    db.rebuild_projection(scene_id, status.get("permissions", {}))
+    db.audit(actor, scene_id, "scene.open", {"revision": status.get("revision")})
+    return status
+
+
+@app.post("/api/scenes/{scene_id}/close")
+def close_scene(scene_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene_or_404(scene_id)
+    closed = hosts.close_scene(scene_id)
+    db.audit(actor, scene_id, "scene.close", {"closed": closed})
+    return {"closed": closed}
+
+
+@app.get("/api/scenes/{scene_id}/status")
+def scene_status(scene_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    return ipc_or_502(lambda: client.call("status"))
+
+
+@app.post("/api/scenes/{scene_id}/commands")
+def submit_command(scene_id: str, body: SubmitCommand, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.submit(body.command))
+    db.audit(actor, scene_id, "command.submit", {"commandId": body.command.get("commandId"), "type": body.command.get("type"), "result": result.get("status")})
+    return result
+
+
+@app.post("/api/scenes/{scene_id}/transactions")
+def submit_transaction(scene_id: str, body: SubmitTransaction, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.call("submitTransaction", {"transaction": body.transaction}))
+    db.audit(actor, scene_id, "transaction.submit", {"transactionId": body.transaction.get("transactionId"), "result": result.get("status")})
+    return result
+
+
+@app.post("/api/scenes/{scene_id}/undo")
+def undo(scene_id: str, body: UndoRequest, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    params = {k: v for k, v in body.model_dump().items() if v not in (None, False)}
+    result = ipc_or_502(lambda: client.call("undo", params))
+    db.audit(actor, scene_id, "command.undo", {"result": result.get("status"), "force": body.force})
+    return result
+
+
+@app.post("/api/scenes/{scene_id}/redo")
+def redo(scene_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.call("redo"))
+    db.audit(actor, scene_id, "command.redo", {"result": result.get("status")})
+    return result
+
+
+@app.get("/api/scenes/{scene_id}/state")
+def scene_state(scene_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    return ipc_or_502(lambda: client.call("getState"))
+
+
+@app.get("/api/scenes/{scene_id}/changes")
+def scene_changes(scene_id: str, since: int = 0, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    return ipc_or_502(lambda: client.call("getChanges", {"since": since}))
+
+
+@app.post("/api/scenes/{scene_id}/permissions/grant")
+def grant_permission(scene_id: str, body: PermissionRequest, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.call("grant", {"actor": body.actor, "capability": body.capability}))
+    db.set_projection(scene_id, body.actor, body.capability, True, int(result.get("epoch", 0)))
+    db.audit(actor, scene_id, "permission.grant", {"target": body.actor, "capability": body.capability, "epoch": result.get("epoch")})
+    return result
+
+
+@app.post("/api/scenes/{scene_id}/permissions/revoke")
+def revoke_permission(scene_id: str, body: PermissionRequest, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.call("revoke", {"actor": body.actor, "capability": body.capability}))
+    db.set_projection(scene_id, body.actor, body.capability, False, int(result.get("epoch", 0)))
+    db.audit(actor, scene_id, "permission.revoke", {"target": body.actor, "capability": body.capability, "epoch": result.get("epoch")})
+    return result
+
+
+@app.get("/api/scenes/{scene_id}/permissions")
+def list_permissions(scene_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    authenticate(x_aether_token, x_aether_actor)
+    scene_or_404(scene_id)
+    return {"permissions": db.list_projection(scene_id)}
+
+
+@app.post("/api/scenes/{scene_id}/assets")
+def upload_asset(scene_id: str, body: AssetUpload, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    staged = ipc_or_502(lambda: client.call("stageAsset", {"base64": body.base64, "name": body.name}))
+    published = ipc_or_502(lambda: client.call("publishAsset", {"assetId": staged.get("assetId")}))
+    db.audit(actor, scene_id, "asset.publish", {"assetId": published.get("assetId"), "name": body.name})
+    return published
+
+
+@app.post("/api/scenes/{scene_id}/assets/import")
+def import_asset(scene_id: str, body: AssetUpload, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.call("importAsset", {"base64": body.base64, "name": body.name}))
+    db.audit(actor, scene_id, "asset.import", {"name": body.name, "ok": result.get("ok"), "format": result.get("format")})
+    return result
+
+
+@app.get("/api/scenes/{scene_id}/assets")
+def list_assets(scene_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    return ipc_or_502(lambda: client.call("listAssets"))
+
+
+@app.get("/api/scenes/{scene_id}/assets/{asset_id}/bytes")
+def asset_bytes(scene_id: str, asset_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    return ipc_or_502(lambda: client.call("assetBytes", {"assetId": asset_id}))
+
+
+@app.get("/api/scenes/{scene_id}/assets/{asset_id}/thumbnail")
+def asset_thumbnail(scene_id: str, asset_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    return ipc_or_502(lambda: client.call("assetThumbnail", {"assetId": asset_id}))
+
+
+@app.get("/api/scenes/{scene_id}/library")
+def library_list(scene_id: str, menu: str | None = None, text: str | None = None, kind: str | None = None,
+                 sourceKind: str | None = None, sourceDetail: str | None = None, category: str | None = None,
+                 tag: str | None = None, licenseId: str | None = None,
+                 x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    query = {k: v for k, v in {"menu": menu, "text": text, "kind": kind, "sourceKind": sourceKind,
+             "sourceDetail": sourceDetail, "category": category, "tag": tag, "licenseId": licenseId}.items() if v is not None}
+    return ipc_or_502(lambda: client.call("libraryList", {"query": query}))
+
+
+@app.post("/api/scenes/{scene_id}/library/import")
+def library_import(scene_id: str, body: LibraryImport, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.call("libraryImport", body.model_dump(exclude_none=True)))
+    db.audit(actor, scene_id, "library.import", {"name": body.name, "ok": result.get("ok")})
+    return result
+
+
+@app.post("/api/scenes/{scene_id}/library/{asset_id}/license")
+def library_set_license(scene_id: str, asset_id: str, body: LibrarySetLicense, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.call("librarySetLicense", {"assetId": asset_id, "license": body.license, "note": body.note}))
+    db.audit(actor, scene_id, "library.setLicense", {"assetId": asset_id, "ok": result.get("ok")})
+    return result
+
+
+@app.post("/api/scenes/{scene_id}/library/recover-staging")
+def library_recover(scene_id: str, body: LibraryRecover, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    return ipc_or_502(lambda: client.call("libraryRecoverStaging", {"action": body.action}))
+
+
+@app.post("/api/scenes/{scene_id}/library/search-remote")
+def library_search_remote(scene_id: str, body: LibrarySearchRemote, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    return ipc_or_502(lambda: client.call("librarySearchRemote", {"provider": body.provider, "query": body.query}))
+
+
+@app.post("/api/scenes/{scene_id}/library/download")
+def library_download(scene_id: str, body: LibraryDownload, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.call("libraryDownload", body.model_dump()))
+    db.audit(actor, scene_id, "library.download", {"provider": body.provider, "ok": result.get("ok")})
+    return result
+
+
+@app.post("/api/scenes/{scene_id}/library/export-check")
+def library_export_check(scene_id: str, body: LibraryExportCheck, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    return ipc_or_502(lambda: client.call("libraryExportCheck", {"commercial": body.commercial}))
+
+
+@app.get("/api/scenes/{scene_id}/generation/providers")
+def generation_providers(scene_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    return ipc_or_502(lambda: client.call("generationProviders", {}))
+
+
+@app.get("/api/scenes/{scene_id}/generation/tasks")
+def generation_tasks(scene_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    return ipc_or_502(lambda: client.call("generationList", {}))
+
+
+@app.post("/api/scenes/{scene_id}/generation/tasks")
+def generation_create(scene_id: str, body: GenerationCreate, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.call("generationCreate", body.model_dump(exclude_none=True)))
+    db.audit(actor, scene_id, "generation.create", {"provider": body.providerId, "kind": body.kind, "ok": result.get("ok")})
+    return result
+
+
+@app.post("/api/scenes/{scene_id}/generation/tasks/{task_id}/cancel")
+def generation_cancel(scene_id: str, task_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.call("generationCancel", {"taskId": task_id}))
+    db.audit(actor, scene_id, "generation.cancel", {"taskId": task_id, "ok": result.get("ok")})
+    return result
+
+
+@app.post("/api/scenes/{scene_id}/generation/tasks/{task_id}/retry")
+def generation_retry(scene_id: str, task_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.call("generationRetry", {"taskId": task_id}))
+    db.audit(actor, scene_id, "generation.retry", {"taskId": task_id, "ok": result.get("ok")})
+    return result
+
+
+@app.get("/api/scenes/{scene_id}/modeling/generators")
+def modeling_generators(scene_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    return ipc_or_502(lambda: client.call("modelingGenerators", {}))
+
+
+@app.get("/api/scenes/{scene_id}/modeling/quality/{asset_id}")
+def modeling_quality(scene_id: str, asset_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    return ipc_or_502(lambda: client.call("modelingQuality", {"assetId": asset_id}))
+
+
+@app.get("/api/scenes/{scene_id}/modeling/lod/{asset_id}")
+def modeling_lod(scene_id: str, asset_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    return ipc_or_502(lambda: client.call("modelingLod", {"assetId": asset_id}))
+
+
+# ---- M5 AI world building ---------------------------------------------------
+
+
+@app.post("/api/scenes/{scene_id}/world/plan")
+def world_plan(scene_id: str, body: WorldPlan, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    return ipc_or_502(lambda: client.call("worldPlan", body.model_dump(exclude_none=True)))
+
+
+@app.post("/api/scenes/{scene_id}/world/validate")
+def world_validate(scene_id: str, body: WorldBlueprintBody, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    return ipc_or_502(lambda: client.call("worldValidate", body.model_dump(exclude_none=True), timeout=60.0))
+
+
+@app.get("/api/scenes/{scene_id}/world/demo")
+def world_demo(scene_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    return ipc_or_502(lambda: client.call("worldDemo", {}))
+
+
+@app.post("/api/scenes/{scene_id}/world/generate")
+def world_generate(scene_id: str, body: WorldBlueprintBody, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.call("worldGenerate", body.model_dump(exclude_none=True), timeout=300.0))
+    report = result.get("report") or {}
+    db.audit(actor, scene_id, "world.generate", {"blueprintId": report.get("blueprintId"), "blueprintHash": report.get("blueprintHash"), "ok": result.get("ok")})
+    return result
+
+
+@app.get("/api/scenes/{scene_id}/world/quality")
+def world_quality(scene_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    return ipc_or_502(lambda: client.call("worldQuality", {}, timeout=120.0))
+
+
+@app.post("/api/scenes/{scene_id}/world/repair")
+def world_repair(scene_id: str, body: WorldRepair, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.call("worldRepair", body.model_dump(exclude_none=True), timeout=300.0))
+    db.audit(actor, scene_id, "world.repair", {"authorized": body.authorized, "fixed": result.get("fixedCount"), "ok": result.get("ok")})
+    return result
+
+
+@app.get("/api/scenes/{scene_id}/world/blueprints")
+def world_blueprints(scene_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    return ipc_or_502(lambda: client.call("worldBlueprintList", {}))
+
+
+@app.post("/api/scenes/{scene_id}/world/blueprints")
+def world_blueprint_save(scene_id: str, body: WorldBlueprintBody, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.call("worldBlueprintSave", body.model_dump(exclude_none=True)))
+    saved = result.get("saved") or {}
+    db.audit(actor, scene_id, "world.blueprint-save", {"blueprintId": saved.get("blueprintId"), "version": saved.get("version"), "ok": result.get("ok")})
+    return result
+
+
+@app.get("/api/scenes/{scene_id}/world/blueprints/{blueprint_id}")
+def world_blueprint_get(scene_id: str, blueprint_id: str, version: int | None = None, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    params = {"blueprintId": blueprint_id}
+    if version is not None:
+        params["version"] = version
+    return ipc_or_502(lambda: client.call("worldBlueprintGet", params))
+
+
+@app.post("/api/scenes/{scene_id}/world/blueprints/{blueprint_id}/rollback")
+def world_blueprint_rollback(scene_id: str, blueprint_id: str, body: WorldRollback, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.call("worldBlueprintRollback", {"blueprintId": blueprint_id, "version": body.version}))
+    db.audit(actor, scene_id, "world.blueprint-rollback", {"blueprintId": blueprint_id, "version": body.version, "ok": result.get("ok")})
+    return result
+
+
+@app.post("/api/scenes/{scene_id}/world/agent/requirement")
+def world_agent_requirement(scene_id: str, body: WorldPlan, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.call("worldAgentRequirement", body.model_dump(exclude_none=True)))
+    manifest = result.get("manifest") or {}
+    db.audit(actor, scene_id, "world.agent-requirement", {"requirementId": manifest.get("requirementId"), "ok": result.get("ok")})
+    return result
+
+
+@app.post("/api/scenes/{scene_id}/world/agent/collect")
+def world_agent_collect(scene_id: str, body: WorldAgentCollect, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    return ipc_or_502(lambda: client.call("worldAgentCollect", body.model_dump(exclude_none=True)))
+
+
+# ---- M38 external tools -----------------------------------------------------
+
+
+@app.get("/api/scenes/{scene_id}/external-tools")
+def external_tools_list(scene_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    return ipc_or_502(lambda: client.call("toolsList", {}))
+
+
+@app.post("/api/scenes/{scene_id}/external-tools/discover")
+def external_tools_discover(scene_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.call("toolsDiscover", {}))
+    db.audit(actor, scene_id, "external-tools.discover", {"discovered": result.get("discovered"), "ok": result.get("ok")})
+    return result
+
+
+@app.post("/api/scenes/{scene_id}/external-tools/register")
+def external_tools_register(scene_id: str, body: ToolRegister, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.call("toolsRegister", {"definition": body.definition}))
+    db.audit(actor, scene_id, "external-tools.register", {"toolId": (body.definition or {}).get("id"), "ok": result.get("ok")})
+    return result
+
+
+@app.post("/api/scenes/{scene_id}/external-tools/probe")
+def external_tools_probe(scene_id: str, body: ToolProbe, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.call("toolsProbe", body.model_dump(exclude_none=True)))
+    db.audit(actor, scene_id, "external-tools.probe", {"toolId": body.toolId, "ok": result.get("ok")})
+    return result
+
+
+@app.post("/api/scenes/{scene_id}/external-tools/{tool_id}/enabled")
+def external_tools_set_enabled(scene_id: str, tool_id: str, body: ToolSetEnabled, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.call("toolsSetEnabled", {"toolId": tool_id, "enabled": body.enabled}))
+    db.audit(actor, scene_id, "external-tools.set-enabled", {"toolId": tool_id, "enabled": body.enabled, "ok": result.get("ok")})
+    return result
+
+
+@app.get("/api/scenes/{scene_id}/external-tools/tasks")
+def external_tool_tasks(scene_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    return ipc_or_502(lambda: client.call("toolTasksList", {}))
+
+
+@app.post("/api/scenes/{scene_id}/external-tools/tasks")
+def external_tool_task_create(scene_id: str, body: ToolTaskCreate, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.call("toolTaskCreate", body.model_dump(exclude_none=True)))
+    db.audit(actor, scene_id, "external-tools.task-create", {"toolId": body.toolId, "operationId": body.operationId, "ok": result.get("ok")})
+    return result
+
+
+@app.post("/api/scenes/{scene_id}/external-tools/tasks/{task_id}/cancel")
+def external_tool_task_cancel(scene_id: str, task_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.call("toolTaskCancel", {"taskId": task_id}))
+    db.audit(actor, scene_id, "external-tools.task-cancel", {"taskId": task_id, "ok": result.get("ok")})
+    return result
+
+
+@app.post("/api/scenes/{scene_id}/external-tools/tasks/{task_id}/retry")
+def external_tool_task_retry(scene_id: str, task_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.call("toolTaskRetry", {"taskId": task_id}))
+    db.audit(actor, scene_id, "external-tools.task-retry", {"taskId": task_id, "ok": result.get("ok")})
+    return result
+
+
+@app.post("/api/scenes/{scene_id}/external-tools/tasks/{task_id}/approve-suggestion")
+def external_tool_approve_suggestion(scene_id: str, task_id: str, body: ToolApproveSuggestion, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.call("toolTaskApproveSuggestion", {"taskId": task_id, "index": body.index}))
+    db.audit(actor, scene_id, "external-tools.approve-suggestion", {"taskId": task_id, "ok": result.get("ok")})
+    return result
+
+
+@app.get("/api/scenes/{scene_id}/external-tools/scripts")
+def external_tool_scripts(scene_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    return ipc_or_502(lambda: client.call("toolScriptsList", {}))
+
+
+@app.post("/api/scenes/{scene_id}/external-tools/scripts/register")
+def external_tool_script_register(scene_id: str, body: ToolScriptRegister, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.call("toolScriptRegister", body.model_dump(exclude_none=True)))
+    db.audit(actor, scene_id, "external-tools.script-register", {"name": body.name, "ok": result.get("ok")})
+    return result
+
+
+@app.post("/api/scenes/{scene_id}/external-tools/scripts/authorize")
+def external_tool_script_authorize(scene_id: str, body: ToolScriptAuthorize, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.call("toolScriptAuthorize", body.model_dump(exclude_none=True)))
+    db.audit(actor, scene_id, "external-tools.script-authorize", {"scriptId": body.scriptId, "version": body.version, "ok": result.get("ok")})
+    return result
+
+
+@app.post("/api/scenes/{scene_id}/checkpoint")
+def checkpoint(scene_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.call("checkpoint"))
+    db.audit(actor, scene_id, "scene.checkpoint", result)
+    return result
+
+
+@app.get("/api/audit")
+def list_audit(scene_id: str | None = None, limit: int = 100, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    authenticate(x_aether_token, x_aether_actor)
+    return {"events": db.list_audit(scene_id, limit)}
+
+

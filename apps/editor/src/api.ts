@@ -1,0 +1,387 @@
+// Backend API client. Token comes from the dev session endpoint (localhost
+// dev only); actor is bound server-side from the authenticated session.
+export interface Project { id: string; name: string }
+export interface SceneInfo { id: string; project_id: string; name: string }
+export interface SubmitResult { status: string; revision?: number; code?: string; message?: string; commandId: string }
+
+let token = '';
+let actor = 'owner';
+
+export async function initSession(): Promise<void> {
+  const res = await fetch('/api/dev/session');
+  if (!res.ok) throw new Error('无法获取开发会话（后端未启动？）');
+  const data = (await res.json()) as { token: string; actor: string };
+  token = data.token;
+  actor = data.actor;
+}
+
+async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const res = await fetch(path, {
+    ...init,
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Aether-Token': token,
+      'X-Aether-Actor': actor,
+      ...(init.headers ?? {}),
+    },
+  });
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`${res.status}: ${text}`);
+  }
+  return (await res.json()) as T;
+}
+
+export const apiClient = {
+  listProjects: () => api<{ projects: Project[] }>('/api/projects'),
+  createProject: (name: string) => api<Project>('/api/projects', { method: 'POST', body: JSON.stringify({ name }) }),
+  listScenes: (projectId: string) => api<{ scenes: SceneInfo[] }>(`/api/projects/${projectId}/scenes`),
+  createScene: (projectId: string, name: string) =>
+    api<{ id: string }>(`/api/projects/${projectId}/scenes`, { method: 'POST', body: JSON.stringify({ name }) }),
+  openScene: (sceneId: string) => api<Record<string, unknown>>(`/api/scenes/${sceneId}/open`, { method: 'POST' }),
+  closeScene: (sceneId: string) => api<{ closed: boolean }>(`/api/scenes/${sceneId}/close`, { method: 'POST' }),
+  status: (sceneId: string) => api<Record<string, unknown>>(`/api/scenes/${sceneId}/status`),
+  state: (sceneId: string) => api<{ revision: number; state: unknown; stateHash: string }>(`/api/scenes/${sceneId}/state`),
+  changes: (sceneId: string, since: number) =>
+    api<{ resyncRequired: boolean; revision: number; changes: { revision: number; delta: unknown[] }[]; state?: unknown }>(
+      `/api/scenes/${sceneId}/changes?since=${since}`,
+    ),
+  submit: (sceneId: string, command: Record<string, unknown>) =>
+    api<SubmitResult>(`/api/scenes/${sceneId}/commands`, { method: 'POST', body: JSON.stringify({ command }) }),
+  submitTransaction: (sceneId: string, transaction: Record<string, unknown>) =>
+    api<SubmitResult>(`/api/scenes/${sceneId}/transactions`, { method: 'POST', body: JSON.stringify({ transaction }) }),
+  undo: (sceneId: string) => api<SubmitResult>(`/api/scenes/${sceneId}/undo`, { method: 'POST', body: '{}' }),
+  redo: (sceneId: string) => api<SubmitResult>(`/api/scenes/${sceneId}/redo`, { method: 'POST', body: '{}' }),
+  checkpoint: (sceneId: string) => api<Record<string, unknown>>(`/api/scenes/${sceneId}/checkpoint`, { method: 'POST' }),
+  importAsset: (sceneId: string, name: string, base64: string) =>
+    api<ImportAssetResult>(`/api/scenes/${sceneId}/assets/import`, { method: 'POST', body: JSON.stringify({ name, base64 }) }),
+  listAssets: (sceneId: string) => api<{ assets: AssetInfo[] }>(`/api/scenes/${sceneId}/assets`),
+  assetThumbnail: (sceneId: string, assetId: string) =>
+    api<{ mime: string; kind: string; base64: string }>(`/api/scenes/${sceneId}/assets/${assetId}/thumbnail`),
+  assetBytes: (sceneId: string, assetId: string) =>
+    api<{ base64: string }>(`/api/scenes/${sceneId}/assets/${assetId}/bytes`),
+  libraryList: (sceneId: string, query: Record<string, string> = {}) => {
+    const qs = new URLSearchParams(query).toString();
+    return api<LibraryListResult>(`/api/scenes/${sceneId}/library${qs ? `?${qs}` : ''}`);
+  },
+  libraryImport: (sceneId: string, body: Record<string, unknown>) =>
+    api<LibraryImportResult>(`/api/scenes/${sceneId}/library/import`, { method: 'POST', body: JSON.stringify(body) }),
+  librarySetLicense: (sceneId: string, assetId: string, license: unknown, note: string) =>
+    api<{ ok: boolean; error?: string }>(`/api/scenes/${sceneId}/library/${assetId}/license`, { method: 'POST', body: JSON.stringify({ license, note }) }),
+  libraryRecoverStaging: (sceneId: string, action: 'adopt' | 'discard') =>
+    api<{ adopted: string[]; discarded: string[]; failed: { assetId: string; error: string }[] }>(`/api/scenes/${sceneId}/library/recover-staging`, { method: 'POST', body: JSON.stringify({ action }) }),
+  librarySearchRemote: (sceneId: string, provider: string, query: string) =>
+    api<{ results: RemoteAssetInfo[] }>(`/api/scenes/${sceneId}/library/search-remote`, { method: 'POST', body: JSON.stringify({ provider, query }) }),
+  libraryDownload: (sceneId: string, provider: string, remote: unknown, license: unknown) =>
+    api<LibraryImportResult>(`/api/scenes/${sceneId}/library/download`, { method: 'POST', body: JSON.stringify({ provider, remote, license }) }),
+  libraryExportCheck: (sceneId: string, commercial: boolean) =>
+    api<ExportCheckInfo>(`/api/scenes/${sceneId}/library/export-check`, { method: 'POST', body: JSON.stringify({ commercial }) }),
+  generationProviders: (sceneId: string) =>
+    api<{ providers: ProviderInfo[] }>(`/api/scenes/${sceneId}/generation/providers`),
+  generationTasks: (sceneId: string) =>
+    api<{ tasks: GenerationTaskInfo[] }>(`/api/scenes/${sceneId}/generation/tasks`),
+  generationCreate: (sceneId: string, body: Record<string, unknown>) =>
+    api<{ ok: boolean; task?: GenerationTaskInfo; duplicate?: boolean; errorCode?: string; error?: string }>(`/api/scenes/${sceneId}/generation/tasks`, { method: 'POST', body: JSON.stringify(body) }),
+  generationCancel: (sceneId: string, taskId: string) =>
+    api<{ ok: boolean; error?: string }>(`/api/scenes/${sceneId}/generation/tasks/${taskId}/cancel`, { method: 'POST' }),
+  generationRetry: (sceneId: string, taskId: string) =>
+    api<{ ok: boolean; error?: string }>(`/api/scenes/${sceneId}/generation/tasks/${taskId}/retry`, { method: 'POST' }),
+  worldPlan: (sceneId: string, body: { text: string; seed?: number; mode?: string; name?: string }) =>
+    api<WorldPlanResult>(`/api/scenes/${sceneId}/world/plan`, { method: 'POST', body: JSON.stringify(body) }),
+  worldValidate: (sceneId: string, blueprint: unknown) =>
+    api<WorldValidateResult>(`/api/scenes/${sceneId}/world/validate`, { method: 'POST', body: JSON.stringify({ blueprint }) }),
+  worldDemo: (sceneId: string) =>
+    api<{ ok: boolean; blueprint: unknown }>(`/api/scenes/${sceneId}/world/demo`),
+  worldGenerate: (sceneId: string, body: { blueprint?: unknown; blueprintId?: string; version?: number }) =>
+    api<WorldGenerateResult>(`/api/scenes/${sceneId}/world/generate`, { method: 'POST', body: JSON.stringify(body) }),
+  worldQuality: (sceneId: string) =>
+    api<WorldQualityResult>(`/api/scenes/${sceneId}/world/quality`),
+  worldRepair: (sceneId: string, authorized: boolean) =>
+    api<WorldRepairResult>(`/api/scenes/${sceneId}/world/repair`, { method: 'POST', body: JSON.stringify({ authorized }) }),
+  worldBlueprints: (sceneId: string) =>
+    api<{ ok: boolean; blueprints: WorldBlueprintInfo[] }>(`/api/scenes/${sceneId}/world/blueprints`),
+  worldBlueprintSave: (sceneId: string, blueprint: unknown) =>
+    api<{ ok: boolean; saved?: WorldBlueprintInfo; error?: string }>(`/api/scenes/${sceneId}/world/blueprints`, { method: 'POST', body: JSON.stringify({ blueprint }) }),
+  worldBlueprintGet: (sceneId: string, blueprintId: string, version?: number) =>
+    api<{ ok: boolean; blueprint?: unknown; error?: string }>(`/api/scenes/${sceneId}/world/blueprints/${blueprintId}${version ? `?version=${version}` : ''}`),
+  worldBlueprintRollback: (sceneId: string, blueprintId: string, version: number) =>
+    api<{ ok: boolean; saved?: WorldBlueprintInfo; error?: string }>(`/api/scenes/${sceneId}/world/blueprints/${blueprintId}/rollback`, { method: 'POST', body: JSON.stringify({ version }) }),
+  worldAgentRequirement: (sceneId: string, body: { text: string; seed?: number; mode?: string }) =>
+    api<{ ok: boolean; manifest?: WorldAgentManifest; error?: string }>(`/api/scenes/${sceneId}/world/agent/requirement`, { method: 'POST', body: JSON.stringify(body) }),
+  worldAgentCollect: (sceneId: string, requirementId: string) =>
+    api<WorldPlanResult>(`/api/scenes/${sceneId}/world/agent/collect`, { method: 'POST', body: JSON.stringify({ requirementId }) }),
+  modelingGenerators: (sceneId: string) =>
+    api<{ generators: ModelingGeneratorInfo[] }>(`/api/scenes/${sceneId}/modeling/generators`),
+  modelingQuality: (sceneId: string, assetId: string) =>
+    api<ModelingQualityInfo>(`/api/scenes/${sceneId}/modeling/quality/${assetId}`),
+  modelingLod: (sceneId: string, assetId: string) =>
+    api<ModelingLodInfo>(`/api/scenes/${sceneId}/modeling/lod/${assetId}`),
+  externalTools: (sceneId: string) =>
+    api<{ tools: ExternalToolInfo[]; error: string | null }>(`/api/scenes/${sceneId}/external-tools`),
+  externalToolsDiscover: (sceneId: string) =>
+    api<{ ok: boolean; discovered?: string[]; errors?: string[]; tools?: ExternalToolInfo[] }>(`/api/scenes/${sceneId}/external-tools/discover`, { method: 'POST', body: '{}' }),
+  externalToolsRegister: (sceneId: string, definition: Record<string, unknown>) =>
+    api<{ ok: boolean; tool?: ExternalToolInfo; errorCode?: string; error?: string }>(`/api/scenes/${sceneId}/external-tools/register`, { method: 'POST', body: JSON.stringify({ definition }) }),
+  externalToolsProbe: (sceneId: string, toolId?: string) =>
+    api<{ ok: boolean; tools?: ExternalToolInfo[]; error?: string }>(`/api/scenes/${sceneId}/external-tools/probe`, { method: 'POST', body: JSON.stringify(toolId ? { toolId } : {}) }),
+  externalToolsSetEnabled: (sceneId: string, toolId: string, enabled: boolean) =>
+    api<{ ok: boolean; tool?: ExternalToolInfo; error?: string }>(`/api/scenes/${sceneId}/external-tools/${toolId}/enabled`, { method: 'POST', body: JSON.stringify({ enabled }) }),
+  externalToolTasks: (sceneId: string) =>
+    api<{ tasks: ToolTaskInfo[]; error: string | null }>(`/api/scenes/${sceneId}/external-tools/tasks`),
+  externalToolTaskCreate: (sceneId: string, body: Record<string, unknown>) =>
+    api<{ ok: boolean; task?: ToolTaskInfo; duplicate?: boolean; errorCode?: string; error?: string }>(`/api/scenes/${sceneId}/external-tools/tasks`, { method: 'POST', body: JSON.stringify(body) }),
+  externalToolTaskCancel: (sceneId: string, taskId: string) =>
+    api<{ ok: boolean }>(`/api/scenes/${sceneId}/external-tools/tasks/${taskId}/cancel`, { method: 'POST', body: '{}' }),
+  externalToolTaskRetry: (sceneId: string, taskId: string) =>
+    api<{ ok: boolean }>(`/api/scenes/${sceneId}/external-tools/tasks/${taskId}/retry`, { method: 'POST', body: '{}' }),
+  externalToolApproveSuggestion: (sceneId: string, taskId: string, index: number) =>
+    api<{ ok: boolean; error?: string; errorCode?: string }>(`/api/scenes/${sceneId}/external-tools/tasks/${taskId}/approve-suggestion`, { method: 'POST', body: JSON.stringify({ index }) }),
+};
+
+export interface ExternalToolInfo {
+  definition: {
+    id: string;
+    displayName: string;
+    transport: string;
+    supportLevel: string;
+    executable?: string;
+    endpoint?: string;
+    dropDir?: string;
+    declaredLicenseId?: string;
+    notes?: string;
+    operations: { id: string; description: string; inputKinds: string[]; outputKinds: string[]; defaultOutputName?: string }[];
+  };
+  status: string;
+  version?: string;
+  capabilities: string[];
+  probeDetail?: string;
+  lastProbeAt?: string;
+  enabled: boolean;
+  source: string;
+}
+
+export interface ToolTaskInfo {
+  taskId: string;
+  toolId: string;
+  operationId: string;
+  status: string;
+  attempts: number;
+  maxAttempts: number;
+  errorCode?: string;
+  error?: string;
+  outputs: { assetId: string; contentHash: string; menu: string; name: string }[];
+  stagedOutputs: { name: string; byteLength: number; sha256: string }[];
+  suggestedCommands: { text: string; approved: boolean }[];
+  evidenceClass: string;
+  log?: string;
+  createdAt: string;
+}
+
+export interface ProviderInfo {
+  id: string;
+  displayName: string;
+  verification: string;
+  credentialRef?: string;
+  credentialConfigured: boolean;
+  models: { modelId: string; displayName: string }[];
+  capabilities: { kind: string; formats: string[]; params: string[]; acceptsInputs: boolean; limits: string }[];
+}
+
+export interface GenerationTaskInfo {
+  taskId: string;
+  kind: string;
+  providerId: string;
+  modelId: string;
+  snapshot: { prompt: string; versionHash: string; params: Record<string, unknown> };
+  status: string;
+  attempts: number;
+  errorCode?: string;
+  error?: string;
+  outputs: { assetId: string; contentHash: string; menu: string }[];
+  textOutput?: string;
+  testFixture: boolean;
+  createdAt: string;
+}
+
+export interface ModelingGeneratorInfo {
+  id: string;
+  displayName: string;
+  category: string;
+  description: string;
+  params: { name: string; kind: 'number' | 'enum' | 'boolean'; label: string; default: number | string | boolean; min?: number; max?: number; options?: string[] }[];
+}
+
+export interface ModelingQualityInfo {
+  ok: boolean;
+  errors?: string[];
+  warnings?: string[];
+  parseError?: string | null;
+  report?: {
+    verdict: string;
+    reportHash: string;
+    algorithmVersion?: string;
+    thresholds?: { mode: string; maxUvOverlapAtlas: number; partIntersectionSeverity: string };
+    waivers?: { id: string; issueType: string; reason: string }[];
+    effectiveWaivers?: string[];
+    issues: {
+      id: string; type: string; severity: string; message: string;
+      waived?: boolean; waiverId?: string;
+      evidence?: { method?: string; affectedBounds?: { minU: number; minV: number; maxU: number; maxV: number } };
+      measured?: Record<string, number>;
+    }[];
+    metrics: {
+      triangles: number; vertices: number; boundaryEdges: number; selfIntersections: number;
+      partIntersections?: number; uvOverlapRatio: number; uvOverlapTotalRatio?: number;
+      uvOverlapIntentionalRatio?: number; uvOverlapAccidentalRatio?: number; uvCoverage: number;
+      uvOverlapDetails?: {
+        material: string; mode: string; intent: string; totalRatio: number; intentionalRatio: number; accidentalRatio: number;
+        affectedBounds?: { minU: number; minV: number; maxU: number; maxV: number }; method: string;
+      }[];
+    };
+  } | null;
+}
+
+export interface ModelingLodInfo {
+  ok: boolean;
+  error?: string;
+  faces?: number;
+  budget?: { faces: number; vertices: number; textureMemoryBytes: number; drawCalls: number; ok: boolean; violations: string[] };
+  lod?: { faces: number; maxError: number; cellSize: number }[];
+  collision?: { hullPoints: number; trimeshFaces: number };
+}
+
+export interface LibraryEntryInfo {
+  assetId: string;
+  name: string;
+  format: string;
+  kind: string;
+  contentHash: string;
+  byteLength: number;
+  sourceKind: string;
+  sourceDetail: string;
+  license: {
+    asset: { licenseId: string; licenseName: string; licenseUrl?: string; verification: string; verificationNote?: string };
+    author: string;
+    sourceUrl: string;
+    attributionText?: string;
+  };
+  tags: string[];
+  category: string;
+  menu: 'commercial' | 'noncommercial' | 'unverified';
+  integrityError?: string;
+  importedAt: string;
+}
+
+export interface LibraryListResult {
+  entries: LibraryEntryInfo[];
+  counts: { commercial: number; noncommercial: number; unverified: number };
+  staged: { assetId: string; originalName?: string; stagedAt: string }[];
+}
+
+export interface LibraryImportResult {
+  ok: boolean;
+  name: string;
+  duplicate?: boolean;
+  error?: string;
+  validationErrors?: string[];
+  entry?: LibraryEntryInfo;
+}
+
+export interface RemoteAssetInfo {
+  provider: string;
+  remoteId: string;
+  name: string;
+  author: string;
+  pageUrl: string;
+  downloadUrl: string;
+  format: string;
+  category: string;
+  tags: string[];
+  license: LibraryEntryInfo['license'];
+}
+
+export interface ExportCheckInfo {
+  ok: boolean;
+  commercial: boolean;
+  blocked: { assetId: string; name: string; menu: string; reasons: string[] }[];
+  qualityWarnings?: {
+    assetId: string; name: string; reportHash?: string;
+    warnings: { type: string; message: string; severity?: string }[];
+    waivers: { id: string; issueType: string; reason: string }[];
+  }[];
+  licensesManifest: string;
+  missing: { assetId: string; reason: string }[];
+  referencedCount: number;
+}
+
+export interface AssetInfo {
+  assetId: string;
+  name: string;
+  format: string;
+  kind: string;
+  contentHash: string;
+  byteLength: number;
+  metadata: Record<string, unknown>;
+  dependencies: string[];
+  missingDependencies: string[];
+  duplicate: boolean;
+  importedAt: string;
+  source: string;
+}
+
+export interface ImportAssetResult {
+  ok: boolean;
+  format: string;
+  errors: string[];
+  warnings: string[];
+  asset: AssetInfo | null;
+}
+
+export function currentActor(): string {
+  return actor;
+}
+
+
+// ---- M5 AI world building ----
+export interface WorldBlueprintIssue { code: string; severity: string; message: string; refId?: string }
+export interface WorldPlanResult {
+  ok: boolean; blueprint?: unknown; trace?: { rule: string; detail: string }[];
+  warnings?: string[]; planner?: string; error?: string; errorCode?: string; issues?: WorldBlueprintIssue[];
+}
+export interface WorldValidateResult { ok: boolean; issues: WorldBlueprintIssue[]; error?: string }
+export interface WorldAssetReport {
+  generated: { assetId: string; generator: string; name: string }[];
+  libraryUsed: { assetId: string; name: string; menu: string }[];
+  excluded: { assetId: string; name: string; menu: string; reason: string }[];
+  fallbacks: string[];
+  qualityRejected: { subject: string; errors: string[] }[];
+}
+export interface WorldGenerationReport {
+  blueprintId: string; blueprintVersion: number; blueprintHash: string; transactionId: string;
+  revision: number; sceneHash: string; commandCount: number; entityCount: number;
+  counts: { buildings: number; vegetation: number; rocks: number; roads: number; bridges: number; pois: number };
+  assetReport: WorldAssetReport; warnings: string[];
+}
+export interface WorldGenerateResult { ok: boolean; report?: WorldGenerationReport; error?: string; errorCode?: string; issues?: WorldBlueprintIssue[] }
+export interface WorldQualityIssue {
+  issueId: string; type: string; severity: string; objectId: string;
+  measured: Record<string, number>; evidence: string;
+  fix: { kind: string; autoFixable: boolean; description: string };
+}
+export interface WorldQualityResult {
+  ok: boolean;
+  report: {
+    revision: number; sceneHash: string; issueCount: number;
+    byType: Record<string, number>; bySeverity: Record<string, number>; fixableCount: number;
+    config: Record<string, number>; diagnosticsHash: string; reportHash: string;
+    issues: WorldQualityIssue[];
+  };
+}
+export interface WorldRepairResult {
+  ok: boolean; authorized: boolean; fixedCount: number;
+  rejected: { issueId: string; code: string; reason: string }[];
+  before: { issueCount: number; reportHash: string }; after: { issueCount: number; reportHash: string };
+  revision: number; sceneHash: string;
+}
+export interface WorldBlueprintInfo { blueprintId: string; version: number; name: string; contentHash: string; savedAt: string }
+export interface WorldAgentManifest { requirementId: string; text: string; seed: number; mode: string; requestHash: string; createdAt: string }

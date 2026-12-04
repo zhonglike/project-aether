@@ -1,0 +1,38 @@
+# KNOWN_ISSUES.md — 已知问题与限制
+
+## 环境限制（非缺陷，长期有效）
+
+- KI-ENV-1：VM 无 GPU，WebGL2 为 SwiftShader 软件渲染；帧率与高级渲染正确性不能在本机最终验收，须用户 PC 真机。影响：M31 高级项、M26 GPU 指标。
+- KI-ENV-2：WebGPU 本机不可用；WebGPU 后端只能代码级完成+接口测试，真机验收后才 VERIFIED。
+- KI-ENV-3：CPU 配额约 1.5 核，构建与测试慢；对策：增量构建、缓存、选择性测试、命令全带超时。
+- KI-ENV-4：Blender 未安装（M38 已按此事实交付：探测如实 unavailable、适配器 PARTIALLY VERIFIED，TD-028）；真实执行验证待安装 Blender（snap/官方 tarball 或用户 PC）后补全链验收。
+- KI-ENV-5：DLSS 为专有原生技术，Web 平台不可用；FSR 类时域超分仅 WebGPU 后端评估。架构预留原生槽位，不假装。
+
+## 待外部条件
+
+- KI-EXT-1：AI 生成类能力（M4/M36/M5/M14 自然语言）需用户提供 Provider 凭据；到位前相关模块 PARTIALLY VERIFIED。
+- KI-EXT-2：Windows 专属验证（M10/M21/UAC/Windows 构建/桌面工具）需用户 PC Host Bridge 配对授权。
+- KI-EXT-3：macOS/iOS 构建需 Apple 硬件；无则保持「架构设计」状态。
+- KI-EXT-4：Sketchfab 等资产源需认证账号；公开源（Poly Haven/ambientCG）先行。
+
+## 产品风险
+
+- KI-RISK-1：规格体量为多月级平台；以 P 检查点分段交付，Foundation Release（P2–P3）先成可用产品。
+- KI-RISK-2：FBX/USD/BLEND 转换依赖外部转换器可用性；不可用时如实标 UNSUPPORTED 并给替代路径（用户 PC 转换）。
+- KI-2026-12-03-A：RC-P1-01 经桥接 #2 判定 BLOCKED（L11 叙述与 flock 语义冲突、fencing 原子性未证）。整改已完成（LOCK-T13/T14、双检+回滚、WAL_EXTERNAL_CHANGE），本地全绿；裁决待桥接 #3。在此之前 M3 权威集成验收按「待锁安全闭环」标注（M3 本身功能证据完整）。
+- KI-2026-12-03-A 更新（2026-12-04 审查 #6 裁决）：RC-P1-01 **PASS**（Linux python-fcntl 路径；LOCK-T19a/b/c、LOCK-T20 均 PASS），P2 **PASS WITH ACTIONS**，待所有者批准进入 Phase 3。残余标注：flock-cli 回退 NOT VERIFIED（TD-019）、Windows LockFileEx 未验证（TD-010）；liveness 边界保留：Host 临界区中途被 SIGSTOP 且 watchdog 同时被杀时接管有界等待后重生重试（恢复前不 ACK，无 ACKed-loss），见 docs/RC-P1-01_FENCING_CHAIN.md。全部失败/审查记录保留。
+- KI-2026-12-03-B：地形色彩偏淡（雪线+环境光，M1 遗留，TD-008）；M3 建筑程序化盒体、道路纯色（TD-009）。视觉真实感待 M16 资产与材质调优，不阻塞功能验收。
+- KI-2026-12-03-C：IT-01 测试需 AETHER_DATA_DIR 与后端数据目录一致（默认 /tmp/aether-m1-data）；环境不一致时报 ENOENT scandir，非产品缺陷。
+- KI-2026-12-03-D：LOCK-T14 偶发失败**根因已判定为测试钩子同步缺陷**（固定 1200ms 睡眠 + Atomics.wait 阻塞事件循环致 flockChild exit 事件滞后，fence #2 在接管 epoch++ 前通过；A 的 ACK 线性化有效，无双写/分叉/丢失）。修复：钩子轮询 authority.epoch 接管就绪（断言不变）。修复后负载下 13 次连续干净运行（T14 单测 10/10 + lock-supplement 全套 3/3，失败率 0/13），证据 docs/evidence/p2-remediation/LOCK-T14-loop.log 与 LOCK-T14_ROOT_CAUSE.md。原 FLAKY/INVESTIGATING 标记按审查 #3 要求在本记录后解除；若再现双写/取代后旧 ACK/revision 分叉/已 ACK 丢失，立即升级关键阻塞。
+  - 审查 #4（2026-12-04）裁决：**RESOLVED—TEST HARNESS SYNCHRONIZATION DEFECT**（接受根因判定，保留历史失败记录与压力回归）。后续：T14 证据补字段（接管 epoch、钩子阶段、Host PID、WAL offset、commandId，见 LOCK-T14.log）；审查 #4 整改后负载循环 5/5 干净（2 CPU 燃烧进程，docs/evidence/p2-remediation/LOCK-T14-loop2.log）。原始失败记录保留于 P2 报告与本条历史，未删除。
+- KI-2026-12-03-E：M6 角色为程序化胶囊化身+状态机（idle/walk/run/jump/fall），骨骼动画播放待 GLTF 角色资产（M16 资产库/M31 样本实测）；音效为程序化提示音，真实音频资产与混音验证待 M16；NPC 导航为 2D 网格 A*（建筑 AABB 阻挡）+地形贴高，完整 3D 导航网格（多层/跳跃链接）未做。
+- KI-2026-12-04-M9：Gizmo 旋转/缩放于旋转父级+非均匀缩放组合含剪切近似（位置精确、界面警告，hasShear 检测）；框选为中心投影判定；Mirror 1s 轮询未升级 WebSocket；Prefab 嵌套 define 时拍平；桥连接审计仅有路场景启用。均为定版策略或已标注限制，非缺陷待修项（详见 docs/M9_REPORT.md 已知限制）。
+- KI-2026-12-04-M15：预览限制（如实标注，非缺陷）：帧全量实体变换（TD-020）、地形变更保状态全量重载（TD-021）、预览内 sceneSwitch 只上报不跨场景加载、预览音频静默（宿主未初始化 AudioEngine）、Worker 死循环靠 30s 请求超时兜底、SwiftShader 双画布帧率低（真机 GPU 未测）、StrictMode 开发双挂载多 spawn 一个 Worker 后终止。详见 docs/M15_REPORT.md 已知限制。
+- KI-2026-12-04-M13：诊断限制（如实标注，非缺陷）：资产网格无 Collider 时单位盒近似包围盒；支撑者互穿不在五类检测内（建筑重叠由 M3 audit 覆盖）；道路/桥梁越界为手动修复；桥端吸附修复限 40m 内道路采样；支撑判定 AABB+3×3 足迹采样（极窄支撑可能漏报，阈值可配）；LLM 解释层 PARTIALLY VERIFIED（无凭据，模板解释为交付形态）；无地形网格场景跳过穿地/越界/桥-地形检查并明示。详见 docs/M13_REPORT.md 已知限制。
+- KI-2026-12-04-M36：M36 限制（如实标注，非缺陷）：参数化生成非神经 text-to-3D（提示词仅溯源、参数驱动几何）；自动绑骨/权重绘制/面部动画/重定向不在范围；球面 UV 极点拉伸为警告级；部件穿插警告不阻断（solid 内自交阻断）；SwiftShader 帧率非 GPU 性能证据，真机验收待所有者 PC；神经 3D Provider（tripo/meshy）PARTIALLY VERIFIED 待凭据。详见 docs/M36_REPORT.md 已知限制。
+
+## KI-2026-12-04-E M5 世界生成延迟（TD-032）
+
+- 现象：演示世界生成在本 VM 无浏览器负载约 2.4s、浏览器负载下约 26s；IPC 默认 10s 超时曾致 UI 生成 500（已修：超时关 socket 上报 IPC_TIMEOUT、世界长操作 300s 预算）。
+- 影响：交互延迟；正确性不受影响（单事务原子/幂等/零污染）。瓶颈未剖析（事务足迹检查/WAL/编辑器同步争抢 CPU 候选）。
+- 状态：OPEN（TD-032）；Phase 5 M26 剖析与压测。

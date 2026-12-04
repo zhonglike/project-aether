@@ -1,0 +1,357 @@
+R5 final regression (review #4) 2026-12-03T23:46:29Z node=v24.22.1 pnpm=12.25.1
+loadavg: 2.12 1.12 0.83 3/447 42113
+environment: VM Ubuntu 24.04.5, ~1.5 CPU cores, ~6GB RAM, no GPU, WebGL2=SwiftShader (real-GPU perf NOT VERIFIED)
+=== test @aether/engine-core ===
+$ vitest run
+
+ RUN  v3.2.7 /home/hatch/workspace/project-aether/packages/engine-core
+
+ ✓ test/store.test.ts (22 tests) 430ms
+ ✓ test/wal-epoch.test.ts (10 tests) 226ms
+ ✓ test/executor.test.ts (33 tests) 90ms
+ ✓ test/cp-supplement.test.ts (10 tests) 75ms
+ ✓ test/foundation.test.ts (9 tests) 51ms
+ ✓ test/wal-lock.test.ts (3 tests) 3911ms
+   ✓ WalLock critical section (review #4 R3) > WL-T01: two lock instances mutually exclude; second acquires after release  770ms
+   ✓ WalLock critical section (review #4 R3) > WL-T02: helper death poisons the lock; acquire refuses (never writes unlocked)  3086ms
+ ✓ test/world.test.ts (10 tests) 7070ms
+   ✓ M3 world builder > WB-T01: road conforms to terrain with bounded grade  1095ms
+   ✓ M3 world builder > WB-T02: river water sits below banks and above a descending bed  731ms
+   ✓ M3 world builder > WB-T03: bridge deck clears terrain, ends connect, piers grounded  675ms
+   ✓ M3 world builder > WB-T04: building on a slope is grounded with a reaching foundation  550ms
+   ✓ M3 world builder > WB-T05: town generation is deterministic and audits clean  1375ms
+   ✓ M3 world builder > WB-T06: auditor detects injected spatial errors with evidence  745ms
+   ✓ M3 world builder > WB-T07: fixing detected errors makes the re-audit clean  480ms
+   ✓ M3 world builder > WB-T08: world survives serialization round-trip with identical audit  557ms
+   ✓ M3 world builder > WB-T09 (IT-02): terrain change flags road, rebuild re-conforms it  551ms
+   ✓ M3 world builder > WB-T10: lake water stays below its rim  305ms
+
+ Test Files  7 passed (7)
+      Tests  97 passed (97)
+   Start at  23:46:30
+   Duration  8.63s (transform 1.42s, setup 0ms, collect 3.32s, tests 11.85s, environment 2ms, prepare 1.46s)
+
+--- test @aether/engine-core exit=0 duration=10s
+=== test @aether/terrain ===
+$ vitest run
+
+ RUN  v3.2.7 /home/hatch/workspace/project-aether/packages/terrain
+
+stdout | test/terrain.test.ts > M1 chunk geometry + scatter + IO > TER-T15: large terrain (257x257) chunk build performance
+[TER-T15] 257x257 generate 818ms, chunk build 122ms, chunks 64, triangles 55552
+
+ ✓ test/terrain.test.ts (15 tests) 2156ms
+   ✓ M1 chunk geometry + scatter + IO > TER-T15: large terrain (257x257) chunk build performance  942ms
+
+ Test Files  1 passed (1)
+      Tests  15 passed (15)
+   Start at  23:46:39
+   Duration  3.37s (transform 430ms, setup 0ms, collect 567ms, tests 2.16s, environment 0ms, prepare 123ms)
+
+--- test @aether/terrain exit=0 duration=4s
+=== test @aether/asset-pipeline ===
+$ vitest run
+
+ RUN  v3.2.7 /home/hatch/workspace/project-aether/packages/asset-pipeline
+
+ ✓ test/pipeline.test.ts (19 tests) 6108ms
+   ✓ M2 thumbnails > PNG thumbnail is a real downscaled PNG via Chrome  4552ms
+   ✓ M2 hot reload watcher > new file in watched dir gets imported; bad file rejected with event  1513ms
+
+ Test Files  1 passed (1)
+      Tests  19 passed (19)
+   Start at  23:46:43
+   Duration  7.53s (transform 667ms, setup 0ms, collect 834ms, tests 6.11s, environment 0ms, prepare 147ms)
+
+--- test @aether/asset-pipeline exit=0 duration=8s
+=== test @aether/physics ===
+$ vitest run
+
+ RUN  v3.2.7 /home/hatch/workspace/project-aether/packages/physics
+
+ ✓ test/physics.test.ts (5 tests) 2181ms
+   ✓ M31 physics > dynamic box falls and rests on ground  509ms
+   ✓ M31 physics > character controller: falls to ground, walks, stops at wall, jumps  681ms
+ ✓ test/character.test.ts (2 tests) 3516ms
+   ✓ character controller robustness > CC-T01: walking along the z=0 vertex line stays grounded  2026ms
+   ✓ character controller robustness > CC-T02: fall from 40m clamps to terrain (no tunneling)  1417ms
+ ✓ test/terrain-collision.test.ts (3 tests) 4425ms
+   ✓ M1 terrain collision > TER-P01: ball rests on terrain surface at sampled height  1102ms
+   ✓ M1 terrain collision > TER-P02: raycast hits terrain at expected height  980ms
+   ✓ M3 bridge deck collision > WB-P01: ball rests on bridge deck above the river  2142ms
+
+ Test Files  3 passed (3)
+      Tests  10 passed (10)
+   Start at  23:46:52
+   Duration  5.89s (transform 888ms, setup 0ms, collect 2.30s, tests 10.12s, environment 1ms, prepare 686ms)
+
+--- test @aether/physics exit=0 duration=7s
+=== test @aether/runtime ===
+$ vitest run
+
+ RUN  v3.2.7 /home/hatch/workspace/project-aether/packages/runtime
+
+ ✓ test/runtime.test.ts (11 tests) 20ms
+ ✓ test/game.test.ts (16 tests) 3163ms
+   ✓ M6 game runtime > RT-T01: player walks forward, stays grounded, sprint is faster  380ms
+
+ Test Files  2 passed (2)
+      Tests  27 passed (27)
+   Start at  23:46:59
+   Duration  4.73s (transform 1.10s, setup 0ms, collect 1.94s, tests 3.18s, environment 0ms, prepare 508ms)
+
+--- test @aether/runtime exit=0 duration=6s
+=== test @aether/renderer ===
+$ vitest run
+
+ RUN  v3.2.7 /home/hatch/workspace/project-aether/packages/renderer
+
+stderr | test/renderer.test.ts > M31 renderer > capabilities are honest: no ray tracing / upscaling claimed on WebGL2
+THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.
+
+stderr | test/renderer.test.ts > M31 renderer > stats start at zero entities before sync
+THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.
+
+ ✓ test/renderer.test.ts (3 tests) 16ms
+ ✓ test/materials.test.ts (9 tests) 11ms
+
+ Test Files  2 passed (2)
+      Tests  12 passed (12)
+   Start at  23:47:05
+   Duration  1.59s (transform 943ms, setup 0ms, collect 1.89s, tests 27ms, environment 0ms, prepare 365ms)
+
+--- test @aether/renderer exit=0 duration=3s
+=== test @aether/core-host ===
+$ vitest run
+
+ RUN  v3.2.7 /home/hatch/workspace/project-aether/services/core-host
+
+ ✓ test/lock.test.ts (6 tests) 21941ms
+   ✓ RC-P1-01 single-writer lock > LOCK-T01: concurrent startup race — exactly one host becomes authoritative (3 rounds)  14862ms
+   ✓ RC-P1-01 single-writer lock > LOCK-T02: crash (SIGKILL) recovery — new host takes over, epoch+1, committed state preserved  1591ms
+   ✓ RC-P1-01 single-writer lock > LOCK-T03: zombie host cannot write after takeover (flock holder killed, successor acquires)  1922ms
+   ✓ RC-P1-01 single-writer lock > LOCK-T04: fencing epoch file supersession stops writes even with flock intact  877ms
+   ✓ RC-P1-01 single-writer lock > LOCK-T05: stale artifacts (dead owner files, no flock holder) do not block startup  863ms
+   ✓ RC-P1-01 single-writer lock > LOCK-T06: filesystem behavior — tmpfs scene dir works; unwritable dir fails cleanly  1823ms
+ ✓ test/host.test.ts (8 tests) 12350ms
+   ✓ core host IPC + authority lock > starts, handshakes, submits commands, serves state  878ms
+   ✓ core host IPC + authority lock > CP-T49: second Core Host cannot become authoritative  4636ms
+   ✓ core host IPC + authority lock > CP-T50: stale lock (dead pid) recovered with incremented fencing epoch  1771ms
+   ✓ core host IPC + authority lock > CP-T51: PID reuse does not block takeover (start-time mismatch)  1824ms
+   ✓ core host IPC + authority lock > CP-T52: lock loss stops writes  814ms
+   ✓ core host IPC + authority lock > CP-T77: unauthenticated / wrong-epoch / actor-mismatch IPC rejected  816ms
+   ✓ core host IPC + authority lock > CP-T78/CP-T53: reconnect after disconnect (backend restart) converges via commandId dedupe; single authority  778ms
+   ✓ core host IPC + authority lock > CP-T55: mirror disconnect + resync via getChanges  829ms
+ ✓ test/lock-supplement.test.ts (12 tests) 32771ms
+   ✓ RC-P1-01 L6-L12 supplement > LOCK-T07 (L6): flock holder death is detected; host stops writes  1228ms
+   ✓ RC-P1-01 L6-L12 supplement > LOCK-T08 (L7): after crash takeover, a third host is still refused  5490ms
+   ✓ RC-P1-01 L6-L12 supplement > LOCK-T09 (L9): filesystem write failure refuses commit, revision unchanged, recovery consistent  2222ms
+   ✓ RC-P1-01 L6-L12 supplement > LOCK-T10 (L10): IPC disconnect + resubmit same commandId commits exactly once  1171ms
+   ✓ RC-P1-01 L6-L12 supplement > LOCK-T11 (L11): paused host loses lock, successor takes over, resumed zombie cannot write  2460ms
+   ✓ RC-P1-01 L6-L12 supplement > LOCK-T12 (L12): permission revocation survives takeover; revoked actor stays rejected  1663ms
+   ✓ RC-P1-01 L6-L12 supplement > LOCK-T13 (L11 evidence): SIGSTOP alone does NOT release flock; paused host retains authority  6150ms
+   ✓ RC-P1-01 L6-L12 supplement > LOCK-T14 (fencing race): lock lost mid-commit never double-ACKs; exactly one commit survives  2101ms
+   ✓ RC-P1-01 L6-L12 supplement > LOCK-T15 (P2-R1 fence #3): watchdog dies after fence #2; old host never ACKs, successor commits exactly once  2230ms
+   ✓ RC-P1-01 L6-L12 supplement > LOCK-T16 (P2-R3 WAL mutual exclusion): zombie and successor race the same commandId; valid prefix, exactly once  3194ms
+   ✓ RC-P1-01 L6-L12 supplement > LOCK-T17 (review #4 R3 counterexample): zombie paused at WAL entry cannot append after takeover; successor ACK survives  2678ms
+   ✓ RC-P1-01 L6-L12 supplement > LOCK-T18 (R1 addendum): watchdog dies after fence #3; linearized ACK is truthful, retry exactly once, zombie refused after  2182ms
+
+ Test Files  3 passed (3)
+      Tests  26 passed (26)
+   Start at  23:47:08
+   Duration  68.29s (transform 338ms, setup 0ms, collect 463ms, tests 67.06s, environment 1ms, prepare 237ms)
+
+--- test @aether/core-host exit=0 duration=69s
+=== IT-02 (WB-T09) explicit re-run ===
+
+ RUN  v3.2.7 /home/hatch/workspace/project-aether/packages/engine-core
+
+ ✓ test/world.test.ts (10 tests | 9 skipped) 657ms
+   ✓ M3 world builder > WB-T09 (IT-02): terrain change flags road, rebuild re-conforms it  655ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed | 9 skipped (10)
+   Start at  23:48:17
+   Duration  1.81s (transform 436ms, setup 0ms, collect 527ms, tests 657ms, environment 0ms, prepare 175ms)
+
+--- IT-02 (WB-T09) explicit re-run exit=0 duration=3s
+=== LOCK-T17/T18 explicit re-run ===
+
+ RUN  v3.2.7 /home/hatch/workspace/project-aether/services/core-host
+
+ ✓ test/lock-supplement.test.ts (12 tests | 10 skipped) 5115ms
+   ✓ RC-P1-01 L6-L12 supplement > LOCK-T17 (review #4 R3 counterexample): zombie paused at WAL entry cannot append after takeover; successor ACK survives  2812ms
+   ✓ RC-P1-01 L6-L12 supplement > LOCK-T18 (R1 addendum): watchdog dies after fence #3; linearized ACK is truthful, retry exactly once, zombie refused after  2301ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed | 10 skipped (12)
+   Start at  23:48:19
+   Duration  5.82s (transform 348ms, setup 0ms, collect 427ms, tests 5.11s, environment 0ms, prepare 90ms)
+
+--- LOCK-T17/T18 explicit re-run exit=0 duration=6s
+=== backend pytest ===
+.....                                                                    [100%]
+=============================== warnings summary ===============================
+.venv/lib/python3.12/site-packages/fastapi/testclient.py:1
+  /home/hatch/workspace/project-aether/services/backend/.venv/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+5 passed, 1 warning in 12.55s
+--- backend pytest exit=0 duration=14s
+=== tsc @aether/engine-core ===
+--- tsc @aether/engine-core exit=0 duration=4s
+=== tsc @aether/terrain ===
+--- tsc @aether/terrain exit=0 duration=4s
+=== tsc @aether/asset-pipeline ===
+--- tsc @aether/asset-pipeline exit=0 duration=3s
+=== tsc @aether/physics ===
+--- tsc @aether/physics exit=0 duration=3s
+=== tsc @aether/runtime ===
+--- tsc @aether/runtime exit=0 duration=4s
+=== tsc @aether/renderer ===
+--- tsc @aether/renderer exit=0 duration=5s
+=== tsc @aether/core-host ===
+--- tsc @aether/core-host exit=0 duration=4s
+=== tsc @aether/editor ===
+--- tsc @aether/editor exit=0 duration=6s
+=== tsc @aether/player ===
+--- tsc @aether/player exit=0 duration=4s
+=== player build ===
+$ vite build
+vite v6.4.6 building for production...
+transforming...
+✓ 52 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                    3.93 kB │ gzip:     1.55 kB
+dist/assets/index-Bd447BDZ.js  5,059.22 kB │ gzip: 1,836.32 kB
+
+(!) Some chunks are larger than 2000 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 5.57s
+--- player build exit=0 duration=6s
+=== starting backend (AETHER_DEV=1 AETHER_DATA_DIR=/tmp/aether-e2e-data) ===
+backend pid=48944 health-check done
+=== e2e-editor ===
+  ok: editor session initialized
+  ok: project created + selected
+  ok: scene created + opened
+  ok: fresh scene revision 0
+  ok: entity.create committed via editor
+  ok: mirror shows created entity
+  ok: rename committed
+  ok: mirror reflects rename
+  ok: undo restores name in mirror
+  ok: scene closed
+  ok: reopen recovers entity (create->save->close->reopen)
+  ok: revision preserved across reopen
+E2E PASS
+--- e2e-editor exit=0 duration=2s
+=== e2e-assets ===
+  ok: scene open
+  ok: asset imported (资产已导入：tri.glb（glb）)
+  ok: asset format glb
+  ok: asset metadata triangles=1
+  ok: asset kind model
+  ok: garbage rejected (资产导入被拒：unsupported or unrecognized format (first bytes: 1 2 3))
+  ok: asset placed on entity (MeshRenderer.mesh) ({"assetId":"9420a57a-deeb-48e1-8b2c-74517450e96c","contentHash":"7035fbe794593f9970383c658c9d2a5aaca3eae5b39e4ce3828736db65078b55"})
+  ok: thumbnail served
+  ok: assets persist after reopen
+  ok: placement persists after reopen
+M2 E2E PASS
+--- e2e-assets exit=0 duration=1s
+=== e2e-materials ===
+  ok: material in mirror after edit
+  ok: material applied to entity
+  ok: undo removes material application
+  ok: redo restores material application
+  ok: material survives close/reopen byte-identical
+  ok: entity material survives reopen
+M33 E2E PASS
+--- e2e-materials exit=0 duration=3s
+=== e2e-terrain ===
+ok - terrain.generate committed ()
+ok - mirror has terrain grid
+ok - terrain is real geometry (225 distinct heights)
+ok - terrain.brush committed
+ok - terrain.paint committed
+ok - brush changed heights
+ok - undo restored generated heights exactly
+ok - scatter placed 2432 objects
+ok - mirror shows 2432 scatter entities
+ok - all scatter grounded on terrain (2432/2432)
+ok - reopen state hash identical
+ok - reopen revision identical
+ok - terrain grid survives reopen
+E2E_TERRAIN_PROJECT=1c881df542f7 E2E_TERRAIN_SCENE=4aeb28a549af
+E2E_TERRAIN_PASS
+--- e2e-terrain exit=0 duration=10s
+=== e2e-world ===
+ok - terrain.generate committed ()
+ok - world.generateTown committed ()
+ok - town has 6 buildings
+ok - town has a road
+ok - world.buildRiver committed ()
+ok - world.buildBridge committed ()
+ok - world.buildRoad committed ()
+ok - audit clean after build (0 issues, 0 errors)
+ok - component.set committed ()
+ok - audit flags injected floating building (1 issues)
+ok - issue carries evidence + fix suggestion
+ok - entity.delete committed ()
+ok - world.placeBuilding fix committed ()
+ok - audit clean for fixed building ()
+ok - undo restores injected error
+ok - redo restores fix
+ok - reopen state hash identical
+ok - reopen revision identical
+ok - audit still clean after reopen
+E2E WORLD PASS (scene a93349557067, revision 12, hash 80b657b3d9bb)
+--- e2e-world exit=0 duration=6s
+=== IT-01 (it01-terrain-recovery) ===
+  ok: terrain.generate committed
+  ok: terrain.brush committed
+  ok: terrain.brush committed
+  ok: terrain.paint committed
+  ok: terrain.carveChannel committed
+  pre-crash revision 5 hash b09eb6461c27…
+  killed host pid 51275 (epoch 1)
+  ok: recovered revision 5 == 5
+  ok: recovered state hash identical (terrain + edits intact)
+  ok: fencing epoch advanced 1 -> 2
+  ok: terrain.brush committed
+  ok: undo after recovery committed
+  ok: undo restored exact pre-crash terrain hash
+IT01_PASS
+--- IT-01 (it01-terrain-recovery) exit=0 duration=5s
+=== IT-03/IT-04 (it03-it04-game) ===
+ok - player spawns grounded on terrain
+ok - walked to crystal-1 (town edge)
+ok - picked up crystal-1
+ok - walked the road to crystal-2
+ok - picked up crystal-2
+ok - reached bridge approach
+ok - crossed the bridge to the far side
+ok - stayed on deck over the river (minY 9.06 > deck 8.16)
+ok - walked to crystal-3
+ok - collect quest complete
+ok - quest reward granted
+ok - bridge-exit trigger fired during crossing (scene switch pending)
+IT03_PASS
+ok - save loaded after runtime restart
+ok - player position restored
+ok - inventory restored
+ok - quest state restored
+ok - consumed pickups restored
+ok - fired trigger state restored (no refire)
+ok - far-shore scene loaded, player grounded
+ok - inventory carried across scene switch
+ok - walked to far-shore crystal
+ok - far-shore crystal collected
+IT04_PASS
+--- IT-03/IT-04 (it03-it04-game) exit=0 duration=3s
+=== backend stopped ===
+OVERALL FAIL=0

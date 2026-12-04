@@ -1,0 +1,16 @@
+{
+  "name": "@aether/agent-tools",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Agent tool definitions shared by Gateway/CLI/MCP",
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@aether/engine-core": "workspace:*"
+  },
+  "license": "Apache-2.0"
+}

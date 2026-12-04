@@ -1,0 +1,421 @@
+// Per-format validation with specific rejection reasons + metadata extraction.
+// Validators never guess: every failure names the concrete defect.
+import { crc32 } from '@aether/engine-core';
+import type { AssetFormat } from './detect.js';
+
+export interface ValidationResult {
+  ok: boolean;
+  errors: string[];
+  warnings: string[];
+  metadata: Record<string, unknown>;
+  /** External files this asset references (relative URIs). */
+  dependencies: string[];
+}
+
+function fail(errors: string[], metadata: Record<string, unknown> = {}, dependencies: string[] = []): ValidationResult {
+  return { ok: false, errors, warnings: [], metadata, dependencies };
+}
+function pass(metadata: Record<string, unknown>, dependencies: string[] = [], warnings: string[] = []): ValidationResult {
+  return { ok: true, errors: [], warnings, metadata, dependencies };
+}
+
+export function validateAsset(format: AssetFormat, bytes: Uint8Array): ValidationResult {
+  switch (format) {
+    case 'glb': return validateGlb(bytes);
+    case 'gltf': return validateGltf(bytes);
+    case 'obj': return validateObj(bytes);
+    case 'stl': return validateStl(bytes);
+    case 'png': return validatePng(bytes);
+    case 'jpeg': return validateJpeg(bytes);
+    case 'webp': return validateWebp(bytes);
+    case 'wav': return validateWav(bytes);
+    case 'mp3': return validateMp3(bytes);
+    case 'ogg': return validateOgg(bytes);
+    case 'json': return validateJson(bytes);
+    case 'text': return validateText(bytes);
+    default: return fail([`unsupported or unrecognized format (first bytes: ${[...bytes.subarray(0, 4)].map((b) => b.toString(16)).join(' ')})`]);
+  }
+}
+
+// ---- GLB -------------------------------------------------------------------
+
+interface GltfJson {
+  asset?: { version?: string };
+  buffers?: { uri?: string; byteLength?: number }[];
+  images?: { uri?: string; mimeType?: string }[];
+  meshes?: { primitives?: { attributes?: Record<string, number>; indices?: number }[] }[];
+  accessors?: { bufferView?: number; count?: number; type?: string; min?: number[]; max?: number[] }[];
+  bufferViews?: { buffer?: number; byteOffset?: number; byteLength?: number }[];
+  nodes?: unknown[];
+  animations?: unknown[];
+  skins?: unknown[];
+  materials?: unknown[];
+  textures?: unknown[];
+}
+
+function gltfDeps(json: GltfJson): string[] {
+  const deps: string[] = [];
+  for (const b of json.buffers ?? []) if (b.uri && !b.uri.startsWith('data:')) deps.push(b.uri);
+  for (const i of json.images ?? []) if (i.uri && !i.uri.startsWith('data:')) deps.push(i.uri);
+  return deps;
+}
+
+function gltfMetadata(json: GltfJson, binLength: number): { metadata: Record<string, unknown>; errors: string[] } {
+  const errors: string[] = [];
+  let vertices = 0;
+  let triangles = 0;
+  const accessors = json.accessors ?? [];
+  const bufferViews = json.bufferViews ?? [];
+  for (const mesh of json.meshes ?? []) {
+    for (const prim of mesh.primitives ?? []) {
+      const posIdx = prim.attributes?.['POSITION'];
+      if (posIdx === undefined) { errors.push('mesh primitive missing POSITION attribute'); continue; }
+      const posAcc = accessors[posIdx];
+      if (!posAcc) { errors.push(`POSITION accessor ${posIdx} out of range`); continue; }
+      vertices += posAcc.count ?? 0;
+      if (prim.indices !== undefined) {
+        const idxAcc = accessors[prim.indices];
+        triangles += Math.floor((idxAcc?.count ?? 0) / 3);
+      } else {
+        triangles += Math.floor((posAcc.count ?? 0) / 3);
+      }
+    }
+  }
+  for (let i = 0; i < accessors.length; i++) {
+    const acc = accessors[i]!;
+    if (acc.bufferView !== undefined) {
+      const bv = bufferViews[acc.bufferView];
+      if (!bv) { errors.push(`accessor ${i} references missing bufferView ${acc.bufferView}`); continue; }
+      const end = (bv.byteOffset ?? 0) + (bv.byteLength ?? 0);
+      const bufLen = (bv.buffer ?? 0) === 0 && binLength > 0 ? binLength : (json.buffers?.[bv.buffer ?? 0]?.byteLength ?? Infinity);
+      if (end > bufLen) errors.push(`bufferView ${acc.bufferView} overruns buffer (end ${end} > ${bufLen})`);
+    }
+  }
+  // Bounds from POSITION accessor min/max
+  let bounds: { min: number[]; max: number[] } | null = null;
+  for (const mesh of json.meshes ?? []) {
+    for (const prim of mesh.primitives ?? []) {
+      const acc = accessors[prim.attributes?.['POSITION'] ?? -1];
+      if (acc?.min && acc?.max) {
+        if (!bounds) bounds = { min: [...acc.min], max: [...acc.max] };
+        else {
+          for (let a = 0; a < 3; a++) {
+            bounds.min[a] = Math.min(bounds.min[a]!, acc.min[a]!);
+            bounds.max[a] = Math.max(bounds.max[a]!, acc.max[a]!);
+          }
+        }
+      }
+    }
+  }
+  return {
+    errors,
+    metadata: {
+      vertices, triangles,
+      meshes: json.meshes?.length ?? 0,
+      nodes: json.nodes?.length ?? 0,
+      materials: json.materials?.length ?? 0,
+      textures: json.textures?.length ?? 0,
+      animations: json.animations?.length ?? 0,
+      skins: json.skins?.length ?? 0,
+      ...(bounds ? { bounds } : {}),
+    },
+  };
+}
+
+function validateGlb(bytes: Uint8Array): ValidationResult {
+  if (bytes.length < 20) return fail(['GLB too small for header + JSON chunk']);
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const magic = dv.getUint32(0, true);
+  if (magic !== 0x46546c67) return fail(['GLB magic mismatch (not a GLB file)']);
+  const version = dv.getUint32(4, true);
+  if (version !== 2) return fail([`GLB version ${version} unsupported (expected 2)`]);
+  const totalLength = dv.getUint32(8, true);
+  if (totalLength !== bytes.length) return fail([`GLB declared length ${totalLength} != actual ${bytes.length} (truncated or padded)`]);
+  const jsonLen = dv.getUint32(12, true);
+  const jsonType = dv.getUint32(16, true);
+  if (jsonType !== 0x4e4f534a) return fail(['GLB first chunk is not JSON']);
+  if (20 + jsonLen > bytes.length) return fail(['GLB JSON chunk overruns file']);
+  let json: GltfJson;
+  try {
+    json = JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + jsonLen))) as GltfJson;
+  } catch {
+    return fail(['GLB JSON chunk is not valid JSON']);
+  }
+  let binLength = 0;
+  const binStart = 20 + jsonLen;
+  if (binStart + 8 <= bytes.length) {
+    const binLen = dv.getUint32(binStart, true);
+    const binType = dv.getUint32(binStart + 4, true);
+    if (binType === 0x004e4942) {
+      if (binStart + 8 + binLen > bytes.length) return fail(['GLB BIN chunk overruns file']);
+      binLength = binLen;
+    }
+  }
+  const { metadata, errors } = gltfMetadata(json, binLength);
+  if (errors.length > 0) return fail(errors, metadata, gltfDeps(json));
+  return pass({ ...metadata, gltfVersion: json.asset?.version ?? '2.0' }, gltfDeps(json));
+}
+
+function validateGltf(bytes: Uint8Array): ValidationResult {
+  let json: GltfJson;
+  try {
+    json = JSON.parse(new TextDecoder().decode(bytes)) as GltfJson;
+  } catch {
+    return fail(['glTF file is not valid JSON']);
+  }
+  if (!json.asset?.version) return fail(['glTF missing asset.version']);
+  const { metadata, errors } = gltfMetadata(json, 0);
+  if (errors.length > 0) return fail(errors, metadata, gltfDeps(json));
+  return pass({ ...metadata, gltfVersion: json.asset.version }, gltfDeps(json));
+}
+
+// ---- OBJ -------------------------------------------------------------------
+
+function validateObj(bytes: Uint8Array): ValidationResult {
+  const text = new TextDecoder().decode(bytes);
+  const lines = text.split(/\r?\n/);
+  let v = 0, vn = 0, vt = 0, faces = 0;
+  const deps: string[] = [];
+  const errors: string[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!.trim();
+    if (line.startsWith('v ')) v++;
+    else if (line.startsWith('vn ')) vn++;
+    else if (line.startsWith('vt ')) vt++;
+    else if (line.startsWith('mtllib ')) deps.push(line.slice(7).trim());
+    else if (line.startsWith('f ')) {
+      faces++;
+      const parts = line.slice(2).trim().split(/\s+/);
+      if (parts.length < 3) { errors.push(`face at line ${i + 1} has fewer than 3 vertices`); continue; }
+      for (const p of parts) {
+        const idx = Number(p.split('/')[0]);
+        if (!Number.isInteger(idx) || idx === 0) errors.push(`face at line ${i + 1} has invalid vertex index "${p}"`);
+        else if (idx > 0 && idx > v) errors.push(`face at line ${i + 1} references vertex ${idx} but only ${v} defined so far`);
+      }
+    }
+  }
+  if (v === 0) errors.push('OBJ contains no vertices');
+  if (faces === 0) errors.push('OBJ contains no faces');
+  if (errors.length > 0) return fail(errors.slice(0, 8), { vertices: v, faces }, deps);
+  return pass({ vertices: v, normals: vn, uvs: vt, faces, triangles: faces }, deps);
+}
+
+// ---- STL -------------------------------------------------------------------
+
+function validateStl(bytes: Uint8Array): ValidationResult {
+  const text = new TextDecoder('utf-8', { fatal: false }).decode(bytes.subarray(0, 512));
+  if (text.trimStart().startsWith('solid') && text.includes('facet')) {
+    const full = new TextDecoder().decode(bytes);
+    const facets = (full.match(/facet\s+normal/g) ?? []).length;
+    if (!full.includes('endsolid')) return fail(['ASCII STL missing endsolid']);
+    if (facets === 0) return fail(['ASCII STL contains no facets']);
+    return pass({ triangles: facets, ascii: true });
+  }
+  if (bytes.length < 84) return fail(['STL too small']);
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const triCount = dv.getUint32(80, true);
+  const expected = 84 + triCount * 50;
+  if (expected !== bytes.length) return fail([`binary STL size mismatch: ${triCount} triangles expect ${expected} bytes, got ${bytes.length}`]);
+  if (triCount === 0) return fail(['binary STL has zero triangles']);
+  // Bounds from first pass over vertices
+  let min = [Infinity, Infinity, Infinity];
+  let max = [-Infinity, -Infinity, -Infinity];
+  for (let t = 0; t < triCount; t++) {
+    const base = 84 + t * 50 + 12;
+    for (let vert = 0; vert < 3; vert++) {
+      for (let a = 0; a < 3; a++) {
+        const val = dv.getFloat32(base + vert * 12 + a * 4, true);
+        if (!Number.isFinite(val)) return fail([`STL triangle ${t} has non-finite coordinate`]);
+        min[a] = Math.min(min[a]!, val);
+        max[a] = Math.max(max[a]!, val);
+      }
+    }
+  }
+  return pass({ triangles: triCount, vertices: triCount * 3, bounds: { min, max } });
+}
+
+// ---- Images ------------------------------------------------------------------
+
+function validatePng(bytes: Uint8Array): ValidationResult {
+  const sig = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+  if (bytes.length < 33 || !sig.every((b, i) => bytes[i] === b)) return fail(['PNG signature invalid']);
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const ihdrLen = dv.getUint32(8, false);
+  const ihdrType = new TextDecoder().decode(bytes.subarray(12, 16));
+  if (ihdrType !== 'IHDR' || ihdrLen !== 13) return fail(['PNG first chunk is not IHDR']);
+  const storedCrc = dv.getUint32(16 + 13, false);
+  const computed = crc32(bytes.subarray(12, 16 + 13));
+  if (storedCrc !== computed) return fail(['PNG IHDR CRC mismatch (corrupted header)']);
+  const width = dv.getUint32(16, false);
+  const height = dv.getUint32(20, false);
+  const bitDepth = bytes[24]!;
+  const colorType = bytes[25]!;
+  if (width === 0 || height === 0) return fail(['PNG has zero dimension']);
+  if (![1, 2, 4, 8, 16].includes(bitDepth)) return fail([`PNG invalid bit depth ${bitDepth}`]);
+  if (![0, 2, 3, 4, 6].includes(colorType)) return fail([`PNG invalid color type ${colorType}`]);
+  // Walk chunks to IEND
+  let offset = 8;
+  let sawIend = false;
+  while (offset + 12 <= bytes.length) {
+    const len = dv.getUint32(offset, false);
+    const type = new TextDecoder().decode(bytes.subarray(offset + 4, offset + 8));
+    if (offset + 12 + len > bytes.length) return fail([`PNG chunk ${type} overruns file`]);
+    if (type === 'IEND') { sawIend = true; break; }
+    offset += 12 + len;
+  }
+  if (!sawIend) return fail(['PNG missing IEND (truncated)']);
+  return pass({ width, height, bitDepth, colorType, hasAlpha: colorType === 4 || colorType === 6 });
+}
+
+function validateJpeg(bytes: Uint8Array): ValidationResult {
+  if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return fail(['JPEG SOI marker missing']);
+  let offset = 2;
+  while (offset + 4 <= bytes.length) {
+    if (bytes[offset] !== 0xff) return fail([`JPEG marker expected at offset ${offset}`]);
+    const marker = bytes[offset + 1]!;
+    if (marker === 0xd9) break; // EOI
+    const len = (bytes[offset + 2]! << 8) | bytes[offset + 3]!;
+    if (len < 2 || offset + 2 + len > bytes.length) return fail([`JPEG segment at ${offset} overruns file`]);
+    if (marker >= 0xc0 && marker <= 0xc3) {
+      const height = (bytes[offset + 5]! << 8) | bytes[offset + 6]!;
+      const width = (bytes[offset + 7]! << 8) | bytes[offset + 8]!;
+      const components = bytes[offset + 9]!;
+      if (width === 0 || height === 0) return fail(['JPEG has zero dimension']);
+      return pass({ width, height, components, progressive: marker === 0xc2 });
+    }
+    offset += 2 + len;
+  }
+  return fail(['JPEG SOF marker not found']);
+}
+
+// ---- Audio -------------------------------------------------------------------
+
+// WebP: RIFF/WEBP container; first chunk VP8 (lossy), VP8L (lossless) or
+// VP8X (extended). Validates container size, chunk bounds and extracts
+// canvas dimensions from the bitstream header (no full decode).
+function validateWebp(bytes: Uint8Array): ValidationResult {
+  const text = new TextDecoder('utf-8', { fatal: false }).decode(bytes.subarray(0, 16));
+  if (bytes.length < 21 || !text.startsWith('RIFF') || text.slice(8, 12) !== 'WEBP') {
+    return fail(['WebP RIFF/WEBP header missing']);
+  }
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const riffSize = dv.getUint32(4, true);
+  if (riffSize + 8 > bytes.length) return fail([`WebP RIFF size ${riffSize + 8} exceeds file length ${bytes.length} (truncated)`]);
+  const fourcc = new TextDecoder().decode(bytes.subarray(12, 16));
+  const chunkSize = dv.getUint32(16, true);
+  if (20 + chunkSize > bytes.length) return fail([`WebP ${fourcc} chunk overruns file`]);
+  let width = 0, height = 0, hasAlpha = false, animated = false;
+  if (fourcc === 'VP8 ') {
+    // Lossy: 3-byte frame tag, 3-byte start code 9d 01 2a, then 14-bit dims.
+    if (bytes.length < 30) return fail(['WebP VP8 frame header truncated']);
+    if (!(bytes[23] === 0x9d && bytes[24] === 0x01 && bytes[25] === 0x2a)) return fail(['WebP VP8 start code invalid']);
+    width = dv.getUint16(26, true) & 0x3fff;
+    height = dv.getUint16(28, true) & 0x3fff;
+  } else if (fourcc === 'VP8L') {
+    // Lossless: 1-byte signature 0x2f, then 14-bit (width-1),(height-1), alpha+version.
+    if (bytes.length < 25) return fail(['WebP VP8L header truncated']);
+    if (bytes[20] !== 0x2f) return fail(['WebP VP8L signature invalid']);
+    const bits = dv.getUint32(21, true);
+    width = (bits & 0x3fff) + 1;
+    height = ((bits >> 14) & 0x3fff) + 1;
+    hasAlpha = ((bits >> 28) & 1) === 1;
+  } else if (fourcc === 'VP8X') {
+    // Extended: flags byte (Rsv|I|L|E|A|R), 3 reserved, 24-bit (w-1),(h-1).
+    if (bytes.length < 30) return fail(['WebP VP8X header truncated']);
+    const flags = bytes[20]!;
+    hasAlpha = (flags & 0x10) !== 0;
+    animated = (flags & 0x02) !== 0;
+    width = (bytes[24]! | (bytes[25]! << 8) | (bytes[26]! << 16)) + 1;
+    height = (bytes[27]! | (bytes[28]! << 8) | (bytes[29]! << 16)) + 1;
+  } else {
+    return fail([`WebP first chunk ${fourcc} is not VP8/VP8L/VP8X`]);
+  }
+  if (width === 0 || height === 0) return fail(['WebP has zero dimension']);
+  return pass({ width, height, codec: fourcc.trim(), hasAlpha, animated });
+}
+
+function validateWav(bytes: Uint8Array): ValidationResult {
+  const text = new TextDecoder('utf-8', { fatal: false }).decode(bytes.subarray(0, 64));
+  if (!text.startsWith('RIFF') || text.slice(8, 12) !== 'WAVE') return fail(['WAV RIFF/WAVE header missing']);
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let offset = 12;
+  let fmt: { channels: number; sampleRate: number; bitsPerSample: number; audioFormat: number } | null = null;
+  let dataBytes = 0;
+  while (offset + 8 <= bytes.length) {
+    const id = new TextDecoder().decode(bytes.subarray(offset, offset + 4));
+    const size = dv.getUint32(offset + 4, true);
+    if (id === 'fmt ') {
+      fmt = {
+        audioFormat: dv.getUint16(offset + 8, true),
+        channels: dv.getUint16(offset + 10, true),
+        sampleRate: dv.getUint32(offset + 12, true),
+        bitsPerSample: dv.getUint16(offset + 22, true),
+      };
+    } else if (id === 'data') {
+      dataBytes = Math.min(size, bytes.length - offset - 8);
+      if (size > bytes.length - offset - 8) return fail(['WAV data chunk truncated']);
+    }
+    offset += 8 + size + (size % 2);
+  }
+  if (!fmt) return fail(['WAV fmt chunk missing']);
+  if (fmt.channels === 0 || fmt.sampleRate === 0) return fail(['WAV has zero channels/sampleRate']);
+  const bytesPerSec = fmt.sampleRate * fmt.channels * (fmt.bitsPerSample / 8);
+  const durationSec = bytesPerSec > 0 ? dataBytes / bytesPerSec : 0;
+  return pass({ ...fmt, durationSec: Math.round(durationSec * 1000) / 1000, dataBytes });
+}
+
+function validateMp3(bytes: Uint8Array): ValidationResult {
+  let offset = 0;
+  const text = new TextDecoder('utf-8', { fatal: false }).decode(bytes.subarray(0, 16));
+  if (text.startsWith('ID3')) {
+    if (bytes.length < 10) return fail(['MP3 ID3 header truncated']);
+    const size = ((bytes[6]! & 0x7f) << 21) | ((bytes[7]! & 0x7f) << 14) | ((bytes[8]! & 0x7f) << 7) | (bytes[9]! & 0x7f);
+    offset = 10 + size;
+  }
+  // Find first frame sync
+  for (let i = offset; i + 4 <= bytes.length; i++) {
+    if (bytes[i] === 0xff && (bytes[i + 1]! & 0xe0) === 0xe0) {
+      const versionBits = (bytes[i + 1]! >> 3) & 0x3;
+      const layerBits = (bytes[i + 1]! >> 1) & 0x3;
+      if (versionBits === 1 || layerBits === 0) return fail(['MP3 frame header invalid (reserved version/layer)']);
+      return pass({ frameOffset: i, hasId3: offset > 0 });
+    }
+  }
+  return fail(['MP3 frame sync not found']);
+}
+
+function validateOgg(bytes: Uint8Array): ValidationResult {
+  const text = new TextDecoder('utf-8', { fatal: false }).decode(bytes.subarray(0, 64));
+  if (!text.startsWith('OggS')) return fail(['OGG capture pattern missing']);
+  if (bytes.length < 27) return fail(['OGG page header truncated']);
+  const codec = text.includes('OpusHead') ? 'opus' : text.includes('vorbis') ? 'vorbis' : 'unknown';
+  return pass({ codec });
+}
+
+// ---- data assets (JSON / text tool reports) --------------------------------
+
+const MAX_DATA_ASSET_BYTES = 16 * 1024 * 1024;
+
+function validateJson(bytes: Uint8Array): ValidationResult {
+  if (bytes.length > MAX_DATA_ASSET_BYTES) return fail([`JSON asset exceeds ${MAX_DATA_ASSET_BYTES} bytes`]);
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+  } catch (err) {
+    return fail([`JSON parse failed: ${(err as Error).message}`]);
+  }
+  const kind = Array.isArray(parsed) ? 'array' : parsed === null ? 'null' : typeof parsed;
+  return pass({ jsonKind: kind });
+}
+
+function validateText(bytes: Uint8Array): ValidationResult {
+  if (bytes.length > MAX_DATA_ASSET_BYTES) return fail([`text asset exceeds ${MAX_DATA_ASSET_BYTES} bytes`]);
+  let text: string;
+  try {
+    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    return fail(['text asset is not valid UTF-8']);
+  }
+  if (text.includes('\0')) return fail(['text asset contains NUL bytes']);
+  return pass({ lines: text.split('\n').length });
+}

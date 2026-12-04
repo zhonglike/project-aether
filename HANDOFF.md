@@ -1,0 +1,59 @@
+# HANDOFF.md — 交接文件
+
+更新：2026-12-04（Phase 4 五模块齐备：M16 APPROVED 审查 #12；M4 APPROVED 审查 #13；M36 APPROVED 审查 #14；M38 APPROVED 审查 #15；M5 IMPLEMENTED 待 P4 裁决（docs/P4_REPORT.md + docs/M5_REPORT.md 桥接第 17 条待发稿；#16 为 ForgeAX 提案裁决）；桥接对话「AI游戏引擎功能规划 (4)」ChatGPT review bridge (private conversation, link withheld)）
+
+## A. 项目身份
+
+- 项目：Project Aether 2.0（AI 原生 3D 游戏开发平台，localhost 网页运行，AI 能做出完整游戏并打包导出）
+- 仓库：~/workspace/project-aether（git，pnpm monorepo）
+- 当前阶段：Phase 4 进行中（P3 PASS 审查 #11；M16 APPROVED 审查 #12；M4 APPROVED 审查 #13；M36 APPROVED（审查 #14）；M38 前置段已提交 7454e33（UV 意图/豁免/哈希/TD-025·026·027 回归）；神经 3D/API Provider PARTIALLY VERIFIED 待所有者凭据）
+- P 检查点状态：P0/P1/P2/P3 已批准（P3 审查 #11 PASS，Phase 3 收官；flock-cli NOT VERIFIED TD-019；Windows 未验证 TD-010）；M16 裁决前不启动 M4
+- 治理：PART 13 自主持续开发 + Chrome ChatGPT 审查桥（对话「AI游戏引擎功能规划 (4)」ChatGPT review bridge (private conversation, link withheld)）；所有者 2026-12-04 授权 P 检查点批准与技术 go/no-go 由 GPT 裁决代行（例外：凭据/花钱/PC 配对/公开发布/删数据归所有者）；永不自批
+
+## B. 已验证进度
+
+- M0 COMPLETE（CP-T01…T78）；Phase 1（M30/M2/M31/M33）COMPLETE，M31 PARTIALLY VERIFIED
+- M1 地形 VERIFIED（TER 15/15、TER-P 2/2、e2e-terrain、IT-01、docs/evidence/m1/）；桥接 #2 PASS WITH ACTIONS（债务 TD-004..007）
+- M3 世界构建 VERIFIED（WB-T01..T10、WB-P01、IT-02=WB-T09、e2e-world、docs/evidence/m3/）
+- RC-P1-01：审查 #6 裁决 **PASS**（Linux python-fcntl 路径）——WAL 持锁写入（持锁者==写入者）+ epoch++ 入 WAL 临界区 + 恢复运行最大值判过期 + LOCK-T19a/b/c（辅助进程三段死亡）+ LOCK-T20（epoch 排序观测）+ WL-T04..T07/EP-T11/T12；全量回归 FAIL=0（engine-core 103/103、core-host 30/30、IT-02 明示重跑；docs/RC-P1-01_FENCING_CHAIN.md、docs/reviews/P2_REVIEW_BRIDGE_006.md）。残余标注：flock-cli NOT VERIFIED（TD-019）、Windows LockFileEx 未验证（TD-010）
+- 全量回归 2026-12-03 22:15：engine-core 84、terrain 15、asset-pipeline 19、physics 8、runtime 11、renderer 12、core-host 22、backend 5；e2e-editor/assets/materials/terrain/world + IT-01 全 PASS
+
+## C. 当前工作
+
+1. P4 待裁决：docs/P4_REPORT.md + docs/M5_REPORT.md 待主 Agent 送桥接第 17 条；裁决前不启动 Phase 5。桥接验收时主 Agent 经 Agent 通道实际提交一个世界需求走通（见 NEXT_ACTIONS）。
+2. P4 PASS 后：先按所有者指令存 GitHub 私人仓库 zhonglike/project-aether（快照推送细则见 NEXT_ACTIONS），再启动 Phase 5：M26→M32→M8（含 M8-FX ForgeAX 转换器，审查 #16 定版）→M17。
+3. M5 要点：@aether/world-builder——Blueprint 是数据（规划模块无写路径架构断言）；生成=预演零污染+单 M0 事务（整世界 Undo、哈希派生 ID 幂等）；地形镜像+足迹接地使生成世界 M13 基线零问题；资产全经 M16+M36 门（商用排除报告）；玩法经 M14 图；演示世界实玩全链+重开哈希一致+M15 预览运行（E2E PASS，证据 docs/evidence/m5/）。LLM 规划 PARTIALLY VERIFIED 待凭据；生成延迟 TD-032。IPC 超时失步已修（关 socket+长预算）。限制见 docs/M5_REPORT.md。
+4. M38 要点：@aether/external-tools（注册表+真实探测、CLI/HTTP/文件/MCP 四通道、任务幂等/重试/恢复、M2→M36→M16 治理链导入、工具产物默认隔离、建议命令永不执行、架构断言无 SceneStore 写路径）+ 前置段质量门行动项（UV 意图/豁免/警告可见/哈希含规则，TD-026/027 关闭、TD-025 部分关闭）+ 编辑器「外部工具」面板 + 真实本地工具 E2E PASS（截图 docs/evidence/m38/）。Blender 未装 PARTIALLY VERIFIED（TD-028）；远程工具/第三方 MCP 待端点（TD-030）。限制见 docs/M38_REPORT.md。
+
+## D. 恢复协议
+
+新会话先读：AGENTS.md → PROJECT_STATE.md → TASK_LEDGER.md → NEXT_ACTIONS.md → DEVELOPMENT_LOG.md 最新条目 → KNOWN_ISSUES.md → TEST_RESULTS.md 最新证据；查 git status 与代码对齐后再动手。
+
+## E. 环境与命令
+
+- Node v24.22.1；pnpm 12.25.1（VM 替换会丢，构建前 `pnpm --version`，丢了 `npm i -g pnpm`）；Python 3.12.3；无 GPU，WebGL2=SwiftShader
+- 后端：`AETHER_DEV=1 AETHER_DATA_DIR=<dir> services/backend/.venv/bin/uvicorn app.main:app --app-dir services/backend --host 127.0.0.1 --port 8000`
+- 编辑器：`cd apps/editor && npx vite --port 5173`，深链 `?project=<id>&scene=<id>&cam=x,y,z&target=x,y,z`
+- 截图：`~/workspace/voxel-jam-2026/chrome-linux64/chrome --headless --no-sandbox --enable-unsafe-swiftshader --use-angle=swiftshader --window-size=1600,1000 --virtual-time-budget=30000 --screenshot=<out> <url>`
+- 测试：`pnpm --filter @aether/<pkg> test`；backend `cd services/backend && .venv/bin/python -m pytest tests/ -q`；E2E `npx tsx tests/e2e-*.mts`（IT-01 需 AETHER_DATA_DIR 与后端一致）
+- Core Host 退出码：3=LOCK_HELD，4=WAL_EXTERNAL_CHANGE/AUTHORITY_LOCK_LOST 清洁重启
+
+## F. 铁律（摘要，详见 AGENTS.md）
+
+所有等待带超时；不许沉默；不许假完成（IMPLEMENTED≠VERIFIED）；不许伪造；做不到直说并给真实原因；保护用户数据；安全边界不可绕过；不改产品愿景。失败测试不得靠弱化断言转绿。
+
+## M9 交接（2026-12-04）
+
+- M9 Customization Editor：审查 #8 PASS WITH ACTIONS（2026-12-04），行动项 M9-T36 已闭环（commit dfac301）。
+- M14 Visual Scripting 八单元完成（commits 080530b/91ec6d3/77960dd）：scripting 包（Graph/Compiler/Executor/Adapter/诊断）、运行时集成（TD-015 闭环）、节点编辑器 UI、真实玩法 E2E；报告 docs/M14_REPORT.md（桥接审查待发稿），证据 docs/evidence/m14/；NL 子路径 PARTIALLY VERIFIED（待所有者凭据）。待 GPT 桥接审查裁决（PASS 进 M15，BLOCKED 整改；不自批；M15 未启动）。
+- 证据：docs/evidence/m9/（差距表、6 张真实截图、regression-2026-12-04.log）；测试 M9-T01..T35、RT-T17/T18、unit-transform-math、e2e-editor-m9、e2e-m9-crossmodule。
+- 语义定版（后续模块须遵守）：世界几何实体几何在组件坐标（Gizmo 平移几何）；删父=子节点提升；Prefab 覆写冲突策略（覆写胜出/被删组件覆写保留/版本冲突拒绝）；运行时参数仅开发者模式可写；导入守卫（版本/原型污染/深度/冒号 ID）；桥连接审计 BRIDGE_DISCONNECTED（有路场景启用）。
+- M14 前置：NL 生成需 LLM 凭据（所有者例外事项）；核心先行、NL 路径标 PARTIALLY VERIFIED；LLM 生成 Graph 按不可信输入全量校验（桥接 #7）。
+- 环境：后端/编辑器 dev 进程为临时启动（超时自停）；IT-01 需 AETHER_DATA_DIR 与后端一致（KI-2026-12-03-C）。
+
+## M15 交接（2026-12-04）
+
+- 审查 #9 裁决：M9-T36 PASS 关闭；M14 PASS WITH ACTIONS 批准；M15 批准开工（五方面+M15-T01）；M13 等待 M15；P3 未到达。存档 docs/reviews/M14_REVIEW_BRIDGE_009.md。
+- M15 架构定版 docs/M15_ARCHITECTURE.md：真实 Worker 隔离（@aether/preview host-core + browser/node 传输）、热重载原子切换（Prepare→Quiesce→Swap 线性化点→Dispose fence）、场景增量 patch、崩溃真实终止+检查点恢复、资源计数。
+- 段 0 先行：M14-T42（持久事件/持久意图键永不淘汰+随存档）、ACTION-03（三路持久化语义+setPersistentField+UI 标注）、外部副作用禁入 flow.atomic（编译定位+运行时守卫）。持久化语义定版 docs/SCRIPT_PERSISTENCE.md。
+- 治理：GPT 代行批准（所有者授权）；凭据/花钱/PC 配对/发布/删数据归所有者；M15 完成由主 Agent 送桥接审查，不自批。

@@ -1,0 +1,22 @@
+{
+  "name": "@aether/engine-core",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ECS, scene data model, serialization, command pipeline (zero DOM/Three deps)",
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@types/node": "^26.6.11"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./node": "./src/node.ts"
+  },
+  "license": "Apache-2.0"
+}

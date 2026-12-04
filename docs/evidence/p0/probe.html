@@ -1,0 +1,19 @@
+<!DOCTYPE html><html><body style="margin:0"><canvas id="c" width="640" height="400"></canvas>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+const renderer = new THREE.WebGLRenderer({canvas: document.getElementById('c'), antialias:true});
+renderer.setSize(640,400);
+renderer.shadowMap.enabled = true;
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x87ceeb);
+const cam = new THREE.PerspectiveCamera(60, 640/400, 0.1, 100); cam.position.set(3,3,5); cam.lookAt(0,0.5,0);
+const sun = new THREE.DirectionalLight(0xffffff, 3); sun.position.set(5,8,3); sun.castShadow = true; scene.add(sun);
+scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+const cube = new THREE.Mesh(new THREE.BoxGeometry(1,1,1), new THREE.MeshStandardMaterial({color:0xcc3333, roughness:0.4, metalness:0.1}));
+cube.position.y = 0.5; cube.castShadow = true; scene.add(cube);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(10,10), new THREE.MeshStandardMaterial({color:0x3a7d44, roughness:0.9}));
+ground.rotation.x = -Math.PI/2; ground.receiveShadow = true; scene.add(ground);
+renderer.render(scene, cam);
+const gl = renderer.getContext();
+document.title = 'RENDER_OK webgl2=' + (gl instanceof WebGL2RenderingContext) + ' drawcalls=' + renderer.info.render.calls + ' tris=' + renderer.info.render.triangles;
+</script></body></html>

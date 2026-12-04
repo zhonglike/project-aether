@@ -1,0 +1,38 @@
+# PROJECT_STATE.md — 当前项目状态
+
+更新：2026-12-04（**M5 IMPLEMENTED 待 P4 裁决（Phase 4 五模块齐备：M16/M4/M36/M38 APPROVED + M5）；docs/M5_REPORT.md + docs/P4_REPORT.md 待桥接第 17 条；P4 通过后按所有者指令存 GitHub 私人仓库，再启动 Phase 5 M26→M32→M8→M17（含 M8-FX）**）
+
+## 当前位置
+
+- 阶段：**Phase 4 进行中**（P3 PASS 审查 #11，Phase 3 收官）；**M16 APPROVED**（审查 #12，行动项已闭环）；**M4 APPROVED**（审查 #13）；**M36 APPROVED**（审查 #14 PASS WITH ACTIONS；神经 3D Provider PARTIALLY VERIFIED 待凭据）；**M38 前置段（审查 #14 质量门行动项）已完成并提交 7454e33**：UV 意图区分（意外/有意重叠+口径+受影响区域）、特殊网格豁免机制（原因+范围+报告可见）、部件穿插警告 UI/导出可见、阈值/算法版本/豁免入报告哈希、TD-025/026/027 回归补强（LOD 保边保缝+表面/轮廓误差、BVH+自适应网格大网格 43k 面约 2s、GLB 场景图多 mesh/节点变换/负缩放/strip、OBJ/STL 模型门）；modeling 54/54、engine-core 179/179
+- P3 报告：docs/P3_REPORT.md；M13 报告：docs/M13_REPORT.md；M15 报告：docs/M15_REPORT.md；审查 #7–#10：docs/reviews/
+- RC-P1-01：**PASS（Linux python-fcntl 路径，审查 #6 裁决）**——WAL 持锁写入（持锁者==写入者）+ epoch++ 入 WAL 临界区 + 恢复运行最大值判过期 + excision 纵深；LOCK-T17..T20 全过。剩余标注：flock-cli 回退 **NOT VERIFIED**（未同等故障注入，TD-019）；Windows LockFileEx 未验证（TD-010）；全部失败/审查记录保留
+- M38 主体已完成：@aether/external-tools（注册表+真实探测、CLI/HTTP/文件/MCP 四通道、任务可靠性、M2→M36→M16 治理链导入、安全隔离、架构断言无 SceneStore 写路径）+ Core Host IPC/后端 10 路由/编辑器「外部工具」面板 + 真实本地工具 E2E PASS（ffmpeg/python3/Node 真实执行、故障注入零污染、截图 docs/evidence/m38/）；Blender 未装标 PARTIALLY VERIFIED；全量回归 pnpm test exit 0（external-tools 30、modeling 54、engine-core 179 等）、E2E m38/m36/m4/m16 全 PASS
+- M5 已完成（IMPLEMENTED）：@aether/world-builder（Blueprint 模型/两层校验/版本存储、规则规划器、Agent 通道、单事务确定性生成、许可门控资产、M13 质量闭环、演示世界实玩）+ 编辑器「AI 世界构建」面板 + E2E 全链 PASS（138 实体、M13 零问题、重开哈希一致、整世界 Undo/Redo、商用排除、Agent 通道、Runtime 实玩、M15 预览运行）；LLM 规划 PARTIALLY VERIFIED 待凭据；TD-032 生成延迟
+- 下一步：docs/P4_REPORT.md 送桥接第 17 条裁决；裁决前不启动 Phase 5；P4 PASS 后存 GitHub 私人仓库 zhonglike/project-aether
+
+## 已完成（有证据）
+
+- P0 APPROVED；M0 COMPLETE；Phase 1（M30/M2/M31/M33）COMPLETE，P1 有条件批准（RC-P1-01/02/03）
+- M1 地形 VERIFIED：格式 v2 分块地形、生成/笔刷/河道/整平命令、LOD 网格、高度场碰撞、散布、导入导出（TER 15/15、IT-01、docs/evidence/m1/）
+- M3 世界构建 VERIFIED：道路/河流/湖/桥/建筑/城镇、空间质量检测器、编辑器世界面板（WB 10/10、IT-02、e2e-world、docs/evidence/m3/）
+- M6 游戏运行时 VERIFIED：玩家控制器/双视角/交互/任务/NPC/触发器/场景切换/存档、独立 Player 外壳（RT 12/12、CC 2/2、IT-03/04、docs/evidence/m6/）
+- 全量回归 2026-12-04（P3 时点）：tsc 全仓绿；engine-core 161、scripting 43、runtime 39、preview 23、physics 10、terrain 15、asset-pipeline 19、renderer 12、core-host 30、backend 5；E2E 十二件（editor/m9/m14/m14-gameplay/m9-crossmodule/terrain/world/materials/assets/m15-preview/m13-diagnostics）+ IT-01/03/04 全 PASS；editor/player 构建成功
+- M15 APPROVED（审查 #10）：真 Worker 隔离、M15-T01 原子切换、状态迁移、50 次热重载泄漏计数、五场景真实崩溃注入、编辑器预览面板实玩 E2E；M15-T50 已闭环（commit record 判定 generation）（docs/M15_REPORT.md、docs/evidence/m15/）
+- M13 IMPLEMENTED（待裁决）：五类确定性几何检测（悬空/穿地/道路断连/桥梁连通/越界）、结构化诊断、误报反例零误报、授权批量修复单 M0 事务、模板解释契约、编辑器诊断面板 E2E（docs/M13_REPORT.md、docs/evidence/m13/）
+
+## 未完成 / 待办
+
+- **M5 IMPLEMENTED 待 P4 裁决**：报告 docs/M5_REPORT.md + docs/P4_REPORT.md 待桥接第 17 条；Blender 真实执行待安装验证（TD-028）；LLM 规划待所有者凭据
+- M14 NL 真生成、M13 LLM 解释、M4/M36 API Provider 真实端到端待所有者凭据，凭据到达后按 docs/M4_PROVIDER_ONBOARDING.md / docs/M36_PROVIDER_ONBOARDING.md 验收
+- LOCK-T14 已标记 RESOLVED—TEST HARNESS SYNCHRONIZATION DEFECT（审查 #4 裁决），历史失败记录保留，见 KI-2026-12-03-D
+- 技术债务：TD-004..021（M1 LOD 接缝等、调色、程序化建筑、Windows LockFileEx、审查 #3 M3/M6 后续项、flock-cli 同等故障注入、预览帧全量变换/地形全量重载 LOW 两项）
+- 外部条件：Provider 凭据（M4）、PC 配对（未授权）、Blender（未装）、WebGPU/光追真机验证
+
+## 关键决策（详见 ARCHITECTURE_DECISIONS.md）
+
+ADR-001 pnpm monorepo + TS 引擎 + FastAPI/SQLite；ADR-002 自研 ECS 与规范场景格式；ADR-003 Command 管线；ADR-004 Three.js 仅渲染后端；ADR-005 Rapier；ADR-010 Core Host 单写者；ADR-011 导出优先级 Windows→Web→Linux→macOS→移动；ADR-012 提交原子性；ADR-013 权威所有权；ADR-014 权限耐久性/IPC 安全。DLSS 在 Web 不可用（原生槽位预留）；M31 PARTIALLY VERIFIED。
+
+## 环境事实
+
+Ubuntu 24.04.5 x86_64；CPU 配额约 1.5 核；内存约 6GB；持久盘 150G；无 GPU；WebGL2=SwiftShader；WebGPU 不可用。pnpm 12.25.1（VM 替换会丢，构建前 `pnpm --version`）。单 Agent 串行；所有等待带超时。

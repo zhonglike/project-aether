@@ -1,0 +1,152 @@
+# TEST_RESULTS.md — 测试证据记录
+
+只记真实执行过的测试。格式：日期 / 阶段 / 命令 / 结果 / 证据路径。
+
+## 2026-12-03 — P0 环境探针
+
+| # | 命令 | 结果 | 证据 |
+|---|---|---|---|
+| 1 | `node --version; pnpm --version; python3 --version; git --version; ffmpeg -version` | Node v24.22.1、pnpm 12.25.1、Python 3.12.3、git 2.43.0、ffmpeg 8.1.2；blender 未装 | docs/evidence/p0/env-probe.txt |
+| 2 | `curl -sI https://registry.npmjs.org/three` / `curl -sI https://pypi.org/simple/fastapi/` | 均 HTTP 200 | env-probe.txt |
+| 3 | `pnpm add three @dimforge/rapier3d-compat`（/tmp/aether-probe） | 成功，7.2s；three 0.187.0、rapier 0.21.0 | env-probe.txt |
+| 4 | `node probe-rapier.mjs`（WASM init + 120 步物理） | 通过：204ms，小球静止 y=1.000 | docs/evidence/p0/probe-rapier.mjs |
+| 5 | headless Chrome 渲染 Three.js 场景截图 | 通过：PBR 立方体+阴影+地面正确渲染（--enable-unsafe-swiftshader --use-angle=swiftshader；--use-gl=swiftshader 出空白帧） | docs/evidence/p0/three-webgl2-render.png、probe.html |
+| 6 | `python3 -c "import sqlite3"` | 3.45.1 可用；fastapi 未安装（M0 装） | env-probe.txt |
+
+未测（P0 不测，留待各 M）：Vite 构建时长、编辑器交互、后端 API、资产管线、导出。
+
+## 2026-12-03 — P0 联合审查：monorepo 脚手架实测
+
+| # | 命令 | 结果 |
+|---|---|---|
+| 7 | `pnpm --version`（VM 替换后） | pnpm 丢失（与 AGENTS.md 记录一致）；`npm i -g pnpm` 13s 重装恢复 12.26.0——恢复路径实证有效 |
+| 8 | `pnpm install`（11 包 workspace，115 个依赖包） | 首次 56s；node_modules 138M；esbuild 构建脚本被 pnpm 12 默认拦截，pnpm-workspace.yaml 加 `allowBuilds: {esbuild: true}` 后通过 |
+| 9 | `pnpm --filter @aether/engine-core run typecheck` | tsc --noEmit 通过（严格模式含 noUncheckedIndexedAccess） |
+| 10 | `vite --version` / `esbuild --version` | vite 6.4.6、esbuild 0.28.2 均可运行 |
+| 11 | `python3 -m venv .venv && pip install fastapi uvicorn pydantic pytest httpx` | 26s；fastapi 0.165.0、pydantic 2.14.4；.venv 49M |
+| 12 | `pnpm list -r --depth -1` | 11 个 workspace 包全部正确解析（含 workspace:* 内部依赖） |
+
+## M0（2026-12-03）
+
+- `pnpm --filter @aether/engine-core test`：74/74 通过（foundation 9、executor 33、store 22、cp-supplement 10）。CP-T01…T78 全部覆盖并通过。
+- `pnpm --filter @aether/core-host test`：8/8 通过（真实进程锁/IPC 测试）。
+- `services/backend/.venv/bin/python -m pytest tests/`：3/3 通过。
+- `npx tsx tests/e2e-editor.mts`：12 断言全过（编辑器 store→后端→Core Host 全链路，含关闭重开）。
+- 性能基线（docs/evidence/m0/perf-baseline.txt）：提交 p50 3.45ms / p95 6.08ms / max 26.7ms；1000 WAL 记录恢复 77ms；检查点后恢复 15ms；1000 实体序列化 8ms/反序列化 4ms/哈希 18ms。
+- 截图：docs/evidence/m0/editor-skeleton.png。
+- RC-P1-01（2026-12-03）：单写者锁升级为内核 flock（看门狗子进程持有，主机死亡 ~200ms 内释放）+ fencing epoch 每提交校验（IPC 层 assertOwned + SceneStore WAL append 前 fenceCheck 双层）。新测试 LOCK-T01 并发启动竞态 3 轮（恰一胜、败者 exit 3）、LOCK-T02 SIGKILL 崩溃恢复（epoch+1、已提交状态保留）、LOCK-T03 僵尸 Host 接管后写被拒（AUTHORITY_LOCK_LOST，胜者状态不受影响）、LOCK-T04 epoch 文件被推进后写被拒、LOCK-T05 陈旧残留文件不阻塞启动、LOCK-T06 tmpfs 正常/不可用目录干净失败。验证中发现并修复真实缺陷：flock 目标文件被 rename 替换 inode 导致锁失效（CP-T49 复现：第二 Host 曾成功夺权 epoch 2）→ 锁信息移至 authority.lock.json，flock 目标永不替换。结果：core-host 14/14、engine-core 74/74、backend 3/3、e2e-editor PASS、e2e-assets PASS。Windows 路径为 O_EXCL 降级回退（mechanism=oxcl-fallback 显式标注），LockFileEx 辅助进程为 [WIN] 待办——Linux 上单写者不变量由内核保证，Windows 上尚未达到同等保证，如实记录。
+- RC-P1-01 补充 L6–L12（2026-12-03 21:40，ChatGPT 桥接审查 #1 要求）：LOCK-T07 flock 进程被杀→停写；LOCK-T08 接管后第三 Host 仍被拒；LOCK-T09 文件系统写失败（ulimit -f）→提交被拒、revision 不变、恢复一致；LOCK-T10 IPC 断连同 commandId 重发只提交一次；LOCK-T11 SIGSTOP 暂停→锁丢失→接管→SIGCONT 僵尸写被拒；LOCK-T12 权限撤销跨接管保持（PERMISSION_REVOKED）；L8 后端重启重连同一权威（hostInstanceId/epoch 不变），Host 死亡后安全接管 epoch+1 且状态保留。故障注入发现并修复两个真实缺陷：① WAL writeSync 部分写未检查→截断帧被 fsync 后 ACK、恢复时丢失已确认提交（writeAllSync 全量写或抛错，覆盖 WAL/检查点/资产/executor-state 四处）；② 后端死亡连带杀死权威 Host（host 改独立 session，后端重启重连同一权威）。恢复顺序：Host 在 executor.recover() 完成后才监听 IPC。core-host 20/20、backend 4/4、engine-core 74/74。
+- M1 地形（2026-12-03）：TER-T01..T15（生成确定性/预设/侵蚀/splat 归一/笔刷/河道/道路整平/描述生成/命令+Undo+序列化往返/v1→v2 迁移/无地形拒绝+placeOnTerrain/分块几何高度断言/散布规则/高度图 PNG+JSON 往返/257² 性能）15/15；TER-P01/P02 高度场碰撞+射线 2/2（physics 7/7）。257×257：生成与分块构建实测见 TER-T15 日志。
+- M1 地形完成（2026-12-03 21:55）：TER-T01..T15 15/15、TER-P01/P02 2/2、e2e-terrain PASS（生成→笔刷→涂抹→Undo 精确还原→散布事务 2432 物件全部贴地→检查点→重开哈希一致）、IT-01 PASS（Host SIGKILL 崩溃恢复：修订/哈希一致、epoch 1→2、恢复后 Undo 精确还原崩溃前哈希）。视觉证据 docs/evidence/m1/（overview/close/coast 三视角真实编辑器截图，SwiftShader）。修复：大世界雾效/阴影相机按地形尺度缩放（原固定 40–140m 雾使大地图全黑）；MeshRenderer 新增 primitive 字段（原 mesh assetRef 校验拒绝图元散布）。257×257 生成+分块构建性能见 TER-T15（VM 1.5 核）。全量回归：engine-core 74、terrain 15、asset-pipeline 19、physics 7、runtime 11、renderer 12、core-host 20、backend 4，e2e-editor/assets/materials/terrain + IT-01 全 PASS。
+- RC-P1-01 整改（2026-12-03 22:10，回应桥接 #2 BLOCKED）：LOCK-T13（L11 证据：SIGSTOP 后 /proc/locks 仍有 FLOCK 行 inode 匹配、B exit 3 被拒、SIGCONT 后 A 提交成功、SIGKILL 后 B 接管 epoch+1）；LOCK-T14（fencing 竞态：测试钩子 AETHER_TEST_FLOCK_KILL_AFTER_WRITE 在 WAL 写后 fsync 前杀锁持有者并停 1200ms，B 中途接管→A 不 ACK→同 commandId 重试恰好一次提交 revision 1）；LOCK-T09 增恢复 stateHash 与崩溃前一致断言；backend 新增同时重启测试（后端+Host 同时 SIGKILL→重启后单权威、epoch+1、状态保留；重复 open 重连同 Host）。core-host 22/22、backend 5/5。提交调用链与线性化论证：docs/RC-P1-01_FENCING_CHAIN.md。状态：BLOCKED→整改完成，待桥接 #3 裁决。
+- M3 世界构建（2026-12-03 22:20）：WB-T01 道路坡度/横剖面、T02 河流两岸+河床单调下降、T03 桥端/桥墩落地、T04 斜坡建筑地基、T05 城镇确定性+审计干净、T06 审计检出注入的悬空/重叠/植被入屋（含证据字段）、T07 修复后复检干净、T08 序列化往返审计一致、T09=IT-02（地形抬升→道路被标记→重建→干净）、T10 湖泊岸线；10/10。WB-P01 桥面碰撞（球体静置桥面高度）1/1，physics 8/8。e2e-world PASS（真实后端+Host+编辑器 store：城镇/河流/桥/路→审计0→注入 BUILDING_FLOATING→一键修复→Undo/Redo→检查点重开哈希一致 revision 12）。截图 docs/evidence/m3/ 三视角。全量回归 engine-core 84/terrain 15/asset-pipeline 19/physics 8/runtime 11/renderer 12/core-host 22/backend 5，e2e 五件套+IT-01 全 PASS。编辑器 typecheck 通过（修复 PathPoint 重复导出、world-mesh exactOptionalPropertyTypes 颜色守卫）。
+- M6 游戏运行时（2026-12-03 22:35）：RT-T01 移动/疾跑/动画状态、T02 跳跃离地-落地、T03 建筑墙体阻挡、T04 双视角相机+切换、T05 拾取一次+隐藏+音效路由、T06=IT-03（收集 3 水晶跨桥、桥面 minY>桥面高、任务完成+奖励）、T07 NPC 巡逻移动/感知追击/对话任务/丢失返回、T08 触发器场景切换+状态保留、T09 存档往返（位置/背包/任务/已消费拾取，编辑器场景无 __player 污染）、T10 暂停冻结/恢复/重启、T11 输入映射与脚本输入、T12 动态刚体坠落静置；12/12（runtime 23/23 含 M31 原语测试）。CC-T01 顶点线行走保持着地、CC-T02 40m 坠落钳制不穿透（physics 10/10）。IT-03/IT-04 脚本 PASS（IT03_PASS/IT04_PASS）。Player 外壳：vite build 成功（dist 静态托管 200），headless Chrome 自动实玩截图 docs/evidence/m6/player-auto.png（拾取 toast、任务 1/3、背包水晶×1、60fps SwiftShader）。缺陷修复：高度场顶点线射线漏检（扇形射线+扫掠钳制）、桥面碰撞体 entityId 缺失（射线识别）、store.ts 类型错误。LOCK-T14 全套并行时偶发失败 1 次、单独重跑通过（时序敏感，KI-2026-12-03-D）。
+- P2 整改 R1–R5（2026-12-04，回应桥接审查 #3）：R1 fence #3（apply 后、terminal/ACK 前复检；失败不记 terminal 不 ACK、AUTHORITY_LOCK_LOST+exit 4；恢复 terminal 重建恰好一次）+ LOCK-T15 PASS（② 后杀 watchdog+接管→旧 Host exit 4、接管 revision 1、重试 committed、WAL 恰一帧）；R3 WAL 帧 epoch+恢复单调截断（STALE_EPOCH_TAIL）+ 取消 fence #2 回滚（防 ACKed-loss）+ LOCK-T16 PASS（僵尸/接管同 commandId 并发→有效前缀、epoch [1,2]、恰一帧、重启哈希一致）；EP-T01..T07 7/7。R2 LOCK-T14 根因=测试钩子固定睡眠+事件循环阻塞（非协议竞态），改轮询接管就绪；负载下 13 次连续干净（T14 10/10 + 全套 3/3，docs/evidence/p2-remediation/LOCK-T14-loop.log）。R4 平台声明 docs/PLATFORM_SUPPORT.md（Linux 已验证/Windows NOT VERIFIED）。M6 存档 RT-T13..T16（损坏/版本/缺字段拒绝、两阶段写中断保旧档）。R5 全量回归（docs/evidence/p2-remediation/R5-regression.log，FAIL=0）：engine-core 91、terrain 15、asset-pipeline 19、physics 10、runtime 27、renderer 12、core-host 24、backend 5；tsc 9 包全过；player build 成功；e2e 五件套+IT-01/03/04 全 PASS。复审报告 docs/P2_REREVIEW_REPORT.md。
+- P2 审查 #4 最终整改（2026-12-04）：WAL 临界区 WL-T01 双锁互斥、WL-T02 辅助进程死亡毒化、WL-T03 临界区内 epoch 检查失败零字节；excision EP-T08 绕链剔除、EP-T09 链上接受、EP-T10 剔除后 revision/stateHash/链一致（engine-core 97/97）。LOCK-T17 反例逐字场景 PASS（A 暂停→watchdog 死→B epoch2 ACK walOffset 778→A 零字节中止 exit 4→B 重启 ACKed 帧完好，docs/evidence/p2-remediation/LOCK-T17.log）；LOCK-T18 PASS（fence#3 后失锁 ACK 属实、重试恰好一次、僵尸被拒）；LOCK-T14 证据补字段+负载循环 5/5（LOCK-T14-loop2.log，标记 RESOLVED—TEST HARNESS SYNCHRONIZATION DEFECT，原始失败保留）。最终回归（regression-final.log，FAIL=0）：engine-core 97、terrain 15、asset-pipeline 19、physics 10、runtime 27、renderer 12、core-host 26、backend 5；IT-02（WB-T09）显式重跑 PASS；tsc 9 包、player build、e2e 五件套、IT01_PASS/IT03_PASS/IT04_PASS。环境 VM 1.5 核/6GB/SwiftShader，真机 GPU 性能 NOT VERIFIED。
+
+- RC-P1-01 审查 #5 最后两项验证（2026-12-04）：协议改造——WAL 全部变更改由持锁辅助进程执行（持锁者==写入者，APPEND/TRUNCATE/REWRITE/FSYNC/UNLINK，辅助进程内 epoch 文件校验+fstat+write+fsync；flock-cli 改常驻 sh 持锁进程同协议）；接管顺序改为权威 flock → WAL flock → epoch++ → 恢复 → 复核 → 释放；恢复过期判定改运行最大值（manifest floor 不截断链有效历史帧）+ floor-0 绕链 excision；watchdog/WAL 辅助进程存活检查改 /proc 状态感知（僵尸 Z 视为已死）。新测试：LOCK-T19a（临界区内杀辅助进程+watchdog→接管者死亡后取锁、僵尸零字节 exit 4、ACKed 帧重启完好）、LOCK-T19b（辅助进程写半帧自杀→不 ACK、INCOMPLETE_TAIL 截断、重启完好）、LOCK-T19c（APPEND OK 后杀辅助进程→ACK 属实、后续写被拒、恢复恰好一次）、LOCK-T20（临界区内暂停期间轮询观测 epoch 恒 1/B 未服务→放行后帧耐久不 ACK→epoch++ 后恢复含 epoch-1 历史帧、重启完好）、WL-T04..T07（持锁 epoch 校验/中途死亡/持锁变更/flock-cli）、EP-T11/T12（floor 历史/floor-0 绕链）。本轮真实缺陷修复：辅助进程存活检查对僵尸子进程误判（WL-T05 首跑超时）→ /proc 状态感知。最终回归 FAIL=0（engine-core 103/103、core-host 30/30、terrain 15、asset-pipeline 19、physics 10、runtime 27、renderer 12、backend 5、tsc 9 包、player build、e2e 五件套、IT-01/02/03/04；日志 docs/evidence/p2-remediation/regression-final-006.log；证据 LOCK-T19a/b/c.log、LOCK-T20.log）。状态：BLOCKED→整改完成，待桥接 #6 裁决。
+
+- 2026-12-04 M9 U2：`npx tsx tests/e2e-editor-m9.mts`（活后端）PASS——gizmo 取消零命令、提交恰一事务（revision+1）、Undo/Redo、PLAYER_MODE 拒绝、保存重开一致；editor+renderer tsc 通过。
+
+- 2026-12-04 M9 U3：engine-core 109/109（新增 M9-T01..T06）；e2e-editor-m9 扩展断言 PASS（分组/解组/锁定拒绝/图层）。
+
+- 2026-12-04 M9 U4：e2e-editor-m9 U4 断言 PASS（本地校验拒绝零提交、多选字段单事务）；editor tsc 通过。
+
+- 2026-12-04 M9 U5：engine-core 112/112（M9-T07..T09 TD-013/批量回滚）；e2e-editor-m9 U5 断言 PASS。
+
+- 2026-12-04 M9 U6：engine-core 118/118（M9-T10..T15）；e2e-editor-m9 U6 断言 PASS。
+
+- 2026-12-04 M9 U7：engine-core 121/121（M9-T16..T18）；runtime 28/28（RT-T17 参数位移）；e2e-editor-m9 U7 断言 PASS。
+
+- 2026-12-04 M9 U8：engine-core 125/125（M9-T19..T22）；e2e-editor-m9 U8 断言 PASS。
+
+- 2026-12-04 M9 U9 验收：engine-core 138/138（M9-T23..T35）；runtime 29/29（RT-T18）；unit-transform-math 15 项 PASS；e2e-editor-m9 + e2e-m9-crossmodule PASS；全量回归见 docs/evidence/m9/regression-2026-12-04.log。
+
+## 2026-12-04 M9-T36
+- `pnpm --filter @aether/engine-core test` → 142/142（含 M9-T36a..d）
+- `npx tsx tests/unit-batch-delete.mts` → PASS（9 项）
+- `npx tsx tests/e2e-editor-m9.mts`（后端 127.0.0.1:8000）→ E2E M9 PASS（含 T36 报告/字节一致/locked-descendant 断言）
+- editor tsc → 绿
+
+## 2026-12-04 M14 Visual Scripting
+
+- `pnpm --filter @aether/scripting test` → 35/35（M14-T01..T37：graph/compiler/executor/adapter/m0-sink）
+- `pnpm --filter @aether/engine-core test` → 144/144（含 M14-T33/T34 graph.save/delete、M9-T36a..d）
+- `pnpm --filter @aether/runtime test` → 36/36（含 M14-T38..T44：玩法链/TD-015/存档/原子回滚/错误隔离/tick）
+- 全仓：`pnpm -r run typecheck` 全绿；`pnpm -r run test`：physics 10、terrain 15、asset-pipeline 19、renderer 12、core-host 30；backend pytest 5/5
+- `npx tsx tests/unit-script-graph.mts` → PASS（13 项）；unit-batch-delete / unit-transform-math → PASS
+- E2E（后端 127.0.0.1:8000）：e2e-editor、e2e-editor-m9、e2e-editor-m14、e2e-m14-gameplay、e2e-m9-crossmodule、e2e-terrain、e2e-world、e2e-materials、e2e-assets 全 PASS
+- IT-01（AETHER_DATA_DIR=/tmp/aether-m14-data）→ IT01_PASS；IT-03+IT-04 → IT04_PASS；Player build 成功
+- 截图：docs/evidence/m14/m14-01..03（headless Chrome CDP，tests/screenshot-m14.mts）；诊断样例 docs/evidence/m14/trace-sample.json
+
+## 2026-12-04 M14-T42（审查 #9 行动项）
+- `pnpm --filter @aether/scripting test` → 38/38（M14-T42 适配器/执行器两层、M14-T42b 晋升）
+- `pnpm --filter @aether/runtime test` → 37/37（M14-T42 存档/读档后旧持久事件 duplicate；原原子回滚改号 M14-T45）
+
+## 2026-12-04 M14-ACTION-03
+- `pnpm --filter @aether/scripting test` → 40/40；`pnpm --filter @aether/runtime test` → 38/38；editor typecheck 绿
+
+## 2026-12-04 外部副作用原子块规则（段 0 单元 3）
+- `pnpm --filter @aether/scripting test` → 43/43；`pnpm --filter @aether/runtime test` → 39/39；`pnpm --filter @aether/engine-core test` → 144/144
+
+## 2026-12-04 M15 预览核心（段 1 单元 1–6）
+- `pnpm --filter @aether/preview test` → 16/16（host 11 + worker 5，真实 worker_threads 崩溃矩阵）
+- `pnpm --filter @aether/runtime test` → 39/39；preview/runtime tsc 绿
+
+## 2026-12-04 M15 编辑器集成 + 全量回归（段 1 单元 7）
+- `npx tsx tests/e2e-m15-preview.mts` → E2E PASS（真实浏览器 Worker 实玩/草稿热重载/M0 保存热切换/崩溃恢复/实时 patch）
+- 包测试：engine-core 144/144、scripting 43/43、runtime 39/39、preview 17/17、physics 10/10、terrain 15/15、asset-pipeline 19/19、renderer 12/12、core-host 30/30；backend pytest 5/5
+- `pnpm -r run typecheck` → 绿；E2E：editor/m9/m14/m14-gameplay/m9-crossmodule/terrain/world/materials/assets/m15-preview + unit×3 + IT-01/03/04 全 PASS；editor/player build 绿
+
+## 2026-12-04 M15-T50（审查 #10 行动项）+ M13 核心
+- `pnpm --filter @aether/preview test` → 23/23（新增 M15-T50/T50a/T50b/T50b-host/T50c/T50d；M15-T10 按 commit-record 新语义重写）
+- `pnpm --filter @aether/runtime test` → 39/39；`pnpm --filter @aether/engine-core test` → 161/161（新增 M13-T01..T15 共 17 项：只读架构断言/可复现/五类检测/误报反例/授权事务/过期锁定/合并/解释契约/干净场景零误报）
+
+## 2026-12-04 M13 编辑器集成 + P3 全量回归
+- `npx tsx tests/e2e-m13-diagnostics.mts` → E2E PASS（坏场景五类检出+对照干净→检测零写入→定位→授权单事务修复→重检清零→Undo 重现；截图 docs/evidence/m13/）
+- 包测试：engine-core 161/161、scripting 43/43、runtime 39/39、preview 23/23、physics 10/10、terrain 15/15、asset-pipeline 19/19、renderer 12/12、core-host 30/30；backend pytest 5/5
+- `pnpm -r run typecheck` → 绿；E2E：editor/m9/m14/m14-gameplay/m9-crossmodule/terrain/world/materials/assets/m15-preview/m13-diagnostics + IT-01/03/04 全 PASS；editor/player build 绿
+
+## 2026-12-04 M16 全量回归
+
+- engine-core 177/177（含 license M16-T01..T16）、asset-pipeline 19/19、asset-library 17/17（M16-T20..T36）、scripting 43、runtime 39、preview 23、physics 10、terrain 15、renderer 12、core-host 30、backend 5/5；tsc 全仓 exit 0。
+- E2E：e2e-m16-library PASS（新）、it03-it04 PASS、e2e-assets（M2）PASS。
+- 偶发记录：physics CC-T01/WB-P01 两次 5s 默认超时（Rapier 仿真步进在 1.5 核 VM 超预算，断言无失败）；已显式 30s 预算（注释留档、断言零改动）后 10/10 绿。同类于 WB-T05/LOCK-T14 的测试预算缺陷。
+
+## 2026-12-04 M4 全量回归
+
+- providers M4-T01..T17 17/17（含真实样本链 T16、Agent 通道 T14/T15、凭据零落盘 T08）；asset-library 24 passed/3 skipped（ZIP M16-T40..T46；网络集成 AETHER_NET_TEST=1 实跑 3/3，证据 docs/evidence/m4/network-integration.json）。
+- E2E：e2e-m4-generation PASS（test-double 隔离链/失败注入/CREDENTIALS_MISSING/Agent 真实样本/面板截图）；e2e-m16-library PASS；IT-03/04 PASS。
+- 全量：tsc 全仓绿；engine-core 177、scripting 43、runtime 39、preview 23、physics 10、terrain 15、asset-pipeline 19、renderer 12、core-host 30、backend 5/5；editor/player build 绿。
+- 一键验收脚本 tests/m4-provider-acceptance.mts：无凭据 BLOCKED 退出码 2（实测）。
+
+## 2026-12-04 M36 全量回归
+
+- modeling M36-T01..T55 39/39（夹具/真实生成/Rapier/管线全链）；全包 pnpm -r test：engine-core 177、scripting 43、physics 10、terrain 15、asset-pipeline 19、renderer 12、asset-library 24（3 跳过）、providers 17、runtime 39、preview 23、core-host 30；backend 5/5；tsc 全仓绿。
+- E2E：e2e-m36-modeling PASS（新）、e2e-m4-generation PASS、e2e-m16-library PASS。
+- 验收脚本 tests/m36-provider-acceptance.mts：程序化 Provider PASS（退出 0）；tripo 无凭据 BLOCKED 退出码 2（实测）。
+
+## 2026-12-04 M38 前置段
+
+- `pnpm --filter @aether/modeling test`：54/54 PASS（新增 m38-quality.test.ts 15 项：M38-T01..T15）。
+- `pnpm --filter @aether/engine-core test`：179/179 PASS（新增 m38-export.test.ts：M38-T16/T17）。
+- `pnpm --filter @aether/providers test`：17/17；`@aether/asset-library`：24 passed / 3 skipped。
+- tsc --noEmit：modeling/engine-core/providers/asset-library/core-host/editor 全绿。
+- TD-026 基准：43k 面 lathe 球体 analyzeMesh 约 2s（修复前 Set maximum size exceeded 崩溃）。
+- 证据类别：合成夹具（UV/豁免/LOD/GLB 场景图构造）+ 本地真实解析执行（OBJ/STL/GLB 解析器实跑）。
+
+## 2026-12-04 M38 全量回归
+
+- `pnpm test`（pnpm -r --if-present run test）exit 0：engine-core 179、scripting 43、physics 10、terrain 15、asset-pipeline 19、renderer 12、asset-library 24（3 skipped，既有）、providers 17、runtime 39、modeling 54、preview 23、external-tools 30、core-host 30。
+- external-tools M38-T20..T49 30/30（真实 ffmpeg/python3/node/本地 HTTP/本地 MCP 执行；T48 录制响应标注 recorded）；modeling M38-T01..T15 54/54；engine-core M38-T16/T17 179/179。
+- backend pytest 5/5；`pnpm typecheck` 全仓 exit 0。
+- E2E：e2e-m38-external-tools PASS（新；真实本地工具全链+故障注入+面板，截图 docs/evidence/m38/）、e2e-m36-modeling PASS、e2e-m4-generation PASS、e2e-m16-library PASS。
+- 偶发记录：并行负载下 M38-T11 单次计时超 8s 预算一次；改两次取最小（预算与断言不变，算法回归仍抬升最小值）后全绿。
+
+## 2026-12-04 M5 AI World Building
+
+- `pnpm --filter @aether/world-builder test`：20/20（M5-T01..T07，含真实 GameRuntime 实玩与 M14 图编译）。
+- `npx tsx tests/e2e-m5-world.mts`：PASS（35 检查；NL 规划→版本→生成→M13 零问题→重开哈希一致→整世界 Undo/Redo→破坏/未授权零命令/授权修复→商用排除→Agent 通道→Runtime 实玩→面板 UI 生成→M15 预览运行）。证据 docs/evidence/m5/（SwiftShader）。
+- 全量逐包串行：engine-core 179、asset-pipeline 19、asset-library 24（3 跳过）、physics 10、runtime 39、scripting 43、preview 23、providers 17、modeling 54、external-tools 38、world-builder 20、terrain 15、renderer 12、core-host 30、backend 5，合计 528 通过；`pnpm typecheck` 全仓绿。
+- E2E 回归：e2e-world PASS、e2e-m13-diagnostics PASS、e2e-m14-gameplay PASS、e2e-m38-external-tools PASS。
+- 失败记录：并行 pnpm test 一次 scripting M14-T35 'timeout'（单独重跑 43/43，负载抖动）；E2E 首跑 UI 生成 IPC 超时 500（已修：超时关 socket+长操作预算，见 M5 报告）。

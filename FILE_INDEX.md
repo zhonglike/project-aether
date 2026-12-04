@@ -1,0 +1,51 @@
+# FILE_INDEX.md — 重要文件索引
+
+## 根目录（连续性文件集，PART 9）
+
+| 文件 | 用途 |
+|---|---|
+| AGENTS.md | 开发铁律、工作流、恢复协议（先读） |
+| PROJECT_STATE.md | 当前状态总览 |
+| TASK_LEDGER.md | M/P 台账与状态 |
+| DEVELOPMENT_LOG.md | 时间序开发日志 |
+| ARCHITECTURE_DECISIONS.md | ADR 记录 |
+| KNOWN_ISSUES.md | 已知问题与限制 |
+| NEXT_ACTIONS.md | 精确下一步 |
+| TEST_RESULTS.md | 测试证据记录 |
+| FILE_INDEX.md | 本文件 |
+| RECOVERY_GUIDE.md | 恢复协议 |
+| P_CHECKPOINTS.md | 检查点台账与报告格式 |
+| TECHNICAL_DEBT.md | 技术债务登记 |
+| HANDOFF.md | 交接文件 |
+
+## docs/（主文档集，PART 6）
+
+| 文件 | 用途 |
+|---|---|
+| MASTER_PLAN_SOURCE.md | 用户计划原文（4431 行，只读归档） |
+| MASTER_SPECIFICATION.md | 合并规格与去重口径 |
+| MASTER_ROADMAP.md | 阶段路线与里程碑 |
+| SYSTEM_ARCHITECTURE.md | 系统架构 |
+| ENGINE_ARCHITECTURE.md | 引擎架构 |
+| RENDERING_ARCHITECTURE.md | 渲染架构 |
+| MODULE_DEPENDENCY_GRAPH.md | 模块依赖与重叠口径 |
+| DATA_MODEL.md | 数据模型与规范格式 |
+| API_REFERENCE.md | 接口契约骨架 |
+| ASSET_PIPELINE.md | 资产管线（M2） |
+| ASSET_LIBRARY.md | 资产库（M16） |
+| ASSET_LICENSE_POLICY.md | 许可策略 |
+| AI_3D_GENERATION.md | AI 生成（M4/M36） |
+| EXTERNAL_TOOLS.md | 外部工具（M38） |
+| PERMISSIONS.md / SANDBOX.md / HOST_BRIDGE.md | 安全三件套 |
+| TESTING.md / ACCEPTANCE_CRITERIA.md / PERFORMANCE_TARGETS.md | 测试/验收/性能 |
+| DOCUMENTATION_PLAN.md | 文档计划 |
+| FEASIBILITY_MATRIX.md | 可行性分级与风险 |
+| TRACEABILITY_MATRIX.md | 需求追溯矩阵 |
+| P0_REPORT.md | P0 检查点报告 |
+| evidence/p0/ | P0 实测证据（探针代码、截图、环境记录） |
+
+## 代码目录（M0 起逐步填充）
+
+apps/editor、apps/player、packages/engine-core、packages/renderer、packages/physics、packages/runtime、packages/asset-pipeline、packages/editor-ui、packages/agent-tools、packages/providers、services/backend、tools/cli、tests/。
+
+- docs/COMMAND_PIPELINE.md、docs/RUNTIME_BOUNDARY.md（审查修复新增）

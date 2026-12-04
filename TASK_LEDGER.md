@@ -1,0 +1,100 @@
+# TASK_LEDGER.md — 模块与任务台账
+
+状态词：NOT STARTED / IN PROGRESS / BLOCKED / IMPLEMENTED / VERIFIED / PARTIALLY VERIFIED。每完成一个 M 更新本表并附证据链接。
+
+## P 检查点
+
+| 检查点 | 状态 | 报告 | 批准 |
+|---|---|---|---|
+| P0 架构就绪 | VERIFIED（2026-12-03 批准关闭） | docs/P0_FINAL_REPORT.md | 已批准 |
+| M0 Core Foundation | IMPLEMENTED（CP-T01…T78 全过，基线已测） | docs/M0_ACCEPTANCE_REPORT.md | P1 前不需停 |
+| M30 UI 设计系统 | IMPLEMENTED（tokens/组件/图标/i18n/布局持久化/命令面板，编辑器已迁移） | docs/evidence/m0/editor-m30.png | P1 检查点停 |
+| M2 资产管线 | IMPLEMENTED（格式检测/验证/元数据/去重/缺失依赖/批量/热重载/缩略图 + Host/后端/编辑器全链） | asset-pipeline 19/19 + M2 E2E PASS | P1 检查点停 |
+| M31 渲染/物理/动画/音频/NPC/模板 | PARTIALLY VERIFIED（WebGL2 渲染+物理+动画状态机+NPC+模板已验证；WebGPU/光追待真机，音频真机播放待浏览器实测） | docs/evidence/m31/ + physics 5/5 + runtime 11/11 + renderer 3/3 | P1 检查点停 |
+| M33 材质系统 | IMPLEMENTED（P1 已接受） | renderer 12/12 + M33 E2E PASS + 截图对比 | — |
+| RC-P1-01 单写者锁加固 | PASS（审查 #6 裁决，Linux python-fcntl 路径：WAL 持锁写入（持锁者==写入者）+ epoch++ 入 WAL 临界区 + 恢复运行最大值判过期；LOCK-T19a/b/c、LOCK-T20、WL-T04..T07、EP-T11/T12 全过；最终回归 FAIL=0（engine-core 103/103、core-host 30/30）。剩余标注：flock-cli 回退 NOT VERIFIED（TD-019）、Windows LockFileEx 未验证（TD-010）） | docs/RC-P1-01_FENCING_CHAIN.md、docs/reviews/P2_REVIEW_BRIDGE_006.md、docs/P2_FINAL_REPORT_006.md | 所有者批准 P2 |
+| M1 地形系统 | VERIFIED（TER 15/15、TER-P 2/2、e2e-terrain、IT-01、三视角截图；桥接 #2 PASS WITH ACTIONS，非阻塞债务见 TECHNICAL_DEBT） | Phase 2 | 流式加载为分块+LOD（全图常驻内存，超大世界流式进出为后续优化） |
+| IT-01 M1+M0 集成 | VERIFIED（tests/it01-terrain-recovery.mts PASS） | Phase 2 | 地形编辑/Undo/崩溃恢复/保存重开 |
+| IT-02 M1+M3 集成 | VERIFIED（WB-T09：地形抬升→审计标记道路→重建→干净） | Phase 2 | 道路/水体/建筑随地形更新 |
+| IT-03 M3+M6 集成 | VERIFIED（tests/it03-it04-game.mts IT03_PASS + RT-T06：生成世界中移动/过桥/拾取/任务完成） | Phase 2 | 玩家在生成世界移动/碰撞/交互 |
+| IT-04 垂直切片 | VERIFIED（IT04_PASS：地形生成→世界构建→游玩→存档→重启运行时→读档验证→场景切换→继续收集） | Phase 2 | 生成世界→构建→游玩→存档→重启验证（P2 核心） |
+| M16 资产库 | APPROVED（审查 #12 PASS WITH ACTIONS；行动项 ACTION-01 真实网络集成与 ACTION-02 ZIP 治理已在 M4 段 0 闭环，TD-023 关闭） | Phase 4 | docs/M16_REPORT.md、docs/reviews/M16_REVIEW_BRIDGE_012.md |
+| M4 AI 资产生成 | APPROVED（审查 #13 PASS WITH ACTIONS；Agent 中介图片生成 VERIFIED 限定通道与样本；API/3D PARTIALLY VERIFIED） | Phase 4 | docs/M4_REPORT.md、docs/reviews/M4_REVIEW_BRIDGE_013.md |
+| M36 Professional 3D Generation | APPROVED（审查 #14 PASS WITH ACTIONS；质量门行动项已在 M38 前置段闭环 7454e33；神经 3D Provider PARTIALLY VERIFIED 待凭据） | Phase 4 | docs/M36_REPORT.md |
+| M3 世界构建 | VERIFIED（WB-T01..T10 10/10、WB-P01 桥面碰撞、e2e-world PASS：城镇+河流+桥+路→审计干净→注入悬空建筑被检出→一键修复→Undo/Redo→保存重开哈希一致；三视角截图 docs/evidence/m3/；编辑器「世界」面板+视口路径工具已接线） | Phase 2 | 限制：建筑为程序化盒体（M16 资产库后替换）；道路无纹理贴图（纯色带）；桥梁无拱形/缆索结构；坡度双阈值规格见 docs/WORLD_BUILDER_SPEC.md；审查 #3 后续项 TD-011..TD-013 |
+| M6 游戏运行时 | VERIFIED（RT-T01..T12 + CC-T01/T02：移动/疾跑/跳跃/墙体碰撞/双视角相机/拾取/任务/触发器/场景切换/NPC 巡逻-追击-对话-返回/存档往返/暂停重启/刚体；IT-03/IT-04 PASS；独立 Player 外壳构建+静态托管实玩截图 docs/evidence/m6/，不依赖编辑器/后端/Vite） | Phase 2 | 限制：角色为程序化胶囊化身（骨骼动画需 GLTF 资产，M16/M31 样本后）；音效为程序化提示音（真实音频资产 M16）；NPC 导航为 2D 网格 A*+地形贴高（非完整 3D 导航网格）；存档健壮性 RT-T13..T16（损坏/版本/缺字段拒绝、两阶段写中断保旧档）；审查 #3 后续项 TD-014..TD-018 |
+| P1 引擎基础 | NOT STARTED | — | — |
+| P2 世界与运行时 | PASS WITH ACTIONS（审查 #6 裁决：技术阻塞关闭，建议所有者批准进入 Phase 3，明确非代替签字；批准前不启动 Phase 3） | docs/P2_REPORT.md、docs/reviews/P2_REVIEW_BRIDGE_006.md、docs/P2_FINAL_REPORT_006.md、docs/PHASE3_KICKOFF.md | 所有者批准 |
+| P3 开发环境 | NOT STARTED | — | — |
+| P4 资产生态 | NOT STARTED | — | — |
+| P5 QA 与导出 | NOT STARTED | — | — |
+| P6 高级系统 | NOT STARTED | — | — |
+| P7 自动化平台 | NOT STARTED | — | — |
+| P8 文档与发布 | NOT STARTED | — | — |
+
+## M 模块
+
+| 模块 | 阶段 | 状态 | 证据 |
+|---|---|---|---|
+| M0 Core Foundation | Phase 0 | NOT STARTED | — |
+| M30 Design System | Phase 1 | NOT STARTED | — |
+| M2 Asset Pipeline | Phase 1 | NOT STARTED | — |
+| M31 Advanced Engine | Phase 1 | NOT STARTED | — |
+| M33 Material & Shader | Phase 1 | NOT STARTED | — |
+| M1 Terrain | Phase 2 | NOT STARTED | — |
+| M3 World Builder | Phase 2 | NOT STARTED | — |
+| M6 Game Runtime | Phase 2 | NOT STARTED | — |
+| M9 Editor | Phase 3 | VERIFIED | 审查 #8 PASS WITH ACTIONS（2026-12-04）；行动项 M9-T36 已闭环（批量删除五规则，commit dfac301） |
+| M14 Visual Scripting | Phase 3 | VERIFIED | 审查 #9 PASS WITH ACTIONS（2026-12-04）；行动项 M14-T42/ACTION-03/外部副作用规则于 M15 段 0 闭环；NL PARTIALLY VERIFIED（docs/M14_REPORT.md） |
+| M15 Live Preview | Phase 3 | APPROVED | 审查 #10 PASS WITH ACTIONS（2026-12-04）；行动项 M15-T50 于 M13 段 0 闭环（commit record 判定 generation，preview 23/23），待 P3 裁决确认关闭（docs/M15_REPORT.md） |
+| M13 AI Visual Debugger | Phase 3 | IMPLEMENTED | 五类确定性几何检测+结构化诊断+受控批量修复（单 M0 事务/过期锁定拒绝/Undo 恢复）+模板解释契约+编辑器诊断面板；engine-core 161/161、e2e-m13-diagnostics PASS；报告 docs/M13_REPORT.md，P3 报告 docs/P3_REPORT.md 待 GPT 裁决 |
+| M16 Asset Library | Phase 4 | APPROVED（审查 #12） | — |
+| M4 AI Asset Generator | Phase 4 | IMPLEMENTED（第一层；第二层 PARTIALLY VERIFIED） | — |
+| M36 AI 3D Studio | Phase 4 | IMPLEMENTED（待裁决） | — |
+| M38 External Tools | Phase 4 | APPROVED（审查 #15 PASS WITH ACTIONS；行动项已在 M5 前置段闭环：脚本哈希登记/许可三状态/TD-031+TD-024 补全；Blender 真实执行 PARTIALLY VERIFIED 待安装；远程工具/MCP 第三方 PARTIALLY VERIFIED） | docs/M38_REPORT.md |
+| M5 AI World Builder | Phase 4 | IMPLEMENTED（待 P4 裁决：Blueprint 模型/校验/版本、规则规划器、Agent 通道、单事务确定性生成、许可门控资产、M13 质量闭环、演示世界实玩、编辑器面板全链 E2E PASS；LLM 规划 PARTIALLY VERIFIED 待凭据；TD-032 生成延迟） | docs/M5_REPORT.md |
+| M7 One-Prompt Game（复合） | Phase 4–5 | NOT STARTED | — |
+| M26 Perf Lab | Phase 5 | NOT STARTED | — |
+| M32 QA Lab | Phase 5 | NOT STARTED | — |
+| M8 Export | Phase 5 | NOT STARTED | — |
+| M17 Multi-Platform | Phase 5 | NOT STARTED | — |
+| M34 Multiplayer | Phase 6 | NOT STARTED | — |
+| M35 Localization/A11y | Phase 6 | NOT STARTED | — |
+| M27 Plugin SDK | Phase 6 | NOT STARTED | — |
+| M18 Versioning | Phase 7 | NOT STARTED | — |
+| M28 Backup/DR | Phase 7 | NOT STARTED | — |
+| M22 Universal FS | Phase 7 | NOT STARTED | — |
+| M23 Env Manager | Phase 7 | NOT STARTED | — |
+| M10 WSL | Phase 7 | NOT STARTED | — |
+| M12 Remote Host | Phase 7 | NOT STARTED | — |
+| M29 Sandbox | Phase 7 | NOT STARTED | — |
+| M11 Agent Integration | Phase 7 | NOT STARTED | — |
+| M20 Browser Automation | Phase 7 | NOT STARTED | — |
+| M21 Desktop Automation | Phase 7 | NOT STARTED | — |
+| M19 AI Workflow | Phase 7 | NOT STARTED | — |
+| M24 AI Memory | Phase 7 | NOT STARTED | — |
+| M25 Multi-Agent | Phase 7 | NOT STARTED | — |
+| M37 Documentation | Phase 8 | NOT STARTED | — |
+
+## P0 任务
+
+| 任务 | 状态 | 证据 |
+|---|---|---|
+| 全量阅读计划（4431 行） | VERIFIED | docs/MASTER_PLAN_SOURCE.md |
+| 环境实测与技术探针 | VERIFIED | docs/evidence/p0/ |
+| 主文档集 | IMPLEMENTED | docs/ |
+| 追溯矩阵与去重 | IMPLEMENTED | docs/TRACEABILITY_MATRIX.md |
+| 连续性文件集 | IMPLEMENTED | 根目录 |
+| P0 报告 | IMPLEMENTED（待批准） | docs/P0_REPORT.md |
+| 联合审查材料（10 项） | IMPLEMENTED（待审查） | docs/P0_FULL_REPORT.md |
+| monorepo 脚手架实测 | VERIFIED | TEST_RESULTS.md #7–12 |
+| 审查修复1 命令管线权威 | IMPLEMENTED（设计定版，待审查） | docs/COMMAND_PIPELINE.md |
+| 审查修复2 运行时边界+依赖图 | VERIFIED（依赖证据实测） | docs/RUNTIME_BOUNDARY.md + evidence |
+| 审查修复3 Host Bridge 安全 | IMPLEMENTED（设计定版，待审查） | docs/HOST_BRIDGE.md |
+| 审查修复4 导出优先级对账 | IMPLEMENTED | ADR-011 |
+| 审查修复5 职责审计 | IMPLEMENTED | 追溯矩阵 R-M5/R-M7/R-M14/R-M35 |
+| Round2 提交原子性+冲突+Undo+幂等 | IMPLEMENTED（设计定版+测试规格） | docs/COMMAND_PIPELINE.md + TEST_SPECS |
+| Round2 manifest 精修 | IMPLEMENTED | docs/RUNTIME_BOUNDARY.md §4 |
+| Round2 Host Bridge 威胁场景 | IMPLEMENTED | docs/HOST_BRIDGE.md §11–12 |
+| Round2.1 命令管线硬化 | IMPLEMENTED（设计定版+测试规格 T01–T64） | docs/P0_REVIEW_ROUND_2_1.md |
+| Round2.2 最终关闭 | IMPLEMENTED（设计定版+测试规格 T01–T78） | docs/P0_FINAL_REPORT.md |

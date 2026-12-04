@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>
+body{margin:0;background:#0f1115;font-family:'DejaVu Sans',sans-serif}
+.wrap{width:1600px;height:1080px;position:relative;background:#0f1115;color:#e8eaed}
+h1{font-size:26px;margin:22px 0 4px 30px;font-weight:600}
+.sub{font-size:14px;color:#9aa0a6;margin:0 0 0 30px}
+.box{position:absolute;border:1.5px solid #5f6368;border-radius:12px;padding:10px 12px;background:#171a20}
+.box .t{font-size:16px;font-weight:600;margin-bottom:4px}
+.box .d{font-size:12px;color:#bdc1c6;line-height:1.45}
+.core{border-color:#8ab4f8;background:#16202e}
+.run{border-color:#81c995;background:#14231a}
+.ai{border-color:#f9ab78;background:#2a1c12}
+.sec{border-color:#f28b82;background:#2a1512}
+.ext{border-color:#c58af9;background:#211631}
+.lbl{position:absolute;font-size:11.5px;color:#9aa0a6;background:#0f1115;padding:1px 4px}
+svg{position:absolute;left:0;top:0}
+</style></head><body><div class="wrap">
+<h1>Project Aether 2.0 — System Architecture (P0)</h1>
+<p class="sub">localhost · Engine-first · AI operates through the same Command pipeline as humans · all waits time-bounded</p>
+<svg width="1600" height="1080">
+<defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#9aa0a6"/></marker></defs>
+<!-- editor->core -->
+<line x1="300" y1="230" x2="470" y2="230" stroke="#9aa0a6" stroke-width="1.5" marker-end="url(#a)"/>
+<!-- editor->backend -->
+<line x1="190" y1="290" x2="190" y2="470" stroke="#9aa0a6" stroke-width="1.5" marker-end="url(#a)"/>
+<!-- core->renderer -->
+<line x1="720" y1="215" x2="880" y2="215" stroke="#9aa0a6" stroke-width="1.5" marker-end="url(#a)"/>
+<!-- core->physics -->
+<line x1="720" y1="265" x2="880" y2="300" stroke="#9aa0a6" stroke-width="1.5" marker-end="url(#a)"/>
+<!-- runtime->core -->
+<line x1="540" y1="400" x2="540" y2="330" stroke="#9aa0a6" stroke-width="1.5" marker-end="url(#a)"/>
+<!-- player->runtime -->
+<line x1="300" y1="440" x2="430" y2="440" stroke="#9aa0a6" stroke-width="1.5" marker-end="url(#a)"/>
+<!-- pipeline->core(assets) -->
+<line x1="1010" y1="400" x2="720" y2="290" stroke="#9aa0a6" stroke-width="1.5" marker-end="url(#a)"/>
+<!-- backend->db -->
+<line x1="330" y1="550" x2="470" y2="550" stroke="#9aa0a6" stroke-width="1.5" marker-end="url(#a)"/>
+<!-- backend->pipeline -->
+<line x1="330" y1="500" x2="880" y2="430" stroke="#9aa0a6" stroke-width="1.5" marker-end="url(#a)"/>
+<!-- agent->gateway -->
+<line x1="1200" y1="160" x2="1200" y2="470" stroke="#f9ab78" stroke-width="1.5" marker-end="url(#a)"/>
+<!-- gateway->backend -->
+<line x1="1070" y1="540" x2="330" y2="540" stroke="#f9ab78" stroke-width="1.5" marker-end="url(#a)"/>
+<!-- gateway->core commands -->
+<line x1="1130" y1="470" x2="720" y2="260" stroke="#f9ab78" stroke-width="1.5" marker-end="url(#a)"/>
+<!-- perm gate on gateway -->
+<line x1="1200" y1="610" x2="1200" y2="565" stroke="#f28b82" stroke-width="1.5" marker-end="url(#a)"/>
+<!-- backend->hostbridge -->
+<line x1="190" y1="610" x2="190" y2="700" stroke="#9aa0a6" stroke-width="1.5" marker-end="url(#a)"/>
+<!-- hostbridge->ext -->
+<line x1="330" y1="770" x2="560" y2="820" stroke="#c58af9" stroke-width="1.5" marker-end="url(#a)"/>
+<!-- providers->gateway -->
+<line x1="1300" y1="820" x2="1250" y2="610" stroke="#c58af9" stroke-width="1.5" marker-end="url(#a)"/>
+<!-- assetsources->pipeline -->
+<line x1="1010" y1="820" x2="1010" y2="470" stroke="#c58af9" stroke-width="1.5" marker-end="url(#a)"/>
+<!-- export: runtime->build -->
+<line x1="650" y1="470" x2="650" y2="700" stroke="#81c995" stroke-width="1.5" marker-end="url(#a)"/>
+</svg>
+
+<div class="box" style="left:30px;top:170px;width:250px;height:110px">
+<div class="t">Editor Frontend (React)</div><div class="d">apps/editor · Viewport / Hierarchy / Inspector / Asset Library / Script Editor · M30 design system</div></div>
+
+<div class="box core" style="left:480px;top:170px;width:230px;height:150px">
+<div class="t">Engine Core</div><div class="d">packages/engine-core · ECS · Scene model · Serialization &amp; migration · Command pipeline (undo/redo) · Events · zero DOM/Three deps</div></div>
+
+<div class="box" style="left:890px;top:160px;width:230px;height:100px">
+<div class="t">Rendering Backend</div><div class="d">IRenderBackend → Three.js WebGL2 (baseline) · WebGPU backend (reserved) · PBR · shadows · post · picking · screenshots</div></div>
+
+<div class="box" style="left:890px;top:285px;width:230px;height:80px">
+<div class="t">Physics</div><div class="d">Rapier WASM · fixed-step · rigid bodies · colliders · character controller</div></div>
+
+<div class="box run" style="left:30px;top:390px;width:250px;height:90px">
+<div class="t">Player (standalone shell)</div><div class="d">apps/player · runs exported builds without the editor</div></div>
+
+<div class="box run" style="left:480px;top:400px;width:230px;height:90px">
+<div class="t">Game Runtime</div><div class="d">packages/runtime · controllers · NPC · interaction · quests · save/load · game UI · audio</div></div>
+
+<div class="box" style="left:890px;top:390px;width:230px;height:80px">
+<div class="t">Asset Pipeline</div><div class="d">import → validate → process → register · glTF canonical · license records · LOD · thumbnails</div></div>
+
+<div class="box" style="left:30px;top:480px;width:290px;height:120px">
+<div class="t">Backend Service (FastAPI)</div><div class="d">services/backend · projects · assets · tasks · snapshots · build · REST + WebSocket progress</div></div>
+
+<div class="box" style="left:480px;top:505px;width:230px;height:110px">
+<div class="t">Database &amp; Project Files</div><div class="d">SQLite metadata · project.aether.json · scenes/*.scene.json · assets/originals+processed · snapshots</div></div>
+
+<div class="box ai" style="left:1070px;top:480px;width:260px;height:110px">
+<div class="t">AI Gateway</div><div class="d">Agent Gateway (tools: HTTP/WS · MCP-compatible · CLI) + Provider Gateway (text/image/3D/audio adapters) · cost &amp; health</div></div>
+
+<div class="box ai" style="left:1070px;top:80px;width:260px;height:70px">
+<div class="t">AI Agent / User</div><div class="d">Muse or compatible agent · human via editor</div></div>
+
+<div class="box sec" style="left:1070px;top:620px;width:260px;height:100px">
+<div class="t">Permission System</div><div class="d">4 levels · approval requests · audit log · sandbox (Real/Isolated/Hybrid) · Diff→Approve→Apply</div></div>
+
+<div class="box" style="left:30px;top:710px;width:290px;height:110px">
+<div class="t">Host Bridge</div><div class="d">SSH / WSL / Host Agent · aether://host/path ids · resumable transfer + hash · device authorization</div></div>
+
+<div class="box run" style="left:480px;top:710px;width:230px;height:110px">
+<div class="t">Build &amp; Export</div><div class="d">dependency + license scan → package → launch-verify · Web first · platform matrix</div></div>
+
+<div class="box ext" style="left:780px;top:760px;width:230px;height:110px">
+<div class="t">Asset Sources</div><div class="d">Poly Haven · ambientCG · Kenney · Quaternius · Khronos · Sketchfab … per-asset license check</div></div>
+
+<div class="box ext" style="left:1070px;top:760px;width:260px;height:110px">
+<div class="t">External Tools &amp; Providers</div><div class="d">Blender · Blockbench · FFmpeg · AI 3D/image/LLM providers · Windows PC (GPU verify)</div></div>
+
+<div class="lbl" style="left:330px;top:212px">commands</div>
+<div class="lbl" style="left:196px;top:360px">REST/WS</div>
+<div class="lbl" style="left:750px;top:196px">scene projection</div>
+<div class="lbl" style="left:750px;top:262px">components</div>
+<div class="lbl" style="left:548px;top:352px">systems</div>
+<div class="lbl" style="left:330px;top:420px">loads build</div>
+<div class="lbl" style="left:790px;top:330px">asset refs</div>
+<div class="lbl" style="left:350px;top:532px">metadata</div>
+<div class="lbl" style="left:600px;top:455px">import jobs</div>
+<div class="lbl" style="left:1206px;top:300px">tool calls</div>
+<div class="lbl" style="left:720px;top:518px">task &amp; project ops</div>
+<div class="lbl" style="left:830px;top:340px">scene commands</div>
+<div class="lbl" style="left:1206px;top:578px">gate</div>
+<div class="lbl" style="left:196px;top:645px">remote ops</div>
+<div class="lbl" style="left:400px;top:775px">tools on hosts</div>
+<div class="lbl" style="left:1258px;top:700px">generation</div>
+<div class="lbl" style="left:1016px;top:620px">search/download</div>
+<div class="lbl" style="left:656px;top:570px">export</div>
+</div></body></html>

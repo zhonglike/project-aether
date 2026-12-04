@@ -1,0 +1,212 @@
+// Game state (M6): inventory, quests, flags — runtime-only state, stored
+// separately from editor scene state (M0 command history never sees it).
+// Save format is versioned JSON; storage goes through an adapter so the
+// player shell can use localStorage while tests use memory.
+
+export interface QuestDef {
+  questId: string;
+  title: string;
+  objectiveKind: 'collect' | 'reach' | 'talk';
+  targetId: string;
+  count: number;
+  rewardItemId: string;
+}
+
+export type QuestStatus = 'active' | 'complete';
+
+export interface QuestState {
+  def: QuestDef;
+  status: QuestStatus;
+  progress: number;
+}
+
+/** M14: script instance state persisted with the save (backward-compatible optional field). */
+export interface ScriptSaveState {
+  instances: Record<string, {
+    vars: Record<string, unknown>;
+    seenEvents: string[];
+    halted: boolean;
+    /** M14-T42: durable seen events + durable effect keys (never evicted). */
+    durableSeenEvents?: string[];
+    durableEffectKeys?: string[];
+    rngStates?: Record<string, number>;
+  }>;
+  /** Script-driven entity overrides reapplied on load (transform/visibility). */
+  transforms: Record<string, { position?: { x: number; y: number; z: number }; rotation?: { x: number; y: number; z: number }; scale?: { x: number; y: number; z: number }; visible?: boolean }>;
+  /** M14-ACTION-03: persistent component-field overrides (key entity|component|field), reapplied on load. */
+  persistentFields?: Record<string, unknown>;
+  eventSeq: number;
+  stepCount: number;
+}
+
+export interface SaveData {
+  version: 1;
+  sceneId: string;
+  player: { position: { x: number; y: number; z: number }; yaw: number; pitch: number; cameraMode: 'first' | 'third' };
+  inventory: Record<string, number>;
+  quests: { questId: string; status: QuestStatus; progress: number }[];
+  flags: Record<string, boolean>;
+  consumedInteractables: string[];
+  firedTriggers: string[];
+  playTimeSec: number;
+  savedAt: string;
+  /** M14 visual-script state; absent in pre-M14 saves. */
+  scriptState?: ScriptSaveState;
+}
+
+export interface SaveStorage {
+  read(slot: string): string | null;
+  write(slot: string, data: string): void;
+  remove(slot: string): void;
+}
+
+export class MemorySaveStorage implements SaveStorage {
+  private map = new Map<string, string>();
+  read(slot: string): string | null { return this.map.get(slot) ?? null; }
+  write(slot: string, data: string): void { this.map.set(slot, data); }
+  remove(slot: string): void { this.map.delete(slot); }
+}
+
+export class GameState {
+  inventory = new Map<string, number>();
+  quests = new Map<string, QuestState>();
+  flags = new Map<string, boolean>();
+  consumedInteractables = new Set<string>();
+  firedTriggers = new Set<string>();
+  playTimeSec = 0;
+
+  addItem(itemId: string, count = 1): number {
+    const n = (this.inventory.get(itemId) ?? 0) + count;
+    this.inventory.set(itemId, n);
+    return n;
+  }
+
+  itemCount(itemId: string): number { return this.inventory.get(itemId) ?? 0; }
+
+  registerQuest(def: QuestDef): void {
+    if (!this.quests.has(def.questId)) {
+      this.quests.set(def.questId, { def, status: 'active', progress: 0 });
+    }
+  }
+
+  /** Recompute collect progress from inventory; returns newly completed quests. */
+  refreshQuests(): QuestState[] {
+    const completed: QuestState[] = [];
+    for (const q of this.quests.values()) {
+      if (q.status === 'complete') continue;
+      if (q.def.objectiveKind === 'collect') {
+        q.progress = Math.min(q.def.count, this.itemCount(q.def.targetId));
+      }
+      if (q.progress >= q.def.count) {
+        q.status = 'complete';
+        if (q.def.rewardItemId) this.addItem(q.def.rewardItemId);
+        completed.push(q);
+      }
+    }
+    return completed;
+  }
+
+  /** Mark a reach/talk objective progress +1 (or complete when count met). */
+  advanceObjective(kind: 'reach' | 'talk', targetId: string): QuestState[] {
+    for (const q of this.quests.values()) {
+      if (q.status === 'complete') continue;
+      if (q.def.objectiveKind === kind && q.def.targetId === targetId) {
+        q.progress = Math.min(q.def.count, q.progress + 1);
+      }
+    }
+    return this.refreshQuests();
+  }
+
+  forceCompleteQuest(questId: string): QuestState[] {
+    const q = this.quests.get(questId);
+    if (q && q.status !== 'complete') q.progress = q.def.count;
+    return this.refreshQuests();
+  }
+
+  activeQuests(): QuestState[] {
+    return [...this.quests.values()].filter((q) => q.status === 'active');
+  }
+
+  serialize(sceneId: string, player: SaveData['player']): SaveData {
+    return {
+      version: 1,
+      sceneId,
+      player: structuredClone(player),
+      inventory: Object.fromEntries(this.inventory),
+      quests: [...this.quests.values()].map((q) => ({ questId: q.def.questId, status: q.status, progress: q.progress })),
+      flags: Object.fromEntries(this.flags),
+      consumedInteractables: [...this.consumedInteractables],
+      firedTriggers: [...this.firedTriggers],
+      playTimeSec: this.playTimeSec,
+      savedAt: new Date().toISOString(),
+    };
+  }
+
+  /** Restore into this state; quest defs must be re-registered by the scene first. */
+  restore(save: SaveData): void {
+    if (save.version !== 1) throw new Error(`unsupported save version ${String(save.version)}`);
+    this.inventory = new Map(Object.entries(save.inventory));
+    this.flags = new Map(Object.entries(save.flags));
+    this.consumedInteractables = new Set(save.consumedInteractables);
+    this.firedTriggers = new Set(save.firedTriggers);
+    this.playTimeSec = save.playTimeSec;
+    for (const qs of save.quests) {
+      const q = this.quests.get(qs.questId);
+      if (q) { q.status = qs.status; q.progress = qs.progress; }
+    }
+  }
+}
+
+export function parseSave(json: string): SaveData {
+  let data: SaveData;
+  try {
+    data = JSON.parse(json) as SaveData;
+  } catch {
+    throw new Error('invalid save data: not valid JSON');
+  }
+  const bad = (why: string): Error => new Error(`invalid save data: ${why}`);
+  if (typeof data !== 'object' || data === null) throw bad('not an object');
+  if (data.version !== 1) throw bad(`unsupported version ${String(data.version)}`);
+  if (typeof data.sceneId !== 'string' || data.sceneId.length === 0) throw bad('sceneId missing');
+  const p = data.player;
+  if (!p || typeof p !== 'object') throw bad('player missing');
+  const pos = p.position;
+  if (!pos || ![pos.x, pos.y, pos.z].every((n) => typeof n === 'number' && Number.isFinite(n))) throw bad('player.position invalid');
+  if (![p.yaw, p.pitch].every((n) => typeof n === 'number' && Number.isFinite(n))) throw bad('player yaw/pitch invalid');
+  if (p.cameraMode !== 'first' && p.cameraMode !== 'third') throw bad('player.cameraMode invalid');
+  const isNumRecord = (v: unknown): v is Record<string, number> =>
+    typeof v === 'object' && v !== null && !Array.isArray(v)
+    && Object.values(v).every((n) => typeof n === 'number' && Number.isFinite(n) && n >= 0);
+  if (!isNumRecord(data.inventory)) throw bad('inventory invalid');
+  if (!Array.isArray(data.quests)) throw bad('quests invalid');
+  for (const q of data.quests) {
+    if (!q || typeof q.questId !== 'string' || (q.status !== 'active' && q.status !== 'complete')
+      || typeof q.progress !== 'number' || !Number.isFinite(q.progress) || q.progress < 0) {
+      throw bad('quest entry invalid');
+    }
+  }
+  if (typeof data.flags !== 'object' || data.flags === null || Array.isArray(data.flags)
+    || !Object.values(data.flags).every((v) => typeof v === 'boolean')) throw bad('flags invalid');
+  const isStrArray = (v: unknown): v is string[] => Array.isArray(v) && v.every((s) => typeof s === 'string');
+  if (!isStrArray(data.consumedInteractables)) throw bad('consumedInteractables invalid');
+  if (!isStrArray(data.firedTriggers)) throw bad('firedTriggers invalid');
+  if (typeof data.playTimeSec !== 'number' || !Number.isFinite(data.playTimeSec) || data.playTimeSec < 0) throw bad('playTimeSec invalid');
+  if (typeof data.savedAt !== 'string') throw bad('savedAt invalid');
+  if (data.scriptState !== undefined) {
+    const ss = data.scriptState;
+    if (typeof ss !== 'object' || ss === null || Array.isArray(ss)) throw bad('scriptState invalid');
+    if (typeof ss.instances !== 'object' || ss.instances === null || Array.isArray(ss.instances)) throw bad('scriptState.instances invalid');
+    for (const inst of Object.values(ss.instances)) {
+      if (!inst || typeof inst !== 'object' || typeof inst.vars !== 'object' || inst.vars === null
+        || !isStrArray(inst.seenEvents) || typeof inst.halted !== 'boolean') throw bad('scriptState instance invalid');
+      if (inst.durableSeenEvents !== undefined && !isStrArray(inst.durableSeenEvents)) throw bad('scriptState durableSeenEvents invalid');
+      if (inst.durableEffectKeys !== undefined && !isStrArray(inst.durableEffectKeys)) throw bad('scriptState durableEffectKeys invalid');
+      if (inst.rngStates !== undefined && (typeof inst.rngStates !== 'object' || inst.rngStates === null || Array.isArray(inst.rngStates)
+        || !Object.values(inst.rngStates).every((n) => typeof n === 'number' && Number.isFinite(n)))) throw bad('scriptState rngStates invalid');
+    }
+    if (ss.persistentFields !== undefined && (typeof ss.persistentFields !== 'object' || ss.persistentFields === null || Array.isArray(ss.persistentFields))) throw bad('scriptState persistentFields invalid');
+    if (typeof ss.transforms !== 'object' || ss.transforms === null || Array.isArray(ss.transforms)) throw bad('scriptState.transforms invalid');
+    if (!Number.isInteger(ss.eventSeq) || ss.eventSeq < 0 || !Number.isInteger(ss.stepCount) || ss.stepCount < 0) throw bad('scriptState counters invalid');
+  }
+  return data;
+}

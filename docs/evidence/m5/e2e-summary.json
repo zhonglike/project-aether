@@ -1,0 +1,53 @@
+{
+  "evidenceClass": "local-real",
+  "checks": [
+    "rule planner produced a blueprint from NL requirement",
+    "planned blueprint passes static + terrain validation",
+    "out-of-bounds blueprint rejected before execution",
+    "rejected blueprint left the scene untouched",
+    "demo blueprint saved as v1",
+    "edit saved as v2 with a new content hash",
+    "rollback restored v1 content as v3",
+    "demo world generated via API",
+    "world contains buildings, bridge, vegetation",
+    "all generated assets passed the M36 quality gate",
+    "generated world is M13-clean (report d98b39b86543)",
+    "quality report records its thresholds",
+    "save -> close -> reopen reproduces the identical world hash",
+    "one undo removes the whole world",
+    "redo restores the whole world",
+    "lifted building detected by M13",
+    "unauthorized repair executed zero commands",
+    "authorized repair fixed the floating building",
+    "world clean again after repair",
+    "undo of the repair restores the broken state",
+    "commercial world generated",
+    "commercial generation excluded + reported NC and unverified assets",
+    "no ineligible library asset was placed",
+    "agent requirement issued via API",
+    "agent blueprint collected through the validation gate",
+    "agent-submitted blueprint generated a world",
+    "runtime spawned the player in the persisted world",
+    "walked the road to the lever",
+    "crossed the bridge after the gate opened",
+    "reached crystal at (64,-10)",
+    "reached crystal at (74,2)",
+    "reached crystal at (60,8)",
+    "quest completed in runtime",
+    "quest reward granted exactly once",
+    "panel generated the demo world and reports M13-clean quality",
+    "M15 preview Worker runs the generated world"
+  ],
+  "generation": {
+    "blueprintHash": "b55d0a5d783dc91e83e61353c322743e42919b9f60588c8dfc06220bb541a9fc",
+    "sceneHash": "853d4cd545fdc9ec7224b82bc204033f514ac4aa7df4fee6be6613981e1e4990",
+    "entityCount": 138
+  },
+  "screenshots": [
+    "m5-01-panel-blueprint.png",
+    "m5-02-panel-report.png",
+    "m5-03-viewport-angle2.png",
+    "m5-04-preview-running.png"
+  ],
+  "rendering": "SwiftShader software WebGL2 (not GPU evidence)"
+}

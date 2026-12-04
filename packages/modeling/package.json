@@ -1,0 +1,25 @@
+{
+  "dependencies": {
+    "@aether/asset-pipeline": "workspace:*",
+    "@aether/engine-core": "workspace:*",
+    "@aether/providers": "workspace:*"
+  },
+  "description": "M36 professional 3D generation: mesh quality suite, parametric generators, PBR/LOD/collision, GLB round-trip",
+  "devDependencies": {
+    "@aether/asset-library": "workspace:*",
+    "@aether/physics": "workspace:*",
+    "@dimforge/rapier3d-compat": "^0.21.0",
+    "@types/node": "^24.0.0"
+  },
+  "main": "src/index.ts",
+  "name": "@aether/modeling",
+  "private": true,
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "type": "module",
+  "types": "src/index.ts",
+  "version": "0.1.0",
+  "license": "Apache-2.0"
+}

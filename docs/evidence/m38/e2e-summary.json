@@ -1,0 +1,79 @@
+{
+  "evidenceClass": "local-real",
+  "checks": [
+    "ffmpeg available (v8.1.2)",
+    "python3 available",
+    "Blender honestly unavailable (not installed in this environment)",
+    "OBJ input imported",
+    "tool task created (python3/obj-to-glb)",
+    "python3 obj-to-glb succeeded (real local execution)",
+    "evidence class local-real",
+    "tool output quarantined (license unverified)",
+    "external-tool provenance recorded (tool/task/hash)",
+    "M36 quality summary recorded on library entry",
+    "commercial export blocked while tool output unverified",
+    "non-commercial export passes with manifest",
+    "manifest carries quality report hash",
+    "license manually verified",
+    "commercial export passes after license verification",
+    "custom Node tool registered",
+    "tool task created (kitbash-tool/make)",
+    "kitbash tool task succeeded (warning, not error)",
+    "part-intersection warning visible in export result",
+    "part-intersection warning in LICENSES manifest",
+    "crash-tool registered",
+    "sleep-tool registered",
+    "bad-tool registered",
+    "link-tool registered",
+    "tool task created (crash-tool/run)",
+    "crash -> TOOL_FAILED (tool exited with code 3: boom\n)",
+    "tool task created (sleep-tool/run)",
+    "sleep -> TIMEOUT",
+    "tool task created (bad-tool/run)",
+    "defective GLB -> OUTPUT_INVALID",
+    "tool task created (link-tool/run)",
+    "symlink output -> SYMLINK_REJECTED",
+    "library untouched by all fault-injection tasks",
+    "WAV input imported",
+    "tool task created (ffmpeg/transcode-wav)",
+    "ffmpeg transcode succeeded into quarantine"
+  ],
+  "tools": [
+    {
+      "id": "blender",
+      "status": "unavailable",
+      "version": null
+    },
+    {
+      "id": "blockbench",
+      "status": "unavailable",
+      "version": null
+    },
+    {
+      "id": "ffmpeg",
+      "status": "available",
+      "version": "8.1.2"
+    },
+    {
+      "id": "node",
+      "status": "available",
+      "version": "24.22.1"
+    },
+    {
+      "id": "python3",
+      "status": "available",
+      "version": "3.12.3"
+    },
+    {
+      "id": "substance-painter",
+      "status": "unavailable",
+      "version": null
+    }
+  ],
+  "screenshots": [
+    "m38-01-tools-panel.png",
+    "m38-02-tools-tasks.png",
+    "m38-03-viewport-angle2.png"
+  ],
+  "rendering": "SwiftShader software WebGL2 (not GPU evidence)"
+}

@@ -1,0 +1,29 @@
+# P_CHECKPOINTS.md — P 检查点记录
+
+规则：到 P 检查点必须停、报告、等批准；Agent 不得自批。批准记录写明日期与批准人（用户）。
+
+## 报告格式（PART 8.5）
+
+1. Checkpoint Status：ID、阶段名、总体状态、起止、包含模块
+2. Module Status：每模块 NOT STARTED/IN PROGRESS/BLOCKED/IMPLEMENTED/VERIFIED/PARTIALLY VERIFIED
+3. Actual Implementation：真实实现内容（与计划分开写）
+4. Test Evidence：命令、结果、日志、截图、构建、运行时验证、回归
+5. Outstanding Issues：bug、未完成功能、架构风险、性能、安全、外部限制
+6. Review Recommendations：可批准项、需修项、需重设计项、可继续项、不可继续项
+7. Next Phase：确切下一批 M 与依赖
+
+联合审查：Muse 出报告 → 用户转 ChatGPT 对照规格审查 → 用户确认决定 → Muse 按决定继续。
+
+## 检查点台账
+
+| 检查点 | 范围 | 状态 | 报告 | 批准记录 |
+|---|---|---|---|---|
+| P0 架构就绪 | 规格/架构/可行性 | **已批准关闭（2026-12-03 20:30，ChatGPT+所有者）** | docs/P0_FINAL_REPORT.md | M0 已授权 |
+| P1 引擎基础 | M0/M30/M2/M31/M33 | **有条件批准（2026-12-03 21:09，用户+ChatGPT）** | docs/P1_REPORT.md | Phase 2 已授权，附 RC-P1-01/02/03 修正要求 |
+| P2 世界与运行时 | M1/M3/M6 | **已批准（审查 #6 PASS WITH ACTIONS；所有者 2026-12-04 12:19 批准）** | docs/P2_REPORT.md | RC-P1-01 PASS（Linux 路径）；flock-cli/Windows NOT VERIFIED |
+| P3 开发环境 | M9/M14/M15/M13 | **已批准关闭（审查 #11 P3 PASS，2026-12-04 15:21）** | docs/P3_REPORT.md | Phase 4 已授权（M16→M4→M36→M38→M5） |
+| P4 资产生态 | M16/M4/M36/M38/M5 | **IMPLEMENTED 待裁决（M16 #12/M4 #13/M36 #14/M38 #15 APPROVED；M5 完成）** | docs/P4_REPORT.md | 待桥接第 17 条裁决 |
+| P5 QA 与导出 | M26/M32/M8/M17 | NOT STARTED | — | — |
+| P6 高级系统 | M34/M35/M27 | NOT STARTED | — | — |
+| P7 自动化平台 | M18…M25（13 模块） | NOT STARTED | — | — |
+| P8 文档发布 | M37 | NOT STARTED | — | — |

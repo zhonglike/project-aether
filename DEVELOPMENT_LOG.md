@@ -1,0 +1,412 @@
+# DEVELOPMENT_LOG.md — 开发日志（时间序）
+
+## 2026-12-03
+
+- 19:09 用户语音概述项目：AI 能做出完整游戏（含打包）的系统；只提炼 AI 做游戏必需的 Unity 类能力、单独做成系统；网页 localhost 运行。
+- 19:10 用户打预防针：本 Agent 是「第二人」，第一任因等 PowerShell 响应无限挂起、无超时、沉默卡死被换掉。确立铁律：所有等待带超时、卡住杀掉诊断、不许沉默、阶段汇报。
+- 19:34–19:35 用户在旁聊「AI 游戏引擎开发」上传主计划（4431 行，M0–M38/P0–P8/PART 9–12），指令「看吧，然后做」。
+- 全量阅读计划完成（分 6 段读完 4431 行）。计划自身指令：P0 架构审查先行，批准后才大规模实现。
+- 环境实测：Node v24.22.1 / pnpm 12.25.1 / Python 3.12.3 / git 2.43.0 / ffmpeg 8.1.2 / SQLite 3.45.1；npm 与 PyPI 可达；Blender 未装；FastAPI 未装。
+- 技术探针：pnpm 装 three@0.187.0 + rapier3d-compat@0.21.0 用 7.2s；Rapier WASM init+120 步 204ms、小球静止 y=1.000；Three.js WebGL2 headless 渲染（PBR+阴影）成功（需 --enable-unsafe-swiftshader --use-angle=swiftshader）。证据：docs/evidence/p0/。
+- 建仓 ~/workspace/project-aether（git init），归档计划原文 docs/MASTER_PLAN_SOURCE.md。
+- 写主文档集 22 份（docs/）+ 连续性文件集（根目录）+ 追溯矩阵（含去重结论与 8 项新识别缺失任务）。
+- 出 P0 报告 docs/P0_REPORT.md，停等用户审查批准。
+- 19:46 用户转达 ChatGPT 联合审查要求：提交完整 P0 报告（10 项：架构图/M0–M38 映射/83 条追溯/8 项新任务/可行性/风险/安全恢复/资源预算/测试验收/决策清单）+ 可检查的文档/代码结构/配置/证据；三项环境限制修正原则上认可但 P0 未通过；提交后暂停。
+- 补齐审查材料：monorepo 脚手架（11 包 package.json/tsconfig、后端 pyproject+venv）并实测（pnpm 丢失后 13s 重装恢复、install 56s、esbuild allowBuilds 修复、typecheck 通过、fastapi 0.165.0）；架构图 PNG+Mermaid；MODULE_MAPPING、追溯矩阵重写（验收标准+验证方式）、RISK_ANALYSIS、SECURITY_AND_RECOVERY、RESOURCE_BUDGET、TEST_AND_ACCEPTANCE_PLAN、P0_DECISIONS、P0_FULL_REPORT。
+- 19:58 ChatGPT 第一轮审查反馈：方向可接受、P0 未批准；5 项 REQUIRED FIX + 8 项附加验证。
+- 处理：新增 COMMAND_PIPELINE（Core Host 单写者权威、writeSet 冲突、修订/事务/日志先行、Undo 逆命令）、RUNTIME_BOUNDARY（六系统边界、真实依赖图证据、export-manifest）；HOST_BRIDGE 安全扩展+威胁模型；导出优先级统一 Windows→Web→Linux→macOS→移动（ADR-011 取代 ADR-006，全文档对账）；M5/M7/M14 职责审计（NL 脚本归 M14、M7 纯编排、AI 翻译可选）；ADR-010/011 定版。依赖证据：pnpm why 实证 three 仅 renderer、react 仅 editor/editor-ui、engine-core 锁文件 importer 为 {}。
+- 20:05 Round 2 审查反馈：FIX2/4/5 原则接受；FIX1 需正确性保证（原子性/readSet/安全 Undo/幂等权限竞态）、FIX3 需威胁场景验证，另 manifest 精修与测试规格要求。
+- 处理：COMMAND_PIPELINE 重写（五步原子提交 WAL+fsync、ack 语义、写阻塞恢复态、readSet+preconditions 三条件 rebase、安全 Undo、commandId 去重与执行时权限复验）；新增 TEST_SPECS_COMMAND_PIPELINE（CP-T01…T30）；RUNTIME_BOUNDARY manifest 精修（runtime/dev 依赖、licenseManifest、兼容/能力/资产图/完整性/签名、包图验证）；HOST_BRIDGE T1–T9 场景+终止/撤销语义；SECURITY/RISK/追溯/映射/验收同步；ADR-010 强化+ADR-012 定版。
+- 20:14 Round 2.1 审查：FIX2/4/5 与 Round 2 原则保持；命令管线十项硬化（权限线性化、服务端足迹、WAL 三分类、单权威锁、应用失败恢复、ack 语义、幂等键、检查点协议、确定性恢复、测试扩展）。
+- 处理：COMMAND_PIPELINE 重写至 Round 2.1 版；TEST_SPECS 扩展 CP-T31…T64（保留 T01–T30）；ADR-012 更新、新增 ADR-013；P0_REVIEW_ROUND_2_1 逐项回应（全部测试标 specified）；追溯/映射/验收/安全文档同步；一致性检索清除旧 ack 语义与旧截断表述。
+- 20:24 Round 2.2 最终关闭指令：六项修正（权限持久化、幂等终局、资产一致性、检查点世代、事务语义、IPC 安全）+ CP-T65…T78 + 一致性审计 + 汇总报告。
+- 处理：COMMAND_PIPELINE 增补 §2 权限持久化/§8 终局与保留/§10 世代清单/§12 资产一致性/§13 事务语义/§14 IPC 安全；TEST_SPECS 新增 T65–T78（七字段）；ADR-014 新增；一致性审计 11 项全过（ack 语义/WAL 截断/测试 ID 无冲突/83 条追溯全在册）；P0_FINAL_REPORT 汇总（分类、不变量核查、限制、平台验证、M0 就绪评估：设计就绪待批准）。
+- 20:30 P0 FINAL REVIEW — APPROVED。ChatGPT+项目所有者批准 P0 设计，M0 授权启动。P0 设计阶段正式关闭（不再扩写命令管线设计，除非实现阻塞或确证架构缺陷）。M0 目标：权威 TS 引擎核心、序列化/迁移、命令执行器、WAL 持久化与恢复、单写者 Core Host、后端集成；CP-T01…T78 全部实现并报告真实证据。
+- 20:30–20:47 M0 实施完成：engine-core（场景/序列化/ECS/命令执行器/WAL/检查点世代/资产注册表）、Core Host（权威锁+认证 IPC）、FastAPI 后端（SQLite/投影/审计）、编辑器骨架。测试：engine-core 74/74、core-host 8/8、backend 3/3、editor e2e 12 断言全过；CP-T01…T78 全部实现并通过。基线：提交 p50 3.45ms/p95 6.08ms（fsync）、1000 记录恢复 77ms、检查点后 15ms、1000 实体序列化 8ms。报告 docs/M0_ACCEPTANCE_REPORT.md。进入 Phase 1（M30）。
+- M30 完成：editor-ui 设计系统（深/浅主题 tokens、20+ 组件：按钮/输入/选择/滑杆/面板/分栏布局持久化/标签/树/菜单/弹窗/Toast/命令面板/状态栏、35 个原创 SVG 图标、zh/en i18n、快捷键注册表）；编辑器全界面迁移（层级树/检视器组件卡/工具栏/状态栏/命令面板 Ctrl+K/Ctrl+Z/Y/S/Delete）；构建通过、e2e 全过、截图 docs/evidence/m0/editor-m30.png。
+- M2 完成：asset-pipeline（GLB/glTF/OBJ/STL/PNG/JPEG/WAV/MP3/OGG 魔数检测+逐格式验证给具体拒绝原因+网格/图像/音频元数据+内容哈希去重+缺失依赖报告+批量导入+目录热重载+缩略图：图片真缩放/波形 SVG/模型 bounds 预览，3D 渲染缩略图随 M31）；Core Host 新增 importAsset/listAssets/assetBytes/assetThumbnail IPC；后端 4 条资产路由；编辑器资产面板（导入/缩略图/元数据/放置到实体）。测试：pipeline 19/19、M2 E2E 全过（导入→放置→关闭→重开持久）、engine-core 74/74 回归、core-host 回归、backend 3/3。engine-core AssetRegistry 新增 list()/read()。
+- M31 完成（PARTIALLY VERIFIED）：renderer（IRenderBackend + Three WebGL2：场景同步/层级/GLB 加载/PBR 预设/三类光源+软阴影/ACES+环境光照/拾取/截图/性能计数/能力诚实标注：光追与 DLSS 类升级明确 unsupported）；编辑器 3D 视口（轨道相机/点击拾取/实时统计/深链 ?project&scene）；physics（Rapier 60Hz 固定步/场景建体/碰撞事件/射线/角色控制器：重力/地面/墙面滑动/跳跃）；animation（GLTF 播放 + 状态机）；runtime（音频总线/3D 声源/混响、NPC 感知/A* 导航/FSM/行为树/效用 AI、10 类模板、游戏 UI 模型）。证据：docs/evidence/m31/editor-viewport-3.png（金属反射/阴影/自发光/GLB 立方体）；测试 physics 5/5、runtime 11/11、renderer 3/3；e2e 回归全过。未验证：WebGPU/光追（待用户 PC）、音频真实播放（待浏览器实测）、骨骼动画混合细节（无带动画 GLB 样本）。
+- M33 完成：场景级 PBR 材质（scene.settings.materials 走命令管线）+ 材质编辑器（参数/贴图槽/实时球体预览/应用到实体）+ Shader Graph（11 节点/拓扑编译/环检测/GLSL 注入/图级+GLSL 级诊断定位到节点）+ 材质导入导出 + 程序化 AI 材质生成（锈蚀/霓虹/熔岩等关键词）。测试：renderer 12/12、M33 E2E 全过（编辑→Undo/Redo→关闭→重开字节一致）；截图对比 docs/evidence/m33/（锈蚀噪声图真实渲染）。Phase 1 全部完成，P1 报告 docs/P1_REPORT.md，停等审查。
+- P1 有条件批准（2026-12-03 21:09，用户+ChatGPT）：M30/M2/M33 接受，M31 保持 PARTIALLY VERIFIED，Phase 2 授权。修正要求：RC-P1-01 单写者锁须以证据证明或升级 OS 级锁；RC-P1-02 M3=World Builder（非脚本系统，M14 才是 Visual Scripting），已更正 P1 报告 §7（其余文档本就正确）；RC-P1-03 维持 M31 能力边界并澄清 M31/M6 分工。P2 报告须含测试 ID/命令/失败证据、真实截图、可复现项目状态、地形/道路/河流/湖泊/桥梁/地形感知放置、运行时启动与玩家交互、存档恢复、性能测量（标注环境）、M0/M2 回归证据。
+- PART 13 下达（2026-12-03 21:15）：自主持续开发 + 每单元 A–F 验证门 + Chrome ChatGPT 审查桥（对话「AI游戏引擎功能规划」）。已写入 AGENTS.md。审查桥首条消息已发出（PART 13 采纳 + P1 状态 + 三个审查问题），等 ChatGPT 回复后存档 docs/reviews/ 并执行修正。Phase 2 继续：RC-P1-01 → M1 → M3 → M6 → P2 停。
+- RC-P1-01 完成（2026-12-03 21:28）：内核 flock + 双层 fencing 校验；LOCK-T01..T06 全过；修复 flock+rename inode 缺陷（验证中实测发现）。RC-P1-02/03 已完成。进入 M1 地形系统。
+
+## 2026-12-03 21:55 M1 地形 VERIFIED
+- 场景格式 v2（TerrainGrid 分块存储 + v1 稀疏迁移）；程序化生成 6 预设 + 热侵蚀 + splat 多层材质 + 描述生成（关键词规则，真实 LLM 规划属 M5）；笔刷/涂抹/河道/道路整平/湖盆命令全部走 M0 命令管线（可 Undo/恢复/冲突检测）。
+- 分块几何（共享边界顶点无接缝 + 裙边 + LOD 1/2/4/8）、Rapier 高度场碰撞、散布（树/岩/灌木图元，贴地校验）、高度图 PNG16/JSON 导入导出、编辑器地形面板 + 视口笔刷。
+- 证据：TER 15/15、TER-P 2/2、e2e-terrain、IT-01、三视角截图 docs/evidence/m1/。已知限制：流式加载为分块+LOD 全图常驻（超大世界流式进出未做）；地形色彩偏淡（雪线+环境光，后续调色）。
+
+## 2026-12-03 22:05 桥接审查 #2：RC-P1-01 BLOCKED、M1 PASS WITH ACTIONS
+- 审查 #2（docs/reviews/P1_REVIEW_BRIDGE_002.md）：单元 A 暂不通过——L11 叙述（SIGSTOP→锁丢失）与 Linux flock 语义冲突（SIGSTOP 不释放 flock），且 fencing 检查与 WAL append 的原子性未证（TOCTOU）。单元 B（M1）PASS WITH ACTIONS：混合 LOD 接缝、四分块交汇、边界编辑双侧同步、碰撞失效、跨分块移动、站立角色下地形变更、大世界性能、257×257 规模文档为非阻塞债务。M3 获准开发，权威集成验收待锁安全闭环。
+
+## 2026-12-03 22:10 RC-P1-01 整改（待桥接 #3 复审）
+- L11 语义纠正：LOCK-T13 以 /proc/locks 证据证明 SIGSTOP 期间 flock 仍持有（inode 匹配）、B 被拒 exit 3、SIGCONT 后 A 正常写、SIGKILL 才释放；T11 重述为「暂停期间锁持有者（watchdog）被杀→接管→僵尸写被拒」。
+- fencing 原子性：SceneStore.append 改为 append 前后双检；后检失败回滚自身帧（无外部续写时）或抛 WAL_EXTERNAL_CHANGE；WalWriter.append 前 fstat 校验 size==offset 检测外部写入；Host 遇 WAL_EXTERNAL_CHANGE 以 exit 4 清洁重启。LOCK-T14 竞态注入（写后 fsync 前杀锁持有者）→ A 不 ACK、最终恰好一次提交。
+- 短写：LOCK-T09 增 stateHash 断言（恢复与崩溃前逐字节一致）；后端+Host 同时死亡重启→单权威 epoch+1（backend 5/5）。论证文档 docs/RC-P1-01_FENCING_CHAIN.md。core-host 22/22。
+
+## 2026-12-03 22:20 M3 世界构建 VERIFIED
+- 组件 Road/River/Bridge/Building/WaterBody；world-plan（道路剖面坡度限制、河流水位、桥墩、城镇规划）；world-audit 空间质量检测器（BUILDING_FLOATING/BURIED/UNEVEN_PAD/OVERLAP、DOOR_BLOCKED、ROAD_STEEP/PIERCE/TILT、RIVER_OVERFLOW/UPHILL/DRY、BRIDGE_END_*/PIER_BURIED、LAKE_OVERFLOW、OBJECT_FLOATING/BURIED、VEGETATION_IN_BUILDING；每项含对象ID/类型/严重度/坐标/关联/依据/修复建议）。
+- 命令 world.buildRoad/buildRiver/buildLake/buildBridge/placeBuilding/generateTown 全部走 M0 命令管线（确定性、terrainRegion 足迹、Undo/恢复）。地形原语修复：flattenPath 坡度限制剖面、carveChannel 单调河床+强制通顺、flattenRect 分数边界 bug（原静默无效）。
+- 渲染 world-mesh（道路贴地带/河流水面/湖面/桥面+栏杆+落地桥墩/建筑地基+墙+双坡顶+门窗）；桥面静态碰撞（WB-P01 球体静置桥面）；编辑器「世界」面板 + 视口路径点选工具 + 审计一键修复。
+- 证据：WB-T01..T10 10/10（含 WB-T09=IT-02）、WB-P01、e2e-world PASS（城镇6建筑+河流+桥+路→审计0问题→注入悬空建筑被检出含依据/修复建议→删除重放修复→Undo/Redo→重开哈希一致）、三视角截图 docs/evidence/m3/（318 entities，SwiftShader 52-58fps）。
+- 全量回归：engine-core 84、terrain 15、asset-pipeline 19、physics 8、runtime 11、renderer 12、core-host 22、backend 5；e2e-editor/assets/materials/terrain/world + IT-01 全 PASS。
+- 限制：建筑程序化盒体（M16 后替换真实资产）；道路纯色无贴图；桥无拱形/缆索；地形色彩偏淡（M1 遗留调色项）。
+
+## 2026-12-03 22:35 M6 游戏运行时 VERIFIED + IT-03/IT-04 PASS
+- 组件：PlayerStart/Interactable/Item/Npc/Quest/Trigger 注册入场景格式。运行时组装（packages/runtime）：InputMap/InputSource/ScriptedInput（动作映射，脚本输入驱动自动化实玩）、PlayerController（组合 M31 CharacterController：一/三人称相机、疾跑、跳跃、动画状态 idle/walk/run/jump/fall、第三人称相机墙体回收）、GameState（背包/任务 collect·reach·talk/标记，版本化存档与编辑器状态隔离）、NpcAgent（NavGrid A*+Perception+FSM：巡逻→追击→返回→对话，地形贴高）、GameRuntime（固定步进、交互拾取、触发器、场景切换、暂停/重启、存档槽、程序化音效路由）。
+- Player 外壳（apps/player）：独立 Vite 构建（5MB 包），静态托管即可玩（无编辑器/后端/Vite dev 依赖）；HUD（任务追踪/背包/交互提示/暂停菜单/存读档）；内置双场景 JSON（河畔小镇→对岸）。
+- 集成发现并修复两个真实缺陷：① Rapier 高度场射线在顶点线（z=-4.6e-18）漏检 → 角色扇形射线+扫掠地面钳制（CC-T01/T02）；② 桥面碰撞体注册缺 entityId → 射线识别失败致过桥坠落（物理碰撞本身正常，WB-P01 未暴露）→ 补齐注册。另修复 engine-core store.ts exactOptionalPropertyTypes 类型错误（fenceCheck）。
+- 证据：RT-T01..T12（runtime 23/23）、CC-T01/T02（physics 10/10）、IT03_PASS（过桥 minY 9.06 > 桥面 8.16）、IT04_PASS（存档→重启→读档→场景切换→继续收集）、docs/evidence/m6/player-auto.png（独立外壳自动实玩：拾取水晶、任务 1/3、背包更新）。
+- 全量回归：engine-core 84、terrain 15、asset-pipeline 19、physics 10、runtime 23、renderer 12、core-host 22、backend 5；e2e 五件套+IT-01+IT-03/04 全 PASS。LOCK-T14 在全套并行负载下偶发失败一次（单独重跑通过），竞态测试时序敏感，已记录 KI-2026-12-03-D，未弱化断言。
+- 限制：胶囊化身（骨骼动画待 GLTF 资产）；程序化提示音（真实音频待 M16）；NPC 2D 网格导航。
+
+## 2026-12-04 07:14 P2 桥接审查 #3（所有者指示问 GPT）
+
+- 所有者 07:08 指示「P2 让我看干嘛，去问 GPT」：桥接为本次审查重开，07:11 发出第 3 条（P2 报告+RC-P1-01 整改+M3/M6 证据），07:14 收到回复，存档 docs/reviews/P2_REVIEW_BRIDGE_003.md。
+- 裁决：M3/M6 PASS WITH ACTIONS；RC-P1-01 维持 BLOCKED（L11 修正 PASS；剩余线性化证明、WAL 互斥、LOCK-T14 根因、Windows 声明）；P2 BLOCKED，暂不批准进入 Phase 3。
+- 整改清单 P2-R1..R5 已入 NEXT_ACTIONS；LOCK-T14 标记 FLAKY/INVESTIGATING。Phase 3 顺序与架构约束获认可，暂不启动。
+
+## 2026-12-04 P2 整改 R1/R3 设计核对（与任务设计假设的差异，实施前记录）
+
+核对 lock.ts/main.ts/executor.ts/store.ts/wal.ts/checkpoint.ts 后，差异与调整（安全目标不降）：
+
+1. **terminal 重建已存在**：executor.restoreFromRecords 已从 WAL commit/decision 记录重建 terminal 表（checkpoint 前的由 executor-state.json 补），R1「核实并保证」以 LOCK-T15 实测证明，不需补代码。
+2. **maybeCheckpoint 是 ACK 前的外部副作用**：main 在 executor 返回后、IPC 响应写出前调用 checkpoint（写 snapshot/manifest/executor-state 并退役 WAL 段）。整改：checkpoint 全程加 fence（executor-state rename 前、manifest 发布前各检一次）；fence #3 已通过后 checkpoint 失败不撤销 ACK（帧已耐久，checkpoint 仅快照优化），改为 exit 4 清洁重启。
+3. **资产写未入 fence 列表**：stageAsset/publishAsset/importAsset 不在 isWrite 列表、未 assertOwned。整改：纳入写路径 fence。
+4. **fence #2 回滚存在 ACKed-loss 隐患（安全升级，偏离任务「保留回滚语义」字面要求）**：旧 Host 在 fence #2 失败时 ftruncate 回滚自身帧；若接管 Host 已在恢复扫描中读到该帧（writeSync 后字节已可见，不待 fsync）并据此重建 terminal、ACK 了同 commandId 重试，随后旧 Host 回滚删帧 → 已 ACK 提交从 WAL 消失（接管 Host 下次 append 虽会因 size 不符 exit 4，但 ACK 已发出）。「epoch 仍为 mine 才回滚」亦不可证：接管者 epoch++ 与其恢复扫描读帧可落在旧 Host 检查与 truncate 之间。整改：**取消回滚**，fence #2 失败保留耐久帧、抛 WAL_EXTERNAL_CHANGE、exit 4；接管恢复包含该帧，terminal 重建使重试恰好一次。短写不完整帧仍由恢复 INCOMPLETE_TAIL 截断（未 ACK，无损）。rollbackLastFrame 删除。
+5. **LOCK-T14 钩子时序**：旧钩子 Atomics.wait(1200ms) 阻塞事件循环，flockChild exit 事件/exitCode 滞后，fence #2 可能在接管 epoch++ 前通过 → 偶发误 ACK。整改：改为轮询 epoch 文件等待接管就绪（带超时），断言不变（R2 详查）。
+6. **epoch 恢复下限**：scanWal 以 manifest.authorityEpoch 为带 epoch 帧的下限；无 epoch 旧帧为前缀豁免（升级前 WAL 不因下限被截断），带 epoch 帧出现后旧格式帧视为回退。epoch 回退帧（CRC+哈希有效）分类 STALE_EPOCH_TAIL 截断；哈希无效仍 CORRUPTED_RECORD 阻塞写（不静默截断可疑数据）。
+
+## 2026-12-04 P2 整改 R1–R5 完成（待复审）
+
+- R1（commit 847286e）：fence #3 入 executor 全提交路径（commit/transaction/decision/grant/revoke）；checkpoint 双 fence（executor-state rename 前、manifest 发布前）；资产写入 fence 列表；LOCK-T15/EP-T07 证据。副作用审计入 docs/RC-P1-01_FENCING_CHAIN.md（重写：三段 fence 调用链、线性化点、五层互斥）。
+- R3（同 commit）：WAL 帧 epoch+哈希绑定、恢复单调截断 STALE_EPOCH_TAIL、旧格式前缀兼容、恢复 fsync 前缀；取消 fence #2 回滚（ACKed-loss 分析见上条设计核对）；LOCK-T16/EP-T01..T05。
+- R2：LOCK-T14 根因判定测试同步缺陷（固定睡眠+Atomics.wait 阻塞事件循环），钩子改轮询 epoch 接管就绪；负载 13 次干净（docs/evidence/p2-remediation/LOCK-T14_ROOT_CAUSE.md + loop.log）；KI-2026-12-03-D 更新。
+- R4（commit 60807a0）：docs/PLATFORM_SUPPORT.md（Linux 已验证/Windows NOT VERIFIED，P2 范围=Linux，Windows 导出门控）；M3 坡度双阈值规格 docs/WORLD_BUILDER_SPEC.md；M6 存档两阶段写+parseSave 全校验+RT-T13..T16；TD-011..TD-018 入账。
+- R5：全量回归 FAIL=0（engine-core 91、terrain 15、asset-pipeline 19、physics 10、runtime 27、renderer 12、core-host 24、backend 5、tsc 9 包、player build、e2e 五件套、IT-01/03/04），日志 docs/evidence/p2-remediation/R5-regression.log；复审报告 docs/P2_REREVIEW_REPORT.md（桥接 #4 待发）。RC-P1-01 仍待复审裁决，不自称 VERIFIED；Phase 3 未启动。
+
+## 2026-12-04 07:36 P2 桥接审查 #4（复审裁决）
+
+- 桥接 #4（复审报告）07:31 发出、07:36 回复，存档 docs/reviews/P2_REVIEW_BRIDGE_004.md。
+- 裁决：R1/R2/R5 PASS WITH ACTIONS，R4 PASS，取消回滚 PASS；R3 BLOCKED——watchdog 持锁不等于业务 Host 的 writeSync 被保护，构造迟到写入反例（A 暂停→watchdog 死→B 接管 ACK→A 迟到追加 epoch1 帧→恢复截断可能连带 B 已 ACK 帧，ACKed-loss 风险）；P2 仍 BLOCKED。
+- 追加整改：WAL append 临界区 flock（临界区内 epoch 检查，僵尸零字节中止）+恢复 excision 防御+LOCK-T17（迟到写入反例）+LOCK-T18（fence#3 后失锁语义）+IT-02 明示回归。已启动。
+
+## 2026-12-04 07:49 所有者桥接口径（长期）
+
+- 所有者指示：「有问题就问 GPT 就行，到 GPT 上下文了就按照他的指示开新聊天」。
+- 落地：技术问题与审查裁决经桥接问 GPT 并按其技术指示执行整改；GPT 对话上下文满时按 GPT 指示开新对话续审（新对话首条带项目状态摘要续接，审查存档仍入 docs/reviews/ 并注明对话链接变更）；P 检查点跨越仍须所有者明确批准，GPT 裁决不替代所有者批准。
+- 当前对话：AI游戏引擎功能规划 (3)（ChatGPT review bridge (private conversation, link withheld)），桥接已至第 4 条。
+
+## 2026-12-04 P2 审查 #4 最终整改完成（待桥接 #5 复审）
+
+- R3（commit c893a4a）：WAL append flock 临界区——WalLock 常驻 python3 fcntl 辅助进程（FIFO 同步协议，flock-cli 回退、none-degraded 显式降级）；WalWriter.append 临界区内 epoch 检查→fstat→writeSync→fsync，僵尸零字节中止；SceneStore 恢复（扫描/截断/excision/开写）与 checkpoint 全程临界区+大小/链尾复核。恢复 excision 纵深：绕链剔除 STALE_EPOCH_EXCISED、链上接受为历史、epoch>=floor 链到前缀帧永不截断（EP-T08..T10、WL-T01..T03）。设计核对差异：store fence #1 移入临界区（guard epochCheck），避免双重计数改变 EP-T06 注入语义；恢复复核初版误判写阻塞型损坏（CP-T42..T44 失败），改为与扫描物理大小+链尾比对后全绿，失败过程保留。
+- R3 反例+R1（commit 07dc234）：LOCK-T17 PASS（A 写入边界暂停→watchdog 死→B epoch2 ACK→A 零字节中止 exit 4→B 重启 ACKed 帧完好，证据 LOCK-T17.log）；LOCK-T18 PASS（fence#3 后失锁：ACK 属实、重试恰好一次、僵尸后续被拒；ACK 语义写入 FENCING_CHAIN）。status 暴露 walLockMechanism。
+- R2：LOCK-T14 标记 RESOLVED—TEST HARNESS SYNCHRONIZATION DEFECT（KI-2026-12-03-D，历史保留）；证据补字段（接管 epoch/钩子阶段/PID/WAL offset/commandId）；负载循环 5/5（LOCK-T14-loop2.log）。
+- R5：最终回归 FAIL=0（docs/evidence/p2-remediation/regression-final.log）：engine-core 97、terrain 15、asset-pipeline 19、physics 10、runtime 27、renderer 12、core-host 26、backend 5；IT-02（WB-T09）显式重跑 PASS 单列；LOCK-T17/T18 显式重跑 PASS；tsc 9 包、player build、e2e 五件套、IT-01/03/04 全 PASS。无辅助进程/Host 泄漏。
+- 最终报告 docs/P2_FINAL_REPORT.md（桥接 #5 待发稿，发送由主 Agent 执行）；FENCING_CHAIN R3 部分重写；PROJECT_STATE/TASK_LEDGER/NEXT_ACTIONS/HANDOFF/KNOWN_ISSUES 同步。RC-P1-01 不自称 VERIFIED，P2 不自批，Phase 3 未启动。
+
+## 2026-12-04 P2 审查 #5 最后两项验证完成（待桥接 #6 复审）
+
+- 审查 #5（07:56，存档 docs/reviews/P2_REVIEW_BRIDGE_005.md）：R1/R2/R4/R5 PASS；R3 PASS WITH ACTIONS，两场景未证——epoch++ 在 WAL 临界区外、WAL 辅助进程死亡时持锁者≠写入者。审查者倾向：T19/T20 通过则 RC-P1-01 PASS、建议批准 P2。
+- 改造（commit 15165df）：(1) 接管顺序改为权威 flock → WAL flock → epoch++ → 恢复 → 复核 → 释放（AuthorityLock.beforeEpochAdvance 钩子 + SceneStore 接管临界区 API）；(2) WAL 全部变更改由持锁辅助进程执行（APPEND/TRUNCATE/REWRITE/FSYNC/UNLINK 协议，辅助进程内 epoch 文件校验+fstat+write+fsync；业务 Host 无 WAL 写路径；flock-cli 改常驻 sh 持锁进程同协议；none-degraded 不变）；(3) 恢复过期判定改运行最大值，manifest floor 不截断链有效历史帧 + floor-0 绕链 excision；(4) watchdog/辅助进程存活检查改 /proc 状态感知（僵尸 Z 视为已死，同步检出不依赖事件循环）；(5) T14/T16 kill-after-write 钩子位置随持锁写入移至帧耐久+临界区释放后（断言未改）。
+- 测试（commit 2a0748e）：LOCK-T19a/b/c、LOCK-T20、WL-T04..T07、EP-T11/T12 全过；证据 docs/evidence/p2-remediation/LOCK-T19a/b/c.log、LOCK-T20.log。本轮真实缺陷：辅助进程存活检查对僵尸误判致 WL-T05 首跑超时 → /proc 状态感知修复（失败过程保留）。
+- 最终回归 FAIL=0（docs/evidence/p2-remediation/regression-final-006.log）：engine-core 103、terrain 15、asset-pipeline 19、physics 10、runtime 27、renderer 12、core-host 30、backend 5；IT-02 与 LOCK-T17..T20 显式重跑 PASS；tsc 9 包、player build、e2e 五件套、IT-01/03/04 全 PASS。
+- 最终报告 docs/P2_FINAL_REPORT_006.md（桥接 #6 待发稿，发送由主 Agent 执行）；FENCING_CHAIN 与 PLATFORM_SUPPORT 已更新；状态文档同步。RC-P1-01 不自称 VERIFIED，P2 不自批，Phase 3 未启动。
+
+## 2026-12-04 08:19 审查 #6 裁决：RC-P1-01 PASS、P2 PASS WITH ACTIONS
+
+- LOCK-T20/T19a/b/c 均 PASS（按报告证据）；RC-P1-01 PASS（Linux python-fcntl 路径）；P2 PASS WITH ACTIONS，审查者建议所有者批准 Phase 3（明确非代替签字）。
+- 剩余行动：flock-cli 回退标 NOT VERIFIED（shell 持锁父进程与写入子进程关系未同等故障注入，不得作受支持路径）；Windows LockFileEx 未验证；保留全部失败/审查记录。PLATFORM_SUPPORT 已同步标注。
+- Phase 3 约束（审查 #3/#4/#6）：M9→M14→M15→M13；命令管线/预览提交分离/Mirror 只读；Graph→Compile→Validate→Plan→Executor、执行预算与幂等；插件权限 M0 统一+崩溃注入测试；M13 只出结构化建议；新增：视觉脚本可诊断（节点错误/轨迹/资源/日志）、AI 批量修改事务化可撤销。
+- 状态：待所有者批准 P2；批准前不启动 Phase 3。
+
+## 2026-12-04 审查 #6 后状态对齐（文档一致性修正）
+
+- 发现不一致：审查 #6 提交（af42d83）信息与裁决存档称 flock-cli 已在 PLATFORM_SUPPORT 与状态标注中降为 NOT VERIFIED，但该提交实际未修改 PLATFORM_SUPPORT/PROJECT_STATE/TASK_LEDGER/NEXT_ACTIONS/HANDOFF——PLATFORM_SUPPORT 仍把 flock-cli 写为「同样持锁者==写入者，WL-T07 覆盖」无 NOT VERIFIED 标注，状态文件仍记 RC-P1-01/P2 为 BLOCKED→待桥接 #6 复审，与审查 #6 裁决（RC-P1-01 PASS、P2 PASS WITH ACTIONS）矛盾。
+- 修正：PLATFORM_SUPPORT 明确 flock-cli NOT VERIFIED（shell 持锁父进程与写入子进程未同等故障注入，TD-019 新登记）；PROJECT_STATE/TASK_LEDGER/NEXT_ACTIONS/HANDOFF/KNOWN_ISSUES 同步为审查 #6 裁决（PASS WITH ACTIONS、待所有者批准、批准前不启动 Phase 3）；新增 docs/PHASE3_KICKOFF.md（批准范围、模块正典口径 M9/M14/M15 Live Preview/M13 AI Visual Debugger、审查 #6 三条新增约束映射、M9 首批单元、TD-013/TD-015 闭环安排、NL 凭据边界）。
+- 本修正只对齐文档与既有裁决，不改变任何代码与测试结论，不跨 P2 检查点。
+
+## 2026-12-04 12:19 P2 APPROVED — Phase 3 启动
+
+- 所有者批准 P2（选项确认「批准 P2，进入 Phase 3」）。批准范围与边界按 docs/PHASE3_KICKOFF.md：顺序 M9→M14→M15→M13→P3；RC-P1-01 按 Linux python-fcntl 路径 PASS；flock-cli NOT VERIFIED（TD-019）；Windows LockFileEx 未验证（TD-010）；模块正典口径以 docs/MODULE_MAPPING.md 为准（M15=Live Preview、M13=AI Visual Debugger，审查 #6 插件/CV 约束按 kickoff 映射落地）。
+- 第一动作：状态文件更新、桥接 #7 开工确认、M9 单元 1 盘点对齐开工。
+
+## 2026-12-04 Phase 3 启动：M9 单元 1 盘点对齐
+
+- 所有者 12:19 批准 P2，Phase 3 启动（M9→M14→M15→M13→P3）。
+- 单元 1 完成：逐文件盘点现有编辑器/命令/渲染/后端 API，差距表入 docs/evidence/m9/GAP_ANALYSIS.md（16 项：已有 9 类能力复用；缺口为多选/框选/Gizmo、Hierarchy 增强、Inspector 编辑、变换操作、Prefab、预设/模式、JSON 配置、MOD 接口、TD-013）。
+- 设计定版：选择模型 selectedIds；Gizmo 预览/提交分离（松手单事务、Esc 零命令）；锁定核心守卫（validate 拒绝、Undo delta 不受影响）；Prefab 数据模型（settings.prefabs 模板 + PrefabInstance/Member + 确定性成员 id + 单命令传播）；玩家模式双层守卫（编辑器 PLAYER_MODE + 核心 PERMISSION_DENIED 断言）。
+
+## 2026-12-04 12:22 所有者授权：批不批问 GPT
+
+- 所有者指示：「批不批不要问我，问GPT」。即日起 P 检查点批准与技术 go/no-go 由 GPT 经桥接裁决代行：GPT PASS/建议批准→进入下一阶段；BLOCKED→按其清单整改循环。裁决结果回报所有者（只报结果、不请示）。
+- 例外（GPT 无权代行）：凭据/API 密钥、花钱、PC 配对与设备访问、公开发布、删除所有者数据——仍须所有者决定。
+- AGENTS.md 与 PHASE3_KICKOFF 已同步；下条桥接消息将向 GPT 明示此授权（其裁决即批准决定，请其按批准标准裁决而非仅建议）。
+
+## 2026-12-04 M9 单元 2：选择与 Gizmo
+
+- 选择模型：store.selectedIds 多选（Ctrl 切换、Shift+拖拽框选 pickRect 中心投影、空点清除）；渲染器选中高亮 BoxHelper。
+- Gizmo：three TransformControls 挂质心代理（世界空间）；拖动仅本地预览（backend.setPreviewTransforms，不碰 Mirror/权威）；松手提交单事务（commitTransforms→submitTransaction，revision 恰 +1）；Esc 取消零命令；W/E/R 切模式、F 聚焦；吸附（网格 0.5/角度 15°/缩放 0.1，可开关，U5 完善 UI）。
+- 玩家模式守卫先行落地：submit/submitTransaction 在 player 模式直接拒绝 PLAYER_MODE（U7 补模式 UI 与核心权限断言）。
+- 验证：tests/e2e-editor-m9.mts 对活后端全过（取消零命令、提交恰一事务、Undo/Redo 恢复、玩家模式拒绝、保存重开一致）；editor/renderer tsc 通过。视觉截图在 U9 统一采集（深链 ?select= 已支持）。
+
+## 2026-12-04 M9 单元 3：Hierarchy
+
+- 核心：entity.setFlags 命令（visible/locked/layer，足迹字段级）；锁定守卫入 component.set/remove、entity.rename/delete/setParent 的 validate（锁定拒绝编辑，setFlags 可解锁；Undo 走 delta 直apply 不受影响）；EntityData 类型化 visible/locked/layer。
+- 编辑器：HierarchyPanel（多选树、行内双击重命名、隐藏/锁定开关、分组/解组单事务、父级下拉、图层分配+图层视图过滤芯片）；渲染器 setHiddenLayers 本地视图过滤（不改场景数据）。
+- 验证：engine-core 新增 M9-T01..T06（flags+Undo、锁定守卫、校验拒绝、分组事务原子、事务回滚、player actor PERMISSION_DENIED）全过（套件 109/109）；e2e-editor-m9 扩展分组/解组/锁定拒绝/图层断言全过。
+
+## 2026-12-04 M9 单元 4：Inspector
+
+- InspectorPanel：schema 驱动字段编辑器（number/vec3/boolean/color/string/assetRef 只读/any JSON），Enter/失焦提交 component.set；本地 schema 校验先行（非法值拒绝且不提交、revision 不变，核心注册表服务端复验）；增删组件（默认值/移除，Transform 不可移除）；多选共同组件批量编辑单事务、混合值显示 —；玩家模式只读展示。
+- store：setComponentField/addComponent/removeComponent（单实体直提交、多实体单事务）。
+- 验证：e2e-editor-m9 U4 断言全过（vec3 提交、fov 越界/非法颜色本地拒绝零提交、增删组件、Undo 恢复、多选单事务）；editor tsc 通过。
+
+## 2026-12-04 M9 单元 5：变换操作 + TD-013
+
+- 复制（子树克隆单事务、根 +1x 偏移、自动选中副本）、多选删除（单事务、锁定跳过并报告）、对齐（世界空间轴向 min/center/max，父级逆变换回本地，吸附网格取整）、吸附 UI（网格/角度数值 + 开关，Gizmo 已接）；快捷键 Ctrl+D/Ctrl+G/Delete 多选。
+- transformMath.ts：纯 TS TRS 矩阵（compose/multiply/invert/decompose/worldMatrixOf/snap）。
+- TD-013：WorldPanel 一键修复改单事务（delete+rebuild 原子提交）；核心测试 M9-T07（重建失败全回滚、原路与地形不变）、M9-T08（有效修复单事务、Undo 恢复修复前状态逐字节）、M9-T09（批量变换一员非法全回滚）全过（engine-core 112/112）。
+- 验证：e2e-editor-m9 U5 断言全过（复制子树、对齐吸附 2.5、删除锁定跳过、Undo 恢复）。
+
+## 2026-12-04 M9 单元 6：Prefab
+
+- 核心命令：prefab.define（子树快照入 settings.prefabs，嵌套实例展平）、instantiate（确定性成员 id、位置记为覆写）、setOverride/revertOverride（字段级）、update（单命令原子传播：新成员创建/删除成员移除/覆写保留/版本+1，成员锁定则整单拒绝）、delete（实例分离保留实体）。组件 PrefabInstance/PrefabMember 入注册表。
+- 编辑器：PrefabPanel（建/实例化/以所选更新/删除/覆写列表+还原）；Inspector 改成员字段自动路由 prefab.setOverride。
+- 验证：M9-T10..T15 全过（实例化、覆写/还原、传播保覆写+Undo、锁定拒绝原子、删除分离、id 冲突拒绝；engine-core 118/118）；e2e-editor-m9 U6 断言全过。
+
+## 2026-12-04 M9 单元 7：预设与模式
+
+- 核心：preset.save/apply/delete（快照 settings[除 prefabs/presets/mods]+全部 Transform；apply 单命令原子、目标锁定整单拒绝）。
+- 运行时参数：settings.runtime 经 playerConfigFromScene 接入 GameRuntime 玩家控制器（walkSpeed/sprintMultiplier/eyeHeight/thirdPersonDistance）；RT-T17 实测位移随参数变化（runtime 28/28）。
+- 模式：ModePanel（预设管理、运行时参数、玩家默认配置、模式切换）；玩家模式编辑器全路径守卫（submit/事务/字段/预设/删除均 PLAYER_MODE 拒绝、revision 冻结，e2e 断言）；核心权限断言 M9-T06（无 grant actor PERMISSION_DENIED）；玩家模式 UI 隐藏创建/导入、Inspector 只读、Gizmo 分离、玩家配置为本地预览（不写场景）。
+- 验证：M9-T16..T18（engine-core 121/121）、RT-T17、e2e-editor-m9 U7 断言全过。
+
+## 2026-12-04 M9 单元 8：JSON 配置与 MOD 接口
+
+- 核心：scene.importConfig（settings 合并+实体 upsert，未知字段双向保留、组件注册表校验、锁定目标整单拒绝、父级解析+环检，单命令原子）；MOD 命令组 mod.install/setEnabled/setSetting/uninstall/instantiateTemplate（manifest slug/版本/模板校验，停用拒实例化）。
+- 运行时扩展点真实消费：playerConfigFromScene 合并启用 MOD 的 settings.runtime。
+- 编辑器：ConfigPanel（导出下载、文件/粘贴导入、MOD 安装/启停/卸载/模板放置）；MOD 接口定版 docs/MOD_INTERFACE.md（配置级、无代码执行，M27 前置兼容）。
+- 验证：M9-T19..T22（engine-core 125/125，含导出→导入往返、原子拒绝、MOD 生命周期）；e2e-editor-m9 U8 断言全过。
+
+## 2026-12-04 M9 单元 9：验收（桥接 #7 验收门全量落实）
+
+- Gizmo：World/Local 空间、Center/Pivot 枢轴、剪切检测+警告（位置精确/近似明示）；修复 transformMath.invert() 真 bug（余子式重写+单测 15 项）。
+- 语义定版：删父=子节点提升重挂载；世界几何实体（路/河/桥）几何在组件坐标、Gizmo 平移几何；Prefab 冲突策略（覆写胜出、被删组件覆写保留、expectedVersion 冲突拒绝）；运行时参数仅开发者模式可写；导入版本/恶意输入守卫（v0/v1、原型污染键、深度、冒号 ID）。
+- M3 新增 BRIDGE_DISCONNECTED 审计检查（桥端距路 >4m）；一键修复抽取 buildFixCommands（桥吸附路端重建）；跨模块专项 e2e-m9-crossmodule 全过（Gizmo→M0→审计→单事务修复→双 Undo→重启哈希一致），TD-013 闭环证据。
+- 测试：M9-T23..T35（engine-core 138/138）、RT-T18 隔离、unit-transform-math、e2e 全套+IT-01/03/04 全绿；截图 6 张目检；全量回归日志 docs/evidence/m9/regression-2026-12-04.log。
+- 报告：docs/M9_REPORT.md（逐项回应桥接 #7）。M9 九单元完成，待桥接审查裁决后进 M14（不自批）。
+
+## 2026-12-04 13:16 审查 #8：M9 批准，M14 开工
+
+- GPT 裁决（存档 docs/reviews/M9_REVIEW_BRIDGE_008.md）：M9 PASS WITH ACTIONS 批准、M14 批准开工；剪切定版与已知限制接受。
+- 行动项 M9-T36：批量删除锁定语义统一（构建前筛选报告、剩余原子事务、任一异常全回滚、Undo 只恢复实删对象）+ 测试，先行闭环。
+- M14 五验收门（Graph/Compiler-Validator/Executor/诊断/M0 权限）入实施；NL 核心先行、凭据归所有者。
+
+## 2026-12-04 M9-T36 闭环（审查 #8 行动项）
+
+- 核查差距：旧批量删除把锁定/子级/缺失混为一计数、拒绝路径丢跳过信息、锁定子孙未处理（删根会重挂载锁定子级）。
+- 修正：新增纯计划函数 planBatchDelete（逐 id 原因：locked/missing/descendant-of-selected/locked-descendant；根含锁定子孙则整根跳过）；deleteSelected 统一单事务提交；结构化报告 lastBatchDelete 区分已删/跳过/失败，失败保留选择与跳过信息。
+- 测试：M9-T36a（事务含锁定目标整单拒绝零变化）、T36b（缺失目标整单拒绝）、T36c（一事务删除+Undo 只恢复实删、锁定字节一致）、T36d（删父 Undo 精确恢复锁定子级）；unit-batch-delete 9 项；e2e-editor-m9 T36 断言。engine-core 142/142、editor tsc 绿、e2e PASS。
+
+## 2026-12-04 M14 Visual Scripting 完成（待桥接审查裁决）
+
+- 段 0 M9-T36 已闭环（见上条，commit dfac301）。
+- 单元 1–5 核心（commit 080530b）：新包 @aether/scripting——GraphDocument v1 + 55 节点注册表（网络仅本地回环明示）；确定性编译器→版本化 ExecutionPlan（sha256 planHash，源序无关）；异步执行器（预算/循环上限/eventId 幂等/原子块/函数帧/种子随机/错误隔离/traceHash/snapshot）；CommandAdapter（能力校验/幂等去重/组事务）+ m0-sink 单桥（架构断言：仅该文件可引用 CommandExecutor）；graph.save/graph.delete M0 命令；NL 接口+不可信输入管线（规则夹具标注非 NL 证据）。测试 scripting 35/35、engine-core 144/144。
+- 运行时集成（commit 91ec6d3）：GameRuntime load 编译 settings.graphs（非法图禁用+诊断）；事件稳定 ID 派发 + input/tick；确定性模拟时钟（墙钟预算曾致 M14-T39 间歇失败，已修）；RuntimeCommandSink 快照事务（场景/物理/NPC 回滚）；scriptState 入存档（vars/seenEvents/变换覆写重放）；TD-015 运行时级闭环（M14-T40/T41）。runtime 36/36。
+- 单元 6–7（commit 77960dd）：编辑器脚本图面板（画布/连线/参数/变量/权限/注释组/实时诊断/导入导出，保存走 graph.save 可 Undo）；unit-script-graph 13 项；e2e-editor-m14（v1/v2/Undo/Redo/畸形拒绝/重开持久化）；e2e-m14-gameplay（M0 创作→实玩全链+图编辑/Undo 运行时生效）；截图 docs/evidence/m14/m14-01..03 + trace-sample.json。
+- 全量回归（2026-12-04）：tsc 全仓绿；engine-core 144、scripting 35、physics 10、terrain 15、asset-pipeline 19、renderer 12、runtime 36、core-host 30、backend 5；E2E 九件套 + unit 三件 + IT-01/03/04 全 PASS；Player 构建成功。
+- 修复真 bug（记录保留）：可选输入零值语义（PortDef.default 定版）、buildIntent 漏 await 致 Promise 入命令参数、原子回滚轨迹状态、墙钟预算不确定性、变量 initial null 填充。
+- 状态：M14 IMPLEMENTED，docs/M14_REPORT.md 为桥接审查待发稿；NL 子路径 PARTIALLY VERIFIED（待所有者凭据，本段未索取）；未启动 M15。
+
+## 2026-12-04 13:51 审查 #9：M14 批准，M15 开工（新桥接对话）
+
+- 原桥接对话上下文满，按所有者指示点「新聊天」续审：新对话「AI游戏引擎功能规划 (4)」ChatGPT review bridge (private conversation, link withheld)（后续桥接走此对话）。
+- GPT 裁决（存档 docs/reviews/M14_REVIEW_BRIDGE_009.md）：M9-T36 PASS 关闭；M14 PASS WITH ACTIONS 批准（A/B/D PASS，C/E PASS WITH ACTIONS）；M15 批准开工（五方面 + M15-T01 热重载原子切换）；M13 等待 M15；P3 未到达。
+- M14 行动项（非阻塞）：M14-T42 seenEvents 淘汰与持久化幂等、ACTION-03 setComponentField 持久化边界、外部副作用原子块规则——先行闭环后 M15 实施。
+
+## 2026-12-04 M15 开工（审查 #9 批准）
+
+- 状态对齐：PROJECT_STATE/TASK_LEDGER/NEXT_ACTIONS/HANDOFF 同步审查 #9（M14 VERIFIED、M15 IN PROGRESS、桥接对话 (4)）。
+- 架构定版 docs/M15_ARCHITECTURE.md：真实 Worker 隔离（@aether/preview host-core 双传输）、M15-T01 原子切换线性化点、场景增量 patch、崩溃真实终止+检查点恢复、资源计数；段 0 先闭环 M14 行动项（T42/ACTION-03/外部副作用）。
+
+## 2026-12-04 M14-T42 闭环（审查 #9 行动项，M15 段 0 单元 1）
+
+- 两层持久幂等：执行器持久事件集（questComplete/pickup+显式 durable+提交持久副作用晋升）永不淘汰、瞬时 FIFO 10000 插入序淘汰；适配器持久意图键（DURABLE_INTENT_TYPES）永不淘汰。两者随存档持久化（durableSeenEvents/durableEffectKeys/RNG 状态）；旧存档 seenEvents 迁移按持久处理。
+- 测试：M14-T42（适配器键/执行器事件/运行时存档三层，>10000 瞬时洪泛后旧持久事件仍 duplicate、瞬时重放语义明示）、M14-T42b（interact 发奖晋升）。原运行时原子回滚测试改号 M14-T45（断言不变，T42 改配审查 #9）。
+- 语义定版 docs/SCRIPT_PERSISTENCE.md；scripting 38/38、runtime 37/37。
+
+## 2026-12-04 M14-ACTION-03 闭环（M15 段 0 单元 2）
+
+- 三路持久化语义落地：临时（setComponentField 改名 Temporary、注册表 persistence:transient、UI 标注「临时 · 不入存档」）/ 持久进度（新增 scene.setPersistentField，能力 scene.persistent，覆写入 scriptState.persistentFields 并读档重放；变量/旗标/背包/任务同属持久通道）/ 资产（编辑器 M0 component.set；m0-sink 工具上下文映射明示）。原子块快照回滚覆盖持久字段记录。
+- 全部效果节点在注册表声明 persistence（测试断言无静默默认）；节点数 55→56。语义正典 docs/SCRIPT_PERSISTENCE.md。
+- 测试：M14-ACTION-03（注册表/UI 标签、执行器意图、运行时存档/读档+原子回滚）；scripting 40/40、runtime 38/38、editor tsc 绿。
+
+## 2026-12-04 外部副作用原子块规则闭环（M15 段 0 单元 3）
+
+- 定版：audio/net/ui.showMessage/physics.applyImpulse/npc.talk/game.switchScene 为不可回滚外部副作用（注册表 external:true），禁止进入 flow.atomic；提交点=节点执行时刻，应置于 committed 之后。编译期可达集检查（含 func.call 函数图）报 EXTERNAL_IN_ATOMIC 定位节点；嵌套原子报 NESTED_ATOMIC；适配器组内守卫+运行时事务守卫兜底；原子回滚截断 body 内排队自定义事件。
+- 测试：M14-T46（编译三场景）、T47（自定义事件回滚截断）、T48（适配器守卫）、T49（运行时加载禁用+诊断）；scripting 43/43、runtime 39/39、engine-core 144/144。
+- 段 0（M14 行动项）全部闭环：T42 + ACTION-03 + 外部副作用规则。语义正典 docs/SCRIPT_PERSISTENCE.md。
+
+## 2026-12-04 M15 段 1 单元 1–6：预览核心（Worker 隔离/热重载/迁移/泄漏/崩溃矩阵）
+
+- GameRuntime 新增：prepareScriptSwap/commitScriptSwap/discardPreparedSwap/swapScripts（M15-T01：quiesce→实例表原子替换线性化点→fence+dispose→排队事件冲刷）、变量迁移（同名同类型迁移、类型变化整单拒绝 MIGRATION_TYPE_MISMATCH、added/dropped 报告、halted 不迁移）、脚本生命周期计数、patchScene（增量替换实体/重建碰撞体与派生条目/重应用脚本覆盖与持久字段/NPC 保状态重建/地形变化报 fullReload）。
+- 新包 @aether/preview：版本化协议（PREVIEW_PROTOCOL_VERSION=1）、PreviewHostCore（Worker 内沙箱 GameRuntime、Worker 本地 MemorySaveStorage 存档、300 步自动 checkpoint、热重载 ack 后 checkpoint）、PreviewClient（last-good 账本、未 ack 切换视为未提交、崩溃检测+checkpoint 恢复、资产 hash 断言、帧序数等待防竞态）、Node worker_threads 传输（真实 process.exit 崩溃注入）。
+- 测试 M15-T01..T15（host 11 + worker 5）：原子切换、Prepare 失败旧实例续跑、迁移拒绝/接受、切换窗口排队恰一次、fence+持久去重跨切换、50 次热重载计数稳定（created 51/disposed 50/active 1、效果恰 50 次）、场景 patch、资产 hash 不变、暂停/单步/重启、架构断言；崩溃矩阵五场景全真实终止（启动/执行/提交前/提交后/连续×3），恢复均落 last-good、奖励不重复、正式 Runtime 不受影响。
+- 修复记录：var.set 参数名 variableId/math.constNumber（测试图修正）；客户端帧等待改为序数目标（暂停 ack 帧曾抢答 step 等待者，T10/T14 失败根因）。
+
+## 2026-12-04 M15 段 1 单元 7：编辑器集成与实玩 E2E
+
+- 编辑器新增「实时预览」面板（PreviewPanel）：独立画布 + ThreeBackend（基础场景按镜像变更同步一次、每帧只更新变换组）、WASD/E/拖拽视角输入转发、启动/停止/暂停/单步/重启/检查点恢复、计划版本与切换报告、脚本错误点选定位到节点（previewBus → ScriptPanel 选图选节点并切页签）。浏览器 Worker 入口 preview-worker.ts（PreviewHostCore 只在此实例化）；ScriptPanel 保存成功自动热重载已保存图、新增「热重载草稿到预览」按钮（草稿不落 M0）。深链 ?tab=preview&preview=auto 自动启动；window.__aetherPreview 自动化钩子。
+- E2E tests/e2e-m15-preview.mts（自包含：后端+vite+headless Chrome CDP）：预览实玩开门（权威修订不变）→草稿热重载行为改变（门 4.5→9、奖励 star→moon，修订不变）→M0 保存恰一修订且预览自动热切换 v3→真实 Worker 崩溃（编辑器存活+横幅）→检查点恢复 last-good v3→M0 移动拉杆实时 patch 进预览。截图 docs/evidence/m15/ 四张。
+- 失败记录（保留）：①每帧 syncScene 全量重建拖垮主线程（帧超时）→基础场景单次同步+变换更新；②面板循环 fire-and-forget step 未计帧序号致 stepAndWait 被抢答→step() 计入 framesExpected；③浏览器崩溃注入同步 throw 被宿主 catch 吞、self.close() 不通知父级→异步未捕获抛错+延迟 close；④恢复后计划版本回退→客户端版本偏移保持单调；⑤VM 算力下帧延迟偶发超 15s→预览渲染节流 20fps+超时 30s+walkTo 重试。React StrictMode 开发双挂载会多 spawn 一个 Worker 后终止（生产构建无此行为）。
+- 全量回归：engine-core 144、scripting 43、runtime 39、preview 17、physics 10、terrain 15、asset-pipeline 19、renderer 12、core-host 30、backend pytest 5；tsc 工作区绿；E2E 十一 + unit 三 + IT-01/03/04 全 PASS；editor/player 构建绿。
+
+## 2026-12-04 M15 收尾：报告与状态更新
+
+- docs/M15_REPORT.md 完成（五方面+M15-T01 证据、崩溃矩阵、泄漏计数、截图、限制、失败记录保留声明、段 0 闭环摘要）；M15 状态 IMPLEMENTED 待 GPT 桥接裁决，不自批、不启动 M13。
+- 状态文件同步：PROJECT_STATE/NEXT_ACTIONS/TASK_LEDGER/HANDOFF 更新至 M15 待裁决；TECHNICAL_DEBT 新增 TD-020（帧全量变换）/TD-021（地形全量重载）；KNOWN_ISSUES 新增 KI-2026-12-04-M15。
+
+## 2026-12-04 14:40 审查 #10：M15 批准，M13 开工（Phase 3 最后一站）
+
+- GPT 裁决（存档 docs/reviews/M15_REVIEW_BRIDGE_010.md）：M14 三项行动全部 PASS 关闭；M15 PASS WITH ACTIONS 批准（五方面+M15-T01 通过）；M13 批准开工（几何检测+结构化诊断+受控批量修复）；M13 完成后停 P3。
+- 行动项 M15-T50：Swap-ACK 崩溃窗口（generation/commit record 判定实际状态），先行闭环。
+- TD-020/021 详情须补入 M13 开工记录（描述/影响/风险/规避/关闭条件）。
+- durable 意图键永不淘汰（不得为压缩存档改 FIFO）。
+
+## 2026-12-04 M13 开工记录 + 段 0：M15-T50 闭环与 TD-020/021 详情
+
+- M13 AI Visual Debugger 开工（审查 #10 批准范围：几何检测子集——悬空/穿地/道路断连/桥梁连通/场景越界 + 结构化诊断 + 受控批量修复；检测≠修复、未授权零修改、批量修复单 M0 事务、误报反例零误报；不做完整 QA（M32）、不做视觉模型推理）。
+- TD-020 详情（审查 #10 要求补齐）：M15 预览帧全量实体变换；影响 M15 预览；触发=实体数百级场景持续预览；风险 LOW（仅性能，不影响数据完整性/权限/安全）；规避=小场景足够；关闭=增量帧+帧合并并以 ≥500 实体测试验证帧预算。TD-021 详情：地形变更保状态全量重载；影响 M15 预览；触发=预览中编辑地形；风险 LOW（短暂重载，状态经 checkpoint 保留，不影响完整性/权限/安全）；规避=checkpoint 保状态重载；关闭=地形增量 patch 并以测试验证不触发 fullReload。全文见 TECHNICAL_DEBT.md。
+- M15-T50 闭环：提交记录先行语义（swapCommitRecord→客户端持久化确认→原子替换→checkpoint→ACK 通知）；恢复以记录判定 generation 并重放窗口事件（去重恰一次、重放后落 checkpoint、记录消费一次）；记录拒绝/超时 abort 旧集继续。运行时拆分 quiesce/execute/abort 三阶段。原 M15-T10「未 ack 视为未提交」语义被审查 #10 取代，T10 按新语义重写（断言强度不降：generation 一致/窗口事件恰一次/fence/双恢复）。
+- 失败记录（保留）：①同步 loopback 传输下 commitRecordAck 在 waiter 注册前重入到达致记录被误判拒绝→宿主先注册 waiter 再发记录；②恢复重放窗口事件后未落 checkpoint，二次崩溃恢复丢失重放效果（T50 初版失败）→重放后请求新 checkpoint。两项均有回归测试覆盖（T50a/T50）。
+- 证据：preview 23/23（新增 T50/T50b/T50a/T50b-host/T50c/T50d）、runtime 39/39、preview typecheck 绿。
+
+## 2026-12-04 M13 完成 + P3 检查点（停等裁决）
+
+- M13 核心（e0561d9）：diagnostics.ts 只读五类确定性检测器（悬空支撑链/穿地占比门/道路并查集/桥梁四判/边界包含式）+ diagnostics-fix.ts 修复规划（STALE_DIAGNOSIS/STALE_OBJECT/OBJECT_MISSING/LOCKED/NOT_AUTO_FIXABLE、同对象合并、重建取代位置修复）+ 模板解释与数字溯源校验（LLM 层无凭据 PARTIALLY VERIFIED）。问题模型：稳定 ID、measured/threshold 证据、sceneRevision+objectVersion 绑定、resultHash 可复现。M3 auditWorld 未改动（WB 回归全绿）。
+- M13 编辑器（827ac0a）：「诊断」页签面板（运行诊断/证据展开/点击定位高亮/勾选授权确认/单事务批量修复/自动重检对比/记录导出/玩家模式只读）；面板状态存模块级 store。E2E 坏场景全链 PASS（检出 6 问题→零写入断言→单事务修复→清零→Undo 重现）。
+- 失败记录（保留）：①诊断面板状态在选中对象切换 App 布局分支重挂载时丢失（E2E 首次 authorizeFix 返回 null）→状态提升模块级 zustand store；②桥重建引道垫高 (0,0) 地形埋住落点在路口的悬空箱，检测器正确报新增 BURIED（introduced=1）→E2E 种子将悬空箱挪离引道，断言不变；③检测器 TS 回调赋值窄化为 never→holder 对象修复。未弱化任何断言。
+- P3 时点全量回归：包测试 161/43/39/23/10/15/19/12/30、backend 5、typecheck 全绿、E2E 十二件+IT-01/03/04 全 PASS、editor/player 构建成功。
+- 产出：docs/M13_REPORT.md、docs/P3_REPORT.md；状态文件更新为 P3 停等裁决。Phase 4 未启动。
+
+## 2026-12-04 15:16 P3 复核：WB-T05 超时偶发（已根因修复）
+
+- 主 Agent 独立复跑 engine-core 时 WB-T05 两次失败：默认 5000ms 测试超时（单独跑 3.2s 通过、全套并行负载下 5.9s 超时，1.5 核 VM）。断言本身无失败（确定性哈希与审计结论一致）。
+- 修复：WB-T05 显式 30s 超时预算（注释留档），断言零改动；全套复跑 161/161 绿。同类于 LOCK-T14 的测试同步/预算缺陷，非产品缺陷；失败记录保留于此。
+
+## 2026-12-04 15:21 审查 #11：P3 通过，Phase 3 收官，Phase 4 开工
+
+- GPT 裁决（存档 docs/reviews/P3_REVIEW_BRIDGE_011.md）：P3 PASS；M15-T50 关闭；M13 PASS WITH ACTIONS（四项边界行动跟踪）；WB-T05 预算调整接受（提醒：预算不得掩盖死锁/退化，关键测试留独立性能上限）。
+- Phase 4 批准唯一顺序 M16 → M4 → M36 → M38 → M5；M16 许可一等数据（双菜单、License Unverified 隔离、四层许可分开记录、先模型后批量导入）；Provider 凭据归所有者；M38 staging 边界；每模块必交材料清单（边界/状态/证据/数据安全/跨模块/技术债/限制）。
+- commit record 版本兼容/损坏检测/恢复失败/存储治理纳入 Core Host 长期回归。
+
+## 2026-12-04 M16 资产库完成（IMPLEMENTED，待桥接裁决）
+
+- 许可模型（engine-core license.ts）：四层独立判定、未知默认隔离、作者/来源缺失隔离、判定可复现；导出门控（export-gate.ts）：商用拦截逐项给因+LICENSES 清单。
+- 新包 @aether/asset-library：staging 治理导入、内容去重、批量逐项、索引完整性哈希（篡改隔离）、暂存采纳/丢弃恢复、四源适配器（Poly Haven/ambientCG API + Kenney/Quaternius 录制包索引，逐项许可证据）。
+- Core Host IPC + 后端端点 + 编辑器「资产库」页签（可商用/不可商用双主菜单+隔离区、详情、许可表单导入、开源源搜索下载、导出检查）。
+- 测试：license M16-T01..T16、library M16-T20..T36、e2e-m16-library 全链 PASS（截图 docs/evidence/m16/）。
+- 失败记录：完整性哈希初版规范化缺陷（顶层键 replacer 过滤嵌套字段）被 M16-T27 抓出，已改递归稳定序列化。
+- 技术债新增 TD-022（两源目录样本）、TD-023（zip 展开登记）。
+
+## 2026-12-04 15:45 审查 #12：M16 批准，M4 开工
+
+- GPT 裁决（存档 docs/reviews/M16_REVIEW_BRIDGE_012.md）：M16 PASS WITH ACTIONS（许可/双菜单/导入/导出 PASS，适配器 PASS WITH ACTIONS）；TD-022/023 接受；M4 批准开工（两层能力，无凭据先核心）。
+- 行动项：M16-ACTION-01 真实网络集成验证、ACTION-02 ZIP 解包治理——先行闭环。
+- M4 许可约束：生成资产不自动商用，逐次记录 Provider/模型/权重许可/输入来源/Prompt 版本/hash/判定证据，不明进隔离。
+
+## 2026-12-04 M4 段 0：M16 行动项闭环（ACTION-01/02）
+
+- ACTION-02 ZIP 治理：asset-library 新增 zip.ts（中央目录解析、穿越/符号链接/重复拒绝、条目数/单文件/总量/压缩比上限、声明与实际大小核验）；LibraryStore.importZip 逐文件走 staging 治理，包内依赖解析；外层许可不覆盖内层文件，包内 LICENSE 声明记录为 unverified 层（仍隔离、待人工核实）。测试 M16-T40..T46。TD-023 关闭。
+- ACTION-01 真实网络：fetchWithRetry（UA、逐次超时、仅瞬时失败重试、trace 无凭据）；独立集成测试 test/network.integration.test.ts（AETHER_NET_TEST=1 才跑，常规回归跳过）。实跑通过：Poly Haven ArmChair_01 元数据+2155B 文件下载+CC0 商用登记；ambientCG Fabric087 10MB zip 下载→受控解包 7 文件全部隔离（包内无 LICENSE 声明，治理正确）；404 失败零污染。证据 docs/evidence/m4/network-integration.json。
+- 真实 API 修正适配器两处（夹具假设错误）：Poly Haven authors 为对象、type 码 0/1/2=HDRI/纹理/模型；ambientCG 无逐资产 license 字段（站点 CC0 声明）、下载需 include=downloadData。M16-T33 按真实形状重写（理由留档，断言未弱化）。
+
+## 2026-12-04 M4（AI Asset Generation，第一层 + Agent 中介路径）
+
+- 段 0：M16-ACTION-01 真实网络集成实跑通过（Poly Haven CC0 登记、ambientCG zip 受控解包隔离、404 零污染），修正适配器两处夹具与真实 API 不一致；M16-ACTION-02 ZIP 受控解包治理（穿越/符号链接/炸弹防护，M16-T40..T46），TD-023 关闭。
+- 段 1：@aether/providers —— 任务模型+Prompt 快照版本化、队列（并发/超时/重试退避/取消/重启恢复定版）、Provider 框架（诚实标签、凭据引用零落盘）、确定性 test-double、输出验证→许可继承→隔离→入库、输入许可必填、编辑器「AI 生成」面板、后端路由+审计、跨模块联动（M16/M0/M13/M14/导出门控）。
+- Agent 中介路径（所有者 15:48 指令）：文件投递履约通道 + 3 张真实纹理样本全链入库（许可未核实→隔离，商用拦截/非商用放行）；样本 JSON 签名 URL 脱敏。口径：图片模态真实生成已验证（Agent 中介），API 端到端仍 PARTIALLY VERIFIED，交桥接裁决。
+- 段 2：docs/M4_PROVIDER_ONBOARDING.md + 一键验收脚本（无凭据 BLOCKED）。
+- 失败记录保留：队列取消/重试竞态（runSeq 修复）、恢复未泵送、超时码覆盖；WebP 格式支持新增（M2）。
+- 状态：M4 第一层 IMPLEMENTED，docs/M4_REPORT.md 待桥接第 13 条裁决；裁决前不启动 M36。
+
+## 2026-12-04 16:04 审查 #13：M4 批准，Agent 生图口径认可，M36 开工
+
+- GPT 裁决（存档 docs/reviews/M4_REVIEW_BRIDGE_013.md）：M16-ACTION-01/02 关闭、TD-023 关闭（TD-022 跟踪）；M4 第一层 PASS WITH ACTIONS；Agent 中介图片模态 VERIFIED（限定通道与样本），API/3D 仍 PARTIALLY VERIFIED；纹理样本隔离正确、不得擅自解除。
+- M36 批准：强制验收含拓扑/法线/UV/PBR、单位一致性、几何质量检测、LOD/碰撞体/预算、GLB 往返、M16/M2/M0 集成、失败零污染；「GLB 能加载」不算通过。
+
+## 2026-12-04 M36（Professional 3D Generation）
+
+- 单元 1：@aether/modeling 网格模型 + 几何质量套件（流形/边界边/退化/重复/法线翻转/UV 覆盖重叠拉伸/自交/内部面/部件穿插/生产规范/孤儿顶点），合成缺陷夹具 M36-T01..T15。
+- 单元 2/3：参数化生成器 7 个（house/furniture/prop/vegetation/rock/banner/door，5 类），PBR 材质规范 + 程序化纹理（确定性 PNG），按材质 UV 重叠判定。
+- 单元 4/5：LOD 顶点聚类（误差界+面数预算）、碰撞代理（盒/球/胶囊/凸包点集/简化网格，Rapier 真实验证）、GLB 写/读往返哈希相等、骨骼校验/CPU 蒙皮/程序化动画。
+- 单元 6：程序化 3D Provider（aether-procedural-3d，VERIFIED 限定生成器范围）+ M4 管线质量门（两遍式全量过门后入库）+ Aether-Procedural-1.0 许可层（权重/代码核验标记）+ 编辑器「3D 生成」面板 + E2E 全链 PASS（双角度截图 docs/evidence/m36/）。
+- 失败记录保留：自交相邻跳过/内部面奇偶性/圆柱绕序/桶箍开口/岩石噪声翻转/PNG 签名少字节/GLB reader 共享缓冲重复/weld 孤儿顶点/E2E 球滚落坡顶（物理正确）/测试预算抖动（显式 60s 预算）。
+- 状态：M36 IMPLEMENTED，docs/M36_REPORT.md 待桥接第 13 条裁决；裁决前不启动 M38。神经 3D Provider PARTIALLY VERIFIED（接入清单 docs/M36_PROVIDER_ONBOARDING.md）。
+
+## 2026-12-04 16:44 审查 #14：M36 批准，M38 开工
+
+- GPT 裁决（存档 docs/reviews/M36_REVIEW_BRIDGE_014.md）：M36 PASS WITH ACTIONS；许可依据限定接受（Aether-Procedural-1.0 仅限已审查生成器）；质量门阈值接受附行动（有意重叠区分/豁免记录/警告可见/阈值入报告哈希）；TD-025/026/027 跟踪；GPU NOT VERIFIED、神经 Provider PARTIALLY VERIFIED。
+- M38 批准：工具注册/发现/能力识别、四接入方式安全隔离、任务可靠性、治理链导入、禁绕 M0、安全隔离、工具不可用降级、证据类别区分（Mock/录制/本地真实/远程真实）。
+
+## 2026-12-04 M38 前置段（审查 #14 质量门行动项）提交 7454e33
+
+- UV 重叠区分意外/有意（material/group uvIntent：unique/mirrored/shared）；报告含实际比例、256×256 光栅口径、受影响 UV 区域（M38-T01/T02）。
+- 豁免机制：QualityWaiver（id/issueType/原因/范围）；无效与不可豁免类型显式报错；透明/双面/装饰特殊网格声明降级并在报告可见（M38-T03/T04/T06）。
+- 部件穿插：production 警告、strict 阻断；编辑器质量面板显示全部问题（移除 8 条截断）+ UV 明细 + 豁免；导出门 qualityWarnings 与 LICENSES 清单保留警告/豁免（M38-T16/T17）。
+- 报告哈希：算法版本 m36-quality-v2 + 阈值 + 豁免 + 证据入哈希，可复现（M38-T05）。
+- TD-025：LOD 聚类键含法线桶+UV 桶（保硬边/UV 接缝/薄片），新增表面误差与轮廓误差（M38-T07..T10）；QEM/真机视觉仍开放（TD-025 部分关闭）。
+- TD-026 关闭：内部面 BVH + 自适应包围盒网格相交（修复大网格 Set 爆炸）；43k 面球体全检查约 2s（M38-T11）。
+- TD-027 关闭：GLB 场景图遍历（多 mesh/多节点、TRS+matrix 烘焙、负缩放绕序翻转、法线逆转置、strip/fan、多皮肤合并）；新增 OBJ/STL/glTF 模型门（M38-T12..T15）。morph targets/稀疏 accessor 显式 unsupported。
+- 质量摘要经 GenerationService 写入资产库 metadata，导出门可见；Core Host 模型门统一 gateModelBytes。
+- 测试：modeling 54/54、engine-core 179/179、providers 17/17、asset-library 24/24（3 跳过）；tsc（modeling/engine-core/providers/asset-library/core-host/editor）全绿。证据类别：合成夹具 + 本地真实解析执行。
+
+## 2026-12-04 M38 External Tool Integration 主体完成（待桥接裁决）
+
+- @aether/external-tools（0245fd2）：注册表（发现/手动注册/真实版本探测/状态机/完整性保护持久化）；四通道（CLI argv 沙箱+环境白名单+进程组强杀；HTTP localhost 限定+幂等头+重定向约束+退避重试；文件投递回执哈希校验；MCP stdio JSON-RPC+录制模式）；任务可靠性（幂等键+请求哈希/取消/退避重试/回调去重/重启恢复）；治理链导入（staging→M2→M36 质量门→M16 隔离登记→元数据溯源，全有全无）；安全（路径穿越/符号链接/超大/凭据脱敏/建议命令永不执行）；架构断言无 SceneStore 写路径（M38-T49）。M2 新增 json/text 数据格式。
+- 接线（8ac5539）：Core Host 10 IPC（写方法过锁+能力门，初始化失败降级不拖垮 Host）；后端 10 路由；编辑器「外部工具」面板（注册表/任务/治理状态/质量警告/放置/建议批准）。
+- E2E（1e53218）：tests/e2e-m38-external-tools.mts PASS——真实 ffmpeg/python3/Node 执行全链（转换→隔离→放置→商用阻断→核验→商用通过）、穿插警告进导出报告与 LICENSES、故障注入四连零污染、面板 UI 任务、截图 docs/evidence/m38/（SwiftShader 非 GPU 证据）。证据类别 local-real；录制响应仅 T48（recorded）；无真实远程调用（PARTIALLY VERIFIED）。
+- Blender 未安装：探测如实 unavailable，真实执行 PARTIALLY VERIFIED（TD-028）；Substance file-exchange、Blockbench launch-only 如实标注。
+- 全量回归：pnpm test exit 0（engine-core 179/scripting 43/physics 10/terrain 15/asset-pipeline 19/renderer 12/asset-library 24+3 跳过/providers 17/runtime 39/modeling 54/preview 23/external-tools 30/core-host 30）；backend 5/5；pnpm typecheck exit 0；E2E m38/m36/m4/m16 全 PASS。
+- 失败记录保留：43k 面自交 Set 爆炸（前置段修复）；脱敏顺序 bug；E2E 探测时序与面板闭包陈旧（已修）；并行负载下 T11 计时改两次取最小（断言不变）。
+- 状态：M38 IMPLEMENTED，docs/M38_REPORT.md 待桥接第 15 条裁决；裁决前不启动 M5。
+
+## 2026-12-04 17:30 审查 #15：M38 批准，M5 开工
+
+- GPT 裁决（存档 docs/reviews/M38_REVIEW_BRIDGE_015.md）：M38 PASS WITH ACTIONS；许可三状态 DECLARED/VERIFIED/CONFLICTED；自定义脚本哈希登记强制（哈希≠安全）；顺序泵与 TD-024 暂不合并（顺序泵独立 TD、TD-024 补定义）；TD-028/029/030/025 跟踪。
+- M5 批准（Phase 4 最后模块）：World Blueprint 规划/执行分离、世界生成、M13 闭环修复、M4/M16/M36/M38 集成、演示世界+一致性验证；完成出 P4 报告。
+
+## 2026-12-04 M5 前置段：审查 #15 行动项闭环
+
+- 脚本哈希登记（强制）：ScriptRegistry（注册算 SHA-256、登记版本/入口/来源/依赖/声明能力与权限；执行前复验哈希；内容变化自动登记新版本且未授权、旧授权不沿用；执行日志记脚本哈希/任务 ID/输入输出哈希/实际沙箱权限，拒绝亦入日志）。CLI 传输在 {script:…} 处强制校验；哈希一致不放宽沙箱（env 白名单/超时强杀/输出收集边界不变，M5-PRE-T06 实测）。内置脚本自动登记授权；自定义脚本注册后须 scene.admin 授权。接线：Core Host 3 IPC（toolScriptsList/toolScriptRegister/toolScriptAuthorize，写过锁+能力门）+ 后端 3 路由（审计）。
+- 许可三状态：LicenseRecord.declaration（DECLARED/VERIFIED/CONFLICTED，声明与证据分别保存）；applyToolDeclaration 永不覆盖证据、冲突→CONFLICTED 隔离；verifyDeclaration 为唯一 VERIFIED 路径；judgeLicense 对 CONFLICTED/无证据 VERIFIED/声明自证 verified 层一律隔离。治理链接入：工具产物登记 DECLARED；重复内容冲突声明→CONFLICTED（证据保留，M5-PRE-T08）。
+- 技术债：TD-031 独立登记任务顺序泵；TD-024 补全问题描述/影响范围/复现条件/验收标准。
+- 测试：external-tools 38/38（新增 M5-PRE-T01..T08）、engine-core 179/179。证据类别：真实本地执行 + 合成攻击夹具 + 纯函数许可测试。
+
+## 2026-12-04 18:03 审查 #16：ForgeAX 转换器提案裁决（CONCEPT APPROVED — IMPLEMENTATION DEFERRED）
+
+- GPT 裁决（存档 docs/reviews/FORGEAX_PROPOSAL_BRIDGE_016.md）：路线 C 混合转换（静态原生化+M14 编译 TS/兼容解释器，路线 B 禁冒充原生）；等价性五道门 G1–G5（规范化语义表示）；事务式导出治理；路径 <SystemDrive>:\aether_game_build\gameN 单调递增不复用不覆盖；安装包分转换器/游戏两件、先便携后安装程序；归 Phase 5 M8 子模块 M8-FX（顺序 M26→M32→M8→M17）；zaohua-platform-sdk 宿主目标强制。
+- 实施前置：M5 完成 → P4 通过 → GitHub 私人仓库存储 → Phase 5 顺序内启动。不得提前启动 M8-FX。
+
+## 2026-12-04 M5 AI World Building 完成（IMPLEMENTED，待 P4 裁决）
+
+- 前置段 12dcef7（审查 #15 行动项）后，M5 主体三提交：e2925f6 Collider.offset（底面原点网格碰撞体偏移：schema+物理+M13 边界）；e2131c6 @aether/world-builder（Blueprint 模型/两层校验/版本存储、规则规划器+LLM 适配器+Agent 通道、确定性单事务生成执行器、许可门控资产来源、M13 质量闭环、演示世界）；1dd0a3c 编辑器面板+Core Host IPC+后端 12 路由+E2E。
+- 核心设计：规划与执行分离（Blueprint 是数据，规划模块无写路径架构断言）；生成先草稿执行器预演（零污染）再单 M0 事务提交（整世界 Undo）；实体/事务 ID 由 Blueprint 哈希派生（确定性+幂等）；地形镜像同序复演变异+足迹最高点接地（生成世界 M13 基线零问题）；显式桥消费道路交叉；资产全经 M16+M36 门（商用排除逐项报告）；玩法经 M14 图（拉杆开门、任务奖励一次）。
+- 演示世界：256m 丘陵、村庄 6 栋、河流+桥+道路网、东森林、北岩石山地、9 兴趣点；真实 GameRuntime 实玩全链（门阻挡→拉杆→过桥→3 水晶→任务完成→奖励一次→TD-015 去重）；M15 预览运行；保存→关闭→重开哈希一致。Blueprint 归档 docs/evidence/m5/demo-blueprint.json。
+- 失败记录：E2E 首跑 UI 生成超时——IPC 10s 默认超时小于生成耗时且 socket.timeout 未捕获致 500+响应流失步；修复 IPC 超时关 socket+IPC_TIMEOUT 502、世界长操作显式预算（生成/修复 300s）；生成延迟登记 TD-032。并行 pnpm test 一次 scripting M14-T35 负载抖动（单独 43/43）。
+- 测试：world-builder 20/20；全量逐包 528 通过（engine-core 179、external-tools 38、modeling 54 等）；typecheck 全仓绿；backend 5/5；E2E m5/world/m13/m14-gameplay/m38 全 PASS。截图 docs/evidence/m5/（SwiftShader）。
+- 状态：M5 IMPLEMENTED；docs/M5_REPORT.md + docs/P4_REPORT.md 待桥接第 17 条裁决（#16 为 ForgeAX 提案）；P4 通过后按所有者指令存 GitHub 私人仓库，再启动 Phase 5（M26→M32→M8→M17，含 M8-FX）。
+
+## 2026-12-04 18:18 审查 #17：P4 PASS WITH ACTIONS — Phase 4 收官，Phase 5 有条件开工
+
+- M5 PASS WITH ACTIONS 批准；P4 PASS WITH ACTIONS，Phase 4 正式收官（M16/M4/M36/M38 APPROVED，M5 PASS WITH ACTIONS）。裁决存档 docs/reviews/P4_REVIEW_BRIDGE_017.md。
+- Phase 5 批准，固定顺序：GitHub 私人仓库存储与恢复验证 → M26 Perf Lab → M32 QA Lab → M8 Build & Export（含 M8-FX）→ M17 Multi-Platform。不得跳过/并行。
+- 保留边界：Provider/LLM 端到端 PARTIALLY VERIFIED、TD-028/030、GPU NOT VERIFIED、TD-010 HIGH、TD-019；TD-032 交 M26 建基线；IPC 超时 502 语义持续回归。
+- 立即执行：GitHub 私人仓库 zhonglike/project-aether 一次性快照存储（所有者指令）+ 恢复验证；通过后启动 M26。
+
+## 2026-12-04 18:54 所有者决定开源（Apache-2.0）
+
+- 所有者将 GitHub 存储由私人仓库改为**开源公开仓库**，许可证选定 **Apache-2.0**。LICENSE（全文，Copyright 2026 zhonglike）、NOTICE（第三方声明）、README.md（英文主+中文简介，含许可说明：用 Aether 做的游戏归作者、AI 样本许可未核实不商用）已写入；各 package.json license 字段统一 Apache-2.0。
+- 公开前卫生处理（9b1172b）：私人桥接链接隐去、UA 域名更新、Chrome 路径环境变量化；密钥扫描干净。
+- 存储仍为连接器快照推送（文本全进、二进制证据留本地）；仓库需所有者在 GitHub 建为 Public（连接器无建仓权限，403）。

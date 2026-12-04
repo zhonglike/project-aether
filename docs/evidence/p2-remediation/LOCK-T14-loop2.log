@@ -1,0 +1,73 @@
+LOCK-T14 load loop (review #4 R2/R5) 2026-12-03T23:45:34Z node=v24.22.1 pnpm=12.25.1
+load: 2 CPU burners
+=== run 1 2026-12-03T23:45:34Z loadavg=1.29 0.75 0.70 ===
+
+ RUN  v3.2.7 /home/hatch/workspace/project-aether/services/core-host
+
+ ✓ test/lock-supplement.test.ts (12 tests | 11 skipped) 4444ms
+   ✓ RC-P1-01 L6-L12 supplement > LOCK-T14 (fencing race): lock lost mid-commit never double-ACKs; exactly one commit survives  4442ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed | 11 skipped (12)
+   Start at  23:45:36
+   Duration  6.08s (transform 589ms, setup 0ms, collect 896ms, tests 4.44s, environment 0ms, prepare 299ms)
+
+--- run 1 PASS
+evidence fields run 1: {"commandId":"t14-race","hookPhase":"afterWriteBeforeFsync","hostA":{"pid":41201,"epoch":1},"takeoverEpoch":2,"finalRevision":1,"walOffset":781,"walTailHash":"b3f8d90333f138cef3476a2c9dbe694948da5e115844a4c8765d1215ec9002af","commitFrames":1,"result":"PASS exactly-once"}
+=== run 2 2026-12-03T23:45:42Z loadavg=1.43 0.79 0.72 ===
+
+ RUN  v3.2.7 /home/hatch/workspace/project-aether/services/core-host
+
+ ✓ test/lock-supplement.test.ts (12 tests | 11 skipped) 4577ms
+   ✓ RC-P1-01 L6-L12 supplement > LOCK-T14 (fencing race): lock lost mid-commit never double-ACKs; exactly one commit survives  4575ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed | 11 skipped (12)
+   Start at  23:45:44
+   Duration  6.62s (transform 905ms, setup 0ms, collect 1.18s, tests 4.58s, environment 0ms, prepare 225ms)
+
+--- run 2 PASS
+evidence fields run 2: {"commandId":"t14-race","hookPhase":"afterWriteBeforeFsync","hostA":{"pid":41401,"epoch":1},"takeoverEpoch":2,"finalRevision":1,"walOffset":781,"walTailHash":"b3f8d90333f138cef3476a2c9dbe694948da5e115844a4c8765d1215ec9002af","commitFrames":1,"result":"PASS exactly-once"}
+=== run 3 2026-12-03T23:45:52Z loadavg=1.88 0.91 0.76 ===
+
+ RUN  v3.2.7 /home/hatch/workspace/project-aether/services/core-host
+
+ ✓ test/lock-supplement.test.ts (12 tests | 11 skipped) 4395ms
+   ✓ RC-P1-01 L6-L12 supplement > LOCK-T14 (fencing race): lock lost mid-commit never double-ACKs; exactly one commit survives  4373ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed | 11 skipped (12)
+   Start at  23:45:53
+   Duration  6.50s (transform 1.17s, setup 0ms, collect 1.31s, tests 4.40s, environment 0ms, prepare 300ms)
+
+--- run 3 PASS
+evidence fields run 3: {"commandId":"t14-race","hookPhase":"afterWriteBeforeFsync","hostA":{"pid":41598,"epoch":1},"takeoverEpoch":2,"finalRevision":1,"walOffset":781,"walTailHash":"b3f8d90333f138cef3476a2c9dbe694948da5e115844a4c8765d1215ec9002af","commitFrames":1,"result":"PASS exactly-once"}
+=== run 4 2026-12-03T23:46:00Z loadavg=2.06 0.98 0.78 ===
+
+ RUN  v3.2.7 /home/hatch/workspace/project-aether/services/core-host
+
+ ✓ test/lock-supplement.test.ts (12 tests | 11 skipped) 4278ms
+   ✓ RC-P1-01 L6-L12 supplement > LOCK-T14 (fencing race): lock lost mid-commit never double-ACKs; exactly one commit survives  4275ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed | 11 skipped (12)
+   Start at  23:46:01
+   Duration  6.00s (transform 886ms, setup 0ms, collect 997ms, tests 4.28s, environment 0ms, prepare 299ms)
+
+--- run 4 PASS
+evidence fields run 4: {"commandId":"t14-race","hookPhase":"afterWriteBeforeFsync","hostA":{"pid":41793,"epoch":1},"takeoverEpoch":2,"finalRevision":1,"walOffset":781,"walTailHash":"b3f8d90333f138cef3476a2c9dbe694948da5e115844a4c8765d1215ec9002af","commitFrames":1,"result":"PASS exactly-once"}
+=== run 5 2026-12-03T23:46:07Z loadavg=2.21 1.03 0.80 ===
+
+ RUN  v3.2.7 /home/hatch/workspace/project-aether/services/core-host
+
+ ✓ test/lock-supplement.test.ts (12 tests | 11 skipped) 4393ms
+   ✓ RC-P1-01 L6-L12 supplement > LOCK-T14 (fencing race): lock lost mid-commit never double-ACKs; exactly one commit survives  4387ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed | 11 skipped (12)
+   Start at  23:46:08
+   Duration  6.32s (transform 874ms, setup 0ms, collect 1.18s, tests 4.39s, environment 0ms, prepare 213ms)
+
+--- run 5 PASS
+evidence fields run 5: {"commandId":"t14-race","hookPhase":"afterWriteBeforeFsync","hostA":{"pid":41989,"epoch":1},"takeoverEpoch":2,"finalRevision":1,"walOffset":781,"walTailHash":"b3f8d90333f138cef3476a2c9dbe694948da5e115844a4c8765d1215ec9002af","commitFrames":1,"result":"PASS exactly-once"}
+TOTAL PASS=5 FAIL=0

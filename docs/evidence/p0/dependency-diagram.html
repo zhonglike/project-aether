@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>
+body{margin:0;background:#0f1115;font-family:'DejaVu Sans',sans-serif}
+.wrap{width:1500px;height:820px;position:relative;background:#0f1115;color:#e8eaed}
+h1{font-size:24px;margin:20px 0 4px 28px;font-weight:600}
+.sub{font-size:13px;color:#9aa0a6;margin:0 0 0 28px}
+.box{position:absolute;border:1.5px solid #5f6368;border-radius:10px;padding:8px 10px;background:#171a20;width:230px}
+.box .t{font-size:14.5px;font-weight:600}
+.box .d{font-size:11.5px;color:#bdc1c6;line-height:1.4;margin-top:2px}
+.core{border-color:#8ab4f8;background:#16202e}
+.run{border-color:#81c995;background:#14231a}
+.dev{border-color:#f9ab78;background:#2a1c12}
+.zone{position:absolute;border:1.5px dashed #3c4043;border-radius:14px}
+.zl{position:absolute;font-size:12px;color:#9aa0a6}
+svg{position:absolute;left:0;top:0}
+</style></head><body><div class="wrap">
+<h1>Workspace Dependency Graph — generated from package.json (2026-12-03)</h1>
+<p class="sub">Arrows point from a package to what it depends on · engine-core has zero dependencies · player closure = runtime+core+renderer+physics (three + rapier only)</p>
+<svg width="1500" height="820">
+<defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#9aa0a6"/></marker></defs>
+<line x1="550" y1="205" x2="705" y2="205" stroke="#9aa0a6" stroke-width="1.5" marker-end="url(#a)"/>
+<line x1="550" y1="320" x2="705" y2="232" stroke="#9aa0a6" stroke-width="1.5" marker-end="url(#a)"/>
+<line x1="290" y1="440" x2="415" y2="245" stroke="#9aa0a6" stroke-width="1.5" marker-end="url(#a)"/>
+<line x1="290" y1="455" x2="415" y2="358" stroke="#9aa0a6" stroke-width="1.5" marker-end="url(#a)"/>
+<line x1="290" y1="472" x2="755" y2="242" stroke="#9aa0a6" stroke-width="1.5" marker-end="url(#a)"/>
+<line x1="175" y1="600" x2="175" y2="490" stroke="#81c995" stroke-width="1.5" marker-end="url(#a)"/>
+<line x1="970" y1="205" x2="945" y2="205" stroke="#9aa0a6" stroke-width="1.5" marker-end="url(#a)"/>
+<line x1="970" y1="322" x2="905" y2="242" stroke="#9aa0a6" stroke-width="1.5" marker-end="url(#a)"/>
+<line x1="1085" y1="415" x2="1085" y2="360" stroke="#9aa0a6" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="1260,488 1130,575" fill="none" stroke="#9aa0a6" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="1330,415 1330,140 440,140 440,165" fill="none" stroke="#9aa0a6" stroke-width="1.5" marker-end="url(#a)"/>
+<polyline points="1210,440 1140,150 855,165" fill="none" stroke="#9aa0a6" stroke-width="1.5" marker-end="url(#a)"/>
+</svg>
+<div class="zone" style="left:20px;top:110px;width:420px;height:620px"></div>
+<div class="zl" style="left:32px;top:118px">EXPORTED GAME (player closure)</div>
+<div class="zone" style="left:880px;top:110px;width:600px;height:620px"></div>
+<div class="zl" style="left:892px;top:118px">DEVELOPMENT ONLY (never in export)</div>
+
+<div class="box core" style="left:710px;top:170px"><div class="t">@aether/engine-core</div><div class="d">deps: <b>none</b> · ECS / scene / serialization / commands</div></div>
+<div class="box" style="left:320px;top:170px"><div class="t">@aether/renderer</div><div class="d">three@0.187 · IRenderBackend + WebGL2</div></div>
+<div class="box" style="left:320px;top:285px"><div class="t">@aether/physics</div><div class="d">rapier3d-compat@0.21</div></div>
+<div class="box run" style="left:60px;top:415px"><div class="t">@aether/runtime</div><div class="d">controllers / NPC / interaction / save</div></div>
+<div class="box run" style="left:60px;top:600px"><div class="t">@aether/player</div><div class="d">standalone shell · loads export-manifest</div></div>
+
+<div class="box dev" style="left:970px;top:170px"><div class="t">@aether/asset-pipeline</div><div class="d">build-time import/validate/register</div></div>
+<div class="box dev" style="left:970px;top:285px"><div class="t">@aether/agent-tools</div><div class="d">gateway/CLI tool definitions</div></div>
+<div class="box dev" style="left:970px;top:415px"><div class="t">@aether/cli</div><div class="d">aether CLI</div></div>
+<div class="box dev" style="left:320px;top:575px"><div class="t">@aether/providers</div><div class="d">deps: none · AI/asset-source adapters</div></div>
+<div class="box dev" style="left:970px;top:575px"><div class="t">@aether/editor-ui</div><div class="d">react@19 · M30 design system</div></div>
+<div class="box dev" style="left:1210px;top:415px"><div class="t">@aether/editor</div><div class="d">react / react-dom / zustand · mirror UI</div></div>
+<div class="box dev" style="left:1210px;top:575px"><div class="t">aether-backend (Python)</div><div class="d">FastAPI + SQLite + Core Host · dev service only</div></div>
+</div></body></html>

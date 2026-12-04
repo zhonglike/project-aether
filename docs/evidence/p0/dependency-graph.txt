@@ -1,0 +1,59 @@
+Project Aether 2.0 — workspace dependency graph (generated from package.json, 2026-12-03)
+
+@aether/editor  [apps/editor]
+   deps: react@^19.0.0, react-dom@^19.0.0, zustand@^5.0.0, @aether/engine-core@workspace:*, @aether/renderer@workspace:*, @aether/editor-ui@workspace:*
+   devDeps: vite, @vitejs/plugin-react, @types/react, @types/react-dom
+@aether/player  [apps/player]
+   deps: @aether/runtime@workspace:*
+   devDeps: (none)
+@aether/agent-tools  [packages/agent-tools]
+   deps: @aether/engine-core@workspace:*
+   devDeps: (none)
+@aether/asset-pipeline  [packages/asset-pipeline]
+   deps: @aether/engine-core@workspace:*
+   devDeps: (none)
+@aether/editor-ui  [packages/editor-ui]
+   deps: react@^19.0.0
+   devDeps: @types/react
+@aether/engine-core  [packages/engine-core]
+   deps: (none)
+   devDeps: (none)
+@aether/physics  [packages/physics]
+   deps: @dimforge/rapier3d-compat@^0.21.0, @aether/engine-core@workspace:*
+   devDeps: (none)
+@aether/providers  [packages/providers]
+   deps: (none)
+   devDeps: (none)
+@aether/renderer  [packages/renderer]
+   deps: three@^0.187.0, @aether/engine-core@workspace:*
+   devDeps: @types/three
+@aether/runtime  [packages/runtime]
+   deps: @aether/engine-core@workspace:*, @aether/renderer@workspace:*, @aether/physics@workspace:*
+   devDeps: (none)
+@aether/cli  [tools/cli]
+   deps: @aether/agent-tools@workspace:*
+   devDeps: (none)
+
+Workspace-internal edges:
+  @aether/editor -> @aether/engine-core
+  @aether/editor -> @aether/renderer
+  @aether/editor -> @aether/editor-ui
+  @aether/player -> @aether/runtime
+  @aether/agent-tools -> @aether/engine-core
+  @aether/asset-pipeline -> @aether/engine-core
+  @aether/physics -> @aether/engine-core
+  @aether/renderer -> @aether/engine-core
+  @aether/runtime -> @aether/engine-core
+  @aether/runtime -> @aether/renderer
+  @aether/runtime -> @aether/physics
+  @aether/cli -> @aether/agent-tools
+
+Transitive closures (workspace packages + external direct deps):
+  @aether/engine-core: workspace=[] external=[]
+  @aether/runtime: workspace=['@aether/engine-core', '@aether/physics', '@aether/renderer'] external=['@dimforge/rapier3d-compat', 'three']
+  @aether/player: workspace=['@aether/engine-core', '@aether/physics', '@aether/renderer', '@aether/runtime'] external=['@dimforge/rapier3d-compat', 'three']
+  @aether/editor: workspace=['@aether/editor-ui', '@aether/engine-core', '@aether/renderer'] external=['react', 'react-dom', 'three', 'zustand']
+
+Verdicts:
+  engine-core: zero direct and zero transitive dependencies (no React, no Three.js, no DOM).
+  player closure external deps: three + rapier3d-compat only (no React, no editor, no backend).
