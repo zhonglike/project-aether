@@ -1,0 +1,66 @@
+{
+  "kind": "m32-infra-selftest",
+  "evidenceClass": "REAL-RUNTIME",
+  "environment": {
+    "facts": {
+      "node": "v24.22.1",
+      "platform": "linux",
+      "arch": "x64",
+      "cpuCount": 4,
+      "cpuModel": "AMD EPYC 9D25 126-Core Processor",
+      "totalMemoryMiB": 7934,
+      "renderer": "",
+      "repoHead": "",
+      "extra": {}
+    },
+    "hash": "a40777773f6db36a9771f4fa0743d64b47f6979bbbdf8fa9de153f4c80e44c22",
+    "volatile": {
+      "rssMiB": 121.44,
+      "heapUsedMiB": 18.33,
+      "loadAvg1m": 2.16
+    },
+    "capturedAt": "2026-12-04T14:16:47.722Z"
+  },
+  "results": [
+    {
+      "id": "IS-01",
+      "name": "mutation: M13 floatGap threshold mutated -> diagnostics suite fails",
+      "verdict": "PASS",
+      "detail": "mutation floatGap: 0.35 -> floatGap: 5 killed by test/diagnostics.test.ts (exit 1)",
+      "durationMs": 2650
+    },
+    {
+      "id": "IS-02",
+      "name": "mutation: QA collision threshold mutated -> qa-detectors suite fails",
+      "verdict": "PASS",
+      "detail": "mutation collisionPenetration: 0.15 -> collisionPenetration: 5 killed by test/qa-detectors.test.ts (exit 1)",
+      "durationMs": 2909
+    },
+    {
+      "id": "IS-03",
+      "name": "parallel-load: scripting suite under CPU burners classified, not misjudged",
+      "verdict": "PASS",
+      "detail": "idle PASS (8s); loaded exit=0 verdict=contamination env=CONTAMINATED (18s)",
+      "durationMs": 26060
+    },
+    {
+      "id": "IS-04",
+      "name": "timeout audit: all explicit test timeouts listed and bounded (no deadlock masking)",
+      "verdict": "PASS",
+      "detail": "103 explicit timeouts audited, max 180000ms, none above 180s",
+      "durationMs": 680
+    },
+    {
+      "id": "IS-05",
+      "name": "order independence: qa-lab + scripting suites agree in both orders",
+      "verdict": "PASS",
+      "detail": "both orders green (qa-lab, scripting)",
+      "durationMs": 25507
+    }
+  ],
+  "summary": {
+    "total": 5,
+    "pass": 5,
+    "fail": 0
+  }
+}

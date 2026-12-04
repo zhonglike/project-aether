@@ -8,10 +8,11 @@ import { useEffect, useMemo, useState } from 'react';
 import { create } from 'zustand';
 import { Badge, Button, Checkbox, SectionTitle, useToast } from '@aether/editor-ui';
 import {
-  diagnoseScene, planBatchFix, templateExplainer,
-  type DiagnosticIssue, type DiagnosticReport,
+  diagnoseScene, diagnoseQa, qaReportAsDiagnosticReport, planBatchFix, templateExplainer,
+  type DiagnosticIssue, type DiagnosticReport, type QaReport, type QaAssetIndexEntry, type QaInputs,
 } from '@aether/engine-core';
 import { useEditor } from './store.js';
+import { apiClient } from './api.js';
 
 interface FixRecord {
   at: string;
@@ -30,6 +31,7 @@ interface FixRecord {
 // current diagnosis or its records.
 interface DiagnosticsUiState {
   report: DiagnosticReport | null;
+  qaReport: QaReport | null;
   selected: Set<string>;
   records: FixRecord[];
   lastComparison: FixRecord | null;
@@ -37,6 +39,7 @@ interface DiagnosticsUiState {
 }
 const useDiagnosticsUi = create<DiagnosticsUiState>((set) => ({
   report: null,
+  qaReport: null,
   selected: new Set(),
   records: [],
   lastComparison: null,
@@ -56,7 +59,57 @@ const TYPE_LABEL: Record<string, string> = {
   BRIDGE_END_BURIED: '桥端被埋',
   BRIDGE_BURIED: '桥身被埋',
   OUT_OF_BOUNDS: '场景越界',
+  COLLISION_INTERPENETRATION: '碰撞穿插',
+  NAV_UNREACHABLE: '导航不可达',
+  ASSET_REF_MISSING: '资产引用缺失',
+  ASSET_LICENSE_BLOCKED: '资产许可受限',
+  FLOW_QUEST_TARGET_MISSING: '任务目标缺失',
+  FLOW_QUEST_CYCLE: '任务自循环',
+  FLOW_SWITCH_TARGET_MISSING: '场景切换目标缺失',
+  FLOW_INTERACT_TARGET_MISSING: '交互目标缺失',
+  RUNTIME_SPAWN_BLOCKED: '出生点被堵',
+  RUNTIME_SPAWN_UNSAFE: '出生点不安全',
+  UI_BINDING_MISSING: '界面绑定缺失',
+  UI_TEXT_OVERFLOW: '界面文本溢出',
+  UI_DUPLICATE_ID: '界面标识重复',
 };
+
+const CLASS_LABEL: Record<string, string> = {
+  geometry: '几何（M13）',
+  collision: '碰撞',
+  navigation: '导航',
+  asset: '资产',
+  flow: '流程',
+  runtime: '运行时',
+  ui: '界面',
+};
+
+function classOf(issue: DiagnosticIssue): string {
+  return issue.detectorClass ?? 'geometry';
+}
+
+/** Merge M13 + QA reports into one repair-plannable report. */
+function mergedReport(m13: DiagnosticReport, qa: QaReport): DiagnosticReport {
+  const qaAsDiag = qaReportAsDiagnosticReport(qa);
+  return {
+    ...m13,
+    issues: [...m13.issues, ...qaAsDiag.issues],
+    resultHash: `${m13.resultHash}+${qa.reportHash}`,
+  };
+}
+
+async function fetchAssetIndex(sceneId: string | null): Promise<QaAssetIndexEntry[] | undefined> {
+  if (!sceneId) return undefined;
+  try {
+    const lib = await apiClient.libraryList(sceneId);
+    return lib.entries.map((e) => ({
+      assetId: e.assetId,
+      licenseStatus: e.menu === 'commercial' ? 'commercial' : e.menu === 'noncommercial' ? 'noncommercial' : 'quarantined',
+    }));
+  } catch {
+    return undefined;
+  }
+}
 
 export function DiagnosticsPanel() {
   const mirror = useEditor((s) => s.mirror);
@@ -64,6 +117,7 @@ export function DiagnosticsPanel() {
   const mode = useEditor((s) => s.mode);
   const setSelection = useEditor((s) => s.setSelection);
   const toast = useToast();
+  const qaReport = useDiagnosticsUi((s) => s.qaReport);
   const report = useDiagnosticsUi((s) => s.report);
   const selected = useDiagnosticsUi((s) => s.selected);
   const records = useDiagnosticsUi((s) => s.records);
@@ -76,13 +130,26 @@ export function DiagnosticsPanel() {
   const errors = useMemo(() => report?.issues.filter((i) => i.severity === 'error').length ?? 0, [report]);
   const warnings = useMemo(() => report?.issues.filter((i) => i.severity === 'warning').length ?? 0, [report]);
 
-  const runDetection = (): DiagnosticReport | null => {
+  const runDetection = async (): Promise<DiagnosticReport | null> => {
     const st = useEditor.getState();
     if (!st.mirror) return null;
-    const r = diagnoseScene(st.mirror, st.revision);
-    useDiagnosticsUi.getState().set({ report: r, selected: defaultSelection(r, st.mirror) });
+    const m13 = diagnoseScene(st.mirror, st.revision);
+    // QA inputs: asset index from the governed library (menu ->
+    // license status); on fetch failure the asset detector reports
+    // itself skipped instead of fabricating findings.
+    const assetIndex = await fetchAssetIndex(st.sceneId);
+    const knownSceneIds = [...st.scenes.map((s) => s.id), st.mirror.sceneId];
+    const qaInputs: QaInputs = {
+      knownSceneIds,
+      commercialMode: false,
+      environmentFingerprint: `editor:${navigator.userAgent.slice(0, 60)}`,
+    };
+    if (assetIndex) qaInputs.assetIndex = assetIndex;
+    const qa = diagnoseQa(st.mirror, st.revision, qaInputs);
+    const merged = mergedReport(m13, qa);
+    useDiagnosticsUi.getState().set({ report: merged, qaReport: qa, selected: defaultSelection(merged, st.mirror) });
     setConfirming(false);
-    return r;
+    return merged;
   };
 
   const toggle = (issueId: string, v: boolean): void => {
@@ -117,7 +184,15 @@ export function DiagnosticsPanel() {
       const after = useEditor.getState();
       let rec: FixRecord;
       if (result.status === 'committed' && after.mirror) {
-        const post = diagnoseScene(after.mirror, after.revision);
+        const postM13 = diagnoseScene(after.mirror, after.revision);
+        const postInputs: QaInputs = {
+          knownSceneIds: [...after.scenes.map((s) => s.id), after.mirror.sceneId],
+          commercialMode: false,
+        };
+        const postAssets = await fetchAssetIndex(after.sceneId);
+        if (postAssets) postInputs.assetIndex = postAssets;
+        const postQa = diagnoseQa(after.mirror, after.revision, postInputs);
+        const post = mergedReport(postM13, postQa);
         const beforeIds = new Set(current.issues.map((i) => i.issueId));
         const afterIds = new Set(post.issues.map((i) => i.issueId));
         rec = {
@@ -128,7 +203,7 @@ export function DiagnosticsPanel() {
           introduced: [...afterIds].filter((id) => !beforeIds.has(id)),
           transactionStatus: 'committed',
         };
-        useDiagnosticsUi.getState().set({ report: post, selected: defaultSelection(post, after.mirror) });
+        useDiagnosticsUi.getState().set({ report: post, qaReport: postQa, selected: defaultSelection(post, after.mirror) });
         toast.push(`批量修复完成：解决 ${rec.resolved.length}，剩余 ${rec.remaining.length}，新增 ${rec.introduced.length}`, rec.introduced.length > 0 ? 'danger' : 'success');
       } else {
         rec = {
@@ -149,7 +224,7 @@ export function DiagnosticsPanel() {
 
   const exportRecords = (): void => {
     const ui = useDiagnosticsUi.getState();
-    const payload = JSON.stringify({ report: ui.report, records: ui.records }, null, 2);
+    const payload = JSON.stringify({ report: ui.report, qaReport: ui.qaReport, records: ui.records }, null, 2);
     const blob = new Blob([payload], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -165,6 +240,7 @@ export function DiagnosticsPanel() {
     w.__aetherDiagnostics = {
       runDetection: () => runDetection(),
       getReport: () => useDiagnosticsUi.getState().report,
+      getQaReport: () => useDiagnosticsUi.getState().qaReport,
       getRecords: () => useDiagnosticsUi.getState().records,
       authorizeFix: (ids: string[]) => executeFix(ids),
       selectIssue: (issueId: string) => {
@@ -180,12 +256,12 @@ export function DiagnosticsPanel() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 10, overflowY: 'auto' }}>
-      <SectionTitle>AI 视觉诊断（几何检测）</SectionTitle>
+      <SectionTitle>AI 诊断（几何 + QA 六类检测）</SectionTitle>
       <div style={{ fontSize: 12, opacity: 0.8 }}>
-        确定性几何检测：悬空 / 穿地 / 道路断连 / 桥梁连通 / 场景越界。检测只读，不修改场景；修复须明确授权并以单个 M0 事务提交。
+        确定性检测：几何（悬空/穿地/路网/桥梁/越界）+ QA 六类（碰撞/导航/资产/流程/运行时/界面）。检测只读，不修改场景；修复须明确授权并以单个 M0 事务提交。
       </div>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        <Button variant="primary" onClick={() => { const r = runDetection(); if (r) toast.push(r.issues.length === 0 ? '诊断完成：无问题' : `诊断完成：${r.issues.length} 个问题`, r.issues.length === 0 ? 'success' : 'info'); }} disabled={!mirror || busy}>
+        <Button variant="primary" onClick={() => { void runDetection().then((r) => { if (r) toast.push(r.issues.length === 0 ? '诊断完成：无问题' : `诊断完成：${r.issues.length} 个问题`, r.issues.length === 0 ? 'success' : 'info'); }); }} disabled={!mirror || busy}>
           运行诊断
         </Button>
         <Button onClick={exportRecords} disabled={!report}>导出诊断记录</Button>
@@ -203,15 +279,29 @@ export function DiagnosticsPanel() {
             已检：物理对象 {report.checked.physical} · 道路 {report.checked.roads} · 桥梁 {report.checked.bridges} · 边界 {report.checked.bounded}
             {report.skipped.length > 0 && <> · 跳过：{report.skipped.join('；')}</>}
           </div>
+          {qaReport && (
+            <div style={{ fontSize: 12, opacity: 0.75 }}>
+              QA 已检：碰撞 {qaReport.checked.collision} · 导航 {qaReport.checked.navigation} · 资产 {qaReport.checked.asset} · 流程 {qaReport.checked.flow} · 运行时 {qaReport.checked.runtime} · 界面 {qaReport.checked.ui}
+              {' '}· 报告哈希 {qaReport.reportHash.slice(0, 12)} · 检测器 {qaReport.detectorVersion} / 规则 {qaReport.rulesVersion}
+              {qaReport.skipped.length > 0 && <> · 跳过：{qaReport.skipped.map((s) => `${CLASS_LABEL[s.detectorClass] ?? s.detectorClass}（${s.reason}）`).join('；')}</>}
+            </div>
+          )}
           {report.issues.length === 0 && (
             <div style={{ fontSize: 12, color: 'var(--aether-success, #4caf50)' }}>无问题：支撑、路网、桥梁与边界检查全部通过。</div>
           )}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {report.issues.map((issue) => {
+            {report.issues.map((issue, issueIdx) => {
               const locked = mirror?.entities[issue.objectId]?.locked === true;
               const fixable = issue.fix.autoFixable && !locked && mode === 'developer' && !stale;
+              const showClassHeader = issueIdx === 0 || classOf(report.issues[issueIdx - 1]!) !== classOf(issue);
               return (
-                <div key={issue.issueId} data-issue-id={issue.issueId} style={{ border: '1px solid var(--aether-border)', borderRadius: 8, padding: 8, fontSize: 12 }}>
+                <>
+                {showClassHeader && (
+                  <div style={{ fontSize: 12, fontWeight: 700, opacity: 0.85, marginTop: issueIdx === 0 ? 0 : 6 }}>
+                    {CLASS_LABEL[classOf(issue)] ?? classOf(issue)}
+                  </div>
+                )}
+                <div key={issue.issueId} data-issue-id={issue.issueId} data-detector-class={classOf(issue)} style={{ border: '1px solid var(--aether-border)', borderRadius: 8, padding: 8, fontSize: 12 }}>
                   <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
                     <Checkbox
                       checked={selected.has(issue.issueId)}
@@ -255,6 +345,7 @@ export function DiagnosticsPanel() {
                     <div style={{ opacity: 0.6, marginTop: 2 }}>{locked ? '对象已锁定，解锁后可修复' : stale ? '诊断已过期，重检后可修复' : '玩家模式不可修复'}</div>
                   )}
                 </div>
+                </>
               );
             })}
           </div>

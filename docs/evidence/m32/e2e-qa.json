@@ -1,0 +1,29 @@
+{
+  "kind": "m32-editor-qa-e2e",
+  "evidenceClass": "SOFTWARE-RENDERING",
+  "note": "headless Chrome SwiftShader; panel behavior verified, GPU rendering NOT VERIFIED",
+  "seededRevision": 201,
+  "qaChecked": {
+    "collision": 48,
+    "navigation": 2,
+    "asset": 1,
+    "flow": 3,
+    "runtime": 1,
+    "ui": 3
+  },
+  "qaReportHash": "d5df90ec548f8994",
+  "detectorVersion": "m32-qa-v1",
+  "classesDetected": [
+    "collision",
+    "navigation",
+    "asset",
+    "flow",
+    "runtime",
+    "ui"
+  ],
+  "fixTransaction": "committed",
+  "screenshots": [
+    "m32-01-qa-panel.png",
+    "m32-02-qa-fixed.png"
+  ]
+}

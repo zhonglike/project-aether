@@ -1,0 +1,522 @@
+{
+  "kind": "m32-timeout-audit",
+  "defaultVitestTimeoutMs": 5000,
+  "note": "Explicit per-test budgets exist only where measured VALID durations require them (heavy physics/world suites on the 1.5-core VM); assertions are never weakened to fit. Budgets are bounded at 180s; anything beyond would mask a deadlock and is rejected by this audit.",
+  "explicitTimeouts": [
+    {
+      "file": "packages/asset-pipeline/test/pipeline.test.ts",
+      "timeoutMs": 60000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/asset-pipeline/test/pipeline.test.ts",
+      "timeoutMs": 30000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/engine-core/test/world-extreme.test.ts",
+      "timeoutMs": 60000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/engine-core/test/world-extreme.test.ts",
+      "timeoutMs": 60000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/engine-core/test/world-extreme.test.ts",
+      "timeoutMs": 60000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/engine-core/test/world-extreme.test.ts",
+      "timeoutMs": 60000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/engine-core/test/world-extreme.test.ts",
+      "timeoutMs": 60000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/engine-core/test/world-extreme.test.ts",
+      "timeoutMs": 60000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/engine-core/test/world-extreme.test.ts",
+      "timeoutMs": 60000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/engine-core/test/world-extreme.test.ts",
+      "timeoutMs": 120000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/external-tools/test/scripts-license.test.ts",
+      "timeoutMs": 30000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/external-tools/test/scripts-license.test.ts",
+      "timeoutMs": 30000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/external-tools/test/scripts-license.test.ts",
+      "timeoutMs": 30000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/external-tools/test/scripts-license.test.ts",
+      "timeoutMs": 30000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/external-tools/test/scripts-license.test.ts",
+      "timeoutMs": 30000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/external-tools/test/scripts-license.test.ts",
+      "timeoutMs": 30000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/external-tools/test/transports-service.test.ts",
+      "timeoutMs": 30000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/external-tools/test/transports-service.test.ts",
+      "timeoutMs": 30000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/external-tools/test/transports-service.test.ts",
+      "timeoutMs": 30000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/external-tools/test/transports-service.test.ts",
+      "timeoutMs": 30000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/external-tools/test/transports-service.test.ts",
+      "timeoutMs": 30000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/external-tools/test/transports-service.test.ts",
+      "timeoutMs": 30000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/external-tools/test/transports-service.test.ts",
+      "timeoutMs": 30000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/external-tools/test/transports-service.test.ts",
+      "timeoutMs": 30000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/external-tools/test/transports-service.test.ts",
+      "timeoutMs": 30000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/external-tools/test/transports-service.test.ts",
+      "timeoutMs": 30000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/external-tools/test/transports-service.test.ts",
+      "timeoutMs": 30000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/external-tools/test/transports-service.test.ts",
+      "timeoutMs": 30000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/external-tools/test/transports-service.test.ts",
+      "timeoutMs": 30000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/external-tools/test/transports-service.test.ts",
+      "timeoutMs": 30000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/external-tools/test/transports-service.test.ts",
+      "timeoutMs": 30000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/external-tools/test/transports-service.test.ts",
+      "timeoutMs": 30000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/external-tools/test/transports-service.test.ts",
+      "timeoutMs": 30000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/external-tools/test/transports-service.test.ts",
+      "timeoutMs": 30000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/external-tools/test/transports-service.test.ts",
+      "timeoutMs": 30000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/external-tools/test/transports-service.test.ts",
+      "timeoutMs": 30000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/modeling/test/generators.test.ts",
+      "timeoutMs": 60000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/modeling/test/generators.test.ts",
+      "timeoutMs": 60000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/modeling/test/lod-gltf.test.ts",
+      "timeoutMs": 30000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/modeling/test/lod-gltf.test.ts",
+      "timeoutMs": 60000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/modeling/test/m38-quality.test.ts",
+      "timeoutMs": 60000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/modeling/test/pipeline.test.ts",
+      "timeoutMs": 60000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/modeling/test/pipeline.test.ts",
+      "timeoutMs": 60000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/modeling/test/pipeline.test.ts",
+      "timeoutMs": 60000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/modeling/test/pipeline.test.ts",
+      "timeoutMs": 60000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/modeling/test/pipeline.test.ts",
+      "timeoutMs": 60000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/modeling/test/pipeline.test.ts",
+      "timeoutMs": 60000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/preview/test/host.test.ts",
+      "timeoutMs": 60000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/preview/test/host.test.ts",
+      "timeoutMs": 60000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/preview/test/host.test.ts",
+      "timeoutMs": 60000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/preview/test/host.test.ts",
+      "timeoutMs": 60000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/preview/test/host.test.ts",
+      "timeoutMs": 60000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/preview/test/host.test.ts",
+      "timeoutMs": 60000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/preview/test/host.test.ts",
+      "timeoutMs": 120000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/preview/test/host.test.ts",
+      "timeoutMs": 60000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/preview/test/host.test.ts",
+      "timeoutMs": 60000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/preview/test/host.test.ts",
+      "timeoutMs": 60000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/preview/test/worker.test.ts",
+      "timeoutMs": 90000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/preview/test/worker.test.ts",
+      "timeoutMs": 120000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/preview/test/worker.test.ts",
+      "timeoutMs": 120000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/preview/test/worker.test.ts",
+      "timeoutMs": 120000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/preview/test/worker.test.ts",
+      "timeoutMs": 180000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/preview/test/worker.test.ts",
+      "timeoutMs": 120000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/preview/test/worker.test.ts",
+      "timeoutMs": 180000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/runtime/test/boundaries.test.ts",
+      "timeoutMs": 120000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/runtime/test/boundaries.test.ts",
+      "timeoutMs": 120000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/runtime/test/boundaries.test.ts",
+      "timeoutMs": 120000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/runtime/test/boundaries.test.ts",
+      "timeoutMs": 120000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/runtime/test/boundaries.test.ts",
+      "timeoutMs": 120000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/runtime/test/boundaries.test.ts",
+      "timeoutMs": 120000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/runtime/test/boundaries.test.ts",
+      "timeoutMs": 120000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/runtime/test/boundaries.test.ts",
+      "timeoutMs": 120000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/runtime/test/boundaries.test.ts",
+      "timeoutMs": 120000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/runtime/test/boundaries.test.ts",
+      "timeoutMs": 120000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/runtime/test/boundaries.test.ts",
+      "timeoutMs": 120000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "packages/runtime/test/boundaries.test.ts",
+      "timeoutMs": 120000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "services/core-host/test/lock-supplement.test.ts",
+      "timeoutMs": 60000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "services/core-host/test/lock-supplement.test.ts",
+      "timeoutMs": 60000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "services/core-host/test/lock-supplement.test.ts",
+      "timeoutMs": 90000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "services/core-host/test/lock-supplement.test.ts",
+      "timeoutMs": 60000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "services/core-host/test/lock-supplement.test.ts",
+      "timeoutMs": 60000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "services/core-host/test/lock-supplement.test.ts",
+      "timeoutMs": 60000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "services/core-host/test/lock-supplement.test.ts",
+      "timeoutMs": 60000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "services/core-host/test/lock-supplement.test.ts",
+      "timeoutMs": 90000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "services/core-host/test/lock-supplement.test.ts",
+      "timeoutMs": 90000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "services/core-host/test/lock-supplement.test.ts",
+      "timeoutMs": 120000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "services/core-host/test/lock-supplement.test.ts",
+      "timeoutMs": 120000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "services/core-host/test/lock-supplement.test.ts",
+      "timeoutMs": 120000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "services/core-host/test/lock-supplement.test.ts",
+      "timeoutMs": 120000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "services/core-host/test/lock-supplement.test.ts",
+      "timeoutMs": 120000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "services/core-host/test/lock-supplement.test.ts",
+      "timeoutMs": 120000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "services/core-host/test/lock-supplement.test.ts",
+      "timeoutMs": 120000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "services/core-host/test/lock.test.ts",
+      "timeoutMs": 90000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "services/core-host/test/lock.test.ts",
+      "timeoutMs": 60000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "services/core-host/test/lock.test.ts",
+      "timeoutMs": 60000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "services/core-host/test/lock.test.ts",
+      "timeoutMs": 60000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "services/core-host/test/lock.test.ts",
+      "timeoutMs": 60000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "services/core-host/test/lock.test.ts",
+      "timeoutMs": 90000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "tests/e2e-m38-external-tools.mts",
+      "timeoutMs": 30000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "tests/m32-fault-injection.mts",
+      "timeoutMs": 1500,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "tests/m32-fault-injection.mts",
+      "timeoutMs": 15000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "tests/m32-fault-injection.mts",
+      "timeoutMs": 15000,
+      "context": "it/test timeout"
+    },
+    {
+      "file": "tests/m32-lock-t03-stress.mts",
+      "timeoutMs": 180000,
+      "context": "it/test timeout"
+    }
+  ]
+}
