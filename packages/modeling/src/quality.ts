@@ -10,9 +10,35 @@
 // The report is structured (stable issue ids, severity, location, measured
 // evidence) and reproducible: same mesh -> same report hash.
 import { createHash } from 'node:crypto';
-import { PRODUCTION_SPEC, boundingBox, triangleCount, vertexCount, type MeshData, type Vec3 } from './mesh.js';
+import { PRODUCTION_SPEC, boundingBox, triangleCount, vertexCount, type MeshData, type UvIntent, type Vec3 } from './mesh.js';
+
+export const QUALITY_ALGORITHM_VERSION = 'm36-quality-v2';
 
 export type IssueSeverity = 'error' | 'warning' | 'info';
+
+export interface QualityWaiver {
+  id: string;
+  issueType: string;
+  reason: string;
+  scope: {
+    issueId?: string;
+    material?: string;
+    solid?: string;
+    triangle?: number;
+  };
+  recordedBy?: string;
+  recordedAt?: string;
+}
+
+export interface QualityIssueEvidence {
+  method?: string;
+  material?: string;
+  materialIndex?: number;
+  intent?: UvIntent | 'mixed';
+  affectedBounds?: { minU: number; minV: number; maxU: number; maxV: number };
+  specialMesh?: string;
+  threshold?: number;
+}
 
 export interface QualityIssue {
   id: string;
@@ -28,6 +54,27 @@ export interface QualityIssue {
   position?: Vec3;
   /** Measured evidence values. */
   measured?: Record<string, number>;
+  evidence?: QualityIssueEvidence;
+  waived?: boolean;
+  waiverId?: string;
+  waiverReason?: string;
+  originalSeverity?: IssueSeverity;
+}
+
+export interface UvOverlapDetail {
+  materialIndex: number;
+  material: string;
+  mode: 'atlas' | 'tiling';
+  intent: UvIntent | 'mixed';
+  coveredCells: number;
+  overlappedCells: number;
+  intentionalCells: number;
+  accidentalCells: number;
+  totalRatio: number;
+  intentionalRatio: number;
+  accidentalRatio: number;
+  affectedBounds?: { minU: number; minV: number; maxU: number; maxV: number };
+  method: string;
 }
 
 export interface QualityMetrics {
@@ -42,22 +89,42 @@ export interface QualityMetrics {
   flippedFaces: number;
   selfIntersections: number;
   partIntersections: number;
+  partIntersectionSeverity: IssueSeverity;
   internalFaces: number;
   uvCoverage: number;
+  /** Accidental UV overlap ratio (intentional mirror/shared reuse excluded). */
   uvOverlapRatio: number;
+  uvOverlapTotalRatio: number;
+  uvOverlapIntentionalRatio: number;
+  uvOverlapAccidentalRatio: number;
+  uvOverlapDetails: UvOverlapDetail[];
   uvStretchMax: number;
   uvStretchMean: number;
+  waivedIssues: number;
   signedVolume: number;
   surfaceArea: number;
   boundsSize: Vec3;
 }
 
+export interface QualityThresholds {
+  requireOrigin: boolean;
+  maxUvOverlapAtlas: number;
+  maxUvStretch: number;
+  mode: 'production' | 'strict';
+  partIntersectionSeverity: IssueSeverity;
+  skipSelfIntersection: boolean;
+}
+
 export interface QualityReport {
   meshName: string;
   verdict: 'pass' | 'fail';
+  algorithmVersion: string;
+  thresholds: QualityThresholds;
+  waivers: QualityWaiver[];
+  effectiveWaivers: string[];
   issues: QualityIssue[];
   metrics: QualityMetrics;
-  /** sha256 over canonical issue list + metrics (reproducibility). */
+  /** sha256 over canonical issues + metrics + thresholds + waivers + algorithm version. */
   reportHash: string;
 }
 
@@ -70,6 +137,9 @@ export interface QualityGateOptions {
   maxUvStretch?: number;
   /** Skip the (slower) self-intersection test. Default false. */
   skipSelfIntersection?: boolean;
+  /** production: part intersections warn; strict: part intersections block. */
+  mode?: 'production' | 'strict';
+  waivers?: QualityWaiver[];
 }
 
 type V3 = [number, number, number];
@@ -185,57 +255,90 @@ function countIntersections(
   welded: Uint32Array,
   limit: number,
 ): { count: number; firstPair?: [number, number] } {
-  // Spatial hash on triangle centroids, cell = median bbox diag / 16.
+  // Bounding-box grid with a cell size derived from the median triangle
+  // extent, so dense meshes (tens of thousands of small triangles) stay
+  // near-linear instead of exploding a fixed coarse grid. Candidate pairs
+  // are deduplicated with a stamp array (no unbounded pair Set).
   const bb = boundingBox(mesh);
   const diag = Math.max(len([bb.size.x, bb.size.y, bb.size.z]), 1e-6);
-  const cell = diag / 24;
-  const grid = new Map<string, number[]>();
-  const centroids = new Map<number, V3>();
-  const radii = new Map<number, number>();
+  const totalTris = triangleCount(mesh);
+  const mins = new Float32Array(totalTris * 3);
+  const maxs = new Float32Array(totalTris * 3);
+  const extents: number[] = [];
   for (const t of tris) {
     const [a, b, c] = triVerts(mesh, t);
-    const cen: V3 = [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3, (a[2] + b[2] + c[2]) / 3];
-    centroids.set(t, cen);
-    radii.set(t, Math.max(len(sub(a, cen)), len(sub(b, cen)), len(sub(c, cen))));
-    const key = `${Math.floor(cen[0] / cell)},${Math.floor(cen[1] / cell)},${Math.floor(cen[2] / cell)}`;
-    const arr = grid.get(key) ?? [];
-    arr.push(t);
-    grid.set(key, arr);
+    const mn: V3 = [Math.min(a[0], b[0], c[0]), Math.min(a[1], b[1], c[1]), Math.min(a[2], b[2], c[2])];
+    const mx: V3 = [Math.max(a[0], b[0], c[0]), Math.max(a[1], b[1], c[1]), Math.max(a[2], b[2], c[2])];
+    mins.set(mn, t * 3);
+    maxs.set(mx, t * 3);
+    extents.push(Math.max(mx[0] - mn[0], mx[1] - mn[1], mx[2] - mn[2]));
+  }
+  const sortedExtents = [...extents].sort((x, y) => x - y);
+  const medianExtent = sortedExtents[Math.floor(sortedExtents.length / 2)] ?? diag / 24;
+  const cell = Math.max(diag / 1024, Math.min(diag / 4, medianExtent * 2 || diag / 24));
+  const cellRange = (t: number): [number, number, number, number, number, number] => [
+    Math.floor(mins[t * 3]! / cell), Math.floor(maxs[t * 3]! / cell),
+    Math.floor(mins[t * 3 + 1]! / cell), Math.floor(maxs[t * 3 + 1]! / cell),
+    Math.floor(mins[t * 3 + 2]! / cell), Math.floor(maxs[t * 3 + 2]! / cell),
+  ];
+  const grid = new Map<string, number[]>();
+  const bigTris: number[] = [];
+  for (const t of tris) {
+    const [x0, x1, y0, y1, z0, z1] = cellRange(t);
+    if (x1 - x0 > 32 || y1 - y0 > 32 || z1 - z0 > 32) { bigTris.push(t); continue; }
+    for (let gx = x0; gx <= x1; gx++)
+      for (let gy = y0; gy <= y1; gy++)
+        for (let gz = z0; gz <= z1; gz++) {
+          const key = `${gx},${gy},${gz}`;
+          const arr = grid.get(key) ?? [];
+          arr.push(t);
+          grid.set(key, arr);
+        }
   }
   let count = 0;
   let firstPair: [number, number] | undefined;
-  const seen = new Set<string>();
+  const stamp = new Int32Array(totalTris).fill(-1);
+  const testPair = (t: number, u: number): boolean => {
+    // Skip edge-adjacent triangles (share >= 2 welded vertices).
+    const tw = [welded[mesh.indices[t * 3]!]!, welded[mesh.indices[t * 3 + 1]!]!, welded[mesh.indices[t * 3 + 2]!]!];
+    const uw = [welded[mesh.indices[u * 3]!]!, welded[mesh.indices[u * 3 + 1]!]!, welded[mesh.indices[u * 3 + 2]!]!];
+    if (tw.filter((w) => uw.includes(w)).length >= 2) return false;
+    // Bounding-box reject before the exact test.
+    for (let i = 0; i < 3; i++) {
+      if (maxs[t * 3 + i]! < mins[u * 3 + i]! || maxs[u * 3 + i]! < mins[t * 3 + i]!) return false;
+    }
+    const [a, b, c] = triVerts(mesh, t);
+    const [d, e, f] = triVerts(mesh, u);
+    return triTriIntersect(a, b, c, d, e, f);
+  };
   for (const t of tris) {
-    const cen = centroids.get(t)!;
-    const r = radii.get(t)!;
-    const span = Math.ceil((r * 2) / cell) + 1;
-    const cx = Math.floor(cen[0] / cell), cy = Math.floor(cen[1] / cell), cz = Math.floor(cen[2] / cell);
-    for (let gx = cx - span; gx <= cx + span; gx++)
-      for (let gy = cy - span; gy <= cy + span; gy++)
-        for (let gz = cz - span; gz <= cz + span; gz++) {
-          const arr = grid.get(`${gx},${gy},${gz}`);
-          if (!arr) continue;
-          for (const u of arr) {
-            if (u <= t) continue;
-            const pairKey = `${t}:${u}`;
-            if (seen.has(pairKey)) continue;
-            seen.add(pairKey);
-            // Skip edge-adjacent triangles (share >= 2 welded vertices).
-            // Vertex-only neighbours can still intersect elsewhere.
-            const tw = [welded[mesh.indices[t * 3]!]!, welded[mesh.indices[t * 3 + 1]!]!, welded[mesh.indices[t * 3 + 2]!]!];
-            const uw = [welded[mesh.indices[u * 3]!]!, welded[mesh.indices[u * 3 + 1]!]!, welded[mesh.indices[u * 3 + 2]!]!];
-            if (tw.filter((w) => uw.includes(w)).length >= 2) continue;
-            const cu = centroids.get(u)!;
-            if (len(sub(cen, cu)) > r + radii.get(u)!) continue;
-            const [a, b, c] = triVerts(mesh, t);
-            const [d, e, f] = triVerts(mesh, u);
-            if (triTriIntersect(a, b, c, d, e, f)) {
-              count++;
-              firstPair ??= [t, u];
-              if (count >= limit) return { count, firstPair };
+    const [x0, x1, y0, y1, z0, z1] = cellRange(t);
+    if (x1 - x0 <= 32 && y1 - y0 <= 32 && z1 - z0 <= 32) {
+      for (let gx = x0; gx <= x1; gx++)
+        for (let gy = y0; gy <= y1; gy++)
+          for (let gz = z0; gz <= z1; gz++) {
+            const arr = grid.get(`${gx},${gy},${gz}`);
+            if (!arr) continue;
+            for (const u of arr) {
+              if (u <= t || stamp[u] === t) continue;
+              stamp[u] = t;
+              if (testPair(t, u)) {
+                count++;
+                firstPair ??= [t, u];
+                if (count >= limit) return { count, firstPair };
+              }
             }
           }
-        }
+    }
+    for (const u of bigTris) {
+      if (u <= t || stamp[u] === t) continue;
+      stamp[u] = t;
+      if (testPair(t, u)) {
+        count++;
+        firstPair ??= [t, u];
+        if (count >= limit) return { count, firstPair };
+      }
+    }
   }
   return { count, ...(firstPair ? { firstPair } : {}) };
 }
@@ -252,7 +355,7 @@ function pointInsideSolid(mesh: MeshData, range: SolidRange, pt: V3, excludeTri 
  * exterior face they escape (even crossings); from an internal face they
  * hit the boundary from inside (odd). Majority of 3 jittered directions.
  */
-function frontPointInside(mesh: MeshData, range: SolidRange, pt: V3, normal: V3, excludeTri: number): boolean {
+function frontPointInside(mesh: MeshData, range: SolidRange, pt: V3, normal: V3, excludeTri: number, bvh?: BvhNode): boolean {
   const ref: V3 = Math.abs(normal[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
   const t1raw = cross(normal, ref);
   const t1: V3 = [t1raw[0] / len(t1raw), t1raw[1] / len(t1raw), t1raw[2] / len(t1raw)];
@@ -263,30 +366,110 @@ function frontPointInside(mesh: MeshData, range: SolidRange, pt: V3, normal: V3,
     return [v[0] / l, v[1] / l, v[2] / l];
   };
   const dirs: V3[] = [mk(0, 0), mk(0.35, 0.12), mk(-0.12, 0.35)];
-  return parityVotes(mesh, range, pt, dirs, excludeTri) >= 2;
+  return parityVotes(mesh, range, pt, dirs, excludeTri, bvh) >= 2;
 }
 
-function parityVotes(mesh: MeshData, range: SolidRange, pt: V3, dirs: V3[], excludeTri: number): number {
+interface BvhNode { min: V3; max: V3; left?: BvhNode; right?: BvhNode; tris?: number[] }
+
+function triBounds(mesh: MeshData, t: number): { min: V3; max: V3; centroid: V3 } {
+  const [a, b, c] = triVerts(mesh, t);
+  const min: V3 = [Math.min(a[0], b[0], c[0]), Math.min(a[1], b[1], c[1]), Math.min(a[2], b[2], c[2])];
+  const max: V3 = [Math.max(a[0], b[0], c[0]), Math.max(a[1], b[1], c[1]), Math.max(a[2], b[2], c[2])];
+  return { min, max, centroid: [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3, (a[2] + b[2] + c[2]) / 3] };
+}
+
+function buildBvh(mesh: MeshData, tris: number[]): BvhNode {
+  const bounds = new Map(tris.map((t) => [t, triBounds(mesh, t)]));
+  const build = (items: number[]): BvhNode => {
+    const min: V3 = [Infinity, Infinity, Infinity];
+    const max: V3 = [-Infinity, -Infinity, -Infinity];
+    for (const t of items) {
+      const b = bounds.get(t)!;
+      for (let i = 0; i < 3; i++) { min[i] = Math.min(min[i]!, b.min[i]!); max[i] = Math.max(max[i]!, b.max[i]!); }
+    }
+    if (items.length <= 8) return { min, max, tris: items };
+    const extents: V3 = [max[0] - min[0], max[1] - min[1], max[2] - min[2]];
+    const axis = extents[0] >= extents[1] && extents[0] >= extents[2] ? 0 : extents[1] >= extents[2] ? 1 : 2;
+    const sorted = [...items].sort((a, b) => bounds.get(a)!.centroid[axis]! - bounds.get(b)!.centroid[axis]!);
+    const mid = Math.floor(sorted.length / 2);
+    return { min, max, left: build(sorted.slice(0, mid)), right: build(sorted.slice(mid)) };
+  };
+  return build(tris);
+}
+
+function rayHitsBvh(mesh: MeshData, node: BvhNode, pt: V3, dir: V3, excludeTri: number): number {
+  let hits = 0;
+  const stack: BvhNode[] = [node];
+  while (stack.length > 0) {
+    const n = stack.pop()!;
+    let tmin = 0;
+    let tmax = Infinity;
+    let ok = true;
+    for (let i = 0; i < 3; i++) {
+      const d = dir[i]!;
+      const origin = pt[i]!;
+      if (Math.abs(d) < 1e-15) {
+        if (origin < n.min[i]! || origin > n.max[i]!) { ok = false; break; }
+      } else {
+        let t1 = (n.min[i]! - origin) / d;
+        let t2 = (n.max[i]! - origin) / d;
+        if (t1 > t2) [t1, t2] = [t2, t1];
+        tmin = Math.max(tmin, t1);
+        tmax = Math.min(tmax, t2);
+        if (tmin > tmax) { ok = false; break; }
+      }
+    }
+    if (!ok) continue;
+    if (n.tris) {
+      for (const t of n.tris) {
+        if (t === excludeTri) continue;
+        const [a, b, c] = triVerts(mesh, t);
+        const e1 = sub(b, a), e2 = sub(c, a);
+        const pv = cross(dir, e2);
+        const det = dot(e1, pv);
+        if (Math.abs(det) < 1e-12) continue;
+        const inv = 1 / det;
+        const tv = sub(pt, a);
+        const u = dot(tv, pv) * inv;
+        if (u < 0 || u > 1) continue;
+        const qv = cross(tv, e1);
+        const v = dot(dir, qv) * inv;
+        if (v < 0 || u + v > 1) continue;
+        const dist = dot(e2, qv) * inv;
+        if (dist > 1e-9) hits++;
+      }
+    } else {
+      if (n.left) stack.push(n.left);
+      if (n.right) stack.push(n.right);
+    }
+  }
+  return hits;
+}
+
+function parityVotes(mesh: MeshData, range: SolidRange, pt: V3, dirs: V3[], excludeTri: number, bvh?: BvhNode): number {
   let votes = 0;
   for (const dir of dirs) {
     let hits = 0;
-    for (let t = range.start; t < range.start + range.count; t++) {
-      if (t === excludeTri) continue;
-      const [a, b, c] = triVerts(mesh, t);
-      // Möller–Trumbore
-      const e1 = sub(b, a), e2 = sub(c, a);
-      const pv = cross(dir, e2);
-      const det = dot(e1, pv);
-      if (Math.abs(det) < 1e-12) continue;
-      const inv = 1 / det;
-      const tv = sub(pt, a);
-      const u = dot(tv, pv) * inv;
-      if (u < 0 || u > 1) continue;
-      const qv = cross(tv, e1);
-      const v = dot(dir, qv) * inv;
-      if (v < 0 || u + v > 1) continue;
-      const dist = dot(e2, qv) * inv;
-      if (dist > 1e-9) hits++;
+    if (bvh) {
+      hits = rayHitsBvh(mesh, bvh, pt, dir, excludeTri);
+    } else {
+      for (let t = range.start; t < range.start + range.count; t++) {
+        if (t === excludeTri) continue;
+        const [a, b, c] = triVerts(mesh, t);
+        const e1 = sub(b, a), e2 = sub(c, a);
+        const pv = cross(dir, e2);
+        const det = dot(e1, pv);
+        if (Math.abs(det) < 1e-12) continue;
+        const inv = 1 / det;
+        const tv = sub(pt, a);
+        const u = dot(tv, pv) * inv;
+        if (u < 0 || u > 1) continue;
+        const qv = cross(tv, e1);
+        const v = dot(dir, qv) * inv;
+        if (v < 0 || u + v > 1) continue;
+        const dist = dot(e2, qv) * inv;
+        if (dist > 1e-9) hits++;
+      }
     }
     if (hits % 2 === 1) votes++;
   }
@@ -294,6 +477,14 @@ function parityVotes(mesh: MeshData, range: SolidRange, pt: V3, dirs: V3[], excl
 }
 
 export function analyzeMesh(mesh: MeshData, opts: QualityGateOptions = {}): QualityReport {
+  const thresholds: QualityThresholds = {
+    requireOrigin: opts.requireOrigin !== false,
+    maxUvOverlapAtlas: opts.maxUvOverlapAtlas ?? 0.02,
+    maxUvStretch: opts.maxUvStretch ?? 8,
+    mode: opts.mode ?? 'production',
+    partIntersectionSeverity: opts.mode === 'strict' ? 'error' : 'warning',
+    skipSelfIntersection: opts.skipSelfIntersection ?? false,
+  };
   const issues: QualityIssue[] = [];
   const push = (i: QualityIssue) => issues.push(i);
   const tris = triangleCount(mesh);
@@ -303,13 +494,16 @@ export function analyzeMesh(mesh: MeshData, opts: QualityGateOptions = {}): Qual
     vertices: verts, triangles: tris, solids: 0,
     boundaryEdges: 0, nonManifoldEdges: 0, degenerateFaces: 0, duplicateFaces: 0,
     duplicateVertices: 0, flippedFaces: 0, selfIntersections: 0, partIntersections: 0,
-    internalFaces: 0, uvCoverage: 0, uvOverlapRatio: 0, uvStretchMax: 0, uvStretchMean: 0,
+    partIntersectionSeverity: thresholds.partIntersectionSeverity,
+    internalFaces: 0, uvCoverage: 0, uvOverlapRatio: 0, uvOverlapTotalRatio: 0,
+    uvOverlapIntentionalRatio: 0, uvOverlapAccidentalRatio: 0, uvOverlapDetails: [],
+    uvStretchMax: 0, uvStretchMean: 0, waivedIssues: 0,
     signedVolume: 0, surfaceArea: 0, boundsSize: bb.size,
   };
 
   if (verts === 0 || tris === 0) {
     push({ id: 'Q-EMPTY', type: 'empty-mesh', severity: 'error', message: 'mesh has no geometry' });
-    return finish(mesh, issues, metrics);
+    return finish(mesh, issues, metrics, thresholds, opts.waivers ?? []);
   }
 
   // NaN / Infinity coordinates
@@ -330,7 +524,7 @@ export function analyzeMesh(mesh: MeshData, opts: QualityGateOptions = {}): Qual
   }
 
   // Production origin
-  if (opts.requireOrigin !== false) {
+  if (thresholds.requireOrigin) {
     const tol = PRODUCTION_SPEC.originToleranceM;
     if (Math.abs(bb.min.y) > tol || Math.abs(bb.center.x) > tol || Math.abs(bb.center.z) > tol) {
       push({
@@ -416,12 +610,25 @@ export function analyzeMesh(mesh: MeshData, opts: QualityGateOptions = {}): Qual
     }
     metrics.boundaryEdges += boundary;
     metrics.nonManifoldEdges += nonManifold;
+    const solidDef = mesh.solids?.find((s) => s.name === range.name && s.triangleStart === range.start);
+    const solidMaterials = mesh.groups
+      .filter((g) => g.triangleStart < range.start + range.count && g.triangleStart + g.triangleCount > range.start)
+      .map((g) => mesh.materials[g.materialIndex])
+      .filter((m): m is NonNullable<typeof m> => m !== undefined);
+    const specialMesh = solidDef?.decorative ? 'decorative-solid'
+      : solidDef?.transparent ? 'transparent-solid'
+        : solidDef?.doubleSided ? 'double-sided-solid'
+          : solidMaterials.length > 0 && solidMaterials.every((m) => m.decorative) ? 'decorative-material'
+            : solidMaterials.length > 0 && solidMaterials.every((m) => m.alphaMode === 'blend' || m.alphaMode === 'mask') ? 'transparent-material'
+              : solidMaterials.length > 0 && solidMaterials.every((m) => m.doubleSided) ? 'double-sided-material'
+                : undefined;
     if (boundary > 0) {
       push({
         id: `Q-BOUNDARY-${range.name}`, type: 'boundary-edge',
-        severity: mesh.declaredOpen ? 'warning' : 'error', solid: range.name,
-        message: `solid ${range.name} has ${boundary} boundary edges (open shell${mesh.declaredOpen ? ', declared open' : ''})`,
+        severity: mesh.declaredOpen || specialMesh ? 'warning' : 'error', solid: range.name,
+        message: `solid ${range.name} has ${boundary} boundary edges (open shell${mesh.declaredOpen ? ', declared open' : specialMesh ? `, declared ${specialMesh}` : ''})`,
         measured: { count: boundary },
+        ...(specialMesh ? { evidence: { specialMesh } } : {}),
       });
     }
     if (nonManifold > 3) {
@@ -447,21 +654,22 @@ export function analyzeMesh(mesh: MeshData, opts: QualityGateOptions = {}): Qual
     // creates them); skipped only for declared-open meshes.
     if (!mesh.declaredOpen && range.count > 4) {
       let internal = 0;
+      const bvh = buildBvh(mesh, solidTris);
       for (const t of solidTris) {
         const [a, b, c] = triVerts(mesh, t);
         const cen: V3 = [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3, (a[2] + b[2] + c[2]) / 3];
         const n = faceNormals[t]!;
         const probe: V3 = [cen[0] + n[0] * 1e-4, cen[1] + n[1] * 1e-4, cen[2] + n[2] * 1e-4];
-        if (frontPointInside(mesh, range, probe, n, t)) {
+        if (frontPointInside(mesh, range, probe, n, t, bvh)) {
           internal++;
           if (internal <= 3) {
-            push({ id: `Q-INTERNAL-${t}`, type: 'internal-face', severity: 'error', solid: range.name, message: `triangle ${t} faces inward / lies inside solid ${range.name}`, triangle: t, position: { x: cen[0], y: cen[1], z: cen[2] } });
+            push({ id: `Q-INTERNAL-${t}`, type: 'internal-face', severity: specialMesh ? 'warning' : 'error', solid: range.name, message: `triangle ${t} faces inward / lies inside solid ${range.name}${specialMesh ? ` (declared ${specialMesh})` : ''}`, triangle: t, position: { x: cen[0], y: cen[1], z: cen[2] }, ...(specialMesh ? { evidence: { specialMesh } } : {}) });
           }
         }
       }
       metrics.internalFaces += internal;
       if (internal > 3) {
-        push({ id: `Q-INTERNAL-TOTAL-${range.name}`, type: 'internal-face', severity: 'error', solid: range.name, message: `${internal} internal faces in solid ${range.name}`, measured: { count: internal } });
+        push({ id: `Q-INTERNAL-TOTAL-${range.name}`, type: 'internal-face', severity: specialMesh ? 'warning' : 'error', solid: range.name, message: `${internal} internal faces in solid ${range.name}`, measured: { count: internal }, ...(specialMesh ? { evidence: { specialMesh } } : {}) });
       }
     }
   }
@@ -471,7 +679,7 @@ export function analyzeMesh(mesh: MeshData, opts: QualityGateOptions = {}): Qual
     const all = countIntersections(mesh, allTris, welded.ids, 100000);
     metrics.partIntersections = Math.max(0, all.count - metrics.selfIntersections);
     if (metrics.partIntersections > 0) {
-      push({ id: 'Q-PARTINT', type: 'part-intersection', severity: 'warning', message: `${metrics.partIntersections} intersecting triangle pairs between solids (kitbash part overlap)`, measured: { pairs: metrics.partIntersections } });
+      push({ id: 'Q-PARTINT', type: 'part-intersection', severity: thresholds.partIntersectionSeverity, message: `${metrics.partIntersections} intersecting triangle pairs between solids (kitbash part overlap; ${thresholds.mode} mode)`, measured: { pairs: metrics.partIntersections }, evidence: { threshold: thresholds.partIntersectionSeverity === 'error' ? 0 : 1, method: 'triangle-pair intersection count between solids' } });
     }
   }
 
@@ -532,21 +740,43 @@ export function analyzeMesh(mesh: MeshData, opts: QualityGateOptions = {}): Qual
   } else {
     const uv = analyzeUv(mesh, faceAreas);
     metrics.uvCoverage = uv.coverage;
-    metrics.uvOverlapRatio = uv.overlapRatio;
+    metrics.uvOverlapRatio = uv.accidentalRatio;
+    metrics.uvOverlapTotalRatio = uv.totalRatio;
+    metrics.uvOverlapIntentionalRatio = uv.intentionalRatio;
+    metrics.uvOverlapAccidentalRatio = uv.accidentalRatio;
+    metrics.uvOverlapDetails = uv.details;
     metrics.uvStretchMax = uv.stretchMax;
     metrics.uvStretchMean = uv.stretchMean;
-    const maxOverlap = opts.maxUvOverlapAtlas ?? 0.02;
-    for (const [matIdx, ratio] of uv.overlapByMaterial) {
-      const material = mesh.materials[matIdx];
-      const mode = material?.uvMode ?? 'tiling';
-      const matName = material?.name ?? `material-${matIdx}`;
-      if (mode === 'atlas' && ratio > maxOverlap) {
-        push({ id: `Q-UVOVERLAP-${matName}`, type: 'uv-overlap', severity: 'error', message: `UV overlap ratio ${(ratio * 100).toFixed(1)}% exceeds atlas limit ${(maxOverlap * 100).toFixed(1)}% (material ${matName})`, measured: { overlapRatio: ratio } });
-      } else if (mode === 'tiling' && ratio > 0.5) {
-        push({ id: `Q-UVOVERLAP-${matName}`, type: 'uv-overlap', severity: 'warning', message: `UV overlap ratio ${(ratio * 100).toFixed(1)}% (tiling material ${matName}; expected for repeated texture space)`, measured: { overlapRatio: ratio } });
+    const maxOverlap = thresholds.maxUvOverlapAtlas;
+    for (const detail of uv.details) {
+      const evidence: QualityIssueEvidence = {
+        method: detail.method,
+        material: detail.material,
+        materialIndex: detail.materialIndex,
+        intent: detail.intent,
+        threshold: maxOverlap,
+        ...(detail.affectedBounds ? { affectedBounds: detail.affectedBounds } : {}),
+      };
+      const measured = {
+        overlapRatio: detail.accidentalRatio,
+        accidentalRatio: detail.accidentalRatio,
+        intentionalRatio: detail.intentionalRatio,
+        totalRatio: detail.totalRatio,
+        coveredCells: detail.coveredCells,
+        overlappedCells: detail.overlappedCells,
+        accidentalCells: detail.accidentalCells,
+        intentionalCells: detail.intentionalCells,
+      };
+      if (detail.mode === 'atlas' && detail.accidentalRatio > maxOverlap) {
+        push({ id: `Q-UVOVERLAP-${detail.material}`, type: 'uv-overlap', severity: 'error', message: `accidental UV overlap ratio ${(detail.accidentalRatio * 100).toFixed(1)}% exceeds atlas limit ${(maxOverlap * 100).toFixed(1)}% (material ${detail.material}; total ${(detail.totalRatio * 100).toFixed(1)}%, intentional ${(detail.intentionalRatio * 100).toFixed(1)}%)`, measured, evidence });
+      } else if (detail.mode === 'tiling' && detail.accidentalRatio > 0.5) {
+        push({ id: `Q-UVOVERLAP-${detail.material}`, type: 'uv-overlap', severity: 'warning', message: `accidental UV overlap ratio ${(detail.accidentalRatio * 100).toFixed(1)}% (tiling material ${detail.material}; total ${(detail.totalRatio * 100).toFixed(1)}%)`, measured, evidence });
+      }
+      if (detail.intentionalRatio > 0) {
+        push({ id: `Q-UVINTENT-${detail.material}`, type: 'uv-overlap-intentional', severity: 'info', message: `declared intentional UV reuse ${(detail.intentionalRatio * 100).toFixed(1)}% (material ${detail.material}, intent ${detail.intent})`, measured, evidence });
       }
     }
-    const maxStretch = opts.maxUvStretch ?? 8;
+    const maxStretch = thresholds.maxUvStretch;
     if (uv.stretchMax > maxStretch) {
       push({ id: 'Q-UVSTRETCH', type: 'uv-stretch', severity: 'warning', message: `max UV stretch ${uv.stretchMax.toFixed(1)}x exceeds ${maxStretch}x (texel density varies strongly)`, measured: { stretchMax: uv.stretchMax, stretchMean: uv.stretchMean } });
     }
@@ -558,23 +788,26 @@ export function analyzeMesh(mesh: MeshData, opts: QualityGateOptions = {}): Qual
     }
   }
 
-  return finish(mesh, issues, metrics);
+  return finish(mesh, issues, metrics, thresholds, opts.waivers ?? []);
 }
 
-function analyzeUv(mesh: MeshData, faceAreas: number[]): { coverage: number; overlapRatio: number; overlapByMaterial: Map<number, number>; stretchMax: number; stretchMean: number; outOfRange: number; degenerateUvFaces: number } {
+function analyzeUv(mesh: MeshData, faceAreas: number[]): { coverage: number; totalRatio: number; intentionalRatio: number; accidentalRatio: number; details: UvOverlapDetail[]; stretchMax: number; stretchMean: number; outOfRange: number; degenerateUvFaces: number } {
   const uvs = mesh.uvs!;
   let outOfRange = 0;
   for (let i = 0; i < uvs.length; i++) if (uvs[i]! < -1e-6 || uvs[i]! > 1 + 1e-6) outOfRange++;
-  // Overlap is measured per material: different textures may legitimately
-  // reuse the same UV space. Rasterize each material's triangles separately.
   const G = 256;
+  const method = '256x256 UV raster per material; accidental = overlapped cell not covered exclusively by declared mirrored/shared UV triangles';
   const tris = triangleCount(mesh);
   const triMaterial = new Int32Array(tris).fill(-1);
+  const triIntent = new Array<UvIntent>(tris).fill('unique');
   for (const g of mesh.groups) {
-    for (let t = g.triangleStart; t < g.triangleStart + g.triangleCount && t < tris; t++) triMaterial[t] = g.materialIndex;
+    for (let t = g.triangleStart; t < g.triangleStart + g.triangleCount && t < tris; t++) {
+      triMaterial[t] = g.materialIndex;
+      triIntent[t] = g.uvIntent ?? mesh.materials[g.materialIndex]?.uvIntent ?? 'unique';
+    }
   }
-  const grids = new Map<number, Uint16Array>();
-  let uvAreaTotal = 0;
+  interface MatGrid { intentional: Uint16Array; unique: Uint16Array; intents: Set<UvIntent>; mode: 'atlas' | 'tiling'; material: string }
+  const grids = new Map<number, MatGrid>();
   let degenerateUvFaces = 0;
   const stretches: number[] = [];
   for (let t = 0; t < tris; t++) {
@@ -584,14 +817,19 @@ function analyzeUv(mesh: MeshData, faceAreas: number[]): { coverage: number; ove
     });
     const [a, b, c] = pts as [[number, number], [number, number], [number, number]];
     const uvArea = Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) / 2;
-    uvAreaTotal += uvArea;
     if (uvArea < 1e-12) { degenerateUvFaces++; continue; }
     const area3d = faceAreas[t]!;
     if (area3d > 0) stretches.push(Math.sqrt(area3d / uvArea));
     const matIdx = triMaterial[t]!;
+    const material = mesh.materials[matIdx];
     let grid = grids.get(matIdx);
-    if (!grid) { grid = new Uint16Array(G * G); grids.set(matIdx, grid); }
-    // rasterize bbox cells, barycentric test at cell centers
+    if (!grid) {
+      grid = { intentional: new Uint16Array(G * G), unique: new Uint16Array(G * G), intents: new Set(), mode: material?.uvMode ?? 'tiling', material: material?.name ?? `material-${matIdx}` };
+      grids.set(matIdx, grid);
+    }
+    const intent = triIntent[t]!;
+    grid.intents.add(intent);
+    const counts = intent === 'unique' ? grid.unique : grid.intentional;
     const minU = Math.max(0, Math.floor(Math.min(a[0], b[0], c[0]) * G));
     const maxU = Math.min(G - 1, Math.ceil(Math.max(a[0], b[0], c[0]) * G));
     const minV = Math.max(0, Math.floor(Math.min(a[1], b[1], c[1]) * G));
@@ -604,22 +842,58 @@ function analyzeUv(mesh: MeshData, faceAreas: number[]): { coverage: number; ove
         const l1 = ((b[1] - c[1]) * (px - c[0]) + (c[0] - b[0]) * (py - c[1])) / d;
         const l2 = ((c[1] - a[1]) * (px - c[0]) + (a[0] - c[0]) * (py - c[1])) / d;
         const l3 = 1 - l1 - l2;
-        if (l1 >= 0 && l2 >= 0 && l3 >= 0) grid[gy * G + gx]!++;
+        if (l1 >= 0 && l2 >= 0 && l3 >= 0) counts[gy * G + gx]!++;
       }
     }
   }
-  const overlapByMaterial = new Map<number, number>();
-  let coveredTotal = 0, overlapRatio = 0;
+  const details: UvOverlapDetail[] = [];
+  let coveredTotal = 0, totalRatio = 0, intentionalRatio = 0, accidentalRatio = 0;
   for (const [matIdx, grid] of grids) {
-    let covered = 0, overlapped = 0;
-    for (let i = 0; i < grid.length; i++) {
-      if (grid[i]! > 0) covered++;
-      if (grid[i]! > 1) overlapped++;
+    let covered = 0, overlapped = 0, intentional = 0, accidental = 0;
+    let minU = 1, minV = 1, maxU = 0, maxV = 0;
+    let hasAffected = false;
+    for (let y = 0; y < G; y++) {
+      for (let x = 0; x < G; x++) {
+        const i = y * G + x;
+        const intentionalCount = grid.intentional[i]!;
+        const uniqueCount = grid.unique[i]!;
+        const total = intentionalCount + uniqueCount;
+        if (total === 0) continue;
+        covered++;
+        const isIntentional = intentionalCount > 1 && uniqueCount === 0;
+        const isAccidental = total > 1 && !isIntentional;
+        if (total > 1) overlapped++;
+        if (isIntentional) intentional++;
+        if (isAccidental) accidental++;
+        if (isAccidental || (accidental === 0 && isIntentional)) {
+          hasAffected = true;
+          minU = Math.min(minU, x / G);
+          minV = Math.min(minV, y / G);
+          maxU = Math.max(maxU, (x + 1) / G);
+          maxV = Math.max(maxV, (y + 1) / G);
+        }
+      }
     }
-    const ratio = covered > 0 ? overlapped / covered : 0;
-    overlapByMaterial.set(matIdx, ratio);
-    overlapRatio = Math.max(overlapRatio, ratio);
+    const detail: UvOverlapDetail = {
+      materialIndex: matIdx,
+      material: grid.material,
+      mode: grid.mode,
+      intent: grid.intents.size === 1 ? [...grid.intents][0]! : 'mixed',
+      coveredCells: covered,
+      overlappedCells: overlapped,
+      intentionalCells: intentional,
+      accidentalCells: accidental,
+      totalRatio: covered > 0 ? overlapped / covered : 0,
+      intentionalRatio: covered > 0 ? intentional / covered : 0,
+      accidentalRatio: covered > 0 ? accidental / covered : 0,
+      ...(hasAffected ? { affectedBounds: { minU, minV, maxU, maxV } } : {}),
+      method,
+    };
+    details.push(detail);
     coveredTotal += covered;
+    totalRatio = Math.max(totalRatio, detail.totalRatio);
+    intentionalRatio = Math.max(intentionalRatio, detail.intentionalRatio);
+    accidentalRatio = Math.max(accidentalRatio, detail.accidentalRatio);
   }
   const coverage = coveredTotal / (G * G);
   let stretchMax = 0, stretchMean = 0;
@@ -630,27 +904,100 @@ function analyzeUv(mesh: MeshData, faceAreas: number[]): { coverage: number; ove
     stretchMax = Math.max(...ratios);
     stretchMean = ratios.reduce((s, v) => s + v, 0) / ratios.length;
   }
-  return { coverage, overlapRatio, overlapByMaterial, stretchMax, stretchMean, outOfRange, degenerateUvFaces };
+  return { coverage, totalRatio, intentionalRatio, accidentalRatio, details, stretchMax, stretchMean, outOfRange, degenerateUvFaces };
 }
 
-function finish(mesh: MeshData, issues: QualityIssue[], metrics: QualityMetrics): QualityReport {
+const WAIVABLE_ISSUE_TYPES = new Set([
+  'boundary-edge', 'internal-face', 'part-intersection', 'uv-overlap', 'uv-stretch',
+  'uv-out-of-range', 'uv-degenerate', 'origin', 'missing-uv', 'orphan-vertex', 'normal-length',
+]);
+
+function stableStringify(value: unknown): string {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null';
+  if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`;
+  const obj = value as Record<string, unknown>;
+  return `{${Object.keys(obj).sort().map((k) => `${JSON.stringify(k)}:${stableStringify(obj[k])}`).join(',')}}`;
+}
+
+function waiverMatches(waiver: QualityWaiver, issue: QualityIssue): boolean {
+  if (waiver.issueType !== issue.type) return false;
+  const scope = waiver.scope;
+  if (scope.issueId !== undefined) return scope.issueId === issue.id;
+  let matched = false;
+  if (scope.material !== undefined) {
+    if (issue.evidence?.material !== scope.material) return false;
+    matched = true;
+  }
+  if (scope.solid !== undefined) {
+    if (issue.solid !== scope.solid) return false;
+    matched = true;
+  }
+  if (scope.triangle !== undefined) {
+    if (issue.triangle !== scope.triangle) return false;
+    matched = true;
+  }
+  return matched;
+}
+
+function finish(mesh: MeshData, issues: QualityIssue[], metrics: QualityMetrics, thresholds: QualityThresholds, waivers: QualityWaiver[]): QualityReport {
+  const effectiveWaivers: string[] = [];
+  for (const waiver of waivers) {
+    const scopeKeys = Object.keys(waiver.scope ?? {}).filter((k) => (waiver.scope as Record<string, unknown>)[k] !== undefined);
+    if (!waiver.id || !waiver.issueType || !waiver.reason?.trim() || scopeKeys.length === 0) {
+      issues.push({ id: `Q-WAIVER-INVALID-${waiver.id || 'missing'}`, type: 'waiver-invalid', severity: 'error', message: `quality waiver ${waiver.id || '(missing id)'} is invalid: id, issueType, non-empty reason and scope are required` });
+      continue;
+    }
+    if (!WAIVABLE_ISSUE_TYPES.has(waiver.issueType)) {
+      issues.push({ id: `Q-WAIVER-INVALID-${waiver.id}`, type: 'waiver-invalid', severity: 'error', message: `quality waiver ${waiver.id} targets non-waivable issue type ${waiver.issueType}` });
+      continue;
+    }
+    let used = false;
+    for (const issue of issues) {
+      if (issue.waived) continue;
+      if (!waiverMatches(waiver, issue)) continue;
+      used = true;
+      issue.originalSeverity = issue.severity;
+      issue.severity = 'info';
+      issue.waived = true;
+      issue.waiverId = waiver.id;
+      issue.waiverReason = waiver.reason;
+      issue.message = `${issue.message} [waived by ${waiver.id}: ${waiver.reason}]`;
+    }
+    if (used) effectiveWaivers.push(waiver.id);
+    else issues.push({ id: `Q-WAIVER-UNUSED-${waiver.id}`, type: 'waiver-unused', severity: 'warning', message: `quality waiver ${waiver.id} did not match any issue` });
+  }
+  metrics.waivedIssues = issues.filter((i) => i.waived).length;
   const verdict = issues.some((i) => i.severity === 'error') ? 'fail' : 'pass';
-  const canonical = JSON.stringify({
-    issues: issues.map((i) => [i.id, i.type, i.severity]),
+  const canonical = stableStringify({
+    algorithmVersion: QUALITY_ALGORITHM_VERSION,
+    thresholds,
+    waivers: [...waivers].sort((a, b) => a.id.localeCompare(b.id)),
+    effectiveWaivers,
+    issues: issues.map((i) => ({
+      id: i.id, type: i.type, severity: i.severity, originalSeverity: i.originalSeverity ?? null,
+      solid: i.solid ?? null, triangle: i.triangle ?? null, vertex: i.vertex ?? null,
+      measured: i.measured ?? null, evidence: i.evidence ?? null,
+      waived: i.waived ?? false, waiverId: i.waiverId ?? null,
+    })),
     metrics: { ...metrics, boundsSize: [metrics.boundsSize.x, metrics.boundsSize.y, metrics.boundsSize.z] },
   });
   return {
     meshName: mesh.name,
     verdict,
+    algorithmVersion: QUALITY_ALGORITHM_VERSION,
+    thresholds,
+    waivers,
+    effectiveWaivers,
     issues,
     metrics,
     reportHash: createHash('sha256').update(canonical).digest('hex'),
   };
 }
 
-/** Quality gate for the generation pipeline: pass/fail + human-readable errors. */
-export function qualityGate(mesh: MeshData, opts: QualityGateOptions = {}): { ok: boolean; errors: string[]; report: QualityReport } {
+/** Quality gate for the generation pipeline: pass/fail + human-readable errors/warnings. */
+export function qualityGate(mesh: MeshData, opts: QualityGateOptions = {}): { ok: boolean; errors: string[]; warnings: string[]; report: QualityReport } {
   const report = analyzeMesh(mesh, opts);
   const errors = report.issues.filter((i) => i.severity === 'error').map((i) => `${i.type}: ${i.message}`);
-  return { ok: report.verdict === 'pass', errors, report };
+  const warnings = report.issues.filter((i) => i.severity === 'warning' || i.waived).map((i) => `${i.type}: ${i.message}`);
+  return { ok: report.verdict === 'pass', errors, warnings, report };
 }

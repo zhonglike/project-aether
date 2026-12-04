@@ -183,6 +183,8 @@ export class LibraryStore {
     tags?: string[];
     category?: string;
     availableFiles?: string[];
+    /** Provenance/quality summaries merged over validation metadata. */
+    extraMetadata?: Record<string, unknown>;
   }): ImportOutcome {
     const lv = validateLicenseRecord(opts.license);
     if (!lv.ok) return { ok: false, name, error: 'invalid license record', validationErrors: lv.errors };
@@ -225,7 +227,7 @@ export class LibraryStore {
       category: opts.category ?? '',
       dependencies: validation.dependencies,
       missingDependencies: missing,
-      metadata: validation.metadata,
+      metadata: { ...validation.metadata, ...(opts.extraMetadata ?? {}) },
       importedAt: new Date().toISOString(),
     });
     this.entries.set(entry.assetId, entry);
@@ -235,7 +237,7 @@ export class LibraryStore {
   }
 
   /** Batch import: per-item outcomes; one failure never swallows the rest. */
-  importMany(items: { bytes: Uint8Array; name: string; license: LicenseRecord; sourceKind?: SourceKind; sourceDetail?: string; tags?: string[]; category?: string }[]): ImportOutcome[] {
+  importMany(items: { bytes: Uint8Array; name: string; license: LicenseRecord; sourceKind?: SourceKind; sourceDetail?: string; tags?: string[]; category?: string; extraMetadata?: Record<string, unknown> }[]): ImportOutcome[] {
     const names = items.map((i) => i.name);
     return items.map((i) => this.importAsset(i.bytes, i.name, { ...i, availableFiles: names }));
   }

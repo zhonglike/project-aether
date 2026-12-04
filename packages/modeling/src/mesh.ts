@@ -8,6 +8,8 @@ import { createHash } from 'node:crypto';
 
 export interface Vec3 { x: number; y: number; z: number }
 
+export type UvIntent = 'unique' | 'mirrored' | 'shared';
+
 export interface MaterialSlot {
   name: string;
   /** PBR parameters (validated in materials.ts). */
@@ -20,6 +22,11 @@ export interface MaterialSlot {
   textures?: { baseColor?: string; normal?: string; roughnessMetallic?: string; occlusion?: string };
   /** 'tiling' textures may reuse UV space; 'atlas' requires low overlap. */
   uvMode?: 'tiling' | 'atlas';
+  /** Declared intentional UV reuse (mirror/shared islands), distinct from accidental overlap. */
+  uvIntent?: UvIntent;
+  alphaMode?: 'opaque' | 'mask' | 'blend';
+  doubleSided?: boolean;
+  decorative?: boolean;
 }
 
 export interface TextureImage {
@@ -38,6 +45,8 @@ export interface MeshGroup {
   /** Triangle index range [start, start+count) in the index buffer (in triangles). */
   triangleStart: number;
   triangleCount: number;
+  /** Group-level intentional UV reuse declaration; overrides material intent. */
+  uvIntent?: UvIntent;
 }
 
 export interface JointDef {
@@ -78,6 +87,10 @@ export interface MeshSolid {
   /** Triangle index range [start, start+count) in the index buffer (in triangles). */
   triangleStart: number;
   triangleCount: number;
+  /** Explicit special-mesh declarations used by quality-gate exemptions. */
+  decorative?: boolean;
+  transparent?: boolean;
+  doubleSided?: boolean;
 }
 
 export interface MeshData {
@@ -139,8 +152,8 @@ export function meshHash(mesh: MeshData): string {
   h.update(Buffer.from(mesh.indices.buffer, mesh.indices.byteOffset, mesh.indices.byteLength));
   if (mesh.uvs) h.update(Buffer.from(mesh.uvs.buffer, mesh.uvs.byteOffset, mesh.uvs.byteLength));
   if (mesh.normals) h.update(Buffer.from(mesh.normals.buffer, mesh.normals.byteOffset, mesh.normals.byteLength));
-  h.update(JSON.stringify(mesh.materials.map((m) => [m.name, m.baseColor, m.metallic, m.roughness, m.emissive ?? null, m.textures ?? {}, m.uvMode ?? 'tiling'])));
-  h.update(JSON.stringify(mesh.groups.map((g) => [g.name, g.materialIndex, g.triangleStart, g.triangleCount])));
+  h.update(JSON.stringify(mesh.materials.map((m) => [m.name, m.baseColor, m.metallic, m.roughness, m.emissive ?? null, m.textures ?? {}, m.uvMode ?? 'tiling', m.uvIntent ?? 'unique', m.alphaMode ?? 'opaque', m.doubleSided ?? false, m.decorative ?? false])));
+  h.update(JSON.stringify(mesh.groups.map((g) => [g.name, g.materialIndex, g.triangleStart, g.triangleCount, g.uvIntent ?? null])));
   // Full asset identity: texture bytes are part of the generated output.
   const texHashes = mesh.textures.map((t) => [t.id, t.width, t.height, createHash('sha256').update(t.bytes).digest('hex')]).sort();
   h.update(JSON.stringify(texHashes));

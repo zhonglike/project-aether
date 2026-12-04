@@ -131,12 +131,30 @@ export interface ModelingGeneratorInfo {
 export interface ModelingQualityInfo {
   ok: boolean;
   errors?: string[];
+  warnings?: string[];
   parseError?: string | null;
   report?: {
     verdict: string;
     reportHash: string;
-    issues: { id: string; type: string; severity: string; message: string }[];
-    metrics: { triangles: number; vertices: number; boundaryEdges: number; selfIntersections: number; uvOverlapRatio: number; uvCoverage: number };
+    algorithmVersion?: string;
+    thresholds?: { mode: string; maxUvOverlapAtlas: number; partIntersectionSeverity: string };
+    waivers?: { id: string; issueType: string; reason: string }[];
+    effectiveWaivers?: string[];
+    issues: {
+      id: string; type: string; severity: string; message: string;
+      waived?: boolean; waiverId?: string;
+      evidence?: { method?: string; affectedBounds?: { minU: number; minV: number; maxU: number; maxV: number } };
+      measured?: Record<string, number>;
+    }[];
+    metrics: {
+      triangles: number; vertices: number; boundaryEdges: number; selfIntersections: number;
+      partIntersections?: number; uvOverlapRatio: number; uvOverlapTotalRatio?: number;
+      uvOverlapIntentionalRatio?: number; uvOverlapAccidentalRatio?: number; uvCoverage: number;
+      uvOverlapDetails?: {
+        material: string; mode: string; intent: string; totalRatio: number; intentionalRatio: number; accidentalRatio: number;
+        affectedBounds?: { minU: number; minV: number; maxU: number; maxV: number }; method: string;
+      }[];
+    };
   } | null;
 }
 
@@ -203,6 +221,11 @@ export interface ExportCheckInfo {
   ok: boolean;
   commercial: boolean;
   blocked: { assetId: string; name: string; menu: string; reasons: string[] }[];
+  qualityWarnings?: {
+    assetId: string; name: string; reportHash?: string;
+    warnings: { type: string; message: string; severity?: string }[];
+    waivers: { id: string; issueType: string; reason: string }[];
+  }[];
   licensesManifest: string;
   missing: { assetId: string; reason: string }[];
   referencedCount: number;

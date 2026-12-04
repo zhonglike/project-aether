@@ -177,11 +177,27 @@ export function ModelingPanel() {
             <Badge>顶点 {quality.report.metrics.vertices}</Badge>
             <Badge>边界边 {quality.report.metrics.boundaryEdges}</Badge>
             <Badge>自交 {quality.report.metrics.selfIntersections}</Badge>
-            <Badge>UV 重叠 {(quality.report.metrics.uvOverlapRatio * 100).toFixed(1)}%</Badge>
+            <Badge>部件穿插 {quality.report.metrics.partIntersections ?? 0}</Badge>
+            <Badge>UV 意外重叠 {((quality.report.metrics.uvOverlapAccidentalRatio ?? quality.report.metrics.uvOverlapRatio) * 100).toFixed(1)}%</Badge>
+            <Badge>UV 有意重叠 {((quality.report.metrics.uvOverlapIntentionalRatio ?? 0) * 100).toFixed(1)}%</Badge>
+            <Badge>算法 {quality.report.algorithmVersion ?? 'm36-quality-v1'}</Badge>
+            <Badge>模式 {quality.report.thresholds?.mode ?? 'production'}</Badge>
           </div>
-          {quality.report.issues.slice(0, 8).map((i) => (
-            <div key={i.id} style={{ fontSize: 12, color: i.severity === 'error' ? 'var(--aether-danger, #e5534b)' : 'var(--aether-text-muted)' }}>
-              [{i.severity}] {i.type}: {i.message}
+          {(quality.report.metrics.uvOverlapDetails ?? []).map((d) => (
+            <div key={d.material} style={{ fontSize: 12 }}>
+              UV[{d.material}/{d.mode}/{d.intent}] 总 {(d.totalRatio * 100).toFixed(1)}% · 意外 {(d.accidentalRatio * 100).toFixed(1)}% · 有意 {(d.intentionalRatio * 100).toFixed(1)}%
+              {d.affectedBounds ? ` · 区域 U${d.affectedBounds.minU.toFixed(2)}–${d.affectedBounds.maxU.toFixed(2)} V${d.affectedBounds.minV.toFixed(2)}–${d.affectedBounds.maxV.toFixed(2)}` : ''}
+              <div style={{ color: 'var(--aether-text-muted)' }}>{d.method}</div>
+            </div>
+          ))}
+          {(quality.report.waivers ?? []).map((w) => (
+            <div key={w.id} style={{ fontSize: 12 }}>
+              豁免 {w.id} [{w.issueType}]：{w.reason}{(quality.report?.effectiveWaivers ?? []).includes(w.id) ? '（生效）' : '（未生效）'}
+            </div>
+          ))}
+          {quality.report.issues.map((i) => (
+            <div key={i.id} style={{ fontSize: 12, color: i.severity === 'error' ? 'var(--aether-danger, #e5534b)' : i.severity === 'warning' ? 'var(--aether-warning, #d29922)' : 'var(--aether-text-muted)' }}>
+              [{i.severity}{i.waived ? '/waived' : ''}] {i.type}: {i.message}
             </div>
           ))}
         </div>

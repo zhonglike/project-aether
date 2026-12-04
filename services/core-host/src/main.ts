@@ -14,7 +14,7 @@ import { AssetPipeline, makeThumbnail } from '@aether/asset-pipeline';
 import { LibraryStore, adapterById, defaultJsonTransport, defaultTransport } from '@aether/asset-library';
 import { checkExport, type LicenseRecord } from '@aether/engine-core';
 import { GenerationService, testDoubleProvider, createAgentProvider, DECLARED_PROVIDERS, GenerationError, type GenerationKind } from '@aether/providers';
-import { procedural3dProvider, gateGlbBytes, GENERATORS, readGlb, buildLodChain, budgetReport, collisionBox, collisionHullPoints, collisionTrimesh, triangleCount } from '@aether/modeling';
+import { procedural3dProvider, gateModelBytes, GENERATORS, readGlb, buildLodChain, budgetReport, collisionBox, collisionHullPoints, collisionTrimesh, triangleCount } from '@aether/modeling';
 import { AuthorityLock } from './lock.js';
 
 const PROTOCOL_VERSION = 1;
@@ -216,8 +216,8 @@ async function main(): Promise<void> {
       // checks before it may enter the library (review #13).
       outputGate: (kind, name, bytes) => {
         if (kind !== 'model') return { ok: true, errors: [] };
-        const gate = gateGlbBytes(bytes);
-        return { ok: gate.ok, errors: gate.errors };
+        const gate = gateModelBytes(bytes, name);
+        return { ok: gate.ok, errors: gate.errors, warnings: gate.warnings, ...(gate.report ? { report: gate.report } : {}) };
       },
     },
   );
@@ -418,9 +418,26 @@ async function main(): Promise<void> {
         }
         const refs = [...referenced].map((id) => {
           const entry = library.get(id);
-          return entry
-            ? { assetId: id, name: entry.name, contentHash: entry.contentHash, license: entry.license }
-            : null;
+          if (!entry) return null;
+          const quality = entry.metadata['quality'] as {
+            reportHash?: string; verdict?: string;
+            warnings?: { type: string; message: string; severity?: string }[];
+            waivers?: { id: string; issueType: string; reason: string }[];
+          } | undefined;
+          return {
+            assetId: id,
+            name: entry.name,
+            contentHash: entry.contentHash,
+            license: entry.license,
+            ...(quality ? {
+              quality: {
+                ...(quality.reportHash ? { reportHash: quality.reportHash } : {}),
+                ...(quality.verdict ? { verdict: quality.verdict } : {}),
+                warnings: quality.warnings ?? [],
+                waivers: quality.waivers ?? [],
+              },
+            } : {}),
+          };
         });
         const missing = library.missingFor([...referenced]);
         const result = checkExport(refs.filter((r): r is NonNullable<typeof r> => r !== null), { commercial });
@@ -472,8 +489,9 @@ async function main(): Promise<void> {
         const assetId = String(params['assetId']);
         const bytes = store.assets.read(assetId);
         if (!bytes) return { ok: false, error: `asset ${assetId} not found` };
-        const gate = gateGlbBytes(bytes);
-        return { ok: gate.ok, errors: gate.errors, report: gate.report ?? null, parseError: gate.parseError ?? null };
+        const entry = library.get(assetId);
+        const gate = gateModelBytes(bytes, entry?.name ?? `${assetId}.glb`);
+        return { ok: gate.ok, errors: gate.errors, warnings: gate.warnings, report: gate.report ?? null, parseError: gate.parseError ?? null };
       }
       case 'modelingLod': {
         const assetId = String(params['assetId']);

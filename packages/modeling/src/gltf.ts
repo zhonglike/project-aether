@@ -13,7 +13,7 @@
 // auto-rigging of arbitrary meshes, no facial animation, no retargeting —
 // those stay PARTIALLY VERIFIED.
 import type { AnimationClip, JointDef, MaterialSlot, MeshData, SkinData, TextureImage } from './mesh.js';
-import { qualityGate, type QualityReport } from './quality.js';
+import { qualityGate, type QualityGateOptions, type QualityReport } from './quality.js';
 
 // ---- GLB writing ---------------------------------------------------------------
 
@@ -135,8 +135,14 @@ export function writeGlb(mesh: MeshData): Uint8Array {
     ...(m.emissive ? { emissiveFactor: m.emissive } : {}),
     ...(texRef(m.textures?.normal) ? { normalTexture: texRef(m.textures?.normal) } : {}),
     ...(texRef(m.textures?.occlusion) ? { occlusionTexture: texRef(m.textures?.occlusion) } : {}),
-    ...(mesh.declaredOpen ? { doubleSided: true } : {}),
-    extras: { aetherUvMode: m.uvMode ?? 'tiling' },
+    ...(mesh.declaredOpen || m.doubleSided ? { doubleSided: true } : {}),
+    ...(m.alphaMode === 'blend' ? { alphaMode: 'BLEND' } : m.alphaMode === 'mask' ? { alphaMode: 'MASK' } : {}),
+    extras: {
+      aetherUvMode: m.uvMode ?? 'tiling',
+      aetherUvIntent: m.uvIntent ?? 'unique',
+      aetherDoubleSided: m.doubleSided ?? false,
+      ...(m.decorative ? { aetherDecorative: true } : {}),
+    },
   }));
 
   // Shared vertex attributes.
@@ -232,6 +238,7 @@ export function writeGlb(mesh: MeshData): Uint8Array {
         aether: {
           solids: mesh.solids ?? [],
           groupNames: mesh.groups.map((g) => g.name),
+          groupUvIntents: mesh.groups.map((g) => g.uvIntent ?? null),
           declaredOpen: mesh.declaredOpen ?? false,
           textureSources: mesh.textures.map((t) => t.source),
         },
@@ -272,22 +279,122 @@ export interface GlbReadResult {
   warnings: string[];
 }
 
-export function readGlb(bytes: Uint8Array): GlbReadResult {
-  const warnings: string[] = [];
-  if (bytes.length < 20) throw new Error('GLB too small');
-  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  if (dv.getUint32(0, true) !== 0x46546c67) throw new Error('not a GLB (bad magic)');
-  const jsonLen = dv.getUint32(12, true);
-  const json = JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + jsonLen))) as GltfJson & Record<string, any>;
-  let binStart = 20 + jsonLen;
-  let bin: Uint8Array<ArrayBufferLike> = new Uint8Array(0);
-  if (binStart + 8 <= bytes.length) {
-    const binLen = dv.getUint32(binStart, true);
-    bin = bytes.subarray(binStart + 8, binStart + 8 + binLen);
+type Mat4Like = Float32Array;
+
+function matIdentity(): Mat4Like {
+  const m = new Float32Array(16);
+  m[0] = 1; m[5] = 1; m[10] = 1; m[15] = 1;
+  return m;
+}
+
+function matDeterminant3(m: Mat4Like): number {
+  return m[0]! * (m[5]! * m[10]! - m[9]! * m[6]!)
+    - m[4]! * (m[1]! * m[10]! - m[9]! * m[2]!)
+    + m[8]! * (m[1]! * m[6]! - m[5]! * m[2]!);
+}
+
+function matInverseAffine(m: Mat4Like): Mat4Like {
+  const det = matDeterminant3(m);
+  if (Math.abs(det) < 1e-15) throw new Error('singular node transform');
+  const invDet = 1 / det;
+  const out = matIdentity();
+  // Inverse of the 3x3 part (column-major storage).
+  out[0] = (m[5]! * m[10]! - m[9]! * m[6]!) * invDet;
+  out[4] = (m[8]! * m[6]! - m[4]! * m[10]!) * invDet;
+  out[8] = (m[4]! * m[9]! - m[8]! * m[5]!) * invDet;
+  out[1] = (m[9]! * m[2]! - m[1]! * m[10]!) * invDet;
+  out[5] = (m[0]! * m[10]! - m[8]! * m[2]!) * invDet;
+  out[9] = (m[8]! * m[1]! - m[0]! * m[9]!) * invDet;
+  out[2] = (m[1]! * m[6]! - m[5]! * m[2]!) * invDet;
+  out[6] = (m[4]! * m[2]! - m[0]! * m[6]!) * invDet;
+  out[10] = (m[0]! * m[5]! - m[4]! * m[1]!) * invDet;
+  out[12] = -(out[0]! * m[12]! + out[4]! * m[13]! + out[8]! * m[14]!);
+  out[13] = -(out[1]! * m[12]! + out[5]! * m[13]! + out[9]! * m[14]!);
+  out[14] = -(out[2]! * m[12]! + out[6]! * m[13]! + out[10]! * m[14]!);
+  return out;
+}
+
+function transformPoint(m: Mat4Like, x: number, y: number, z: number): [number, number, number] {
+  return [
+    m[0]! * x + m[4]! * y + m[8]! * z + m[12]!,
+    m[1]! * x + m[5]! * y + m[9]! * z + m[13]!,
+    m[2]! * x + m[6]! * y + m[10]! * z + m[14]!,
+  ];
+}
+
+function isIdentity3x3(m: Mat4Like): boolean {
+  return m[0] === 1 && m[5] === 1 && m[10] === 1
+    && m[1] === 0 && m[2] === 0 && m[4] === 0 && m[6] === 0 && m[8] === 0 && m[9] === 0;
+}
+
+function transformNormal(m: Mat4Like, x: number, y: number, z: number): [number, number, number] {
+  const inv = matInverseAffine(m);
+  // Normal matrix = inverse-transpose; with column-major inverse, apply rows.
+  const nx = inv[0]! * x + inv[1]! * y + inv[2]! * z;
+  const ny = inv[4]! * x + inv[5]! * y + inv[6]! * z;
+  const nz = inv[8]! * x + inv[9]! * y + inv[10]! * z;
+  const l = Math.hypot(nx, ny, nz) || 1;
+  return [nx / l, ny / l, nz / l];
+}
+
+function decomposeMat(m: Mat4Like): { translation: [number, number, number]; rotation: [number, number, number, number]; scale: [number, number, number]; shear: boolean } {
+  const translation: [number, number, number] = [m[12]!, m[13]!, m[14]!];
+  const c0: [number, number, number] = [m[0]!, m[1]!, m[2]!];
+  const c1: [number, number, number] = [m[4]!, m[5]!, m[6]!];
+  const c2: [number, number, number] = [m[8]!, m[9]!, m[10]!];
+  const sx = Math.hypot(...c0), sy = Math.hypot(...c1), sz = Math.hypot(...c2);
+  const det = matDeterminant3(m);
+  const scale: [number, number, number] = [det < 0 ? -sx : sx, sy, sz];
+  const r0: [number, number, number] = [c0[0] / scale[0], c0[1] / scale[0], c0[2] / scale[0]];
+  const r1: [number, number, number] = [c1[0] / scale[1], c1[1] / scale[1], c1[2] / scale[1]];
+  const r2: [number, number, number] = [c2[0] / scale[2], c2[1] / scale[2], c2[2] / scale[2]];
+  const dot = (a: [number, number, number], b: [number, number, number]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const shear = Math.abs(dot(r0, r1)) > 1e-3 || Math.abs(dot(r0, r2)) > 1e-3 || Math.abs(dot(r1, r2)) > 1e-3;
+  // Rotation matrix rows from basis columns.
+  const m00 = r0[0], m10 = r0[1], m20 = r0[2];
+  const m01 = r1[0], m11 = r1[1], m21 = r1[2];
+  const m02 = r2[0], m12 = r2[1], m22 = r2[2];
+  const trace = m00 + m11 + m22;
+  let q: [number, number, number, number];
+  if (trace > 0) {
+    const s = Math.sqrt(trace + 1) * 2;
+    q = [(m21 - m12) / s, (m02 - m20) / s, (m10 - m01) / s, 0.25 * s];
+  } else if (m00 > m11 && m00 > m22) {
+    const s = Math.sqrt(1 + m00 - m11 - m22) * 2;
+    q = [0.25 * s, (m01 + m10) / s, (m02 + m20) / s, (m21 - m12) / s];
+  } else if (m11 > m22) {
+    const s = Math.sqrt(1 + m11 - m00 - m22) * 2;
+    q = [(m01 + m10) / s, 0.25 * s, (m12 + m21) / s, (m02 - m20) / s];
+  } else {
+    const s = Math.sqrt(1 + m22 - m00 - m11) * 2;
+    q = [(m02 + m20) / s, (m12 + m21) / s, 0.25 * s, (m10 - m01) / s];
   }
+  const l = Math.hypot(...q) || 1;
+  return { translation, rotation: [q[0] / l, q[1] / l, q[2] / l, q[3] / l], scale, shear };
+}
+
+function decodeDataUri(uri: string): Uint8Array {
+  const comma = uri.indexOf(',');
+  if (comma < 0) throw new Error('malformed data URI');
+  const meta = uri.slice(0, comma);
+  const data = uri.slice(comma + 1);
+  if (meta.endsWith(';base64')) {
+    const binary = typeof atob === 'function' ? atob(data) : Buffer.from(data, 'base64').toString('binary');
+    const out = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) out[i] = binary.charCodeAt(i);
+    return out;
+  }
+  return new TextEncoder().encode(decodeURIComponent(data));
+}
+
+function parseGltfCore(json: GltfJson & Record<string, any>, buffers: Uint8Array[], dependencies: Map<string, Uint8Array>): GlbReadResult {
+  const warnings: string[] = [];
   const readAccessor = (accIdx: number): { data: Float32Array | Uint32Array; count: number; compCount: number } => {
     const acc = json.accessors[accIdx] as any;
+    if (acc.sparse) throw new Error(`unsupported: sparse accessor ${accIdx}`);
     const view = json.bufferViews[acc.bufferView] as any;
+    const bin = buffers[view.buffer ?? 0];
+    if (!bin) throw new Error(`missing glTF buffer ${view.buffer ?? 0}`);
     const compCount = acc.type === 'SCALAR' ? 1 : acc.type === 'VEC2' ? 2 : acc.type === 'VEC3' ? 3 : acc.type === 'VEC4' ? 4 : 16;
     const compSize = acc.componentType === 5126 || acc.componentType === 5125 ? 4 : acc.componentType === 5123 || acc.componentType === 5122 ? 2 : 1;
     const stride = view.byteStride ?? compCount * compSize;
@@ -318,16 +425,32 @@ export function readGlb(bytes: Uint8Array): GlbReadResult {
     return { data: out, count: acc.count, compCount };
   };
 
-  // Textures
+  const meshExtrasOf = (meshIdx: number) => ((json.meshes?.[meshIdx]?.extras as any)?.aether ?? undefined) as {
+    solids?: MeshData['solids']; groupNames?: string[]; groupUvIntents?: (string | null)[]; declaredOpen?: boolean; textureSources?: string[];
+  } | undefined;
+  const firstExtras = meshExtrasOf(0);
+
   const textures: TextureImage[] = [];
   const texIdByIndex: string[] = [];
-  const meshExtras = (json.meshes?.[0]?.extras as any)?.aether as { solids?: MeshData['solids']; groupNames?: string[]; declaredOpen?: boolean; textureSources?: string[] } | undefined;
   (json.images ?? []).forEach((img: any, i: number) => {
-    const view = json.bufferViews[img.bufferView] as any;
-    const imgBytes = new Uint8Array(bin.subarray(view.byteOffset ?? 0, (view.byteOffset ?? 0) + view.byteLength));
+    let imgBytes: Uint8Array;
+    if (img.bufferView !== undefined) {
+      const view = json.bufferViews[img.bufferView] as any;
+      const bin = buffers[view.buffer ?? 0];
+      if (!bin) throw new Error(`missing glTF buffer for image ${i}`);
+      imgBytes = new Uint8Array(bin.subarray(view.byteOffset ?? 0, (view.byteOffset ?? 0) + view.byteLength));
+    } else if (typeof img.uri === 'string' && img.uri.startsWith('data:')) {
+      imgBytes = decodeDataUri(img.uri);
+    } else if (typeof img.uri === 'string') {
+      const dep = dependencies.get(img.uri) ?? dependencies.get(decodeURIComponent(img.uri));
+      if (!dep) throw new Error(`external glTF image dependency missing: ${img.uri}`);
+      imgBytes = new Uint8Array(dep);
+    } else {
+      throw new Error(`glTF image ${i} has neither bufferView nor uri`);
+    }
     const size = imageSize(imgBytes);
     const id = img.name ?? `image-${i}`;
-    textures.push({ id, bytes: imgBytes, width: size.width, height: size.height, source: meshExtras?.textureSources?.[i] ?? 'glb-import' });
+    textures.push({ id, bytes: imgBytes, width: size.width, height: size.height, source: firstExtras?.textureSources?.[i] ?? 'glb-import' });
     texIdByIndex.push(id);
   });
   const texId = (ref: any): string | undefined => {
@@ -351,13 +474,115 @@ export function readGlb(bytes: Uint8Array): GlbReadResult {
       ...(m.emissiveFactor ? { emissive: m.emissiveFactor as [number, number, number] } : {}),
       ...(Object.keys(slots).length > 0 ? { textures: slots } : {}),
       uvMode: (m.extras?.aetherUvMode as 'atlas' | 'tiling' | undefined) ?? 'tiling',
+      uvIntent: (m.extras?.aetherUvIntent as MaterialSlot['uvIntent'] | undefined) ?? 'unique',
+      alphaMode: m.alphaMode === 'BLEND' ? 'blend' : m.alphaMode === 'MASK' ? 'mask' : 'opaque',
+      ...((m.extras?.aetherDoubleSided ?? m.doubleSided) ? { doubleSided: true } : {}),
+      ...(m.extras?.aetherDecorative ? { decorative: true } : {}),
     };
   });
   if (materials.length === 0) materials.push({ name: 'default', baseColor: [1, 1, 1, 1], metallic: 0, roughness: 1 });
 
-  // Geometry: merge all primitives of mesh 0 (foreign multi-mesh GLBs: first mesh only, warned).
-  if ((json.meshes?.length ?? 0) > 1) warnings.push(`GLB has ${json.meshes.length} meshes; only the first was imported`);
-  const prims = (json.meshes?.[0]?.primitives ?? []) as any[];
+  const nodes = (json.nodes ?? []) as any[];
+  const parentOf = new Map<number, number>();
+  nodes.forEach((n: any, ni: number) => {
+    for (const child of n.children ?? []) parentOf.set(child as number, ni);
+  });
+  const localMatrix = (node: any): Mat4Like => {
+    if (Array.isArray(node.matrix) && node.matrix.length === 16) return new Float32Array(node.matrix);
+    return matFromTRS(
+      (node.translation ?? [0, 0, 0]) as [number, number, number],
+      (node.rotation ?? [0, 0, 0, 1]) as [number, number, number, number],
+      (node.scale ?? [1, 1, 1]) as [number, number, number],
+    );
+  };
+  const worldOf = new Map<number, Mat4Like>();
+  const computeWorld = (nodeIdx: number, visiting: Set<number>): Mat4Like => {
+    const cached = worldOf.get(nodeIdx);
+    if (cached) return cached;
+    if (visiting.has(nodeIdx)) throw new Error(`glTF node hierarchy cycle at node ${nodeIdx}`);
+    visiting.add(nodeIdx);
+    const node = nodes[nodeIdx];
+    if (!node) throw new Error(`glTF node ${nodeIdx} missing`);
+    const parent = parentOf.get(nodeIdx);
+    const world = parent === undefined ? localMatrix(node) : matMul(computeWorld(parent, visiting), localMatrix(node));
+    visiting.delete(nodeIdx);
+    worldOf.set(nodeIdx, world);
+    return world;
+  };
+  const scene = (json.scenes ?? [])[json.scene ?? 0] as any;
+  const roots: number[] = Array.isArray(scene?.nodes) && scene.nodes.length > 0
+    ? scene.nodes as number[]
+    : nodes.map((_: any, i: number) => i).filter((i: number) => !parentOf.has(i));
+
+  interface MeshInstance { nodeIdx: number; meshIdx: number; world: Mat4Like; skinIdx?: number }
+  const instances: MeshInstance[] = [];
+  const visit = (nodeIdx: number) => {
+    const node = nodes[nodeIdx];
+    if (!node) throw new Error(`glTF node ${nodeIdx} missing`);
+    const world = computeWorld(nodeIdx, new Set());
+    if (typeof node.mesh === 'number') {
+      instances.push({ nodeIdx, meshIdx: node.mesh, world, ...(typeof node.skin === 'number' ? { skinIdx: node.skin } : {}) });
+    }
+    for (const child of node.children ?? []) visit(child as number);
+  };
+  if (nodes.length === 0) {
+    (json.meshes ?? []).forEach((_: any, meshIdx: number) => instances.push({ nodeIdx: -1, meshIdx, world: matIdentity() }));
+  } else {
+    for (const root of roots) visit(root);
+  }
+  if (instances.length === 0) throw new Error('glTF scene contains no mesh instances');
+
+  const skins = (json.skins ?? []) as any[];
+  const skinJointOffset: number[] = [];
+  const nodeToJoint = new Map<number, number>();
+  const hierarchy: JointDef[] = [];
+  const animationUnsupportedJoints = new Set<number>();
+  skins.forEach((skinDef: any, skinIdx: number) => {
+    skinJointOffset[skinIdx] = hierarchy.length;
+    const jointNodes = (skinDef.joints ?? []) as number[];
+    const jointSet = new Set(jointNodes);
+    jointNodes.forEach((nodeIdx, ji) => {
+      const combined = hierarchy.length;
+      nodeToJoint.set(nodeIdx, combined);
+      const node = nodes[nodeIdx] ?? {};
+      let ancestor = parentOf.get(nodeIdx);
+      let parentJointNode: number | undefined;
+      let intermediate = false;
+      while (ancestor !== undefined) {
+        if (jointSet.has(ancestor)) { parentJointNode = ancestor; break; }
+        intermediate = true;
+        ancestor = parentOf.get(ancestor);
+      }
+      const parent = parentJointNode === undefined ? -1 : skinJointOffset[skinIdx]! + jointNodes.indexOf(parentJointNode);
+      if (!intermediate && parentJointNode === parentOf.get(nodeIdx)) {
+        hierarchy.push({
+          name: node.name ?? `joint-${ji}`,
+          parent,
+          translation: (node.translation ?? [0, 0, 0]) as [number, number, number],
+          rotation: (node.rotation ?? [0, 0, 0, 1]) as [number, number, number, number],
+          ...(node.scale ? { scale: node.scale as [number, number, number] } : {}),
+        });
+      } else if (!intermediate && parentJointNode === undefined && parentOf.get(nodeIdx) === undefined && !node.matrix) {
+        hierarchy.push({
+          name: node.name ?? `joint-${ji}`,
+          parent: -1,
+          translation: (node.translation ?? [0, 0, 0]) as [number, number, number],
+          rotation: (node.rotation ?? [0, 0, 0, 1]) as [number, number, number, number],
+          ...(node.scale ? { scale: node.scale as [number, number, number] } : {}),
+        });
+      } else {
+        const jointWorld = computeWorld(nodeIdx, new Set());
+        const local = parentJointNode === undefined
+          ? jointWorld
+          : matMul(matInverseAffine(computeWorld(parentJointNode, new Set())), jointWorld);
+        const dec = decomposeMat(local);
+        if (dec.shear) warnings.push(`unsupported: skin joint ${node.name ?? ji} transform has shear; TRS approximation recorded`);
+        animationUnsupportedJoints.add(combined);
+        hierarchy.push({ name: node.name ?? `joint-${ji}`, parent, translation: dec.translation, rotation: dec.rotation, scale: dec.scale });
+      }
+    });
+  });
+
   const positions: number[] = [];
   const normals: number[] = [];
   const uvs: number[] = [];
@@ -366,60 +591,110 @@ export function readGlb(bytes: Uint8Array): GlbReadResult {
   const solids: NonNullable<MeshData['solids']> = [];
   const jointIdx: number[] = [];
   const weights: number[] = [];
-  let hasNormals = true, hasUvs = true, hasSkin = false;
-  // Primitives may share attribute accessors (our writer does); reuse the
-  // same vertex block instead of duplicating it per primitive.
-  const blockByPosAccessor = new Map<number, number>();
-  prims.forEach((prim: any, pi: number) => {
-    const posAccIdx = prim.attributes.POSITION as number;
-    let vOff = blockByPosAccessor.get(posAccIdx);
-    const pos = readAccessor(posAccIdx);
-    if (vOff === undefined) {
-      vOff = positions.length / 3;
-      blockByPosAccessor.set(posAccIdx, vOff);
-      positions.push(...(pos.data as Float32Array));
-      if (prim.attributes.NORMAL !== undefined) normals.push(...(readAccessor(prim.attributes.NORMAL).data as Float32Array));
-      else hasNormals = false;
-      if (prim.attributes.TEXCOORD_0 !== undefined) uvs.push(...(readAccessor(prim.attributes.TEXCOORD_0).data as Float32Array));
-      else hasUvs = false;
-      if (prim.attributes.JOINTS_0 !== undefined && prim.attributes.WEIGHTS_0 !== undefined) {
-        hasSkin = true;
-        jointIdx.push(...(readAccessor(prim.attributes.JOINTS_0).data as Uint32Array));
-        weights.push(...(readAccessor(prim.attributes.WEIGHTS_0).data as Float32Array));
-      }
-    }
-    const triStart = indices.length / 3;
-    if (prim.indices !== undefined) {
-      const idx = readAccessor(prim.indices).data as Uint32Array;
-      for (const i of idx) indices.push(i + vOff);
-    } else {
-      for (let i = 0; i < pos.count; i++) indices.push(i + vOff);
-    }
-    const triCount = indices.length / 3 - triStart;
-    groups.push({ name: meshExtras?.groupNames?.[pi] ?? `primitive-${pi}`, materialIndex: prim.material ?? 0, triangleStart: triStart, triangleCount: triCount });
-    solids.push({ name: `primitive-${pi}`, triangleStart: triStart, triangleCount: triCount });
-  });
+  let hasNormals = true, hasUvs = true, hasSkin = false, mixedSkin = false;
+  const singleInstance = instances.length === 1;
 
-  // Skin hierarchy from nodes.
-  let skin: SkinData | undefined;
-  const skinDef = (json.skins ?? [])[0] as any;
-  if (hasSkin && skinDef) {
-    const nodeToJoint = new Map<number, number>();
-    (skinDef.joints as number[]).forEach((nodeIdx, ji) => nodeToJoint.set(nodeIdx, ji));
-    const hierarchy: JointDef[] = (skinDef.joints as number[]).map((nodeIdx, ji) => {
-      const node = (json.nodes ?? [])[nodeIdx] as any;
-      let parent = -1;
-      (json.nodes ?? []).forEach((n: any, ni: number) => {
-        if ((n.children ?? []).includes(nodeIdx) && nodeToJoint.has(ni)) parent = nodeToJoint.get(ni)!;
-      });
-      return {
-        name: node.name ?? `joint-${ji}`,
-        parent,
-        translation: (node.translation ?? [0, 0, 0]) as [number, number, number],
-        rotation: (node.rotation ?? [0, 0, 0, 1]) as [number, number, number, number],
-        ...(node.scale ? { scale: node.scale as [number, number, number] } : {}),
+  for (const inst of instances) {
+    const meshDef = (json.meshes ?? [])[inst.meshIdx] as any;
+    if (!meshDef) throw new Error(`glTF mesh ${inst.meshIdx} missing`);
+    const extras = meshExtrasOf(inst.meshIdx);
+    const nodeName = inst.nodeIdx >= 0 ? (nodes[inst.nodeIdx]?.name ?? `node-${inst.nodeIdx}`) : 'root';
+    const meshName = meshDef.name ?? `mesh-${inst.meshIdx}`;
+    const skinned = inst.skinIdx !== undefined;
+    const flipWinding = !skinned && matDeterminant3(inst.world) < 0;
+    const blockByPosAccessor = new Map<number, number>();
+    ((meshDef.primitives ?? []) as any[]).forEach((prim: any, pi: number) => {
+      if (prim.targets) warnings.push(`unsupported: morph targets on ${meshName} primitive ${pi} are not imported`);
+      const mode = prim.mode ?? 4;
+      if (mode !== 4 && mode !== 5 && mode !== 6) {
+        warnings.push(`unsupported: primitive mode ${mode} on ${meshName} primitive ${pi} skipped`);
+        return;
+      }
+      const posAccIdx = prim.attributes.POSITION as number;
+      let vOff = blockByPosAccessor.get(posAccIdx);
+      const pos = readAccessor(posAccIdx);
+      if (vOff === undefined) {
+        vOff = positions.length / 3;
+        blockByPosAccessor.set(posAccIdx, vOff);
+        const rawPos = pos.data as Float32Array;
+        for (let i = 0; i < pos.count; i++) {
+          const x = rawPos[i * 3]!, y = rawPos[i * 3 + 1]!, z = rawPos[i * 3 + 2]!;
+          if (skinned) positions.push(x, y, z);
+          else {
+            const [tx, ty, tz] = transformPoint(inst.world, x, y, z);
+            positions.push(tx, ty, tz);
+          }
+        }
+        if (prim.attributes.NORMAL !== undefined) {
+          const rawN = readAccessor(prim.attributes.NORMAL).data as Float32Array;
+          if (skinned || isIdentity3x3(inst.world)) {
+            normals.push(...rawN);
+          } else {
+            for (let i = 0; i < pos.count; i++) {
+              const [nx, ny, nz] = transformNormal(inst.world, rawN[i * 3]!, rawN[i * 3 + 1]!, rawN[i * 3 + 2]!);
+              normals.push(nx, ny, nz);
+            }
+          }
+        } else hasNormals = false;
+        if (prim.attributes.TEXCOORD_0 !== undefined) uvs.push(...(readAccessor(prim.attributes.TEXCOORD_0).data as Float32Array));
+        else hasUvs = false;
+        if (prim.attributes.JOINTS_0 !== undefined && prim.attributes.WEIGHTS_0 !== undefined) {
+          if (!skinned) {
+            warnings.push(`unsupported: primitive ${pi} of ${meshName} has skin attributes but its node has no skin`);
+            mixedSkin = true;
+          } else {
+            hasSkin = true;
+            const offset = skinJointOffset[inst.skinIdx!] ?? 0;
+            const rawJ = readAccessor(prim.attributes.JOINTS_0).data as Uint32Array;
+            for (const j of rawJ) jointIdx.push(j + offset);
+            weights.push(...(readAccessor(prim.attributes.WEIGHTS_0).data as Float32Array));
+          }
+        } else if (skinned) {
+          mixedSkin = true;
+        }
+      }
+      const rawIndices: number[] = prim.indices !== undefined
+        ? [...(readAccessor(prim.indices).data as Uint32Array)]
+        : Array.from({ length: pos.count }, (_, i) => i);
+      const triStart = indices.length / 3;
+      const pushTri = (a: number, b: number, c: number) => {
+        if (flipWinding) indices.push(a + vOff, c + vOff, b + vOff);
+        else indices.push(a + vOff, b + vOff, c + vOff);
       };
+      if (mode === 4) {
+        for (let i = 0; i + 2 < rawIndices.length; i += 3) pushTri(rawIndices[i]!, rawIndices[i + 1]!, rawIndices[i + 2]!);
+      } else if (mode === 5) {
+        for (let i = 0; i + 2 < rawIndices.length; i++) {
+          if (i % 2 === 0) pushTri(rawIndices[i]!, rawIndices[i + 1]!, rawIndices[i + 2]!);
+          else pushTri(rawIndices[i + 1]!, rawIndices[i]!, rawIndices[i + 2]!);
+        }
+      } else {
+        for (let i = 1; i + 1 < rawIndices.length; i++) pushTri(rawIndices[0]!, rawIndices[i]!, rawIndices[i + 1]!);
+      }
+      const triCount = indices.length / 3 - triStart;
+      if (triCount <= 0) return;
+      const groupName = singleInstance && extras?.groupNames?.[pi]
+        ? extras.groupNames[pi]!
+        : singleInstance ? `primitive-${pi}` : `${nodeName}:${meshName}:primitive-${pi}`;
+      const groupIntent = extras?.groupUvIntents?.[pi] as MeshData['groups'][number]['uvIntent'] | undefined;
+      groups.push({
+        name: groupName,
+        materialIndex: prim.material ?? 0,
+        triangleStart: triStart,
+        triangleCount: triCount,
+        ...(groupIntent ? { uvIntent: groupIntent } : {}),
+      });
+      solids.push({
+        name: singleInstance ? `primitive-${pi}` : `${nodeName}:${meshName}:primitive-${pi}`,
+        triangleStart: triStart,
+        triangleCount: triCount,
+      });
     });
+  }
+  if (mixedSkin) warnings.push('unsupported: mixed skinned and unskinned primitives; skin data dropped');
+
+  let skin: SkinData | undefined;
+  if (hasSkin && !mixedSkin && hierarchy.length > 0 && jointIdx.length === (positions.length / 3) * 4) {
     skin = { hierarchy, joints: new Uint16Array(jointIdx), weights: new Float32Array(weights) };
   }
 
@@ -432,8 +707,9 @@ export function readGlb(bytes: Uint8Array): GlbReadResult {
       const times = [...(readAccessor(sampler.input).data as Float32Array)];
       const values = [...(readAccessor(sampler.output).data as Float32Array)];
       const nodeIdx = ch.target.node as number;
-      const joint = skinDef ? (skinDef.joints as number[]).indexOf(nodeIdx) : -1;
+      const joint = nodeToJoint.get(nodeIdx) ?? -1;
       if (joint < 0) { warnings.push(`animation channel targets non-joint node ${nodeIdx}; skipped`); continue; }
+      if (animationUnsupportedJoints.has(joint)) { warnings.push(`unsupported: animation channel for joint node ${nodeIdx} crosses intermediate transforms; skipped`); continue; }
       duration = Math.max(duration, times[times.length - 1] ?? 0);
       channels.push({ joint, path: ch.target.path, times, values });
     }
@@ -441,30 +717,57 @@ export function readGlb(bytes: Uint8Array): GlbReadResult {
   }
 
   const mesh: MeshData = {
-    name: json.meshes?.[0]?.name ?? 'imported',
+    name: singleInstance ? ((json.meshes?.[instances[0]!.meshIdx]?.name as string | undefined) ?? 'imported') : ((scene?.name as string | undefined) ?? 'imported-scene'),
     positions: new Float32Array(positions),
-    ...(hasNormals && normals.length > 0 ? { normals: new Float32Array(normals) } : {}),
-    ...(hasUvs && uvs.length > 0 ? { uvs: new Float32Array(uvs) } : {}),
+    ...(hasNormals && normals.length === positions.length ? { normals: new Float32Array(normals) } : {}),
+    ...(hasUvs && uvs.length === (positions.length / 3) * 2 ? { uvs: new Float32Array(uvs) } : {}),
     indices: new Uint32Array(indices),
     groups,
-    solids: meshExtras?.solids && meshExtras.solids.length > 0 ? meshExtras.solids : solids,
+    solids: singleInstance && firstExtras?.solids && firstExtras.solids.length > 0 ? firstExtras.solids : solids,
     materials,
     textures,
-    ...(meshExtras?.declaredOpen ? { declaredOpen: true } : {}),
+    ...(singleInstance && firstExtras?.declaredOpen ? { declaredOpen: true } : {}),
     ...(skin ? { skin } : {}),
     ...(animations.length > 0 ? { animations } : {}),
   };
   return { mesh, warnings };
 }
 
+export function readGlb(bytes: Uint8Array): GlbReadResult {
+  if (bytes.length < 20) throw new Error('GLB too small');
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (dv.getUint32(0, true) !== 0x46546c67) throw new Error('not a GLB (bad magic)');
+  const jsonLen = dv.getUint32(12, true);
+  const json = JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + jsonLen))) as GltfJson & Record<string, any>;
+  let binStart = 20 + jsonLen;
+  let bin: Uint8Array = new Uint8Array(0);
+  if (binStart + 8 <= bytes.length) {
+    const binLen = dv.getUint32(binStart, true);
+    bin = bytes.subarray(binStart + 8, binStart + 8 + binLen);
+  }
+  return parseGltfCore(json, [bin], new Map());
+}
+
+export function readGltf(bytes: Uint8Array, dependencies: Map<string, Uint8Array> = new Map()): GlbReadResult {
+  const json = JSON.parse(new TextDecoder().decode(bytes)) as GltfJson & Record<string, any>;
+  const buffers: Uint8Array[] = ((json.buffers ?? []) as any[]).map((buf: any, i: number) => {
+    if (typeof buf.uri !== 'string') throw new Error(`glTF buffer ${i} has no uri`);
+    if (buf.uri.startsWith('data:')) return decodeDataUri(buf.uri);
+    const dep = dependencies.get(buf.uri) ?? dependencies.get(decodeURIComponent(buf.uri));
+    if (!dep) throw new Error(`external glTF buffer dependency missing: ${buf.uri}`);
+    return dep;
+  });
+  return parseGltfCore(json, buffers, dependencies);
+}
+
 /** Parse + quality-gate GLB bytes (pipeline gate entry point). */
-export function gateGlbBytes(bytes: Uint8Array): { ok: boolean; errors: string[]; report?: QualityReport; parseError?: string } {
+export function gateGlbBytes(bytes: Uint8Array, opts: QualityGateOptions = {}): { ok: boolean; errors: string[]; warnings: string[]; report?: QualityReport; parseError?: string } {
   try {
-    const { mesh } = readGlb(bytes);
-    const gate = qualityGate(mesh);
-    return { ok: gate.ok, errors: gate.errors, report: gate.report };
+    const { mesh, warnings } = readGlb(bytes);
+    const gate = qualityGate(mesh, opts);
+    return { ok: gate.ok, errors: gate.errors, warnings: [...warnings, ...gate.warnings], report: gate.report };
   } catch (err) {
-    return { ok: false, errors: [`glb-parse: ${(err as Error).message}`], parseError: (err as Error).message };
+    return { ok: false, errors: [`glb-parse: ${(err as Error).message}`], warnings: [], parseError: (err as Error).message };
   }
 }
 

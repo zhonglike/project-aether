@@ -3,11 +3,19 @@
 // but carry a LICENSES manifest. Pure functions over library entries.
 import { judgeLicense, type LicenseRecord } from './license.js';
 
+export interface ExportQualityRef {
+  reportHash?: string;
+  verdict?: string;
+  warnings: { type: string; message: string; severity?: string }[];
+  waivers?: { id: string; issueType: string; reason: string }[];
+}
+
 export interface ExportAssetRef {
   assetId: string;
   name: string;
   contentHash: string;
   license: LicenseRecord;
+  quality?: ExportQualityRef;
 }
 
 export interface ExportBlock {
@@ -17,10 +25,20 @@ export interface ExportBlock {
   reasons: string[];
 }
 
+export interface ExportQualityWarning {
+  assetId: string;
+  name: string;
+  warnings: { type: string; message: string; severity?: string }[];
+  waivers: { id: string; issueType: string; reason: string }[];
+  reportHash?: string;
+}
+
 export interface ExportCheckResult {
   ok: boolean;
   commercial: boolean;
   blocked: ExportBlock[];
+  /** Quality warnings (e.g. part intersections) — always visible, never hidden. */
+  qualityWarnings: ExportQualityWarning[];
   /** LICENSES manifest text (always produced, even when blocked). */
   licensesManifest: string;
   checkedCount: number;
@@ -45,10 +63,23 @@ export function checkExport(assets: ExportAssetRef[], opts: { commercial: boolea
       });
     }
   }
+  const qualityWarnings: ExportQualityWarning[] = [];
+  for (const a of sorted) {
+    if (a.quality && (a.quality.warnings.length > 0 || (a.quality.waivers?.length ?? 0) > 0)) {
+      qualityWarnings.push({
+        assetId: a.assetId,
+        name: a.name,
+        warnings: a.quality.warnings,
+        waivers: a.quality.waivers ?? [],
+        ...(a.quality.reportHash ? { reportHash: a.quality.reportHash } : {}),
+      });
+    }
+  }
   return {
     ok: blocked.length === 0,
     commercial: opts.commercial,
     blocked,
+    qualityWarnings,
     licensesManifest: buildLicensesManifest(sorted),
     checkedCount: sorted.length,
   };
@@ -74,6 +105,11 @@ export function buildLicensesManifest(assets: ExportAssetRef[]): string {
     lines.push(`  License: ${lic.asset.licenseName} (${lic.asset.licenseId})${lic.asset.licenseUrl ? ` — ${lic.asset.licenseUrl}` : ''}`);
     lines.push(`  Commercial use: ${j.commercialAllowed ? 'allowed' : 'NOT allowed'} (menu: ${j.menu})`);
     if (lic.attributionText) lines.push(`  Attribution: ${lic.attributionText}`);
+    if (a.quality) {
+      if (a.quality.reportHash) lines.push(`  Quality report: ${a.quality.reportHash}${a.quality.verdict ? ` (${a.quality.verdict})` : ''}`);
+      for (const w of a.quality.warnings) lines.push(`  Quality warning [${w.type}]: ${w.message}`);
+      for (const wv of a.quality.waivers ?? []) lines.push(`  Quality waiver ${wv.id} [${wv.issueType}]: ${wv.reason}`);
+    }
     for (const layerName of ['modelWeights', 'modelCode', 'generatedOutput'] as const) {
       const layer = lic[layerName];
       if (layer) lines.push(`  ${layerName}: ${layer.licenseName} (${layer.licenseId}), verification: ${layer.verification}`);

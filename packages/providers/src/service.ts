@@ -37,7 +37,7 @@ export interface GenerationServiceOptions {
    * before any library import). A failing gate rejects the whole task with
    * OUTPUT_INVALID and leaves the library untouched.
    */
-  outputGate?: (kind: GenerationKind, name: string, bytes: Uint8Array) => { ok: boolean; errors: string[] };
+  outputGate?: (kind: GenerationKind, name: string, bytes: Uint8Array) => { ok: boolean; errors: string[]; warnings?: string[]; report?: unknown };
 }
 
 export class GenerationService {
@@ -145,7 +145,7 @@ export class GenerationService {
     // Pass 1: validate + quality-gate EVERY output before importing any.
     // A failure anywhere rejects the task with zero library pollution
     // (multi-output tasks are all-or-nothing at the gate).
-    const prepared: { out: (typeof outputs)[number]; license: ReturnType<typeof buildGenerationLicense> }[] = [];
+    const prepared: { out: (typeof outputs)[number]; license: ReturnType<typeof buildGenerationLicense>; quality?: Record<string, unknown> }[] = [];
     for (const out of outputs) {
       const outputHash = createHash('sha256').update(out.bytes).digest('hex');
       if (task.kind === 'description') {
@@ -163,10 +163,32 @@ export class GenerationService {
       if (!validation.ok) {
         throw new GenerationError(ERR.OUTPUT_INVALID, `generated output ${out.name} failed format validation: ${(validation.errors ?? []).join('; ')}`);
       }
+      let quality: Record<string, unknown> | undefined;
       if (this.opts.outputGate) {
         const gate = this.opts.outputGate(task.kind, out.name, out.bytes);
         if (!gate.ok) {
           throw new GenerationError(ERR.OUTPUT_INVALID, `generated output ${out.name} failed the M36 quality gate: ${gate.errors.join('; ')}`);
+        }
+        const report = gate.report as {
+          reportHash?: string; verdict?: string; algorithmVersion?: string;
+          issues?: { type: string; message: string; severity: string; waived?: boolean }[];
+          waivers?: { id: string; issueType: string; reason: string }[];
+          effectiveWaivers?: string[];
+          metrics?: Record<string, unknown>;
+        } | undefined;
+        if (report) {
+          quality = {
+            reportHash: report.reportHash,
+            verdict: report.verdict,
+            algorithmVersion: report.algorithmVersion,
+            warnings: (report.issues ?? [])
+              .filter((i) => i.severity === 'warning' || i.waived)
+              .map((i) => ({ type: i.type, message: i.message, severity: i.severity })),
+            waivers: (report.waivers ?? []).filter((w) => (report.effectiveWaivers ?? []).includes(w.id)),
+            metrics: report.metrics,
+          };
+        } else if (gate.warnings && gate.warnings.length > 0) {
+          quality = { warnings: gate.warnings.map((w) => ({ type: 'gate-warning', message: w })) };
         }
       }
       const license = buildGenerationLicense({
@@ -179,17 +201,27 @@ export class GenerationService {
         generatedAt,
         ...(forceNote ? { forceUnverifiedNote: forceNote } : {}),
       });
-      prepared.push({ out, license });
+      prepared.push({ out, license, ...(quality ? { quality } : {}) });
     }
 
     // Pass 2: import (each import is atomic in the library store).
-    for (const { out, license } of prepared) {
+    for (const { out, license, quality } of prepared) {
       const outcome = this.library.importAsset(out.bytes, out.name, {
         license,
         sourceKind: 'ai-generated',
         sourceDetail: provider.id,
         tags: ['ai-generated', ...(task.testFixture ? ['test-fixture'] : [])],
         category: task.kind,
+        extraMetadata: {
+          generation: {
+            providerId: provider.id,
+            model,
+            taskId: task.taskId,
+            outputHash: createHash('sha256').update(out.bytes).digest('hex'),
+            ...(out.metadata ?? {}),
+          },
+          ...(quality ? { quality } : {}),
+        },
       });
       if (!outcome.ok || !outcome.entry) {
         throw new GenerationError(ERR.OUTPUT_INVALID, `library import failed for ${out.name}: ${outcome.error ?? 'unknown'}`);

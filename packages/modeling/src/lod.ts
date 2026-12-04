@@ -15,24 +15,127 @@ export interface LodResult {
   cellSize: number;
   /** Worst-case vertex displacement bound (max cluster radius, meters). */
   maxError: number;
+  /** Max sampled original-vertex distance to the nearest LOD triangle. */
+  surfaceError: number;
+  silhouetteError: {
+    bboxSizeDelta: Vec3;
+    centerDelta: number;
+  };
   faceCountBefore: number;
   faceCountAfter: number;
 }
 
+type V3 = [number, number, number];
+
+function sub(a: V3, b: V3): V3 { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }
+function dot(a: V3, b: V3): number { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+function len(a: V3): number { return Math.hypot(a[0], a[1], a[2]); }
+function clamp01(v: number): number { return Math.max(0, Math.min(1, v)); }
+
+function closestPointTriangle(p: V3, a: V3, b: V3, c: V3): V3 {
+  const ab = sub(b, a), ac = sub(c, a), ap = sub(p, a);
+  const d1 = dot(ab, ap), d2 = dot(ac, ap);
+  if (d1 <= 0 && d2 <= 0) return a;
+  const bp = sub(p, b);
+  const d3 = dot(ab, bp), d4 = dot(ac, bp);
+  if (d3 >= 0 && d4 <= d3) return b;
+  const vc = d1 * d4 - d3 * d2;
+  if (vc <= 0 && d1 >= 0 && d3 <= 0) {
+    const v = d1 / (d1 - d3);
+    return [a[0] + ab[0] * v, a[1] + ab[1] * v, a[2] + ab[2] * v];
+  }
+  const cp = sub(p, c);
+  const d5 = dot(ab, cp), d6 = dot(ac, cp);
+  if (d6 >= 0 && d5 <= d6) return c;
+  const vb = d5 * d2 - d1 * d6;
+  if (vb <= 0 && d2 >= 0 && d6 <= 0) {
+    const w = d2 / (d2 - d6);
+    return [a[0] + ac[0] * w, a[1] + ac[1] * w, a[2] + ac[2] * w];
+  }
+  const va = d3 * d6 - d5 * d4;
+  if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) {
+    const w = (d4 - d3) / (d4 - d3 + d5 - d6);
+    const bc = sub(c, b);
+    return [b[0] + bc[0] * w, b[1] + bc[1] * w, b[2] + bc[2] * w];
+  }
+  const denom = 1 / (va + vb + vc);
+  const v = vb * denom;
+  const w = vc * denom;
+  return [a[0] + ab[0] * v + ac[0] * w, a[1] + ab[1] * v + ac[1] * w, a[2] + ab[2] * v + ac[2] * w];
+}
+
+function normalBucket(n: V3): string {
+  const ax = Math.abs(n[0]), ay = Math.abs(n[1]), az = Math.abs(n[2]);
+  const dominant = ax >= ay && ax >= az ? 0 : ay >= az ? 1 : 2;
+  const sx = n[0] < 0 ? 1 : 0, sy = n[1] < 0 ? 1 : 0, sz = n[2] < 0 ? 1 : 0;
+  return `${dominant}:${sx}${sy}${sz}`;
+}
+
+function uvBucket(u: number, v: number): string {
+  const bu = Math.max(0, Math.min(3, Math.floor(clamp01(u) * 4)));
+  const bv = Math.max(0, Math.min(3, Math.floor(clamp01(v) * 4)));
+  return `${bu},${bv}`;
+}
+
+function lodErrorMetrics(original: MeshData, lod: MeshData): Pick<LodResult, 'surfaceError' | 'silhouetteError'> {
+  const beforeBox = boundingBox(original);
+  const afterBox = boundingBox(lod);
+  const centerDelta = Math.hypot(
+    (beforeBox.min.x + beforeBox.max.x) / 2 - (afterBox.min.x + afterBox.max.x) / 2,
+    (beforeBox.min.y + beforeBox.max.y) / 2 - (afterBox.min.y + afterBox.max.y) / 2,
+    (beforeBox.min.z + beforeBox.max.z) / 2 - (afterBox.min.z + afterBox.max.z) / 2,
+  );
+  const lodTris: [V3, V3, V3][] = [];
+  for (let t = 0; t < triangleCount(lod); t++) {
+    lodTris.push([0, 1, 2].map((e) => {
+      const vi = lod.indices[t * 3 + e]!;
+      return [lod.positions[vi * 3]!, lod.positions[vi * 3 + 1]!, lod.positions[vi * 3 + 2]!] as V3;
+    }) as [V3, V3, V3]);
+  }
+  let surfaceError = 0;
+  if (lodTris.length > 0) {
+    const n = vertexCount(original);
+    const stride = n > 20000 ? Math.ceil(n / 20000) : 1;
+    for (let i = 0; i < n; i += stride) {
+      const p: V3 = [original.positions[i * 3]!, original.positions[i * 3 + 1]!, original.positions[i * 3 + 2]!];
+      let best = Infinity;
+      for (const tri of lodTris) best = Math.min(best, len(sub(p, closestPointTriangle(p, tri[0], tri[1], tri[2]))));
+      surfaceError = Math.max(surfaceError, best);
+    }
+  }
+  return {
+    surfaceError,
+    silhouetteError: {
+      bboxSizeDelta: {
+        x: Math.abs(beforeBox.size.x - afterBox.size.x),
+        y: Math.abs(beforeBox.size.y - afterBox.size.y),
+        z: Math.abs(beforeBox.size.z - afterBox.size.z),
+      },
+      centerDelta,
+    },
+  };
+}
+
 /**
- * Vertex-clustering simplification. Vertices falling into the same grid
- * cell collapse to their centroid; degenerate triangles drop out. Groups
- * are rebuilt from surviving triangles (material preserved per triangle).
- * Solids are merged into one (LOD meshes are render proxies, not
- * production assets — the quality gate applies to LOD0).
+ * Seam-aware vertex-clustering simplification. The cluster key includes the
+ * position cell, a normal bucket (dominant axis + sign octant), and a UV
+ * bucket, so hard edges, UV seams, and opposite faces of thin sheets are not
+ * averaged into one representative. Degenerate triangles drop out. Groups
+ * are rebuilt by material + UV intent. Solids are merged into one (LOD
+ * meshes are render proxies, not production assets).
  */
 export function simplifyMesh(mesh: MeshData, cellSize: number): LodResult {
   const facesBefore = triangleCount(mesh);
   const n = vertexCount(mesh);
   const cellOf = new Map<string, number[]>();
-  const cellKey = (x: number, y: number, z: number) => `${Math.floor(x / cellSize)},${Math.floor(y / cellSize)},${Math.floor(z / cellSize)}`;
+  const cellKey = (i: number) => {
+    const x = mesh.positions[i * 3]!, y = mesh.positions[i * 3 + 1]!, z = mesh.positions[i * 3 + 2]!;
+    const nb = mesh.normals ? normalBucket([mesh.normals[i * 3]!, mesh.normals[i * 3 + 1]!, mesh.normals[i * 3 + 2]!]) : 'n';
+    const ub = mesh.uvs ? uvBucket(mesh.uvs[i * 2]!, mesh.uvs[i * 2 + 1]!) : 'u';
+    return `${Math.floor(x / cellSize)},${Math.floor(y / cellSize)},${Math.floor(z / cellSize)}|${nb}|${ub}`;
+  };
   for (let i = 0; i < n; i++) {
-    const key = cellKey(mesh.positions[i * 3]!, mesh.positions[i * 3 + 1]!, mesh.positions[i * 3 + 2]!);
+    const key = cellKey(i);
     if (!cellOf.has(key)) cellOf.set(key, []);
     cellOf.get(key)!.push(i);
   }
@@ -67,22 +170,34 @@ export function simplifyMesh(mesh: MeshData, cellSize: number): LodResult {
     }
   }
   const triMaterial = new Int32Array(facesBefore).fill(0);
+  const triIntent = new Array<string>(facesBefore).fill('unique');
   for (const g of mesh.groups) {
-    for (let t = g.triangleStart; t < g.triangleStart + g.triangleCount && t < facesBefore; t++) triMaterial[t] = g.materialIndex;
+    for (let t = g.triangleStart; t < g.triangleStart + g.triangleCount && t < facesBefore; t++) {
+      triMaterial[t] = g.materialIndex;
+      triIntent[t] = g.uvIntent ?? mesh.materials[g.materialIndex]?.uvIntent ?? 'unique';
+    }
   }
-  const byMaterial = new Map<number, number[]>();
+  const byMaterial = new Map<string, { materialIndex: number; uvIntent: MeshData['groups'][number]['uvIntent']; indices: number[] }>();
   for (let t = 0; t < facesBefore; t++) {
     const a = remap[mesh.indices[t * 3]!]!, b = remap[mesh.indices[t * 3 + 1]!]!, c = remap[mesh.indices[t * 3 + 2]!]!;
     if (a === b || b === c || a === c) continue;
     const m = triMaterial[t]!;
-    if (!byMaterial.has(m)) byMaterial.set(m, []);
-    byMaterial.get(m)!.push(a, b, c);
+    const intent = triIntent[t] as MeshData['groups'][number]['uvIntent'];
+    const key = `${m}:${intent ?? 'unique'}`;
+    if (!byMaterial.has(key)) byMaterial.set(key, { materialIndex: m, uvIntent: intent, indices: [] });
+    byMaterial.get(key)!.indices.push(a, b, c);
   }
   const indices: number[] = [];
   const groups: MeshData['groups'] = [];
-  for (const [matIdx, idx] of [...byMaterial.entries()].sort((a, b) => a[0] - b[0])) {
-    groups.push({ name: `lod-mat-${matIdx}`, materialIndex: matIdx, triangleStart: indices.length / 3, triangleCount: idx.length / 3 });
-    indices.push(...idx);
+  for (const entry of [...byMaterial.values()].sort((a, b) => a.materialIndex - b.materialIndex || String(a.uvIntent).localeCompare(String(b.uvIntent)))) {
+    groups.push({
+      name: `lod-mat-${entry.materialIndex}`,
+      materialIndex: entry.materialIndex,
+      triangleStart: indices.length / 3,
+      triangleCount: entry.indices.length / 3,
+      ...(entry.uvIntent ? { uvIntent: entry.uvIntent } : {}),
+    });
+    indices.push(...entry.indices);
   }
   const out: MeshData = {
     name: `${mesh.name}-lod`,
@@ -95,7 +210,7 @@ export function simplifyMesh(mesh: MeshData, cellSize: number): LodResult {
     materials: mesh.materials,
     textures: mesh.textures,
   };
-  return { mesh: out, cellSize, maxError, faceCountBefore: facesBefore, faceCountAfter: indices.length / 3 };
+  return { mesh: out, cellSize, maxError, ...lodErrorMetrics(mesh, out), faceCountBefore: facesBefore, faceCountAfter: indices.length / 3 };
 }
 
 /** Build an LOD chain hitting face-ratio targets (binary search on cell size). */

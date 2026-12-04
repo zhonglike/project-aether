@@ -253,6 +253,17 @@ export function AssetLibraryPanel() {
             {ui.exportResult.missing.map((m) => (
               <div key={m.assetId} style={{ color: '#f5a524' }}>缺失 {m.assetId}：{m.reason}</div>
             ))}
+            {(ui.exportResult.qualityWarnings ?? []).map((q) => (
+              <div key={q.assetId} style={{ color: '#f5a524', marginTop: 4 }}>
+                <div>{q.name} 质量警告{q.reportHash ? `（报告 ${q.reportHash.slice(0, 12)}…）` : ''}</div>
+                {q.warnings.map((w, wi) => (
+                  <div key={wi}>[{w.type}] {w.message}</div>
+                ))}
+                {q.waivers.map((wv) => (
+                  <div key={wv.id}>豁免 {wv.id} [{wv.issueType}]：{wv.reason}</div>
+                ))}
+              </div>
+            ))}
             <details>
               <summary>LICENSES 清单</summary>
               <pre style={{ whiteSpace: 'pre-wrap', fontSize: 11 }}>{ui.exportResult.licensesManifest}</pre>
