@@ -19,3 +19,7 @@
 - 顺序：先完成 M5+P4 → 存 GitHub 私人仓库 → 再实施转换器。桥接 #16 已送 GPT 裁决可行性/路线/模块归属/验收标准（实施等裁决+P4+仓库存储后启动）。
 - 需求：转换 Aether 项目到 ForgeAX 天工引擎（造化插件）项目；默认输出路径=默认盘根目录 aether_game_build/game(数字)（自动编号），支持自定义路径；一键安装包（Windows 等）。
 - 本机事实：ForgeAX SDK 0.5.1 已装并实测（init/new/check/build/package，web-zip/single-html/tauri）；项目形态 forge.json(schemaVersion 3.0.0)+template.json(game-3d)+package.json(@forgeax/engine, three)+assets/+TS 源码；造化插件 fast_upload 跳过验证、上传≠发布、裸包缺 zaohua-platform-sdk 桥可能异常，插件侧验证在所有者 PC；@forgeax/game 0.4.2 与 SDK 0.5.1 错位记录在案。
+
+## M8-FX 登记（审查 #16，2026-12-04）
+
+ForgeAX 转换器归 Phase 5 M8 子模块 M8-FX — ForgeAX Export Adapter，顺序 M26 → M32 → M8（含 M8-FX）→ M17。实施前置：M5 完成、P4 通过、GitHub 私人仓库存储完成。裁决细节见 docs/reviews/FORGEAX_PROPOSAL_BRIDGE_016.md。

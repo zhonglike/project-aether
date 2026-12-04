@@ -383,3 +383,8 @@
 - 许可三状态：LicenseRecord.declaration（DECLARED/VERIFIED/CONFLICTED，声明与证据分别保存）；applyToolDeclaration 永不覆盖证据、冲突→CONFLICTED 隔离；verifyDeclaration 为唯一 VERIFIED 路径；judgeLicense 对 CONFLICTED/无证据 VERIFIED/声明自证 verified 层一律隔离。治理链接入：工具产物登记 DECLARED；重复内容冲突声明→CONFLICTED（证据保留，M5-PRE-T08）。
 - 技术债：TD-031 独立登记任务顺序泵；TD-024 补全问题描述/影响范围/复现条件/验收标准。
 - 测试：external-tools 38/38（新增 M5-PRE-T01..T08）、engine-core 179/179。证据类别：真实本地执行 + 合成攻击夹具 + 纯函数许可测试。
+
+## 2026-12-04 18:03 审查 #16：ForgeAX 转换器提案裁决（CONCEPT APPROVED — IMPLEMENTATION DEFERRED）
+
+- GPT 裁决（存档 docs/reviews/FORGEAX_PROPOSAL_BRIDGE_016.md）：路线 C 混合转换（静态原生化+M14 编译 TS/兼容解释器，路线 B 禁冒充原生）；等价性五道门 G1–G5（规范化语义表示）；事务式导出治理；路径 <SystemDrive>:\aether_game_build\gameN 单调递增不复用不覆盖；安装包分转换器/游戏两件、先便携后安装程序；归 Phase 5 M8 子模块 M8-FX（顺序 M26→M32→M8→M17）；zaohua-platform-sdk 宿主目标强制。
+- 实施前置：M5 完成 → P4 通过 → GitHub 私人仓库存储 → Phase 5 顺序内启动。不得提前启动 M8-FX。
