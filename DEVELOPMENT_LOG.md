@@ -266,3 +266,10 @@
 
 - docs/M15_REPORT.md 完成（五方面+M15-T01 证据、崩溃矩阵、泄漏计数、截图、限制、失败记录保留声明、段 0 闭环摘要）；M15 状态 IMPLEMENTED 待 GPT 桥接裁决，不自批、不启动 M13。
 - 状态文件同步：PROJECT_STATE/NEXT_ACTIONS/TASK_LEDGER/HANDOFF 更新至 M15 待裁决；TECHNICAL_DEBT 新增 TD-020（帧全量变换）/TD-021（地形全量重载）；KNOWN_ISSUES 新增 KI-2026-12-04-M15。
+
+## 2026-12-04 14:40 审查 #10：M15 批准，M13 开工（Phase 3 最后一站）
+
+- GPT 裁决（存档 docs/reviews/M15_REVIEW_BRIDGE_010.md）：M14 三项行动全部 PASS 关闭；M15 PASS WITH ACTIONS 批准（五方面+M15-T01 通过）；M13 批准开工（几何检测+结构化诊断+受控批量修复）；M13 完成后停 P3。
+- 行动项 M15-T50：Swap-ACK 崩溃窗口（generation/commit record 判定实际状态），先行闭环。
+- TD-020/021 详情须补入 M13 开工记录（描述/影响/风险/规避/关闭条件）。
+- durable 意图键永不淘汰（不得为压缩存档改 FIFO）。
