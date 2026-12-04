@@ -231,6 +231,16 @@ describe('M36 quality suite: defect fixtures', () => {
     expect(report.verdict).toBe('pass');
   });
 
+  it('M36-T15: orphan vertices are reported', () => {
+    const mesh = cleanBox();
+    const positions = new Float32Array(mesh.positions.length + 3);
+    positions.set(mesh.positions);
+    positions.set([5, 5, 5], mesh.positions.length);
+    const withOrphan: MeshData = { ...mesh, positions };
+    const report = analyzeMesh(withOrphan);
+    expect(report.issues.some((i) => i.type === 'orphan-vertex')).toBe(true);
+  });
+
   it('M36-T14: qualityGate rejects defective mesh with named errors', () => {
     const mesh = clone(cleanBox());
     mesh.indices = mesh.indices.slice(0, mesh.indices.length - 6);

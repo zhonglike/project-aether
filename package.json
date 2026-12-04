@@ -10,6 +10,7 @@
     "build": "pnpm -r --if-present run build"
   },
   "devDependencies": {
+    "@dimforge/rapier3d-compat": "^0.21.0",
     "tsx": "^4.23.15",
     "typescript": "^5.7.0",
     "vitest": "^3.0.0"

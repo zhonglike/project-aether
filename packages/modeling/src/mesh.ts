@@ -473,12 +473,47 @@ export function weldVertices(mesh: MeshData, eps = 1e-6): MeshData {
   }
   const indices = new Uint32Array(mesh.indices.length);
   for (let i = 0; i < mesh.indices.length; i++) indices[i] = remap[mesh.indices[i]!]!;
+  const welded: MeshData = {
+    ...mesh,
+    positions: new Float32Array(positions),
+    ...(mesh.normals ? { normals: new Float32Array(normals) } : {}),
+    ...(mesh.uvs ? { uvs: new Float32Array(uvs) } : {}),
+    indices,
+  };
+  return compactVertices(welded);
+}
+
+/** Drop vertices not referenced by any triangle (remaps indices + skin). */
+export function compactVertices(mesh: MeshData): MeshData {
+  const n = vertexCount(mesh);
+  const used = new Uint8Array(n);
+  for (const i of mesh.indices) used[i] = 1;
+  if (used.every((u) => u === 1)) return mesh;
+  const remap = new Uint32Array(n);
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const uvs: number[] = [];
+  const joints: number[] = [];
+  const weights: number[] = [];
+  for (let i = 0; i < n; i++) {
+    if (!used[i]) continue;
+    remap[i] = positions.length / 3;
+    positions.push(mesh.positions[i * 3]!, mesh.positions[i * 3 + 1]!, mesh.positions[i * 3 + 2]!);
+    if (mesh.normals) normals.push(mesh.normals[i * 3]!, mesh.normals[i * 3 + 1]!, mesh.normals[i * 3 + 2]!);
+    if (mesh.uvs) uvs.push(mesh.uvs[i * 2]!, mesh.uvs[i * 2 + 1]!);
+    if (mesh.skin) {
+      for (let k = 0; k < 4; k++) { joints.push(mesh.skin.joints[i * 4 + k]!); weights.push(mesh.skin.weights[i * 4 + k]!); }
+    }
+  }
+  const indices = new Uint32Array(mesh.indices.length);
+  for (let i = 0; i < mesh.indices.length; i++) indices[i] = remap[mesh.indices[i]!]!;
   return {
     ...mesh,
     positions: new Float32Array(positions),
     ...(mesh.normals ? { normals: new Float32Array(normals) } : {}),
     ...(mesh.uvs ? { uvs: new Float32Array(uvs) } : {}),
     indices,
+    ...(mesh.skin ? { skin: { ...mesh.skin, joints: new Uint16Array(joints), weights: new Float32Array(weights) } } : {}),
   };
 }
 

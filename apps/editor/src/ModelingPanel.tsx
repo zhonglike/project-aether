@@ -55,8 +55,11 @@ export function ModelingPanel() {
       quality: quality ? { ok: quality.ok, verdict: quality.report?.verdict, issues: quality.report?.issues.length } : null,
       lod: lod ? { ok: lod.ok, faces: lod.faces, lod: lod.lod } : null,
       lastAsset,
+      setGenerator: (id: string) => setGenId(id),
+      setParam: (name: string, value: string) => setValues((v) => ({ ...v, [`${genId}:${name}`]: value })),
+      generate: () => generate(),
     };
-  }, [generators, tasks, quality, lod, lastAsset]);
+  }, [generators, tasks, quality, lod, lastAsset, genId]);
 
   const inspect = async (assetId: string): Promise<void> => {
     if (!sceneId) return;

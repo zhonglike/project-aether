@@ -509,6 +509,18 @@ export function analyzeMesh(mesh: MeshData, opts: QualityGateOptions = {}): Qual
     }
   }
 
+  // Orphan vertices (not referenced by any triangle) waste memory and
+  // usually indicate a broken weld/merge step.
+  {
+    const used = new Uint8Array(vertexCount(mesh));
+    for (const i of mesh.indices) if (i < used.length) used[i] = 1;
+    let orphans = 0;
+    for (const u of used) if (!u) orphans++;
+    if (orphans > 0) {
+      push({ id: 'Q-ORPHAN', type: 'orphan-vertex', severity: 'warning', message: `${orphans} vertices are not referenced by any triangle`, measured: { count: orphans } });
+    }
+  }
+
   // UV analysis.
   const texturedMaterials = mesh.materials.filter((m) => m.textures?.baseColor || m.textures?.normal || m.textures?.roughnessMetallic || m.textures?.occlusion);
   if (!mesh.uvs) {

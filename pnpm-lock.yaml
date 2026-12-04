@@ -185,6 +185,9 @@ importers:
 
   .:
     devDependencies:
+      '@dimforge/rapier3d-compat':
+        specifier: ^0.21.0
+        version: 0.21.0
       tsx:
         specifier: ^4.23.15
         version: 4.23.15
