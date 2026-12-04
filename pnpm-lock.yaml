@@ -452,6 +452,31 @@ importers:
         specifier: ^24.0.0
         version: 24.19.4
 
+  packages/world-builder:
+    dependencies:
+      '@aether/asset-library':
+        specifier: workspace:*
+        version: link:../asset-library
+      '@aether/engine-core':
+        specifier: workspace:*
+        version: link:../engine-core
+      '@aether/modeling':
+        specifier: workspace:*
+        version: link:../modeling
+      '@aether/scripting':
+        specifier: workspace:*
+        version: link:../scripting
+    devDependencies:
+      '@aether/physics':
+        specifier: workspace:*
+        version: link:../physics
+      '@aether/runtime':
+        specifier: workspace:*
+        version: link:../runtime
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.19.4
+
   services/core-host:
     dependencies:
       '@aether/asset-library':
