@@ -416,3 +416,8 @@
 - 仓库 https://github.com/zhonglike/project-aether（Public，Apache-2.0；所有者建仓，初始提交仅含 LICENSE）。快照推送提交 8b53802d9fa7c161d45dd64c1b39cab69cf045d6（main）：428 个 UTF-8 文件 4.21MiB。51 个二进制文件（证据截图 48 + 纹理样本 3，17.01MiB）按快照限制留本地，清单见 docs/GITHUB_STORAGE_REPORT.md；本地 git 完整历史保留（快照不含历史）。
 - 恢复验证：HTTPS 全新克隆 428 文件与本地逐文件 SHA-256 一致（0 差异、无多余文件）；克隆内 pnpm install --frozen-lockfile 成功、engine-core 179/179 通过。密钥扫描干净（无密钥文件/令牌模式）；可见性 Public（所有者决定开源）。
 - 同步记录：~/workspace/project-aether.muse-github-snapshot-sync.json。Phase 5 前置条件达成，启动 M26。
+
+## 2026-12-04 19:05 发布包 v0.1.0-p4 与在线预览（所有者指令）
+
+- 发布包 project-aether-v0.1.0-p4.zip（5.7MB）：仓库文本快照 + player/editor 构建产物 + RELEASE_NOTES（快速游玩/完整引擎启动说明）。
+- 在线预览上线 https://zhonglike.tech/aether/ （门户仓库 /aether/ 目录，4 次分批推送避开 413 上限）：落地页 + 可玩 Player 演示（本地无头 Chrome 实测渲染游玩，SwiftShader）+ Editor 界面（静态预览，完整功能需本地后端，页面已明示）。线上三页与资源均 200 实测。
