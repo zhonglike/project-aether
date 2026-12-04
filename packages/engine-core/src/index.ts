@@ -18,6 +18,7 @@ export * from './world-plan.js';
 export * from './world-audit.js';
 export * from './diagnostics.js';
 export * from './diagnostics-fix.js';
+export * from './qa-detectors.js';
 export * from './license.js';
 export * from './export-gate.js';
 export * from './executor.js';

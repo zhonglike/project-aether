@@ -25,7 +25,21 @@ export type DiagnosticType =
   | 'BRIDGE_END_FLOATING'
   | 'BRIDGE_END_BURIED'
   | 'BRIDGE_BURIED'
-  | 'OUT_OF_BOUNDS';
+  | 'OUT_OF_BOUNDS'
+  // M32 QA detector classes (qa-detectors.ts)
+  | 'COLLISION_INTERPENETRATION'
+  | 'NAV_UNREACHABLE'
+  | 'ASSET_REF_MISSING'
+  | 'ASSET_LICENSE_BLOCKED'
+  | 'FLOW_QUEST_TARGET_MISSING'
+  | 'FLOW_QUEST_CYCLE'
+  | 'FLOW_SWITCH_TARGET_MISSING'
+  | 'FLOW_INTERACT_TARGET_MISSING'
+  | 'RUNTIME_SPAWN_BLOCKED'
+  | 'RUNTIME_SPAWN_UNSAFE'
+  | 'UI_BINDING_MISSING'
+  | 'UI_TEXT_OVERFLOW'
+  | 'UI_DUPLICATE_ID';
 
 export type DiagnosticSeverity = 'error' | 'warning';
 
@@ -63,6 +77,10 @@ export interface DiagnosticIssue {
   sceneRevision: number;
   /** Hash of the object JSON at detection time (staleness check). */
   objectVersion: string;
+  /** M32 QA detector class (qa-detectors.ts); absent for M13 geometry issues. */
+  detectorClass?: string;
+  /** M32 detector implementation version that produced this issue. */
+  detectorVersion?: string;
 }
 
 export interface DiagnosticsConfig {
@@ -123,9 +141,9 @@ export function objectVersionOf(e: EntityData): string {
   return sha256Hex(canonicalJson(e)).slice(0, 16);
 }
 
-function r3(n: number): number { return Math.round(n * 1000) / 1000; }
+export function r3(n: number): number { return Math.round(n * 1000) / 1000; }
 
-function makeIssueId(type: DiagnosticType, objectId: string, relatedIds: string[], pos: Vec3): string {
+export function makeIssueId(type: DiagnosticType, objectId: string, relatedIds: string[], pos: Vec3): string {
   const key = `${type}|${objectId}|${[...relatedIds].sort().join(',')}|${r3(pos.x)},${r3(pos.y)},${r3(pos.z)}`;
   return `m13-${sha256Hex(key).slice(0, 10)}`;
 }
@@ -173,7 +191,7 @@ function matApply(m: Mat4, p: Vec3): Vec3 {
   };
 }
 
-function vec3Of(v: unknown, dflt: Vec3): Vec3 {
+export function vec3Of(v: unknown, dflt: Vec3): Vec3 {
   if (typeof v === 'object' && v !== null) {
     const o = v as Record<string, unknown>;
     return {
@@ -185,7 +203,7 @@ function vec3Of(v: unknown, dflt: Vec3): Vec3 {
   return { ...dflt };
 }
 
-function numOf(v: unknown, dflt: number): number {
+export function numOf(v: unknown, dflt: number): number {
   return typeof v === 'number' && Number.isFinite(v) ? v : dflt;
 }
 

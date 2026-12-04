@@ -127,7 +127,10 @@ export function planBatchFix(
         const t = p.fix.targetPosition;
         if (!t) continue;
         if (p.type === 'FLOATING' || p.type === 'BURIED') merged.y = t.y;
-        if (p.type === 'OUT_OF_BOUNDS') { merged.x = t.x; merged.z = t.z; }
+        else if (p.type === 'OUT_OF_BOUNDS') { merged.x = t.x; merged.z = t.z; }
+        // M32 QA position fixes (collision separation, nav relocation,
+        // spawn safety) carry a full target position.
+        else { merged.x = t.x; merged.y = t.y; merged.z = t.z; }
       }
       const local = geo.worldToParentLocal(objectId, merged);
       const t = entity.components['Transform'] ?? {};
