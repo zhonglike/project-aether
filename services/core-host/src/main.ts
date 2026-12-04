@@ -79,7 +79,15 @@ async function main(): Promise<void> {
   fs.mkdirSync(args.sceneDir, { recursive: true });
   const expectedToken = fs.readFileSync(args.tokenFile, 'utf8').trim();
 
-  const lock = AuthorityLock.acquire(args.sceneDir);
+  // Takeover order (review #5): authority flock -> WAL flock -> epoch++
+  // -> WAL recovery -> verify -> release WAL section -> accept commands.
+  // The store (and its WAL lock helper) is therefore created before the
+  // authority lock; the fence check late-binds to the acquired lock.
+  let lock: AuthorityLock;
+  const fenceCheck = (): void => {
+    if (!lock) throw new AetherError(ERR.LOCK_LOST, 'authority lock not yet acquired');
+    lock.assertOwned();
+  };
   // Test-only fault injection (LOCK-T14/T15/T16, P2-R1/R2). Never set in
   // production. Both hooks kill the flock holder tree, then POLL for the
   // successor's takeover signal (epoch file advanced past mine) instead
@@ -103,7 +111,7 @@ async function main(): Promise<void> {
     while (Date.now() < deadline) {
       try {
         const epochNow = parseInt(fs.readFileSync(epochPath, 'utf8'), 10);
-        if (epochNow > lock.info.fencingEpoch) return;
+        if (epochNow > lock!.info.fencingEpoch) return;
       } catch { /* epoch file momentarily unreadable; keep polling */ }
       Atomics.wait(slice, 0, 0, 25);
     }
@@ -118,27 +126,56 @@ async function main(): Promise<void> {
     pauseArmed = false;
     const readyPath = path.join(args.sceneDir, 'test-pause-ready.json');
     const releasePath = path.join(args.sceneDir, 'test-pause-release');
-    fs.writeFileSync(readyPath, JSON.stringify({ pid: process.pid, epoch: lock.info.fencingEpoch, at: new Date().toISOString() }));
+    fs.writeFileSync(readyPath, JSON.stringify({ pid: process.pid, epoch: lock!.info.fencingEpoch, at: new Date().toISOString() }));
     const deadline = Date.now() + 60000;
     const slice = new Int32Array(new SharedArrayBuffer(4));
     while (Date.now() < deadline && !fs.existsSync(releasePath)) {
       Atomics.wait(slice, 0, 0, 25);
     }
   };
-  const walTestHooks: { afterWriteBeforeFsync?: () => void; beforeAppend?: () => void } = {};
+  // LOCK-T19a/T20: pause INSIDE the WAL critical section, after the
+  // epoch check passed and before the frame reaches the lock holder.
+  let pauseCsArmed = process.env['AETHER_TEST_PAUSE_IN_WAL_CS'] === '1';
+  const pauseInWalCs = (): void => {
+    if (!pauseCsArmed) return;
+    pauseCsArmed = false;
+    const readyPath = path.join(args.sceneDir, 'test-pause-cs-ready.json');
+    const releasePath = path.join(args.sceneDir, 'test-pause-cs-release');
+    fs.writeFileSync(readyPath, JSON.stringify({ pid: process.pid, epoch: lock!.info.fencingEpoch, at: new Date().toISOString() }));
+    const deadline = Date.now() + 60000;
+    const slice = new Int32Array(new SharedArrayBuffer(4));
+    while (Date.now() < deadline && !fs.existsSync(releasePath)) {
+      Atomics.wait(slice, 0, 0, 25);
+    }
+  };
+  const walTestHooks: { afterWriteBeforeFsync?: () => void; beforeAppend?: () => void; inCsAfterEpochCheck?: () => void } = {};
   if (process.env['AETHER_TEST_FLOCK_KILL_AFTER_WRITE'] === '1') walTestHooks.afterWriteBeforeFsync = killAndWaitTakeover;
   if (pauseArmed) walTestHooks.beforeAppend = pauseBeforeWalWrite;
-  const testHooks = Object.keys(walTestHooks).length > 0 ? { hooks: { wal: walTestHooks } } : {};
+  if (pauseCsArmed) walTestHooks.inCsAfterEpochCheck = pauseInWalCs;
   const executorHookSet: { afterAppendBeforeApply?: () => void; afterFence3BeforeTerminal?: () => void } = {};
   if (process.env['AETHER_TEST_FLOCK_KILL_AFTER_FENCE2'] === '1') executorHookSet.afterAppendBeforeApply = killAndWaitTakeover;
   // LOCK-T18: watchdog dies after fence #3 passed, before terminal/ACK.
   if (process.env['AETHER_TEST_FLOCK_KILL_AFTER_FENCE3'] === '1') executorHookSet.afterFence3BeforeTerminal = killAndWaitTakeover;
   const executorTestHooks = Object.keys(executorHookSet).length > 0 ? { hooks: executorHookSet } : {};
   const store = new SceneStore(args.sceneDir, {
-    authorityEpoch: lock.info.fencingEpoch,
-    fenceCheck: () => lock.assertOwned(),
-    ...testHooks,
+    fenceCheck,
+    epochFile: path.join(args.sceneDir, 'authority.epoch'),
+    // Passed by reference: the LOCK-T19c hook below is attached after
+    // construction (it needs store.walHelperPid at call time) but
+    // before create()/load() build the WalWriter.
+    hooks: { wal: walTestHooks },
   });
+  // LOCK-T19c: WAL helper dies after a durable append, before fence #2.
+  if (process.env['AETHER_TEST_KILL_WAL_HELPER_AFTER_APPEND'] === '1') {
+    walTestHooks.afterWriteBeforeFsync = () => {
+      const pid = store.walHelperPid;
+      if (pid) { try { process.kill(pid, 'SIGKILL'); } catch { /* gone */ } }
+    };
+  }
+  lock = AuthorityLock.acquire(args.sceneDir, {
+    beforeEpochAdvance: () => store.acquireTakeoverSection(),
+  });
+  store.setAuthorityEpoch(lock.info.fencingEpoch);
   const sceneId = args.sceneId ?? path.basename(args.sceneDir);
   if (!store.exists()) {
     store.create(emptyScene(sceneId, args.sceneName ?? sceneId));
@@ -152,10 +189,16 @@ async function main(): Promise<void> {
     initialGrants: { owner: ['scene.edit', 'scene.force-undo', 'scene.admin'] },
     onAudit: (e) => audits.push(e),
     // Fence #3 (P2-R1): re-verified after apply, before terminal/ACK.
-    fenceCheck: () => lock.assertOwned(),
+    fenceCheck,
     ...executorTestHooks,
   });
-  await executor.recover();
+  try {
+    await executor.recover();
+  } finally {
+    // Recovery verified inside the section (store.loadLocked rechecks
+    // size + hash tail); only now may the WAL section be released.
+    store.releaseTakeoverSection();
+  }
   const pipeline = new AssetPipeline(args.sceneDir, store.assets);
   await pipeline.rebuildIndex();
   lock.onLost = () => {
@@ -205,7 +248,7 @@ async function main(): Promise<void> {
       case 'status':
         return {
           hostInstanceId: lock.info.hostInstanceId, fencingEpoch: lock.info.fencingEpoch, lockMechanism: lock.info.mechanism,
-          walLockMechanism: store.walLockMechanism,
+          walLockMechanism: store.walLockMechanism, walHelperPid: store.walHelperPid,
           revision: executor.currentRevision, stateHash: executor.getStateHash(),
           writeBlocked: executor.writeBlocked, writeBlockedReason: executor.writeBlockedReason,
           permissions: executor.permissions.snapshot(), sceneId,

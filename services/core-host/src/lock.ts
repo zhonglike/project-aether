@@ -107,7 +107,15 @@ export class AuthorityLock {
 
   get isLost(): boolean { return this.lost; }
 
-  static acquire(sceneDir: string): AuthorityLock {
+  /**
+   * Acquire authority. Takeover order (review #5): authority flock ->
+   * beforeEpochAdvance hook (caller acquires the WAL flock) -> epoch++
+   * -> publish. The epoch therefore never advances while a predecessor
+   * writer is inside its WAL append section. If the hook throws, the
+   * flock is released and the error propagates (host exits; respawn
+   * retries — the predecessor's section is bounded).
+   */
+  static acquire(sceneDir: string, hooks: { beforeEpochAdvance?: () => void } = {}): AuthorityLock {
     fs.mkdirSync(sceneDir, { recursive: true });
     const lockPath = path.join(sceneDir, 'authority.lock');
     const epochPath = path.join(sceneDir, 'authority.epoch');
@@ -129,6 +137,15 @@ export class AuthorityLock {
     } else {
       mechanism = 'oxcl-fallback';
       AuthorityLock.oxclClaim(sceneDir, lockPath);
+    }
+
+    // Authority mutual exclusion held. Enter the WAL section BEFORE
+    // advancing the epoch (review #5 T20 ordering).
+    try {
+      hooks.beforeEpochAdvance?.();
+    } catch (e) {
+      if (flockChild) { try { flockChild.kill('SIGKILL'); } catch { /* noop */ } }
+      throw e;
     }
 
     // Under mutual exclusion: advance the fencing epoch durably, then publish info.
@@ -265,9 +282,30 @@ export class AuthorityLock {
     this.heartbeatTimer.unref();
   }
 
+  /**
+   * Synchronous flock-holder liveness. ChildProcess.exitCode is only
+   * updated when the event loop processes the exit event; a host
+   * blocked in a synchronous commit path (Atomics.wait hooks, sync WAL
+   * append) would otherwise miss a watchdog death until the loop
+   * turns. /proc state 'Z' (zombie, not yet reaped) counts as dead:
+   * the flock fd is already closed by the kernel at process death.
+   */
+  private flockHolderAlive(): boolean {
+    const child = this.flockChild;
+    if (!child || child.exitCode !== null) return false;
+    if (!child.pid) return false;
+    try {
+      const stat = fs.readFileSync(`/proc/${child.pid}/stat`, 'utf8');
+      const state = stat.slice(stat.lastIndexOf(')') + 2).split(' ')[0];
+      return state !== 'Z' && state !== 'X';
+    } catch {
+      return false; // process gone
+    }
+  }
+
   private verifyOwnership(): void {
     if (this.info.mechanism === 'flock') {
-      if (!this.flockChild || this.flockChild.exitCode !== null) {
+      if (!this.flockHolderAlive()) {
         throw new AetherError(ERR.LOCK_LOST, 'flock holder process exited; authority lost');
       }
     }
