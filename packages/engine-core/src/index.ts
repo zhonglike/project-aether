@@ -16,5 +16,7 @@ export * from './terrain.js';
 export * from './terrain-gen.js';
 export * from './world-plan.js';
 export * from './world-audit.js';
+export * from './diagnostics.js';
+export * from './diagnostics-fix.js';
 export * from './executor.js';
 export * from './memory-persistence.js';
