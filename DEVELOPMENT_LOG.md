@@ -247,3 +247,10 @@
 - 定版：audio/net/ui.showMessage/physics.applyImpulse/npc.talk/game.switchScene 为不可回滚外部副作用（注册表 external:true），禁止进入 flow.atomic；提交点=节点执行时刻，应置于 committed 之后。编译期可达集检查（含 func.call 函数图）报 EXTERNAL_IN_ATOMIC 定位节点；嵌套原子报 NESTED_ATOMIC；适配器组内守卫+运行时事务守卫兜底；原子回滚截断 body 内排队自定义事件。
 - 测试：M14-T46（编译三场景）、T47（自定义事件回滚截断）、T48（适配器守卫）、T49（运行时加载禁用+诊断）；scripting 43/43、runtime 39/39、engine-core 144/144。
 - 段 0（M14 行动项）全部闭环：T42 + ACTION-03 + 外部副作用规则。语义正典 docs/SCRIPT_PERSISTENCE.md。
+
+## 2026-12-04 M15 段 1 单元 1–6：预览核心（Worker 隔离/热重载/迁移/泄漏/崩溃矩阵）
+
+- GameRuntime 新增：prepareScriptSwap/commitScriptSwap/discardPreparedSwap/swapScripts（M15-T01：quiesce→实例表原子替换线性化点→fence+dispose→排队事件冲刷）、变量迁移（同名同类型迁移、类型变化整单拒绝 MIGRATION_TYPE_MISMATCH、added/dropped 报告、halted 不迁移）、脚本生命周期计数、patchScene（增量替换实体/重建碰撞体与派生条目/重应用脚本覆盖与持久字段/NPC 保状态重建/地形变化报 fullReload）。
+- 新包 @aether/preview：版本化协议（PREVIEW_PROTOCOL_VERSION=1）、PreviewHostCore（Worker 内沙箱 GameRuntime、Worker 本地 MemorySaveStorage 存档、300 步自动 checkpoint、热重载 ack 后 checkpoint）、PreviewClient（last-good 账本、未 ack 切换视为未提交、崩溃检测+checkpoint 恢复、资产 hash 断言、帧序数等待防竞态）、Node worker_threads 传输（真实 process.exit 崩溃注入）。
+- 测试 M15-T01..T15（host 11 + worker 5）：原子切换、Prepare 失败旧实例续跑、迁移拒绝/接受、切换窗口排队恰一次、fence+持久去重跨切换、50 次热重载计数稳定（created 51/disposed 50/active 1、效果恰 50 次）、场景 patch、资产 hash 不变、暂停/单步/重启、架构断言；崩溃矩阵五场景全真实终止（启动/执行/提交前/提交后/连续×3），恢复均落 last-good、奖励不重复、正式 Runtime 不受影响。
+- 修复记录：var.set 参数名 variableId/math.constNumber（测试图修正）；客户端帧等待改为序数目标（暂停 ack 帧曾抢答 step 等待者，T10/T14 失败根因）。

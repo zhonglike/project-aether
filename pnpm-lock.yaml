@@ -302,6 +302,22 @@ importers:
         specifier: ^24.0.0
         version: 24.19.4
 
+  packages/preview:
+    dependencies:
+      '@aether/engine-core':
+        specifier: workspace:*
+        version: link:../engine-core
+      '@aether/runtime':
+        specifier: workspace:*
+        version: link:../runtime
+      '@aether/scripting':
+        specifier: workspace:*
+        version: link:../scripting
+    devDependencies:
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.19.4
+
   packages/providers: {}
 
   packages/renderer:

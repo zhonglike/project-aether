@@ -72,6 +72,44 @@ interface TriggerEntry {
 
 export type RuntimePhase = 'running' | 'paused' | 'stopped';
 
+/** M15: one graph's variable migration outcome during a script swap. */
+export interface ScriptMigrationEntry {
+  graphId: string;
+  migratedVars: string[];
+  droppedVars: string[];
+  addedVars: string[];
+  /** Old instance was halted; the new instance starts unhalted. */
+  haltedReset: boolean;
+}
+
+/** M15-T01: hot-reload swap report (prepare -> quiesce -> swap -> dispose). */
+export interface ScriptSwapReport {
+  ok: boolean;
+  swapId: number;
+  /** Monotonic script plan version after the swap (unchanged on rejection). */
+  planVersion: number;
+  diagnostics: { graphId: string; diagnostics: GraphDiagnostic[] }[];
+  rejected: { graphId: string; code: string; message: string }[];
+  migrations: ScriptMigrationEntry[];
+  disposedGraphIds: string[];
+  addedGraphIds: string[];
+  pendingEventsFlushed: number;
+  disposeErrors: { graphId: string; message: string }[];
+  planHashes: Record<string, string>;
+  /** The single linearization point of the swap. */
+  linearizationPoint: 'instances-map-swap';
+}
+
+/** Prepared (compiled + migration-validated) swap, not yet installed. */
+export interface PreparedScriptSwap {
+  ok: boolean;
+  instances: Map<string, ScriptExecutor>;
+  diagnostics: { graphId: string; diagnostics: GraphDiagnostic[] }[];
+  rejected: { graphId: string; code: string; message: string }[];
+  migrations: ScriptMigrationEntry[];
+  planHashes: Record<string, string>;
+}
+
 export class GameRuntime {
   readonly state = new GameState();
   readonly events: GameEvent[] = [];
@@ -100,6 +138,13 @@ export class GameRuntime {
   // M14 scripting
   private scriptInstances = new Map<string, ScriptExecutor>();
   private scriptChain: Promise<void> = Promise.resolve();
+  // M15 hot reload
+  private scriptPlanVersion = 0;
+  private scriptSwapSeq = 0;
+  private scriptSwapping = false;
+  private pendingScriptEvents: ScriptEvent[] = [];
+  private scriptCreatedCount = 0;
+  private scriptDisposedCount = 0;
   private scriptOverrides = new Map<string, NonNullable<ScriptSaveState['transforms'][string]>>();
   /** M14-ACTION-03: persistent component-field overrides (entity|component|field -> value). */
   private scriptPersistentFields = new Map<string, unknown>();
@@ -174,34 +219,10 @@ export class GameRuntime {
     this.interactables = [];
     this.triggers = [];
     for (const e of Object.values(scene.entities)) {
-      const pos = entityPosition(e);
-      const inter = e.components['Interactable'];
-      if (inter) {
-        const item = e.components['Item'];
-        this.interactables.push({
-          entityId: e.id,
-          kind: String(inter['kind'] ?? 'pickup'),
-          itemId: String(inter['itemId'] ?? item?.['itemId'] ?? ''),
-          prompt: String(inter['prompt'] ?? 'Interact'),
-          range: typeof inter['range'] === 'number' ? inter['range'] : 2.5,
-          once: inter['once'] !== false,
-          position: pos,
-        });
-      }
-      const trig = e.components['Trigger'];
-      if (trig) {
-        this.triggers.push({
-          entityId: e.id,
-          action: String(trig['action'] ?? 'message'),
-          message: String(trig['message'] ?? ''),
-          questId: String(trig['questId'] ?? ''),
-          targetScene: String(trig['targetScene'] ?? ''),
-          radius: typeof trig['radius'] === 'number' ? trig['radius'] : 3,
-          once: trig['once'] !== false,
-          position: pos,
-          inside: false,
-        });
-      }
+      const inter = deriveInteractable(e);
+      if (inter) this.interactables.push(inter);
+      const trig = deriveTrigger(e);
+      if (trig) this.triggers.push(trig);
     }
     this.hideConsumed();
 
@@ -232,41 +253,344 @@ export class GameRuntime {
 
   // ---- M14 scripting ---------------------------------------------------------
 
+  private createScriptExecutor(plan: import('@aether/scripting').ExecutionPlan, graphId: string): ScriptExecutor {
+    const sink = new RuntimeCommandSink(this.scriptBridge());
+    const host = createRuntimeHost(this.scriptBridge());
+    const adapter = new CommandAdapter(sink, new Set(plan.permissions));
+    this.scriptCreatedCount++;
+    return new ScriptExecutor(plan, adapter, host, {
+      instanceId: graphId,
+      onDispose: () => { this.scriptDisposedCount++; },
+    });
+  }
+
+  /**
+   * Parse + compile a graph set. Returns plans for compilable graphs and
+   * located diagnostics for the rest. Pure: creates no instances.
+   */
+  private compileScriptSet(rawGraphs: Record<string, unknown>): {
+    plans: Map<string, import('@aether/scripting').ExecutionPlan>;
+    diagnostics: { graphId: string; diagnostics: GraphDiagnostic[] }[];
+  } {
+    const parsed = new Map<string, GraphDocument>();
+    const diagnostics: { graphId: string; diagnostics: GraphDiagnostic[] }[] = [];
+    for (const [graphId, raw] of Object.entries(rawGraphs)) {
+      const { graph, diagnostics: diags } = parseGraph(raw);
+      if (!graph) {
+        diagnostics.push({ graphId, diagnostics: diags });
+        continue;
+      }
+      parsed.set(graphId, graph);
+    }
+    const plans = new Map<string, import('@aether/scripting').ExecutionPlan>();
+    for (const [graphId, graph] of parsed) {
+      const { plan, diagnostics: diags } = compileGraph(graph, { graphs: Object.fromEntries(parsed) });
+      if (!plan) {
+        diagnostics.push({ graphId, diagnostics: diags });
+        continue;
+      }
+      plans.set(graphId, plan);
+    }
+    return { plans, diagnostics };
+  }
+
   private initScripts(scene: SceneData): void {
     for (const ex of this.scriptInstances.values()) ex.dispose();
     this.scriptInstances.clear();
     this.scriptDiagnostics.length = 0;
     this.scriptOverrides.clear();
     this.scriptPersistentFields.clear();
+    this.pendingScriptEvents = [];
+    this.scriptSwapping = false;
     this.eventSeq = 0;
     this.stepCount = 0;
     this.drainedEvents = this.events.length;
     const rawGraphs = (scene.settings['graphs'] ?? {}) as Record<string, unknown>;
-    const parsed = new Map<string, GraphDocument>();
-    for (const [graphId, raw] of Object.entries(rawGraphs)) {
-      const { graph, diagnostics } = parseGraph(raw);
-      if (!graph) {
-        this.scriptDiagnostics.push({ graphId, diagnostics });
-        continue;
-      }
-      parsed.set(graphId, graph);
+    const { plans, diagnostics } = this.compileScriptSet(rawGraphs);
+    // Illegal graphs are disabled with located diagnostics, never executed.
+    this.scriptDiagnostics.push(...diagnostics);
+    for (const [graphId, plan] of plans) {
+      this.scriptInstances.set(graphId, this.createScriptExecutor(plan, graphId));
     }
-    const sink = new RuntimeCommandSink(this.scriptBridge());
-    const host = createRuntimeHost(this.scriptBridge());
-    for (const [graphId, graph] of parsed) {
-      const { plan, diagnostics } = compileGraph(graph, { graphs: Object.fromEntries(parsed) });
-      if (!plan) {
-        // Illegal graph: disabled with located diagnostics, never executes.
-        this.scriptDiagnostics.push({ graphId, diagnostics });
-        continue;
-      }
-      const adapter = new CommandAdapter(sink, new Set(plan.permissions));
-      this.scriptInstances.set(graphId, new ScriptExecutor(plan, adapter, host, { instanceId: graphId }));
+    this.scriptPlanVersion = Object.keys(rawGraphs).length > 0 ? 1 : 0;
+  }
+
+  // ---- M15 script hot reload (M15-T01) -------------------------------------
+
+  get currentScriptPlanVersion(): number { return this.scriptPlanVersion; }
+
+  get scriptLifecycleCounts(): { created: number; disposed: number; active: number } {
+    return { created: this.scriptCreatedCount, disposed: this.scriptDisposedCount, active: this.scriptInstances.size };
+  }
+
+  get scriptInstanceStates(): { graphId: string; planHash: string; graphVersion: number; halted: boolean; disposed: boolean; durableSeen: number; transientSeen: number }[] {
+    return [...this.scriptInstances.values()].map((ex) => ({
+      graphId: ex.graphId, planHash: ex.planHash, graphVersion: ex.graphVersion,
+      halted: ex.halted, disposed: ex.disposed,
+      durableSeen: ex.durableSeenCount, transientSeen: ex.transientSeenCount,
+    }));
+  }
+
+  get pendingScriptEventCount(): number { return this.pendingScriptEvents.length; }
+
+  /**
+   * Prepare a script swap: compile + validate migration WITHOUT touching
+   * the running instances. Any compile error or migration incompatibility
+   * rejects the whole swap (old set keeps running untouched).
+   */
+  prepareScriptSwap(rawGraphs: Record<string, unknown>): PreparedScriptSwap {
+    const { plans, diagnostics } = this.compileScriptSet(rawGraphs);
+    const rejected: PreparedScriptSwap['rejected'] = [];
+    const migrations: ScriptMigrationEntry[] = [];
+    const instances = new Map<string, ScriptExecutor>();
+    const planHashes: Record<string, string> = {};
+    for (const [graphId, plan] of plans) planHashes[graphId] = plan.planHash;
+    if (diagnostics.length > 0) {
+      return { ok: false, instances, diagnostics, rejected, migrations, planHashes };
     }
+    for (const [graphId, plan] of plans) {
+      const old = this.scriptInstances.get(graphId);
+      const entry: ScriptMigrationEntry = { graphId, migratedVars: [], droppedVars: [], addedVars: [], haltedReset: false };
+      const ex = this.createScriptExecutor(plan, graphId);
+      if (old) {
+        const oldState = old.snapshotState();
+        const oldVars = new Map(old.executionPlan.variables.map((v) => [v.id, v]));
+        const migratedVars: Record<string, unknown> = {};
+        let reject: { code: string; message: string } | null = null;
+        for (const nv of plan.variables) {
+          const ov = oldVars.get(nv.id);
+          if (!ov) { entry.addedVars.push(nv.id); continue; }
+          if (ov.type !== nv.type) {
+            reject = { code: 'MIGRATION_TYPE_MISMATCH', message: `variable ${nv.id} (${nv.name}) changed type ${ov.type} -> ${nv.type}; swap rejected, old instance keeps running` };
+            break;
+          }
+          const value = oldState.vars[nv.id];
+          if (!scriptValueMatchesType(value, nv.type)) {
+            reject = { code: 'MIGRATION_VALUE_INVALID', message: `variable ${nv.id} (${nv.name}) value does not match type ${nv.type}; swap rejected` };
+            break;
+          }
+          migratedVars[nv.id] = value;
+          entry.migratedVars.push(nv.id);
+        }
+        if (!reject) {
+          for (const ov of old.executionPlan.variables) {
+            if (!plan.variables.some((v) => v.id === ov.id)) entry.droppedVars.push(ov.id);
+          }
+          entry.haltedReset = old.halted;
+          ex.restoreState({
+            vars: migratedVars,
+            seenEvents: oldState.seenEvents,
+            durableSeenEvents: oldState.durableSeenEvents,
+            durableEffectKeys: oldState.durableEffectKeys,
+            rngStates: oldState.rngStates,
+            halted: false,
+          });
+        } else {
+          rejected.push({ graphId, ...reject });
+          ex.dispose();
+          continue;
+        }
+      } else {
+        entry.addedVars = plan.variables.map((v) => v.id);
+      }
+      migrations.push(entry);
+      instances.set(graphId, ex);
+    }
+    if (rejected.length > 0) {
+      for (const ex of instances.values()) ex.dispose();
+      instances.clear();
+      return { ok: false, instances, diagnostics, rejected, migrations, planHashes };
+    }
+    return { ok: true, instances, diagnostics, rejected, migrations, planHashes };
+  }
+
+  /** Dispose a prepared swap that will not be committed. */
+  discardPreparedSwap(prepared: PreparedScriptSwap): void {
+    for (const ex of prepared.instances.values()) ex.dispose();
+    prepared.instances.clear();
+  }
+
+  /**
+   * Commit a prepared swap (M15-T01): quiesce in-flight dispatches on the
+   * old set, atomically replace the instance map (linearization point),
+   * fence + dispose the old set, then flush queued events to the new set.
+   */
+  async commitScriptSwap(prepared: PreparedScriptSwap): Promise<ScriptSwapReport> {
+    const swapId = ++this.scriptSwapSeq;
+    const base: ScriptSwapReport = {
+      ok: false, swapId, planVersion: this.scriptPlanVersion,
+      diagnostics: prepared.diagnostics, rejected: prepared.rejected,
+      migrations: prepared.migrations, disposedGraphIds: [], addedGraphIds: [],
+      pendingEventsFlushed: 0, disposeErrors: [], planHashes: prepared.planHashes,
+      linearizationPoint: 'instances-map-swap',
+    };
+    if (!prepared.ok) return base;
+    if (this.scriptSwapping) {
+      return { ...base, rejected: [{ graphId: '', code: 'SWAP_IN_PROGRESS', message: 'a script swap is already in progress' }] };
+    }
+    this.scriptSwapping = true;
+    try {
+      // Quiesce: in-flight dispatches finish on the OLD instances. New
+      // dispatches arriving now queue into pendingScriptEvents.
+      await this.scriptChain;
+      const old = this.scriptInstances;
+      // Atomic swap: this single assignment is the linearization point.
+      // Before it, only old instances can execute; after it, only new ones.
+      this.scriptInstances = prepared.instances;
+      this.scriptPlanVersion++;
+      const disposedGraphIds: string[] = [];
+      const disposeErrors: { graphId: string; message: string }[] = [];
+      for (const [graphId, ex] of old) {
+        ex.fence();
+        try {
+          ex.dispose();
+        } catch (e) {
+          // Fenced already: a failed dispose can never resurrect execution.
+          disposeErrors.push({ graphId, message: e instanceof Error ? e.message : String(e) });
+        }
+        disposedGraphIds.push(graphId);
+      }
+      const addedGraphIds = [...prepared.instances.keys()].filter((id) => !old.has(id));
+      this.scriptSwapping = false;
+      const pending = this.pendingScriptEvents.splice(0);
+      for (const ev of pending) this.dispatchScriptEvent(ev);
+      await this.flushScripts();
+      return {
+        ...base, ok: true, planVersion: this.scriptPlanVersion,
+        disposedGraphIds, addedGraphIds,
+        pendingEventsFlushed: pending.length, disposeErrors,
+      };
+    } finally {
+      this.scriptSwapping = false;
+    }
+  }
+
+  /** Convenience: prepare + commit in one call. */
+  async swapScripts(rawGraphs: Record<string, unknown>): Promise<ScriptSwapReport> {
+    const prepared = this.prepareScriptSwap(rawGraphs);
+    if (!prepared.ok) {
+      return {
+        ok: false, swapId: ++this.scriptSwapSeq, planVersion: this.scriptPlanVersion,
+        diagnostics: prepared.diagnostics, rejected: prepared.rejected,
+        migrations: prepared.migrations, disposedGraphIds: [], addedGraphIds: [],
+        pendingEventsFlushed: 0, disposeErrors: [], planHashes: prepared.planHashes,
+        linearizationPoint: 'instances-map-swap',
+      };
+    }
+    return this.commitScriptSwap(prepared);
+  }
+
+  // ---- M15 scene patch (live preview incremental update) ---------------------
+
+  /**
+   * Apply an editor scene patch to the running preview sandbox: replace
+   * changed entities, remove deleted ones, rebuild physics bodies and
+   * derived entries, reapply script overrides. Player position, game
+   * state and script instances are preserved. Terrain changes report
+   * fullReload (caller does a state-preserving reload).
+   */
+  patchScene(scene: SceneData, changedIds: string[], removedIds: string[]): { applied: string[]; removed: string[]; fullReload: boolean } {
+    if (!this.sourceScene || !this.renderScene || !this.world || !this.player) {
+      return { applied: [], removed: [], fullReload: true };
+    }
+    if (JSON.stringify(scene.terrain ?? null) !== JSON.stringify(this.sourceScene.terrain ?? null)) {
+      return { applied: [], removed: [], fullReload: true };
+    }
+    const applied: string[] = [];
+    const removed: string[] = [];
+    const oldRuntimeCfg = JSON.stringify(this.sourceScene.settings['runtime'] ?? null);
+    const preservedGraphs = this.sourceScene.settings['graphs'];
+    this.sourceScene.settings = { ...structuredClone(scene.settings), graphs: preservedGraphs };
+    this.renderScene.settings = { ...structuredClone(scene.settings), graphs: preservedGraphs };
+    if (JSON.stringify(scene.settings['runtime'] ?? null) !== oldRuntimeCfg) {
+      const pos = { ...this.player.position };
+      const { yaw, pitch, cameraMode } = this.player;
+      this.player = new PlayerController(this.world, PLAYER_ENTITY_ID, pos, playerConfigFromScene(this.sourceScene.settings));
+      this.player.yaw = yaw;
+      this.player.pitch = pitch;
+      this.player.cameraMode = cameraMode;
+    }
+    for (const id of removedIds) {
+      if (!this.sourceScene.entities[id]) continue;
+      delete this.sourceScene.entities[id];
+      delete this.renderScene.entities[id];
+      if (this.world.hasBody(id)) this.world.removeEntity(id);
+      this.npcs.delete(id);
+      this.interactables = this.interactables.filter((i) => i.entityId !== id);
+      this.triggers = this.triggers.filter((t) => t.entityId !== id);
+      this.scriptOverrides.delete(id);
+      for (const key of [...this.scriptPersistentFields.keys()]) {
+        if (key.startsWith(`${id}|`)) this.scriptPersistentFields.delete(key);
+      }
+      removed.push(id);
+    }
+    let navDirty = false;
+    for (const id of changedIds) {
+      const fresh = scene.entities[id];
+      if (!fresh) continue;
+      const hadNpc = this.npcs.has(id);
+      const npcSnap = hadNpc ? this.npcs.get(id)!.snapshotState() : null;
+      const npcPos = hadNpc ? { ...this.npcs.get(id)!.position } : null;
+      this.sourceScene.entities[id] = structuredClone(fresh);
+      this.renderScene.entities[id] = structuredClone(fresh);
+      const bridge = this.scriptBridge();
+      const ov = this.scriptOverrides.get(id);
+      if (ov) {
+        const fields: { position?: Vec3Like; rotation?: Vec3Like; scale?: Vec3Like } = {};
+        if (ov.position) fields.position = ov.position;
+        if (ov.rotation) fields.rotation = ov.rotation;
+        if (ov.scale) fields.scale = ov.scale;
+        bridge.setEntityTransform(id, fields);
+        if (ov.visible !== undefined) bridge.setEntityVisible(id, ov.visible);
+      }
+      for (const [key, value] of this.scriptPersistentFields) {
+        const [eid, comp, field] = key.split('|');
+        if (eid === id && comp && field) bridge.setPersistentField(id, comp, field, value);
+      }
+      if (this.world.hasBody(id)) this.world.removeEntity(id);
+      if (fresh.components['Collider']) this.world.addEntity(this.renderScene.entities[id]!);
+      this.interactables = this.interactables.filter((i) => i.entityId !== id);
+      this.triggers = this.triggers.filter((t) => t.entityId !== id);
+      const inter = deriveInteractable(fresh);
+      if (inter) this.interactables.push(inter);
+      const trig = deriveTrigger(fresh);
+      if (trig) this.triggers.push(trig);
+      const npcComp = fresh.components['Npc'];
+      if (npcComp) {
+        navDirty = true;
+        const pos = npcPos ?? entityPosition(fresh);
+        const agent = new NpcAgent(id, pos, npcConfigFromEntity(fresh), buildNavGrid(this.sourceScene), this.sourceScene);
+        if (npcSnap) agent.restoreState(npcSnap);
+        this.npcs.set(id, agent);
+      } else if (hadNpc) {
+        this.npcs.delete(id);
+        navDirty = true;
+      }
+      applied.push(id);
+    }
+    if (navDirty) {
+      const nav = buildNavGrid(this.sourceScene);
+      for (const [id, agent] of this.npcs) {
+        const snap = agent.snapshotState();
+        const pos = { ...agent.position };
+        const e = this.sourceScene.entities[id]!;
+        const rebuilt = new NpcAgent(id, pos, npcConfigFromEntity(e), nav, this.sourceScene);
+        rebuilt.restoreState(snap);
+        this.npcs.set(id, rebuilt);
+      }
+    }
+    this.hideConsumed();
+    this.syncRenderScene();
+    return { applied, removed, fullReload: false };
   }
 
   /** Queue a script event for all instances (ordered, async-safe). */
   dispatchScriptEvent(event: ScriptEvent): void {
+    if (this.scriptSwapping) {
+      // Swap window: queue for the NEW instances (flushed after the swap).
+      this.pendingScriptEvents.push(event);
+      return;
+    }
     if (this.scriptInstances.size === 0) return;
     this.scriptChain = this.scriptChain.then(async () => {
       for (const ex of this.scriptInstances.values()) {
@@ -818,6 +1142,37 @@ function entityPosition(e: EntityData): { x: number; y: number; z: number } {
   return { x: p.x ?? 0, y: p.y ?? 0, z: p.z ?? 0 };
 }
 
+function deriveInteractable(e: EntityData): InteractableEntry | null {
+  const inter = e.components['Interactable'];
+  if (!inter) return null;
+  const item = e.components['Item'];
+  return {
+    entityId: e.id,
+    kind: String(inter['kind'] ?? 'pickup'),
+    itemId: String(inter['itemId'] ?? item?.['itemId'] ?? ''),
+    prompt: String(inter['prompt'] ?? 'Interact'),
+    range: typeof inter['range'] === 'number' ? inter['range'] : 2.5,
+    once: inter['once'] !== false,
+    position: entityPosition(e),
+  };
+}
+
+function deriveTrigger(e: EntityData): TriggerEntry | null {
+  const trig = e.components['Trigger'];
+  if (!trig) return null;
+  return {
+    entityId: e.id,
+    action: String(trig['action'] ?? 'message'),
+    message: String(trig['message'] ?? ''),
+    questId: String(trig['questId'] ?? ''),
+    targetScene: String(trig['targetScene'] ?? ''),
+    radius: typeof trig['radius'] === 'number' ? trig['radius'] : 3,
+    once: trig['once'] !== false,
+    position: entityPosition(e),
+    inside: false,
+  };
+}
+
 function findPlayerStart(scene: SceneData): { position: { x: number; y: number; z: number }; yawDeg: number } {
   const start = Object.values(scene.entities).find((e) => e.components['PlayerStart']);
   const grid = scene.terrain?.grid;
@@ -835,4 +1190,26 @@ function npcDisplayName(scene: SceneData | null, entityId: string): string {
   const e = scene?.entities[entityId];
   const name = e?.components['Npc']?.['displayName'];
   return typeof name === 'string' ? name : (e?.name ?? entityId);
+}
+
+function npcConfigFromEntity(e: EntityData): NpcConfig {
+  const npcComp = e.components['Npc'] ?? {};
+  return {
+    behavior: (npcComp['behavior'] as NpcConfig['behavior']) ?? 'patrol',
+    speed: typeof npcComp['speed'] === 'number' ? npcComp['speed'] : 2,
+    senseRange: typeof npcComp['senseRange'] === 'number' ? npcComp['senseRange'] : 12,
+    patrolPoints: Array.isArray(npcComp['patrolPoints']) ? (npcComp['patrolPoints'] as { x: number; z: number }[]) : [],
+    displayName: String(npcComp['displayName'] ?? e.name),
+  };
+}
+
+function scriptValueMatchesType(value: unknown, type: string): boolean {
+  switch (type) {
+    case 'number': return typeof value === 'number';
+    case 'bool': return typeof value === 'boolean';
+    case 'string': return typeof value === 'string';
+    case 'vec3': return typeof value === 'object' && value !== null && typeof (value as { x?: unknown }).x === 'number';
+    case 'entity': return typeof value === 'string';
+    default: return true;
+  }
 }

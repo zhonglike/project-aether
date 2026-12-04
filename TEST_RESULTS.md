@@ -88,3 +88,7 @@
 
 ## 2026-12-04 外部副作用原子块规则（段 0 单元 3）
 - `pnpm --filter @aether/scripting test` → 43/43；`pnpm --filter @aether/runtime test` → 39/39；`pnpm --filter @aether/engine-core test` → 144/144
+
+## 2026-12-04 M15 预览核心（段 1 单元 1–6）
+- `pnpm --filter @aether/preview test` → 16/16（host 11 + worker 5，真实 worker_threads 崩溃矩阵）
+- `pnpm --filter @aether/runtime test` → 39/39；preview/runtime tsc 绿
