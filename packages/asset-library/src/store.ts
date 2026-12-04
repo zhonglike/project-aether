@@ -15,6 +15,8 @@ import {
 } from '@aether/engine-core';
 import { AssetRegistry } from '@aether/engine-core/node';
 import { detectFormat, kindOf, validateAsset, type AssetFormat, type AssetKind } from '@aether/asset-pipeline';
+import { unpackZip, detectDeclaredLicense, isLicenseFileName, DEFAULT_ZIP_LIMITS, type ZipLimits } from './zip.js';
+import { layerFromCatalog } from '@aether/engine-core';
 
 export type SourceKind = 'local' | 'ai-generated' | 'external-tool' | 'open-source' | 'marketplace';
 
@@ -307,6 +309,71 @@ export class LibraryStore {
     }
     if (adopted.length) this.save();
     return { adopted, discarded, failed };
+  }
+
+  /**
+   * M16-ACTION-02: governed ZIP pack import. The archive is unpacked
+   * under strict limits (traversal/symlink/duplicate/bomb guards); every
+   * extracted file goes through importAsset individually (staging ->
+   * validate -> hash -> register) with dependencies resolved against the
+   * pack's file list. The pack-level (outer) license does NOT cover inner
+   * files: an inner file is quarantined unless the pack itself carries a
+   * license declaration file naming a catalog license — and even then the
+   * layer is recorded unverified (provenance not independently checked),
+   * so commercial use still requires verification. `outerLicense` is
+   * recorded as acquisition context only.
+   */
+  importZip(bytes: Uint8Array, packName: string, opts: {
+    outerLicense?: LicenseRecord;
+    sourceKind?: SourceKind;
+    sourceDetail?: string;
+    tags?: string[];
+    category?: string;
+    limits?: ZipLimits;
+  } = {}): { ok: boolean; error?: string; outcomes: ImportOutcome[]; rejected: { path: string; reason: string }[]; declaredLicenseId?: string } {
+    const unpacked = unpackZip(bytes, opts.limits ?? DEFAULT_ZIP_LIMITS);
+    if (!unpacked.ok) return { ok: false, error: unpacked.error ?? 'zip unpack failed', outcomes: [], rejected: unpacked.rejected };
+    // Inner license declaration (package LICENSE file), if any.
+    let declaredLicenseId: string | undefined;
+    for (const e of unpacked.entries) {
+      if (isLicenseFileName(e.path)) {
+        declaredLicenseId = detectDeclaredLicense(new TextDecoder('utf-8', { fatal: false }).decode(e.bytes.subarray(0, 8192)));
+        if (declaredLicenseId) break;
+      }
+    }
+    const fileNames = unpacked.entries.map((e) => e.path.split('/').pop() ?? e.path);
+    const outcomes: ImportOutcome[] = [];
+    for (const e of unpacked.entries) {
+      if (isLicenseFileName(e.path)) continue; // declaration file itself is not an asset
+      const base = e.path.split('/').pop() ?? e.path;
+      const license: LicenseRecord = declaredLicenseId
+        ? {
+            asset: layerFromCatalog(declaredLicenseId, 'unverified', `declared in package license file of ${packName}; provenance not independently verified`),
+            author: opts.outerLicense?.author ?? '',
+            sourceUrl: opts.outerLicense?.sourceUrl ?? '',
+            acquiredAt: new Date().toISOString(),
+            modificationHistory: [{ at: new Date().toISOString(), note: `imported from zip pack ${packName} (${e.path})` }],
+          }
+        : unverifiedRecord({
+            author: opts.outerLicense?.author ?? '',
+            sourceUrl: opts.outerLicense?.sourceUrl ?? '',
+            asset: {
+              licenseId: 'unknown', licenseName: 'Unknown license',
+              terms: { commercialUse: 'unknown', attributionRequired: false, shareAlike: false, modificationsAllowed: 'unknown', redistributionAllowed: 'unknown', embedInCommercialGame: 'unknown', restrictions: [] },
+              verification: 'unverified',
+              verificationNote: `zip pack ${packName} carries no inner license declaration; outer license does not cover inner files`,
+            } as LicenseRecord['asset'],
+          });
+      outcomes.push(this.importAsset(e.bytes, base, {
+        license,
+        sourceKind: opts.sourceKind ?? 'local',
+        sourceDetail: opts.sourceDetail ?? `zip:${packName}`,
+        tags: opts.tags,
+        category: opts.category,
+        availableFiles: fileNames,
+      }));
+    }
+    return { ok: true, outcomes, rejected: unpacked.rejected, ...(declaredLicenseId ? { declaredLicenseId } : {}) };
   }
 
   /** Assets referenced by a scene but missing/corrupt in the library. */

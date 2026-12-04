@@ -31,16 +31,56 @@ export type JsonTransport = (url: string) => Promise<unknown>;
 
 export const AETHER_USER_AGENT = 'Aether/0.1 (Project Aether asset library; +https://zhonglike.tech)';
 
-export const defaultTransport: Transport = async (url) => {
-  const res = await fetch(url, { headers: { 'user-agent': AETHER_USER_AGENT }, signal: AbortSignal.timeout(30_000) });
-  if (!res.ok) throw new Error(`download failed ${res.status} for ${url}`);
-  return new Uint8Array(await res.arrayBuffer());
-};
+export interface FetchTrace {
+  url: string;
+  attempts: number;
+  status?: number;
+  bytes?: number;
+  durationMs: number;
+  error?: string;
+}
+
+/**
+ * M16-ACTION-01: traceable fetch with bounded retries. Retries only
+ * transient failures (network error, timeout, HTTP 5xx/429); 4xx fails
+ * immediately. Every attempt carries the Aether UA and its own timeout.
+ * The trace records URL/attempts/status/bytes — never credentials (these
+ * public sources need none, and headers are never logged).
+ */
+export async function fetchWithRetry(
+  url: string,
+  opts: { timeoutMs?: number; maxAttempts?: number; backoffMs?: number; trace?: FetchTrace[] } = {},
+): Promise<Uint8Array> {
+  const timeoutMs = opts.timeoutMs ?? 30_000;
+  const maxAttempts = opts.maxAttempts ?? 3;
+  const backoffMs = opts.backoffMs ?? 500;
+  const t0 = Date.now();
+  let lastError = '';
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      const res = await fetch(url, { headers: { 'user-agent': AETHER_USER_AGENT }, signal: AbortSignal.timeout(timeoutMs) });
+      if (res.ok) {
+        const bytes = new Uint8Array(await res.arrayBuffer());
+        opts.trace?.push({ url, attempts: attempt, status: res.status, bytes: bytes.length, durationMs: Date.now() - t0 });
+        return bytes;
+      }
+      lastError = `HTTP ${res.status}`;
+      opts.trace?.push({ url, attempts: attempt, status: res.status, durationMs: Date.now() - t0, error: lastError });
+      if (res.status < 500 && res.status !== 429) break; // permanent
+    } catch (err) {
+      lastError = err instanceof Error ? err.message : String(err);
+      opts.trace?.push({ url, attempts: attempt, durationMs: Date.now() - t0, error: lastError });
+    }
+    if (attempt < maxAttempts) await new Promise((r) => setTimeout(r, backoffMs * attempt));
+  }
+  throw new Error(`download failed for ${url}: ${lastError} (attempts ${maxAttempts})`);
+}
+
+export const defaultTransport: Transport = async (url) => fetchWithRetry(url);
 
 export const defaultJsonTransport: JsonTransport = async (url) => {
-  const res = await fetch(url, { headers: { 'user-agent': AETHER_USER_AGENT }, signal: AbortSignal.timeout(30_000) });
-  if (!res.ok) throw new Error(`request failed ${res.status} for ${url}`);
-  return res.json();
+  const bytes = await fetchWithRetry(url);
+  return JSON.parse(new TextDecoder().decode(bytes)) as unknown;
 };
 
 export interface SourceAdapter {
@@ -94,13 +134,21 @@ export const polyhavenAdapter: SourceAdapter = {
   homepage: 'https://polyhaven.com',
   mapAsset(raw) {
     const id = String(raw['id'] ?? '');
-    const type = Number(raw['type'] ?? 0);
-    const kind = type === 1 ? 'hdri' : type === 2 ? 'texture' : 'model';
+    const type = Number(raw['type'] ?? 2);
+    // Real API type codes (verified 2026-12-04): 0=HDRIs, 1=Textures, 2=Models.
+    const kind = type === 0 ? 'hdri' : type === 1 ? 'texture' : 'model';
+    // Real API authors is an object {name: role}; fixtures may use an array.
+    const authorsRaw = raw['authors'];
+    const author = Array.isArray(authorsRaw)
+      ? (authorsRaw as string[]).join(', ')
+      : authorsRaw && typeof authorsRaw === 'object'
+        ? Object.keys(authorsRaw as Record<string, unknown>).join(', ')
+        : '';
     return {
       provider: 'polyhaven',
       remoteId: id,
       name: String(raw['name'] ?? id),
-      author: Array.isArray(raw['authors']) ? (raw['authors'] as string[]).join(', ') : '',
+      author,
       pageUrl: `https://polyhaven.com/a/${id}`,
       downloadUrl: `https://api.polyhaven.com/files/${id}`,
       format: kind === 'model' ? 'glb' : 'hdr',
@@ -122,8 +170,11 @@ export const polyhavenAdapter: SourceAdapter = {
 };
 
 // ---------------------------------------------------------------- ambientCG
-// API: GET https://ambientcg.com/api/v2/full_json?type=Material,HDRi,3DModel
-// Each asset record carries its own license field (CC0 for ambientCG assets).
+// API: GET https://ambientcg.com/api/v2/full_json?type=Material,HDRi,3DModel&include=downloadData
+// Real API (verified 2026-12-04) carries NO per-asset license field;
+// ambientCG publishes all assets under CC0 per its license page
+// (https://docs.ambientcg.com/license/), recorded per asset with its URL
+// like Poly Haven. If a per-asset license field ever appears it wins.
 export const ambientcgAdapter: SourceAdapter = {
   id: 'ambientcg',
   displayName: 'ambientCG',
@@ -133,25 +184,47 @@ export const ambientcgAdapter: SourceAdapter = {
     const dataType = String(raw['dataType'] ?? '');
     const lic = (raw['license'] as Record<string, unknown> | undefined) ?? {};
     const licenseName = String(lic['name'] ?? raw['licenseName'] ?? '');
-    const licenseId = /cc0/i.test(licenseName) ? 'CC0-1.0' : undefined;
+    const licenseId = licenseName ? (/cc0/i.test(licenseName) ? 'CC0-1.0' : undefined) : 'CC0-1.0';
+    // Real download data: downloadFolders.default...zip.downloads[] with
+    // fullDownloadPath + size; pick the smallest zip.
+    let downloadUrl = String(raw['downloadUrl'] ?? '');
+    let byteLength: number | undefined;
+    const folders = raw['downloadFolders'] as Record<string, unknown> | null | undefined;
+    const def = folders?.['default'] as Record<string, unknown> | undefined;
+    const cats = def?.['downloadFiletypeCategories'] as Record<string, unknown> | undefined;
+    const zipCat = cats?.['zip'] as Record<string, unknown> | undefined;
+    const downloads = (zipCat?.['downloads'] as Record<string, unknown>[] | undefined) ?? [];
+    for (const dl of downloads) {
+      const size = typeof dl['size'] === 'number' ? (dl['size'] as number) : undefined;
+      const url = String(dl['fullDownloadPath'] ?? dl['downloadLink'] ?? '');
+      if (url && (byteLength === undefined || (size !== undefined && size < byteLength))) {
+        downloadUrl = url; byteLength = size;
+      }
+    }
+    if (!downloadUrl) downloadUrl = `https://ambientcg.com/get?file=${id}.zip`;
     return {
       provider: 'ambientcg',
       remoteId: id,
       name: String(raw['displayName'] ?? id),
       author: String(raw['author'] ?? 'ambientCG'),
       pageUrl: `https://ambientcg.com/view?id=${id}`,
-      downloadUrl: String(raw['downloadUrl'] ?? `https://ambientcg.com/get?file=${id}.zip`),
+      downloadUrl,
+      ...(byteLength !== undefined ? { byteLength } : {}),
       format: dataType === 'HDRi' ? 'hdr' : 'zip',
       category: dataType.toLowerCase(),
       tags: Array.isArray(raw['tags']) ? (raw['tags'] as string[]) : [],
-      licenseEvidence: { ...(licenseId ? { licenseId } : {}), ...(licenseName ? { raw: licenseName } : {}), licenseUrl: 'https://ambientcg.com/license' },
+      licenseEvidence: {
+        ...(licenseId ? { licenseId } : {}),
+        raw: licenseName || 'CC0 (site license statement)',
+        licenseUrl: 'https://docs.ambientcg.com/license/',
+      },
     };
   },
   toLicenseRecord(asset) {
     return licenseFromEvidence(asset, 'adapter:ambientcg');
   },
   async search(query, json) {
-    const data = (await json('https://ambientcg.com/api/v2/full_json?type=Material,HDRi,3DModel')) as { foundAssets?: Record<string, unknown>[] };
+    const data = (await json('https://ambientcg.com/api/v2/full_json?type=Material,HDRi,3DModel&include=downloadData')) as { foundAssets?: Record<string, unknown>[] };
     const q = query.toLowerCase();
     return (data.foundAssets ?? [])
       .map((v) => this.mapAsset(v))

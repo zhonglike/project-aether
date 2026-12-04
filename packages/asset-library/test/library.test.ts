@@ -168,11 +168,28 @@ describe('M16 source adapters (offline fixtures)', () => {
     expect(rec.verifiedBy).toBe('adapter:polyhaven');
   });
 
-  it('M16-T33: ambientCG mapping reads per-asset license field; missing license -> quarantine', () => {
-    const ok = ambientcgAdapter.mapAsset({ assetId: 'Rock001', displayName: 'Rock', dataType: 'Material', license: { name: 'CC0' } });
-    expect(judgeLicense(ambientcgAdapter.toLicenseRecord(ok)).menu).toBe('commercial');
-    const missing = ambientcgAdapter.mapAsset({ assetId: 'Rock002', displayName: 'Rock2', dataType: 'Material' });
-    expect(judgeLicense(ambientcgAdapter.toLicenseRecord(missing)).menu).toBe('unverified');
+  // Updated 2026-12-04 (M16-ACTION-01): the real ambientCG API carries no
+  // per-asset license field (verified against the live API); licensing
+  // rests on the site CC0 statement recorded per asset. The old fixture
+  // premise (missing field -> quarantine) described an API that does not
+  // exist. New assertions: real-shape mapping -> CC0 commercial with site
+  // license URL; a hypothetical per-asset NC field still wins -> denied.
+  it('M16-T33: ambientCG real-shape mapping uses site CC0 statement; per-asset field wins when present', () => {
+    const real = ambientcgAdapter.mapAsset({
+      assetId: 'Fabric087', displayName: 'Fabric 087', dataType: 'Material',
+      downloadFolders: { default: { downloadFiletypeCategories: { zip: { downloads: [
+        { fullDownloadPath: 'https://ambientcg.com/get?file=Fabric087_2K-JPG.zip', size: 33474556 },
+        { fullDownloadPath: 'https://ambientcg.com/get?file=Fabric087_1K-JPG.zip', size: 10132372 },
+      ] } } } },
+    });
+    expect(real.downloadUrl).toContain('Fabric087_1K-JPG.zip'); // smallest zip chosen
+    expect(real.byteLength).toBe(10132372);
+    const rec = ambientcgAdapter.toLicenseRecord(real);
+    expect(rec.asset.licenseUrl).toBe('https://docs.ambientcg.com/license/');
+    expect(judgeLicense(rec).menu).toBe('commercial');
+    const nc = ambientcgAdapter.mapAsset({ assetId: 'Rock001', displayName: 'Rock', dataType: 'Material', license: { name: 'CC BY-NC 4.0' } });
+    expect(nc.licenseEvidence.licenseId).toBeUndefined(); // non-CC0 per-asset name is not mapped to CC0
+    expect(judgeLicense(ambientcgAdapter.toLicenseRecord(nc)).menu).toBe('unverified');
   });
 
   it('M16-T34: Kenney pack without license statement stays unverified', async () => {

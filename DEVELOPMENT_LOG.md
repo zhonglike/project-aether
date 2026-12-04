@@ -315,3 +315,9 @@
 - GPT 裁决（存档 docs/reviews/M16_REVIEW_BRIDGE_012.md）：M16 PASS WITH ACTIONS（许可/双菜单/导入/导出 PASS，适配器 PASS WITH ACTIONS）；TD-022/023 接受；M4 批准开工（两层能力，无凭据先核心）。
 - 行动项：M16-ACTION-01 真实网络集成验证、ACTION-02 ZIP 解包治理——先行闭环。
 - M4 许可约束：生成资产不自动商用，逐次记录 Provider/模型/权重许可/输入来源/Prompt 版本/hash/判定证据，不明进隔离。
+
+## 2026-12-04 M4 段 0：M16 行动项闭环（ACTION-01/02）
+
+- ACTION-02 ZIP 治理：asset-library 新增 zip.ts（中央目录解析、穿越/符号链接/重复拒绝、条目数/单文件/总量/压缩比上限、声明与实际大小核验）；LibraryStore.importZip 逐文件走 staging 治理，包内依赖解析；外层许可不覆盖内层文件，包内 LICENSE 声明记录为 unverified 层（仍隔离、待人工核实）。测试 M16-T40..T46。TD-023 关闭。
+- ACTION-01 真实网络：fetchWithRetry（UA、逐次超时、仅瞬时失败重试、trace 无凭据）；独立集成测试 test/network.integration.test.ts（AETHER_NET_TEST=1 才跑，常规回归跳过）。实跑通过：Poly Haven ArmChair_01 元数据+2155B 文件下载+CC0 商用登记；ambientCG Fabric087 10MB zip 下载→受控解包 7 文件全部隔离（包内无 LICENSE 声明，治理正确）；404 失败零污染。证据 docs/evidence/m4/network-integration.json。
+- 真实 API 修正适配器两处（夹具假设错误）：Poly Haven authors 为对象、type 码 0/1/2=HDRI/纹理/模型；ambientCG 无逐资产 license 字段（站点 CC0 声明）、下载需 include=downloadData。M16-T33 按真实形状重写（理由留档，断言未弱化）。
