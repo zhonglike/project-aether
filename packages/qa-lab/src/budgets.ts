@@ -62,7 +62,7 @@ export function evaluateRun(outcome: RunOutcome, budget: SuiteBudget | undefined
   const cls = classifyRun({
     completed: outcome.completed,
     timedOut: outcome.timedOut,
-    error: outcome.completed ? undefined : 'run did not complete',
+    ...(outcome.completed ? {} : { error: 'run did not complete' }),
     load: outcome.load,
   });
   // Infra: the harness itself failed (timeout/spawn) — not a code verdict.

@@ -19,7 +19,7 @@
 
 新增文件：`packages/engine-core/src/qa-detectors.ts`、`packages/qa-lab/`（fingerprint / evidence / failure-record / budgets / matrix）、`packages/engine-core/test/qa-detectors.test.ts`、`packages/engine-core/test/world-extreme.test.ts`、`packages/runtime/test/boundaries.test.ts`、`packages/qa-lab/test/qa-lab.test.ts`、`tests/m32-lock-t03-stress.mts`、`tests/m32-lock-t03-probe.mts`、`tests/m32-audit-scale.mts`、`tests/m32-fault-injection.mts`、`tests/m32-infra-selftest.mts`、`tests/m32-matrix.mts`、`tests/e2e-m32-qa.mts`。
 
-修改文件：`diagnostics.ts`（13 个新 DiagnosticType、检测器类/版本字段、支撑查找空间哈希）、`diagnostics-fix.ts`（QA 全目标位置修复合并）、`world-audit.ts`（湖岸河道豁免、散布基底改世界 AABB）、`character.ts`（天花板钳制、体宽墙射线扇）、`npc-agent.ts`/`npc.ts`（不可达目标处理、最近可达追逐）、`game-runtime.ts`（patchScene 导航重建）、`DiagnosticsPanel.tsx`（六类分组与合并修复流）。
+修改文件：`diagnostics.ts`（13 个新 DiagnosticType、检测器类/版本字段、支撑查找空间哈希）、`diagnostics-fix.ts`（QA 全目标位置修复合并）、`world-audit.ts`（湖岸河道豁免、散布基底改世界 AABB）、`character.ts`（天花板钳制、KCC 胶囊扫掠）、`npc-agent.ts`/`npc.ts`（不可达目标处理、最近可达追逐）、`game-runtime.ts`（patchScene 导航重建）、`DiagnosticsPanel.tsx`（六类分组与合并修复流）。
 
 ## 2. 六类检测器独立验收
 
@@ -42,8 +42,8 @@
 |---|---|---|
 | TD-011 极端地形未测 | **关闭**。新增陡坡路/发卡弯/窄路/跨图长路/河入湖/桥跨河/桥端高差+坡面桥墩/极端旋转建筑夹具（T80–T84）；发现并修复真实 FP：湖泊溢出检查把入湖河道误判堤岸缺口（豁免河道开挖走廊 width×1.7，与 `carveChannel` 影响半径一致），阳性对照（真缺口）仍检出 | `world-extreme.test.ts` 8 项；`world-audit.ts` |
 | TD-012 合法接触 FP + 大规模审计复杂度 | **关闭**。合法接触夹具零 FP（T85）；发现并修复 FP：audit 散布检查按「原点=底座」约定误报中心原点静置物体 OBJECT_FLOATING（改用世界 AABB 底面，T86b 阳性对照保留）；规模测量 1k/5k/20k：auditWorld 17/74/261ms、QA 205/508/1750ms、M13 diagnoseScene 原 55.8s@20k（支撑查找 O(n²)）→ 空间哈希后 1.1s，语义不变 | `docs/evidence/m32/audit-scale.json`（VALID） |
-| TD-014 运行时生命周期边界 | **关闭**。切换风暴 10 次一致（T90）；失败加载不半切换（T91，NaN 碰撞体场景：加载容忍或干净失败且旧场景可玩）；重启清理与脚本生命周期平衡（T92）；暂停全冻结断言——玩家/NPC/计时器/事件零变化（T93） | `boundaries.test.ts` |
-| TD-016 玩家物理边界 | **关闭**。发现并修复 2 个真实缺陷：跳跃穿天花板（无向上钳制→加向上射线扇钳制）、0.5m 窄缝可穿（墙射线扇宽 0.21<体半径 0.35→加宽至半径-0.05）。斜坡攀登/台阶/窄门/低天花板/悬崖坠落/地形抬升托举（patchScene）全部断言通过（T100–T104）。移动平台：运行时无移动平台机制，**未实现**（非本 TD 的验证对象，已声明） | `character.ts`、`boundaries.test.ts` |
+| TD-014 运行时生命周期边界 | **关闭**。切换风暴 10 次一致（T90）；损坏场景加载不半切换（T91 实测分支：NaN 碰撞体被容忍加载、运行时保持一致且位置有限；非有限碰撞尺寸已在建体时消毒回退为单位尺寸——NaN 长方体在 Rapier 中会静默永不碰撞）；重启清理与脚本生命周期平衡（T92）；暂停全冻结断言——玩家/NPC/计时器/事件零变化（T93） | `boundaries.test.ts`、`world.ts` |
+| TD-016 玩家物理边界 | **关闭**。发现并修复真实缺陷：跳跃穿天花板（无向上钳制→加向上射线钳制）；水平移动原射线扇近似在凸角处误判卡死（M5-T07 回归暴露）→ 改 Rapier KinematicCharacterController 精确胶囊扫掠（滑动+autostep 0.55m，0.5m 窄缝由胶囊半径真实阻挡），凸角滑动回归 T105。斜坡攀登/台阶/窄门/低天花板/悬崖坠落/地形抬升托举（patchScene）全部断言通过（T100–T105）。附带修复：世界生成植被散布给 POI 留 3.5m 通路（散布曾把水晶围成不可达口袋）。移动平台：运行时无移动平台机制，**未实现**（非本 TD 的验证对象，已声明） | `character.ts`、`world.ts`、`generate.ts`、`boundaries.test.ts` |
 | TD-017 NPC 边界 | **关闭**。发现并修复 3 个真实缺陷：不可达目标回退直走穿墙（`setPathTo` 的 `path ?? [target]`）、patchScene 新增墙体不重建导航（navDirty 仅 NPC 变更触发）、不可达目标每帧全图 A*（加不可达冷却记忆）。追逐目标落入阻挡格改寻最近可达格（RT-T07 回归）。不可达巡逻/动态阻挡重规划/追逐暂停存读档/切换清 NPC 全部通过（T110–T112） | `npc-agent.ts`、`npc.ts`、`game-runtime.ts` |
 
 ## 4. M14-T35 结论

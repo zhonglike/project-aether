@@ -179,7 +179,7 @@ try {
   await waitPage(`document.body.innerText.includes('运行诊断')`, 30000, 'diagnostics tab visible');
 
   // Detection: all seeded faults found, legal controls clean, zero writes.
-  const issues = await evalJs<IssueLite[]>(`window.__aetherDiagnostics.runDetection().issues`);
+  const issues = await evalJs<IssueLite[]>(`window.__aetherDiagnostics.runDetection().then(r => r.issues)`);
   const has = (type: string, objectId: string) => issues.some((i) => i.type === type && i.objectId === objectId);
   assert(has('FLOATING', 'floatingCrate'), 'FLOATING detected on floatingCrate');
   assert(has('BURIED', 'sunkBox'), 'BURIED detected on sunkBox');
@@ -206,7 +206,7 @@ try {
   assert(rec.transactionStatus === 'committed', `batch fix committed (got ${rec.transactionStatus})`);
   assert(await backendRevision(sceneId) === r0 + 1, 'batch fix = exactly one M0 transaction');
   assert(rec.remaining.length === 0 && rec.introduced.length === 0, `all issues resolved, none introduced (remaining=${rec.remaining.length} introduced=${rec.introduced.length})`);
-  const after = await evalJs<IssueLite[]>(`window.__aetherDiagnostics.runDetection().issues`);
+  const after = await evalJs<IssueLite[]>(`window.__aetherDiagnostics.runDetection().then(r => r.issues)`);
   assert(after.length === 0, 're-detection after fix is clean');
   await sleep(800);
   await shot('m13-02-batch-fixed.png');
@@ -221,7 +221,7 @@ try {
     await sleep(400);
   }
   await sleep(1500); // mirror refresh
-  const restored = await evalJs<IssueLite[]>(`window.__aetherDiagnostics.runDetection().issues`);
+  const restored = await evalJs<IssueLite[]>(`window.__aetherDiagnostics.runDetection().then(r => r.issues)`);
   assert(restored.some((i) => i.type === 'FLOATING' && i.objectId === 'floatingCrate'), 'Undo restored the floating fault');
   assert(restored.some((i) => i.type === 'ROAD_DISCONNECTED'), 'Undo restored the road disconnect');
   await sleep(800);
