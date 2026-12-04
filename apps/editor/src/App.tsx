@@ -15,6 +15,7 @@ import { InspectorPanel } from './InspectorPanel.js';
 import { PrefabPanel } from './PrefabPanel.js';
 import { ModePanel } from './ModePanel.js';
 import { ConfigPanel } from './ConfigPanel.js';
+import { ScriptPanel } from './ScriptPanel.js';
 import type { EntityData } from '@aether/engine-core';
 
 function AssetCard({ asset, sceneId, onPlace }: { asset: AssetInfo; sceneId: string; onPlace: () => void }) {
@@ -230,7 +231,7 @@ export function App() {
           {selected ? (
             <div style={{ marginTop: 16 }}>
               <Tabs
-                tabs={[{ id: 'components', label: t('panel.inspector') }, { id: 'prefab', label: 'Prefab' }, { id: 'mode', label: '预设/模式' }, { id: 'material', label: '材质' }, { id: 'terrain', label: '地形' }, { id: 'world', label: '世界' }, { id: 'config', label: '配置/MOD' }, { id: 'json', label: 'JSON' }]}
+                tabs={[{ id: 'components', label: t('panel.inspector') }, { id: 'prefab', label: 'Prefab' }, { id: 'mode', label: '预设/模式' }, { id: 'material', label: '材质' }, { id: 'terrain', label: '地形' }, { id: 'world', label: '世界' }, { id: 'config', label: '配置/MOD' }, { id: 'script', label: '脚本图' }, { id: 'json', label: 'JSON' }]}
                 active={inspectorTab} onChange={setInspectorTab}
               />
               {s.mode === 'developer' && (<div style={{ display: 'flex', gap: 8, maxWidth: 520, marginTop: 12 }}>
@@ -240,7 +241,9 @@ export function App() {
                   <Icon name="trash" size={14} /> {t('action.delete')}
                 </Button>
               </div>)}
-              {inspectorTab === 'config' ? (
+              {inspectorTab === 'script' ? (
+                <ScriptPanel />
+              ) : inspectorTab === 'config' ? (
                 <div style={{ marginTop: 12 }}><ConfigPanel /></div>
               ) : inspectorTab === 'mode' ? (
                 <div style={{ marginTop: 12 }}><ModePanel /></div>
@@ -263,10 +266,10 @@ export function App() {
           ) : (
             <div style={{ marginTop: 16 }}>
               <Tabs
-                tabs={[{ id: 'terrain', label: '地形' }, { id: 'world', label: '世界' }, { id: 'material', label: '材质' }]}
-                active={inspectorTab === 'material' || inspectorTab === 'world' ? inspectorTab : 'terrain'} onChange={setInspectorTab}
+                tabs={[{ id: 'terrain', label: '地形' }, { id: 'world', label: '世界' }, { id: 'material', label: '材质' }, { id: 'script', label: '脚本图' }]}
+                active={inspectorTab === 'material' || inspectorTab === 'world' || inspectorTab === 'script' ? inspectorTab : 'terrain'} onChange={setInspectorTab}
               />
-              {inspectorTab === 'material' ? <MaterialPanel /> : inspectorTab === 'world' ? <WorldPanel /> : <TerrainPanel />}
+              {inspectorTab === 'script' ? <ScriptPanel /> : inspectorTab === 'material' ? <MaterialPanel /> : inspectorTab === 'world' ? <WorldPanel /> : <TerrainPanel />}
               <div style={{ color: 'var(--aether-text-muted)', marginTop: 12 }}>{t('status.selectEntity')}</div>
             </div>
           )}

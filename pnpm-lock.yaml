@@ -206,6 +206,9 @@ importers:
       '@aether/renderer':
         specifier: workspace:*
         version: link:../../packages/renderer
+      '@aether/scripting':
+        specifier: workspace:*
+        version: link:../../packages/scripting
       '@aether/terrain':
         specifier: workspace:*
         version: link:../../packages/terrain
