@@ -8,6 +8,7 @@
 // text-to-3d. The 3D Provider API slot stays PARTIALLY VERIFIED.
 import { MeshBuilder, computeSmoothNormals, mergeMeshes, normalizeOrigin, rngFromSeed, weldVertices, type MaterialSlot, type MeshData, type TextureImage } from './mesh.js';
 import { proceduralTexture } from './materials.js';
+import { swingClip } from './gltf.js';
 
 export interface GeneratorParam {
   name: string;
@@ -428,7 +429,173 @@ const rockGenerator: GeneratorDef = {
   },
 };
 
-export const GENERATORS: GeneratorDef[] = [houseGenerator, furnitureGenerator, propGenerator, vegetationGenerator, rockGenerator];
+// ---- animated assets (skeleton + procedural clips) --------------------------------
+
+function assignSkin(mesh: MeshData, hierarchy: NonNullable<MeshData['skin']>['hierarchy'], weightFn: (x: number, y: number, z: number) => [number, number][]): MeshData {
+  const n = mesh.positions.length / 3;
+  const joints = new Uint16Array(n * 4);
+  const weights = new Float32Array(n * 4);
+  for (let v = 0; v < n; v++) {
+    const pairs = weightFn(mesh.positions[v * 3]!, mesh.positions[v * 3 + 1]!, mesh.positions[v * 3 + 2]!).slice(0, 4);
+    const sum = pairs.reduce((s, p) => s + p[1], 0) || 1;
+    pairs.forEach(([j, w], k) => {
+      joints[v * 4 + k] = j;
+      weights[v * 4 + k] = w / sum;
+    });
+  }
+  mesh.skin = { hierarchy, joints, weights };
+  return mesh;
+}
+
+const bannerGenerator: GeneratorDef = {
+  id: 'banner',
+  displayName: 'Banner (skinned, animated)',
+  category: 'prop',
+  description: 'Skinned cloth banner on a pole with a procedural wave clip. Open shell (declared).',
+  params: [
+    { name: 'width', kind: 'number', label: 'Width (m)', default: 1.2, min: 0.5, max: 3 },
+    { name: 'height', kind: 'number', label: 'Height (m)', default: 1.6, min: 0.8, max: 4 },
+    { name: 'seed', kind: 'number', label: 'Seed', default: 1, min: 0, max: 99999 },
+  ],
+  generate(params) {
+    const w = clamp(num(params, 'width', 1.2), 0.5, 3);
+    const h = clamp(num(params, 'height', 1.6), 0.8, 4);
+    const seed = String(Math.round(num(params, 'seed', 1)));
+    const clothTex = proceduralTexture('checker', { seed: `banner-${seed}`, tint: [0.85, 0.3, 0.25] });
+    const woodTex = proceduralTexture('wood', { seed: `banner-pole-${seed}` });
+    const materials = [
+      { ...mat('cloth', [1, 1, 1, 1], 0, 0.9, clothTex), uvMode: 'tiling' as const },
+      mat('wood', [1, 1, 1, 1], 0, 0.8, woodTex),
+    ];
+    const b = new MeshBuilder();
+    const top = h;
+    const clothBottom = h * 0.25;
+    const segX = 8, segY = 6;
+    b.beginSolid('cloth'); b.beginGroup('cloth', 0);
+    const grid: number[][] = [];
+    for (let iy = 0; iy <= segY; iy++) {
+      const row: number[] = [];
+      for (let ix = 0; ix <= segX; ix++) {
+        const x = -w / 2 + (ix / segX) * w;
+        const y = clothBottom + (iy / segY) * (top - clothBottom);
+        row.push(b.vertex({ x, y, z: 0 }, { x: 0, y: 0, z: 1 }, [ix / segX, iy / segY]));
+      }
+      grid.push(row);
+    }
+    for (let iy = 0; iy < segY; iy++) {
+      for (let ix = 0; ix < segX; ix++) {
+        b.quad(grid[iy]![ix]!, grid[iy]![ix + 1]!, grid[iy + 1]![ix + 1]!, grid[iy + 1]![ix]!);
+      }
+    }
+    b.beginSolid('pole'); b.beginGroup('pole', 1);
+    b.cylinder(0, top + 0.03, 0, 0.03, w + 0.3, 10, { cell: [0, 0, 0.25, 0.25] });
+    // rotate pole to horizontal: rebuild via box instead for simplicity of orientation
+    const mesh = b.build(`banner-${seed}`, materials, [clothTex, woodTex]);
+    // Rotate the pole solid (last solid) 90° around Z so it lies along X.
+    const pole = mesh.solids!.find((s) => s.name === 'pole')!;
+    const poleVerts = new Set<number>();
+    for (let t = pole.triangleStart; t < pole.triangleStart + pole.triangleCount; t++) {
+      for (let k = 0; k < 3; k++) poleVerts.add(mesh.indices[t * 3 + k]!);
+    }
+    for (const v of poleVerts) {
+      const x = mesh.positions[v * 3]!, y = mesh.positions[v * 3 + 1]!;
+      mesh.positions[v * 3] = -(y - (top + 0.03));
+      mesh.positions[v * 3 + 1] = top + 0.03 + x;
+      if (mesh.normals) {
+        const nx = mesh.normals[v * 3]!, ny = mesh.normals[v * 3 + 1]!;
+        mesh.normals[v * 3] = -ny;
+        mesh.normals[v * 3 + 1] = nx;
+      }
+    }
+    mesh.declaredOpen = true;
+    const hierarchy = [
+      { name: 'root', parent: -1, translation: [0, top, 0] as [number, number, number], rotation: [0, 0, 0, 1] as [number, number, number, number] },
+      { name: 'cloth-left', parent: 0, translation: [-w / 2, 0, 0] as [number, number, number], rotation: [0, 0, 0, 1] as [number, number, number, number] },
+      { name: 'cloth-mid', parent: 0, translation: [0, 0, 0] as [number, number, number], rotation: [0, 0, 0, 1] as [number, number, number, number] },
+      { name: 'cloth-right', parent: 0, translation: [w / 2, 0, 0] as [number, number, number], rotation: [0, 0, 0, 1] as [number, number, number, number] },
+    ];
+    assignSkin(mesh, hierarchy, (x, y) => {
+      if (y > top - 0.01) return [[0, 1]]; // pole + top row stay put
+      const fx = (x + w / 2) / w; // 0..1
+      const sway = 1 - (y - clothBottom) / (top - clothBottom); // more sway at bottom
+      const pairs: [number, number][] = [];
+      const centers = [0, 0.5, 1];
+      centers.forEach((c, i) => {
+        const wgt = Math.max(0, 1 - Math.abs(fx - c) * 2) * (0.3 + sway * 0.7);
+        if (wgt > 0.01) pairs.push([i + 1, wgt]);
+      });
+      pairs.push([0, 0.15]);
+      return pairs;
+    });
+    const wave = swingClip('wave', 2, [1, 0, 0], 0.22, 2.4);
+    const waveL = swingClip('wave', 1, [1, 0, 0], 0.16, 2.4);
+    const waveR = swingClip('wave', 3, [1, 0, 0], 0.28, 2.4);
+    mesh.animations = [{ name: 'wave', duration: 2.4, channels: [...waveL.channels, ...wave.channels, ...waveR.channels] }];
+    return normalizeOrigin(mesh);
+  },
+};
+
+const doorGenerator: GeneratorDef = {
+  id: 'door',
+  displayName: 'Door (skinned hinge, animated)',
+  category: 'building',
+  description: 'Door panel skinned to a hinge joint with a procedural open/close clip, plus frame.',
+  params: [
+    { name: 'width', kind: 'number', label: 'Width (m)', default: 0.95, min: 0.6, max: 1.6 },
+    { name: 'height', kind: 'number', label: 'Height (m)', default: 2.1, min: 1.6, max: 3 },
+    { name: 'seed', kind: 'number', label: 'Seed', default: 1, min: 0, max: 99999 },
+  ],
+  generate(params) {
+    const w = clamp(num(params, 'width', 0.95), 0.6, 1.6);
+    const h = clamp(num(params, 'height', 2.1), 1.6, 3);
+    const seed = String(Math.round(num(params, 'seed', 1)));
+    const woodTex = proceduralTexture('wood', { seed: `door-${seed}` });
+    const materials = [mat('wood', [1, 1, 1, 1], 0, 0.75, woodTex), mat('iron', [0.3, 0.3, 0.33, 1], 0.85, 0.4)];
+    const cell = cells(4, 4);
+    const b = new MeshBuilder();
+    const postW = 0.09;
+    b.beginSolid('frame-left'); b.beginGroup('frame', 0);
+    b.box(-w / 2 - postW / 2 - 0.005, h / 2, 0, postW, h + 0.1, 0.12, cell(0));
+    b.beginSolid('frame-right'); b.beginGroup('frame', 0);
+    b.box(w / 2 + postW / 2 + 0.005, h / 2, 0, postW, h + 0.1, 0.12, cell(1));
+    b.beginSolid('frame-top'); b.beginGroup('frame', 0);
+    b.box(0, h + 0.05, 0, w + postW * 2 + 0.01, 0.1, 0.12, cell(2));
+    b.beginSolid('panel'); b.beginGroup('panel', 0);
+    b.box(0, h / 2, 0, w, h, 0.05, cell(3));
+    b.beginSolid('handle'); b.beginGroup('handle', 1);
+    b.box(w / 2 - 0.09, h * 0.48, 0.055, 0.05, 0.16, 0.06, cell(4));
+    const mesh = b.build(`door-${seed}`, materials, [woodTex]);
+    const hierarchy = [
+      { name: 'root', parent: -1, translation: [0, 0, 0] as [number, number, number], rotation: [0, 0, 0, 1] as [number, number, number, number] },
+      { name: 'hinge', parent: 0, translation: [-w / 2, 0, 0] as [number, number, number], rotation: [0, 0, 0, 1] as [number, number, number, number] },
+    ];
+    const panelVerts = new Set<number>();
+    for (const s of mesh.solids!) {
+      if (s.name === 'panel' || s.name === 'handle') {
+        for (let t = s.triangleStart; t < s.triangleStart + s.triangleCount; t++) {
+          for (let k = 0; k < 3; k++) panelVerts.add(mesh.indices[t * 3 + k]!);
+        }
+      }
+    }
+    const n = mesh.positions.length / 3;
+    const joints = new Uint16Array(n * 4);
+    const weights = new Float32Array(n * 4);
+    for (let v = 0; v < n; v++) {
+      joints[v * 4] = panelVerts.has(v) ? 1 : 0;
+      weights[v * 4] = 1;
+    }
+    mesh.skin = { hierarchy, joints, weights };
+    const openAngle = -1.75;
+    const times = [0, 0.8, 1.6, 2.4, 3.2];
+    const angles = [0, openAngle, openAngle, 0, 0];
+    const values: number[] = [];
+    for (const a of angles) values.push(0, Math.sin(a / 2), 0, Math.cos(a / 2));
+    mesh.animations = [{ name: 'open-close', duration: 3.2, channels: [{ joint: 1, path: 'rotation', times, values }] }];
+    return normalizeOrigin(mesh);
+  },
+};
+
+export const GENERATORS: GeneratorDef[] = [houseGenerator, furnitureGenerator, propGenerator, vegetationGenerator, rockGenerator, bannerGenerator, doorGenerator];
 
 export function generatorById(id: string): GeneratorDef | undefined {
   return GENERATORS.find((g) => g.id === id);

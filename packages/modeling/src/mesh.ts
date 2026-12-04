@@ -40,11 +40,37 @@ export interface MeshGroup {
   triangleCount: number;
 }
 
+export interface JointDef {
+  name: string;
+  /** Parent joint index, -1 for root. */
+  parent: number;
+  translation: [number, number, number];
+  /** Quaternion xyzw. */
+  rotation: [number, number, number, number];
+  scale?: [number, number, number];
+}
+
 export interface SkinData {
+  /** Joint hierarchy (bind pose local transforms). */
+  hierarchy: JointDef[];
   /** Per-vertex joint indices, 4 per vertex. */
   joints: Uint16Array;
   /** Per-vertex weights, 4 per vertex, rows sum to 1. */
   weights: Float32Array;
+}
+
+export interface AnimationChannel {
+  joint: number;
+  path: 'translation' | 'rotation' | 'scale';
+  times: number[];
+  /** Flat values: vec3 for translation/scale, quat xyzw for rotation. */
+  values: number[];
+}
+
+export interface AnimationClip {
+  name: string;
+  duration: number;
+  channels: AnimationChannel[];
 }
 
 export interface MeshSolid {
@@ -68,6 +94,7 @@ export interface MeshData {
   materials: MaterialSlot[];
   textures: TextureImage[];
   skin?: SkinData;
+  animations?: AnimationClip[];
   /** True when the mesh is intentionally open (e.g. a banner cloth). */
   declaredOpen?: boolean;
 }
@@ -408,7 +435,17 @@ export function normalizeOrigin(mesh: MeshData): MeshData {
   for (let i = 0; i < positions.length; i += 3) {
     positions[i]! += dx; positions[i + 1]! += dy; positions[i + 2]! += dz;
   }
-  return { ...mesh, positions };
+  // Skin bind pose must follow the geometry: shift root joints by the same delta.
+  let skin = mesh.skin;
+  if (skin) {
+    skin = {
+      ...skin,
+      hierarchy: skin.hierarchy.map((j) => j.parent < 0
+        ? { ...j, translation: [j.translation[0] + dx, j.translation[1] + dy, j.translation[2] + dz] as [number, number, number] }
+        : j),
+    };
+  }
+  return { ...mesh, positions, ...(skin ? { skin } : {}) };
 }
 
 /** Weld vertices closer than eps (position+normal+uv aware when present). */

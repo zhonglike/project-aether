@@ -320,6 +320,9 @@ importers:
       '@aether/physics':
         specifier: workspace:*
         version: link:../physics
+      '@dimforge/rapier3d-compat':
+        specifier: ^0.21.0
+        version: 0.21.0
       '@types/node':
         specifier: ^24.0.0
         version: 24.19.4
