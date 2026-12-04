@@ -17,6 +17,7 @@ import { ModePanel } from './ModePanel.js';
 import { ConfigPanel } from './ConfigPanel.js';
 import { ScriptPanel } from './ScriptPanel.js';
 import { PreviewPanel } from './PreviewPanel.js';
+import { DiagnosticsPanel } from './DiagnosticsPanel.js';
 import { previewBus } from './previewBus.js';
 import type { EntityData } from '@aether/engine-core';
 
@@ -235,7 +236,7 @@ export function App() {
           {selected ? (
             <div style={{ marginTop: 16 }}>
               <Tabs
-                tabs={[{ id: 'components', label: t('panel.inspector') }, { id: 'prefab', label: 'Prefab' }, { id: 'mode', label: '预设/模式' }, { id: 'material', label: '材质' }, { id: 'terrain', label: '地形' }, { id: 'world', label: '世界' }, { id: 'config', label: '配置/MOD' }, { id: 'script', label: '脚本图' }, { id: 'preview', label: '实时预览' }, { id: 'json', label: 'JSON' }]}
+                tabs={[{ id: 'components', label: t('panel.inspector') }, { id: 'prefab', label: 'Prefab' }, { id: 'mode', label: '预设/模式' }, { id: 'material', label: '材质' }, { id: 'terrain', label: '地形' }, { id: 'world', label: '世界' }, { id: 'diagnostics', label: '诊断' }, { id: 'config', label: '配置/MOD' }, { id: 'script', label: '脚本图' }, { id: 'preview', label: '实时预览' }, { id: 'json', label: 'JSON' }]}
                 active={inspectorTab} onChange={setInspectorTab}
               />
               {s.mode === 'developer' && (<div style={{ display: 'flex', gap: 8, maxWidth: 520, marginTop: 12 }}>
@@ -247,6 +248,8 @@ export function App() {
               </div>)}
               {inspectorTab === 'preview' ? (
                 <div style={{ marginTop: 12, height: 520 }}><PreviewPanel /></div>
+              ) : inspectorTab === 'diagnostics' ? (
+                <DiagnosticsPanel />
               ) : inspectorTab === 'script' ? (
                 <ScriptPanel />
               ) : inspectorTab === 'config' ? (
@@ -272,10 +275,10 @@ export function App() {
           ) : (
             <div style={{ marginTop: 16 }}>
               <Tabs
-                tabs={[{ id: 'terrain', label: '地形' }, { id: 'world', label: '世界' }, { id: 'material', label: '材质' }, { id: 'script', label: '脚本图' }, { id: 'preview', label: '实时预览' }]}
-                active={inspectorTab === 'material' || inspectorTab === 'world' || inspectorTab === 'script' || inspectorTab === 'preview' ? inspectorTab : 'terrain'} onChange={setInspectorTab}
+                tabs={[{ id: 'terrain', label: '地形' }, { id: 'world', label: '世界' }, { id: 'diagnostics', label: '诊断' }, { id: 'material', label: '材质' }, { id: 'script', label: '脚本图' }, { id: 'preview', label: '实时预览' }]}
+                active={inspectorTab === 'material' || inspectorTab === 'world' || inspectorTab === 'script' || inspectorTab === 'preview' || inspectorTab === 'diagnostics' ? inspectorTab : 'terrain'} onChange={setInspectorTab}
               />
-              {inspectorTab === 'preview' ? <div style={{ height: 520 }}><PreviewPanel /></div> : inspectorTab === 'script' ? <ScriptPanel /> : inspectorTab === 'material' ? <MaterialPanel /> : inspectorTab === 'world' ? <WorldPanel /> : <TerrainPanel />}
+              {inspectorTab === 'preview' ? <div style={{ height: 520 }}><PreviewPanel /></div> : inspectorTab === 'diagnostics' ? <DiagnosticsPanel /> : inspectorTab === 'script' ? <ScriptPanel /> : inspectorTab === 'material' ? <MaterialPanel /> : inspectorTab === 'world' ? <WorldPanel /> : <TerrainPanel />}
               <div style={{ color: 'var(--aether-text-muted)', marginTop: 12 }}>{t('status.selectEntity')}</div>
             </div>
           )}
