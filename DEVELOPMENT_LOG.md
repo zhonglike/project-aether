@@ -218,3 +218,9 @@
 - 全量回归（2026-12-04）：tsc 全仓绿；engine-core 144、scripting 35、physics 10、terrain 15、asset-pipeline 19、renderer 12、runtime 36、core-host 30、backend 5；E2E 九件套 + unit 三件 + IT-01/03/04 全 PASS；Player 构建成功。
 - 修复真 bug（记录保留）：可选输入零值语义（PortDef.default 定版）、buildIntent 漏 await 致 Promise 入命令参数、原子回滚轨迹状态、墙钟预算不确定性、变量 initial null 填充。
 - 状态：M14 IMPLEMENTED，docs/M14_REPORT.md 为桥接审查待发稿；NL 子路径 PARTIALLY VERIFIED（待所有者凭据，本段未索取）；未启动 M15。
+
+## 2026-12-04 13:51 审查 #9：M14 批准，M15 开工（新桥接对话）
+
+- 原桥接对话上下文满，按所有者指示点「新聊天」续审：新对话「AI游戏引擎功能规划 (4)」https://chatgpt.com/c/6b125493-4e2c-83ec-a98c-fc9d1f7fc7bc（后续桥接走此对话）。
+- GPT 裁决（存档 docs/reviews/M14_REVIEW_BRIDGE_009.md）：M9-T36 PASS 关闭；M14 PASS WITH ACTIONS 批准（A/B/D PASS，C/E PASS WITH ACTIONS）；M15 批准开工（五方面 + M15-T01 热重载原子切换）；M13 等待 M15；P3 未到达。
+- M14 行动项（非阻塞）：M14-T42 seenEvents 淘汰与持久化幂等、ACTION-03 setComponentField 持久化边界、外部副作用原子块规则——先行闭环后 M15 实施。
