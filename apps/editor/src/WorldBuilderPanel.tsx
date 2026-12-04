@@ -52,6 +52,28 @@ export function WorldBuilderPanel() {
     void apiClient.worldPresets(sceneId).then((r) => setPresets(r.templates)).catch(() => { /* gallery optional */ });
   }, [sceneId]);
 
+  const randomizeSeed = (): void => {
+    const s = 1 + Math.floor(Math.random() * 0x7ffffffe);
+    setSeed(String(s));
+    toast.push(`已随机种子：${s}（生成前可修改）`);
+  };
+
+  const makeVariant = async (withRandomSeed: boolean): Promise<void> => {
+    if (!sceneId) return;
+    const bp = parseBlueprintText();
+    if (!bp) { toast.push('先载入或规划一个 Blueprint，再生成变体'); return; }
+    setBusy(true);
+    try {
+      const r = await apiClient.worldVariant(sceneId, { blueprint: bp, ...(withRandomSeed ? {} : { seed: Number(seed) || 7 }) });
+      if (!r.blueprint) { toast.push(`变体构建失败：${r.error ?? r.errorCode ?? ''}`); setIssues(r.issues ?? []); return; }
+      setSeed(String(r.seed ?? seed));
+      setBlueprintText(JSON.stringify(r.blueprint, null, 2));
+      setIssues(r.issues ?? []);
+      setTrace([{ rule: 'variant', detail: `seed ${r.seed} via ${r.source ?? ''}` }]);
+      toast.push(r.ok ? `变体预览就绪（种子 ${r.seed}）：确认后点「生成世界」提交，单次撤销可恢复` : `变体有校验问题（种子 ${r.seed}），未提交`);
+    } catch (e) { toast.push(String(e)); } finally { setBusy(false); }
+  };
+
   const loadPreset = async (templateId: string): Promise<void> => {
     if (!sceneId) return;
     setBusy(true);
@@ -195,6 +217,8 @@ export function WorldBuilderPanel() {
       plan: () => plan(),
       loadDemo: () => loadDemo(),
       loadPreset: (id: string) => loadPreset(id),
+      makeVariant: (random: boolean) => makeVariant(random),
+      seedValue: seed,
       presets: presets.map((p) => p.id),
       generate: () => generate(),
       runQuality: () => runQuality(),
@@ -240,6 +264,9 @@ export function WorldBuilderPanel() {
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
         <label style={{ fontSize: 12 }}>种子</label>
         <TextInput value={seed} onChange={setSeed} placeholder="7" />
+        <Button disabled={busy} onClick={randomizeSeed}>随机种子</Button>
+        <Button disabled={busy} onClick={() => void makeVariant(true)}>随机变体预览</Button>
+        <Button disabled={busy} onClick={() => void makeVariant(false)}>按种子生成变体</Button>
         <label style={{ fontSize: 12 }}>许可模式</label>
         <select data-testid="world-mode" value={mode} onChange={(e) => setMode(e.target.value as 'commercial' | 'noncommercial')} style={inputStyle}>
           <option value="noncommercial">非商用</option>

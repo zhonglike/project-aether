@@ -186,3 +186,6 @@
 
 ## F6 Blueprint 预设画廊（2026-12-04）
 - world-builder：31/31（F6-T01..T05）。E2E e2e-f6-presets PASS。
+
+## F7 种子随机化与变体（2026-12-04）
+- world-builder：35/35（F7-T01..T04）。E2E e2e-f7-variant PASS。

@@ -20,7 +20,7 @@ import {
 } from '@aether/external-tools';
 import {
   BlueprintStore, BlueprintStoreError, PlannerError, WorldGenerationError,
-  PRESET_TEMPLATES, buildPresetBlueprint,
+  PRESET_TEMPLATES, buildPresetBlueprint, randomSeed, variantBlueprint,
   collectWorldBlueprint, demoBlueprint, diffBlueprints, generateWorld,
   parseBlueprint, planFromRequirement, repairWorld, runWorldQuality,
   terrainParamsFor, validateAgainstTerrain, validateBlueprint,
@@ -801,6 +801,13 @@ async function main(): Promise<void> {
         const issues = validateBlueprint(blueprint);
         issues.push(...validateAgainstTerrain(blueprint, generateTerrain(terrainParamsFor(blueprint))));
         return { ok: !issues.some((i) => i.severity === 'error'), blueprint, issues, planner: 'preset' };
+      }
+      case 'worldVariant': {
+        const parsed = parseBlueprint(params['blueprint']);
+        if (!parsed.ok || !parsed.blueprint) return { ok: false, errorCode: 'BLUEPRINT_INVALID', error: parsed.errors.join('; '), issues: [] };
+        const seed = typeof params['seed'] === 'number' ? Math.trunc(params['seed']) : randomSeed();
+        const result = variantBlueprint(parsed.blueprint, seed);
+        return { ok: result.ok, seed: result.seed, blueprint: result.blueprint, issues: result.issues, source: result.source };
       }
       case 'worldBlueprintList': {
         return { ok: true, blueprints: blueprintStore.list() };

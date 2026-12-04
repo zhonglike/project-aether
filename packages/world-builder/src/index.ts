@@ -8,3 +8,4 @@ export * from './generate.js';
 export * from './quality.js';
 export * from './demo.js';
 export * from './presets.js';
+export * from './variant.js';

@@ -654,6 +654,14 @@ def world_preset(scene_id: str, body: dict, x_aether_token: str | None = Header(
     return ipc_or_502(lambda: client.call("worldPreset", body, timeout=120.0))
 
 
+@app.post("/api/scenes/{scene_id}/world/variant")
+def world_variant(scene_id: str, body: dict, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    return ipc_or_502(lambda: client.call("worldVariant", body, timeout=120.0))
+
+
 @app.get("/api/scenes/{scene_id}/world/demo")
 def world_demo(scene_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
     actor = authenticate(x_aether_token, x_aether_actor)

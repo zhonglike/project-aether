@@ -127,3 +127,23 @@
 ---
 
 ## 4. F6 — Blueprint 预设画廊（world-builder + 编辑器）
+
+---
+
+## 5. F7 — 种子随机化与变体生成（world-builder + 编辑器）
+
+### 设计与验收标准
+
+- `packages/world-builder/src/variant.ts`：`variantBlueprint(bp, seed)` 生成同源变体：
+  - 带 template 元数据的蓝图 → 同模板同参数新种子重建；
+  - 其他蓝图 → 克隆后换种子并对新地形重吸附聚落/POI（道路端点同步），保持结构；
+  - 变体蓝图记录 `variant: {fromBlueprintId, fromSeed, seed}` 来源。
+- Core Host IPC `worldVariant`：`{blueprint, seed?}` → `{ok, seed, blueprint, issues}`；seed 省略时随机生成并回显（面板显示）。预览先行：变体只载入编辑器并校验，用户确认后经既有 `worldGenerate` 单 M0 事务提交；单次 Undo 恢复原世界；生成失败零污染（场景哈希不变）。
+- 编辑器：随机种子按钮（种子可见可改）、「生成变体」按钮。
+- 验收：固定种子可复现（哈希一致）；变体与原蓝图不同且校验零 error；失败生成场景哈希不变；变体提交后单次 Undo 恢复原哈希。
+
+### 实施记录（2026-12-04）
+
+- 实现：`packages/world-builder/src/variant.ts`（模板重建/reseed 重吸附双路径、variant 来源记录、randomSeed）；Core Host `worldVariant` IPC + 后端路由；面板随机种子/随机变体预览/按种子变体按钮，变体载入蓝图编辑器预览、确认后经既有 worldGenerate 单事务提交。
+- 测试：world-builder 35/35（F7-T01..T04：固定种子复现、reseed 路径、提交修订恰 +1 且单次 Undo 恢复原哈希、失败生成哈希/修订不变）；E2E `tests/e2e-f7-variant.mts` PASS（随机种子回显、预览零提交、Undo 恢复、失败零污染、面板种子显示，证据 `docs/evidence/features/f7-01-variant-preview.png`）。
+- 状态：IMPLEMENTED + TESTED + VERIFIED。

@@ -102,6 +102,8 @@ export const apiClient = {
     api<{ ok: boolean; templates: WorldPresetInfo[] }>(`/api/scenes/${sceneId}/world/presets`),
   worldPreset: (sceneId: string, body: { templateId: string; seed?: number; size?: number; mode?: string }) =>
     api<WorldPlanResult>(`/api/scenes/${sceneId}/world/preset`, { method: 'POST', body: JSON.stringify(body) }),
+  worldVariant: (sceneId: string, body: { blueprint: unknown; seed?: number }) =>
+    api<WorldVariantResult>(`/api/scenes/${sceneId}/world/variant`, { method: 'POST', body: JSON.stringify(body) }),
   worldGenerate: (sceneId: string, body: { blueprint?: unknown; blueprintId?: string; version?: number }) =>
     api<WorldGenerateResult>(`/api/scenes/${sceneId}/world/generate`, { method: 'POST', body: JSON.stringify(body) }),
   worldQuality: (sceneId: string) =>
@@ -515,6 +517,9 @@ export interface WorldPlanResult {
 }
 export interface WorldPresetInfo {
   id: string; name: string; nameZh: string; description: string; terrainPreset: string; defaultSize: number;
+}
+export interface WorldVariantResult {
+  ok: boolean; seed?: number; blueprint?: unknown; issues?: WorldBlueprintIssue[]; source?: string; error?: string; errorCode?: string;
 }
 export interface WorldValidateResult { ok: boolean; issues: WorldBlueprintIssue[]; error?: string }
 export interface WorldAssetReport {
