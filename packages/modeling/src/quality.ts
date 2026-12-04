@@ -523,12 +523,16 @@ export function analyzeMesh(mesh: MeshData, opts: QualityGateOptions = {}): Qual
     metrics.uvOverlapRatio = uv.overlapRatio;
     metrics.uvStretchMax = uv.stretchMax;
     metrics.uvStretchMean = uv.stretchMean;
-    const atlasMats = mesh.materials.filter((m) => m.uvMode === 'atlas');
     const maxOverlap = opts.maxUvOverlapAtlas ?? 0.02;
-    if (atlasMats.length > 0 && uv.overlapRatio > maxOverlap) {
-      push({ id: 'Q-UVOVERLAP', type: 'uv-overlap', severity: 'error', message: `UV overlap ratio ${(uv.overlapRatio * 100).toFixed(1)}% exceeds atlas limit ${(maxOverlap * 100).toFixed(1)}%`, measured: { overlapRatio: uv.overlapRatio } });
-    } else if (uv.overlapRatio > 0.5) {
-      push({ id: 'Q-UVOVERLAP', type: 'uv-overlap', severity: 'warning', message: `UV overlap ratio ${(uv.overlapRatio * 100).toFixed(1)}% (tiling UV reuse)`, measured: { overlapRatio: uv.overlapRatio } });
+    for (const [matIdx, ratio] of uv.overlapByMaterial) {
+      const material = mesh.materials[matIdx];
+      const mode = material?.uvMode ?? 'tiling';
+      const matName = material?.name ?? `material-${matIdx}`;
+      if (mode === 'atlas' && ratio > maxOverlap) {
+        push({ id: `Q-UVOVERLAP-${matName}`, type: 'uv-overlap', severity: 'error', message: `UV overlap ratio ${(ratio * 100).toFixed(1)}% exceeds atlas limit ${(maxOverlap * 100).toFixed(1)}% (material ${matName})`, measured: { overlapRatio: ratio } });
+      } else if (mode === 'tiling' && ratio > 0.5) {
+        push({ id: `Q-UVOVERLAP-${matName}`, type: 'uv-overlap', severity: 'warning', message: `UV overlap ratio ${(ratio * 100).toFixed(1)}% (tiling material ${matName}; expected for repeated texture space)`, measured: { overlapRatio: ratio } });
+      }
     }
     const maxStretch = opts.maxUvStretch ?? 8;
     if (uv.stretchMax > maxStretch) {
@@ -545,17 +549,22 @@ export function analyzeMesh(mesh: MeshData, opts: QualityGateOptions = {}): Qual
   return finish(mesh, issues, metrics);
 }
 
-function analyzeUv(mesh: MeshData, faceAreas: number[]): { coverage: number; overlapRatio: number; stretchMax: number; stretchMean: number; outOfRange: number; degenerateUvFaces: number } {
+function analyzeUv(mesh: MeshData, faceAreas: number[]): { coverage: number; overlapRatio: number; overlapByMaterial: Map<number, number>; stretchMax: number; stretchMean: number; outOfRange: number; degenerateUvFaces: number } {
   const uvs = mesh.uvs!;
   let outOfRange = 0;
   for (let i = 0; i < uvs.length; i++) if (uvs[i]! < -1e-6 || uvs[i]! > 1 + 1e-6) outOfRange++;
-  // Rasterize UV triangles on a 256x256 grid to measure coverage + overlap.
+  // Overlap is measured per material: different textures may legitimately
+  // reuse the same UV space. Rasterize each material's triangles separately.
   const G = 256;
-  const grid = new Uint16Array(G * G);
+  const tris = triangleCount(mesh);
+  const triMaterial = new Int32Array(tris).fill(-1);
+  for (const g of mesh.groups) {
+    for (let t = g.triangleStart; t < g.triangleStart + g.triangleCount && t < tris; t++) triMaterial[t] = g.materialIndex;
+  }
+  const grids = new Map<number, Uint16Array>();
   let uvAreaTotal = 0;
   let degenerateUvFaces = 0;
   const stretches: number[] = [];
-  const tris = triangleCount(mesh);
   for (let t = 0; t < tris; t++) {
     const pts: [number, number][] = [0, 1, 2].map((e) => {
       const vi = mesh.indices[t * 3 + e]!;
@@ -567,6 +576,9 @@ function analyzeUv(mesh: MeshData, faceAreas: number[]): { coverage: number; ove
     if (uvArea < 1e-12) { degenerateUvFaces++; continue; }
     const area3d = faceAreas[t]!;
     if (area3d > 0) stretches.push(Math.sqrt(area3d / uvArea));
+    const matIdx = triMaterial[t]!;
+    let grid = grids.get(matIdx);
+    if (!grid) { grid = new Uint16Array(G * G); grids.set(matIdx, grid); }
     // rasterize bbox cells, barycentric test at cell centers
     const minU = Math.max(0, Math.floor(Math.min(a[0], b[0], c[0]) * G));
     const maxU = Math.min(G - 1, Math.ceil(Math.max(a[0], b[0], c[0]) * G));
@@ -584,13 +596,20 @@ function analyzeUv(mesh: MeshData, faceAreas: number[]): { coverage: number; ove
       }
     }
   }
-  let covered = 0, overlapped = 0;
-  for (let i = 0; i < grid.length; i++) {
-    if (grid[i]! > 0) covered++;
-    if (grid[i]! > 1) overlapped++;
+  const overlapByMaterial = new Map<number, number>();
+  let coveredTotal = 0, overlapRatio = 0;
+  for (const [matIdx, grid] of grids) {
+    let covered = 0, overlapped = 0;
+    for (let i = 0; i < grid.length; i++) {
+      if (grid[i]! > 0) covered++;
+      if (grid[i]! > 1) overlapped++;
+    }
+    const ratio = covered > 0 ? overlapped / covered : 0;
+    overlapByMaterial.set(matIdx, ratio);
+    overlapRatio = Math.max(overlapRatio, ratio);
+    coveredTotal += covered;
   }
-  const coverage = covered / (G * G);
-  const overlapRatio = covered > 0 ? overlapped / covered : 0;
+  const coverage = coveredTotal / (G * G);
   let stretchMax = 0, stretchMean = 0;
   if (stretches.length > 0) {
     const sorted = [...stretches].sort((x, y) => x - y);
@@ -599,7 +618,7 @@ function analyzeUv(mesh: MeshData, faceAreas: number[]): { coverage: number; ove
     stretchMax = Math.max(...ratios);
     stretchMean = ratios.reduce((s, v) => s + v, 0) / ratios.length;
   }
-  return { coverage, overlapRatio, stretchMax, stretchMean, outOfRange, degenerateUvFaces };
+  return { coverage, overlapRatio, overlapByMaterial, stretchMax, stretchMean, outOfRange, degenerateUvFaces };
 }
 
 function finish(mesh: MeshData, issues: QualityIssue[], metrics: QualityMetrics): QualityReport {

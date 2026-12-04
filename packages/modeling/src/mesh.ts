@@ -14,6 +14,8 @@ export interface MaterialSlot {
   baseColor: [number, number, number, number];
   metallic: number;
   roughness: number;
+  /** Emissive factor RGB (glTF emissiveFactor), default black. */
+  emissive?: [number, number, number];
   /** Texture references by slot name -> texture id in MeshData.textures. */
   textures?: { baseColor?: string; normal?: string; roughnessMetallic?: string; occlusion?: string };
   /** 'tiling' textures may reuse UV space; 'atlas' requires low overlap. */
@@ -110,8 +112,11 @@ export function meshHash(mesh: MeshData): string {
   h.update(Buffer.from(mesh.indices.buffer, mesh.indices.byteOffset, mesh.indices.byteLength));
   if (mesh.uvs) h.update(Buffer.from(mesh.uvs.buffer, mesh.uvs.byteOffset, mesh.uvs.byteLength));
   if (mesh.normals) h.update(Buffer.from(mesh.normals.buffer, mesh.normals.byteOffset, mesh.normals.byteLength));
-  h.update(JSON.stringify(mesh.materials.map((m) => [m.name, m.baseColor, m.metallic, m.roughness])));
+  h.update(JSON.stringify(mesh.materials.map((m) => [m.name, m.baseColor, m.metallic, m.roughness, m.emissive ?? null, m.textures ?? {}, m.uvMode ?? 'tiling'])));
   h.update(JSON.stringify(mesh.groups.map((g) => [g.name, g.materialIndex, g.triangleStart, g.triangleCount])));
+  // Full asset identity: texture bytes are part of the generated output.
+  const texHashes = mesh.textures.map((t) => [t.id, t.width, t.height, createHash('sha256').update(t.bytes).digest('hex')]).sort();
+  h.update(JSON.stringify(texHashes));
   return h.digest('hex');
 }
 
@@ -328,6 +333,56 @@ export class MeshBuilder {
     }
   }
 
+  /**
+   * Lathe (surface of revolution) around Y through (cx, cz). Profile is a
+   * list of [radius, y] from bottom to top; radius 0 closes the pole.
+   * Normals are analytic (profile tangent perpendicular). UVs wrap around.
+   */
+  lathe(cx: number, cz: number, profile: [number, number][], segments: number, cell: [number, number, number, number] = [0, 0, 1, 1]): void {
+    const [u0, v0, u1, v1] = cell;
+    const rows: number[][] = [];
+    for (let pi = 0; pi < profile.length; pi++) {
+      const [r, y] = profile[pi]!;
+      const prev = profile[Math.max(0, pi - 1)]!;
+      const next = profile[Math.min(profile.length - 1, pi + 1)]!;
+      // Profile tangent (dr, dy); outward normal in (r,y) plane = (dy, -dr) normalized,
+      // flipped so it points away from the axis for increasing y profiles.
+      let dr = next[0] - prev[0];
+      let dy = next[1] - prev[1];
+      const tl = Math.hypot(dr, dy) || 1;
+      dr /= tl; dy /= tl;
+      let nr = dy, ny = -dr;
+      if (r > 0 && nr < 0 && Math.abs(dy) > Math.abs(dr)) { /* keep */ }
+      const v = v0 + (pi / Math.max(1, profile.length - 1)) * (v1 - v0);
+      const row: number[] = [];
+      if (r === 0) {
+        const idx = this.vertex({ x: cx, y, z: cz }, { x: 0, y: ny >= 0 ? 1 : -1, z: 0 }, [(u0 + u1) / 2, v]);
+        for (let s = 0; s <= segments; s++) row.push(idx);
+      } else {
+        for (let s = 0; s <= segments; s++) {
+          const a = (s / segments) * Math.PI * 2;
+          const n = { x: Math.cos(a) * nr, y: ny, z: Math.sin(a) * nr };
+          const nl = Math.hypot(n.x, n.y, n.z) || 1;
+          row.push(this.vertex(
+            { x: cx + Math.cos(a) * r, y, z: cz + Math.sin(a) * r },
+            { x: n.x / nl, y: n.y / nl, z: n.z / nl },
+            [u0 + (s / segments) * (u1 - u0), v],
+          ));
+        }
+      }
+      rows.push(row);
+    }
+    for (let pi = 0; pi < profile.length - 1; pi++) {
+      const lower = rows[pi]!, upper = rows[pi + 1]!;
+      for (let s = 0; s < segments; s++) {
+        const a = lower[s]!, b = lower[s + 1]!, c = upper[s + 1]!, d = upper[s]!;
+        if (a === b) this.tri(a, d, c);
+        else if (c === d) this.tri(a, c, b);
+        else this.quad(a, d, c, b);
+      }
+    }
+  }
+
   build(name: string, materials: MaterialSlot[], textures: TextureImage[] = []): MeshData {
     this.flushGroup();
     this.flushSolid();
@@ -387,6 +442,59 @@ export function weldVertices(mesh: MeshData, eps = 1e-6): MeshData {
     ...(mesh.normals ? { normals: new Float32Array(normals) } : {}),
     ...(mesh.uvs ? { uvs: new Float32Array(uvs) } : {}),
     indices,
+  };
+}
+
+/** Merge meshes into one (materials merged by name, groups/solids offset). */
+export function mergeMeshes(name: string, parts: MeshData[]): MeshData {
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  const groups: MeshGroup[] = [];
+  const solids: MeshSolid[] = [];
+  const materials: MaterialSlot[] = [];
+  const matIndex = new Map<string, number>();
+  const textures: TextureImage[] = [];
+  const texSeen = new Set<string>();
+  let hasNormals = parts.every((p) => p.normals);
+  let hasUvs = parts.every((p) => p.uvs);
+  for (const part of parts) {
+    const vOff = positions.length / 3;
+    const tOff = indices.length / 3;
+    positions.push(...part.positions);
+    if (part.normals) normals.push(...part.normals);
+    if (part.uvs) uvs.push(...part.uvs);
+    for (const i of part.indices) indices.push(i + vOff);
+    const localMat = new Map<number, number>();
+    part.materials.forEach((m, mi) => {
+      let gi = matIndex.get(m.name);
+      if (gi === undefined) {
+        gi = materials.length;
+        materials.push(m);
+        matIndex.set(m.name, gi);
+      }
+      localMat.set(mi, gi);
+    });
+    for (const g of part.groups) {
+      groups.push({ name: g.name, materialIndex: localMat.get(g.materialIndex) ?? 0, triangleStart: g.triangleStart + tOff, triangleCount: g.triangleCount });
+    }
+    const partSolids = part.solids && part.solids.length > 0 ? part.solids : [{ name: part.name, triangleStart: 0, triangleCount: triangleCount(part) }];
+    for (const s of partSolids) solids.push({ name: s.name, triangleStart: s.triangleStart + tOff, triangleCount: s.triangleCount });
+    for (const t of part.textures) {
+      if (!texSeen.has(t.id)) { texSeen.add(t.id); textures.push(t); }
+    }
+  }
+  return {
+    name,
+    positions: new Float32Array(positions),
+    ...(hasNormals ? { normals: new Float32Array(normals) } : {}),
+    ...(hasUvs ? { uvs: new Float32Array(uvs) } : {}),
+    indices: new Uint32Array(indices),
+    groups,
+    solids,
+    materials,
+    textures,
   };
 }
 
