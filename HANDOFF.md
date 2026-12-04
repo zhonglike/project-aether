@@ -63,3 +63,9 @@
 - 11 项全部完成并独立提交（b228a03 ACTION-01、dba6ba8 F10、94a4f37 F4、43916dd F5、46d4dfe F6、3b90267 F7、450e21f F8、dd66dd0 F1、ce3dbd5 F2、b121bf2 F3、d089ff8 F9）；报告 docs/FEATURES_F1_F10_REPORT.md，证据 docs/evidence/features/。
 - 待主 Agent：送桥接 #20（批次汇总 + M32 正式实施确认）；新提交按快照规则推送 GitHub。M32 入口准备 docs/M32_ENTRY_PREP.md（仅准备，未实施）。
 - 未验证边界不变：GPU 性能 NOT VERIFIED；API Provider/LLM 路径 PARTIALLY VERIFIED 待凭据；TD-010/019 未验证。
+
+## M32 交接（2026-12-04）
+
+- M32 完成 IMPLEMENTED（提交 67479f1..58d716d 及收尾提交）；报告 docs/M32_REPORT.md，证据 docs/evidence/m32/。
+- 待主 Agent：送桥接 #21；#21 PASS 后启动 M8（含 M8-FX，TD-010 导出门优先）；aebfeea 之后本地提交按快照规则推送 GitHub（远端头 a449275）。
+- TD-011/012/014/016/017 已关闭；TD-007/010/019 状态不变；GPU NOT VERIFIED 不变。

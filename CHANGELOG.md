@@ -2,6 +2,15 @@
 
 All notable changes to Project Aether 2.0 are recorded here. Versioning follows development checkpoints (P0–P8) until the first stable release.
 
+## Unreleased — M32 QA Lab (2026-12-04)
+
+- **QA detectors (six classes)** — collision, navigation, asset, flow, runtime and UI checks over scene snapshots: read-only, reproducible report bindings (scene revision + scene hash + detector/rules versions + environment fingerprint + report hash), per-class negative/positive/boundary/incomplete-input tests, repairs only through the authorized atomic-transaction path. Editor diagnostics panel groups all six classes with the existing repair flow.
+- **QA infrastructure** — environment fingerprints, four-class evidence labels (no cross-class upgrading), append-only failure records, per-suite performance budgets with contamination-aware verdicts, cross-package integration matrix, real-process fault-injection suite (10/10), test-infrastructure self-tests (mutation spot-checks, load classification, timeout audit, order independence).
+- **Boundary hardening** — extreme-terrain and legal-contact audit fixes (lake-rim river corridor, AABB scatter base, spatial-hash support lookup: 55.8s→1.1s at 20k entities); character movement via exact capsule sweep with ceiling clamp; NPC unreachable-target handling; vegetation scatter keeps gameplay-point clearance; non-finite collider sizes sanitized.
+- **Test-harness rulings** — LOCK-T03 classified as a test/process-exit race (flock exits with its watchdog shell; takeover assertions unchanged); M14-T35 classified as a wall-clock test-host defect (virtual clock + deterministic timeout coverage).
+
+Details: `docs/M32_REPORT.md`.
+
 ## Unreleased — M26 Perf Lab + F1–F10 feature batch (2026-12-04)
 
 - **M26 Perf Lab** — benchmark suite, entity-scale scenes, terrain patch metrics; load-contamination control (VALID/CONTAMINATED/INVALID classification, ≥3 independent-process formal runs, pause-aware percentile gates). GPU performance remains NOT VERIFIED (SwiftShader evidence only).

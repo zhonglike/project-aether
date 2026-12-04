@@ -99,3 +99,4 @@
 | Round2 Host Bridge 威胁场景 | IMPLEMENTED | docs/HOST_BRIDGE.md §11–12 |
 | Round2.1 命令管线硬化 | IMPLEMENTED（设计定版+测试规格 T01–T64） | docs/P0_REVIEW_ROUND_2_1.md |
 | Round2.2 最终关闭 | IMPLEMENTED（设计定版+测试规格 T01–T78） | docs/P0_FINAL_REPORT.md |
+| M32 QA Lab（六类检测器+qa-lab 基础设施+TD-011/012/014/016/017+LOCK-T03+M14-T35） | IMPLEMENTED（待桥接 #21） | docs/M32_REPORT.md、docs/evidence/m32/ |

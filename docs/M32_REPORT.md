@@ -93,7 +93,9 @@
 
 ## 9. 跨包集成与回归
 
-（矩阵与全量回归结果见 §11 更新行。）
+- **集成矩阵**（`matrix-report.json`，环境指纹 `12ed56ff…` 起、当前 HEAD 重跑）：7 套件（engine-core/runtime/scripting/preview/perf-lab/qa-lab/core-host）全部 exit 0；环境分类 CONTAMINATED（共享 VM 外部 CPU 42–48%，主 Agent 并行工作），计时裁决按设计记 contamination、不作性能结论；正确性以退出码 + 独立 VALID 运行（audit-scale、IS-03 空闲）为准。
+- **全量回归**：runtime 52/52、world-builder 35/35、preview 24/24、qa-lab 7/7、physics 10/10、terrain 15/15、asset-pipeline 19/19（AETHER_CHROME）、renderer 12/12、asset-library 35/35（3 skipped 既有）、providers 17/17、modeling 54/54、external-tools 38/38、core-host 30/30、scripting 50/50、engine-core 全绿；typecheck 全包 + editor/player/core-host 绿；backend pytest 5 passed；E2E e2e-m32-qa PASS、e2e-m13-diagnostics PASS（async 适配，断言不变）；editor/player 构建成功。
+- **回归中发现并修复**：M5-T07 玩法通关被 TD-016 墙射线扇加宽破坏（凸角卡死+水晶口袋）→ KCC 精确扫掠 + POI 散布通路 + T105 回归测试（提交 `58d716d`）；qa-lab exactOptionalPropertyTypes 类型错误一处修复。失败记录保留（matrix-failures.jsonl 为空——无失败套件）。
 
 ## 10. 编辑器集成
 
@@ -121,6 +123,6 @@
 
 ## 14. 提交清单
 
-`67479f1` LOCK-T03 · `cdb9ca2` M14-T35 · `4588056` 六类检测器 · `279f745` TD-011/012 · `6bb0e4d` TD-014/016/017+qa-lab+FI · `1b31ab3` 编辑器+E2E · 本提交 报告与状态同步。
+`67479f1` LOCK-T03 · `cdb9ca2` M14-T35 · `4588056` 六类检测器 · `279f745` TD-011/012 · `6bb0e4d` TD-014/016/017+qa-lab+FI · `1b31ab3` 编辑器+E2E · `58d716d` M5-T07 回归修复（KCC+POI 通路+T105）· 本提交 报告与状态同步。
 
 **停点**：M32 完成，等待桥接 #21 裁决。未启动 M8/M17，未自批。

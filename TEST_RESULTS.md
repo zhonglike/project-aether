@@ -210,3 +210,10 @@
 - core-host：并行全量下 LOCK-T03 一次 kill-race 抖动（holder 先退出，kill ESRCH）；单独重跑 30/30 PASS，判定负载抖动非回归（批次未改锁代码；隔离定版归 M32）。
 - typecheck：触及包（engine-core/scripting/world-builder/asset-library/perf-lab/editor-ui/editor/player/core-host/cli）全绿。backend pytest 5 passed。
 - 回归 E2E：e2e-m5-world PASS、e2e-m16-library PASS、e2e-editor-m14 PASS。批次 E2E f1/f2/f3/f4/f5/f6/f7/f8/f9 + m26-perf 全 PASS。
+
+## M32 QA Lab（2026-12-04）
+
+- 检测器 qa-detectors 26/26（六类负/正/边界/不完整+修复路径）；M13 回归 diagnostics 同跑 43/43；world-extreme 8/8（TD-011/012）；boundaries 13/13（TD-014/016/017，含 T105 凸角滑动）；qa-lab 7/7；scripting 50/50（T35a）。
+- 故障注入 10/10、基础设施自测 5/5、LOCK-T03 压力 18/18、规模测量 1k/5k/20k VALID（docs/evidence/m32/）。
+- 矩阵 7 套件全 exit 0（环境 CONTAMINATED——共享 VM 外部负载，计时裁决按设计不作性能结论；VALID 计时见 audit-scale 与 IS-03 空闲运行）。
+- 全量回归：engine-core/scripting/preview 24/24/perf-lab/qa-lab 7/7/core-host 30/30/terrain 15/15/asset-pipeline 19/19（AETHER_CHROME）/renderer 12/12/physics 10/10/asset-library 35/35/providers 17/17/modeling 54/54/external-tools 38/38/world-builder 35/35/runtime 52/52；typecheck 全包+apps 绿；backend pytest 5 passed；E2E e2e-m32-qa PASS、e2e-m13-diagnostics PASS（async 适配）；editor/player 构建成功。

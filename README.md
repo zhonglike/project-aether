@@ -46,6 +46,7 @@ Most engines assume a human clicks through an editor. Aether assumes an AI agent
 - **Terrain & world builder** — chunked heightfield terrain with LOD, roads/rivers/bridges/buildings, world audit with structured fix suggestions.
 - **Game runtime** — fixed-step simulation, character controller, NPC navigation, quests/interactables, save/load; standalone player shell.
 - **Performance lab** — reproducible benchmark suite with load-contamination control: every run classified VALID/CONTAMINATED/INVALID, formal claims require ≥3 independent-process VALID runs, contaminated samples never mixed into pass claims.
+- **QA lab** — six read-only detector classes (collision, navigation, asset, flow, runtime, UI) with reproducible report bindings and authorized single-transaction repairs; environment fingerprints, four-class evidence labels, append-only failure records, contamination-aware performance budgets, a cross-package integration matrix and a real-process fault-injection suite.
 - **Authoring helpers** — `aether doctor` health check; asset reference report + deletion guard; duplicate asset finder with license-conflict flagging; Blueprint preset gallery (island/canyon/harbor/plains) and seed variants with preview-before-commit; script-graph node search; Hierarchy filtering; read-only Undo history timeline over WAL records; shortcut cheatsheet from a single-source catalog; Player PNG screenshot export.
 
 ## Architecture
@@ -106,7 +107,7 @@ npx tsx tests/e2e-m5-world.mts             # end-to-end (needs CHROME env for he
 Aether is developed in stages with hard review checkpoints; each subsystem ships with test evidence and an explicit verification status. Current state:
 
 - **Core platform complete**: engine core & command pipeline, terrain/world/runtime, editor & visual scripting & live preview & visual debugger, and the full asset ecosystem (library, AI generation, 3D modeling, external tools, AI world building).
-- **Now**: performance lab and ten authoring helpers (health-check CLI, asset reference & duplicate reports, world preset gallery, seed variants, node search, hierarchy filter, history timeline, shortcut cheatsheet, screenshot capture) are complete; QA lab, build & export (including a ForgeAX/Tiangong export adapter), and multi-platform are next.
+- **Now**: performance lab, ten authoring helpers, and the QA lab (six detector classes, fault-injection suite, boundary hardening for terrain audits, character movement and NPC navigation) are complete; build & export (including a ForgeAX/Tiangong export adapter) and multi-platform are next.
 - Honest boundaries: real AI-provider end-to-end paths require the user's own provider credentials (interfaces and offline pipelines are verified; live provider calls are PARTIALLY VERIFIED without credentials). GPU performance and Windows-native verification require real hardware and are tracked as open items, not claimed.
 
 Development documents, module reports, and review archives live in `docs/`. Start with `docs/MODULE_MAPPING.md` for the module canon and `PROJECT_STATE.md` for current state.

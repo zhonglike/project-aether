@@ -43,3 +43,9 @@ ForgeAX 转换器归 Phase 5 M8 子模块 M8-FX — ForgeAX Export Adapter，顺
 1. 主 Agent 送桥接 #20：F1–F10 批次汇总（docs/FEATURES_F1_F10_REPORT.md）+ M32 正式实施确认请求。子 Agent 不发桥接消息、不自批。
 2. #20 确认后启动 M32 QA Lab，按 docs/M32_ENTRY_PREP.md 承接 TD-011/012/014/016/017 + M14-T35 隔离定版 + M13 检测核扩展；顺序 M32→M8（含 M8-FX）→M17 不变。
 3. 本地新提交（b228a03..d089ff8 及批次收尾提交）待主 Agent 按快照同步规则推送 GitHub（批次 ≤~5MB）。
+
+## 当前动作（M32 完成后，2026-12-04）
+
+1. 主 Agent 送桥接 #21：M32 QA Lab 验收（docs/M32_REPORT.md）。子 Agent 已停，未启动 M8/M17、未自批。
+2. #21 PASS 后启动 M8 Build & Export（含 M8-FX ForgeAX 适配，审查 #16 路线 C）；TD-010 Windows LockFileEx 为导出门优先项，不得降级绕过。
+3. 本地提交 aebfeea 之后全部（含审查 #20、README 清理、M32 单元提交）待主 Agent 按快照同步规则推送 GitHub（远端头 a449275）。
