@@ -59,7 +59,11 @@ export interface ConvertResult {
 }
 
 function run(cmd: string, args: string[], cwd: string, timeoutMs: number): { code: number; out: string } {
-  const r = spawnSync(cmd, args, { cwd, timeout: timeoutMs, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  const pnpmHome = process.env.AETHER_PNPM_HOME ?? join(process.env.HOME ?? '', 'workspace/tools/pnpm-home/node_modules/.bin');
+  const pathEnv = existsSync(pnpmHome) ? `${pnpmHome}:${process.env.PATH ?? ''}` : process.env.PATH;
+  const tmpDir = process.env.AETHER_SDK_TMPDIR ?? process.env.TMPDIR ?? '/tmp';
+  mkdirSync(tmpDir, { recursive: true });
+  const r = spawnSync(cmd, args, { cwd, timeout: timeoutMs, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, env: { ...process.env, PATH: pathEnv, TMPDIR: tmpDir } });
   return { code: r.status ?? -1, out: (r.stdout ?? '') + (r.stderr ?? '') };
 }
 
@@ -205,9 +209,20 @@ export function convertToForgeax(
   if (opts.runSdk) {
     if (opts.faults?.sdkFail) return fail('sdk', ['simulated SDK build failure']);
     if (opts.faults?.crashAt === 'sdk') return fail('sdk', ['simulated crash during SDK validation']);
-    const check = run('pnpm', ['exec', 'forgeax', 'project', 'check', '--json'], opts.stagingDir, timeout);
-    sdk.check = check.code === 0 ? 'pass' : `fail(${check.code})`;
-    if (check.code !== 0) return fail('sdk-check', [check.out.slice(-2000)]);
+    // SDK check can fail transiently on module-load timeout under load
+    // (observed 2026-12-05: pack module-load timeout on a busy 1.5-core
+    // VM; identical project passes minutes later). Retry twice with a
+    // pause; every attempt is recorded in the report.
+    let check = run('pnpm', ['exec', 'forgeax', 'project', 'check', '--json'], opts.stagingDir, timeout);
+    let attempts = 1;
+    while (check.code !== 0 && attempts < 3) {
+      const until = Date.now() + 10_000;
+      while (Date.now() < until) { /* pause between attempts */ }
+      check = run('pnpm', ['exec', 'forgeax', 'project', 'check', '--json'], opts.stagingDir, timeout);
+      attempts++;
+    }
+    sdk.check = check.code === 0 ? `pass (attempt ${attempts})` : `fail(${check.code}, ${attempts} attempts)`;
+    if (check.code !== 0) return fail('sdk-check', [check.out.slice(-3000)]);
     const build = run('pnpm', ['exec', 'forgeax', 'project', 'build', '--json'], opts.stagingDir, timeout);
     sdk.build = build.code === 0 ? 'pass' : `fail(${build.code})`;
     if (build.code !== 0) return fail('sdk-build', [build.out.slice(-2000)]);

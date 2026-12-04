@@ -28,10 +28,13 @@ import type { GraphDocument } from '../packages/scripting/src/index.js';
 const CHROME = process.env.CHROME ?? 'chromium';
 const SDK = '/home/hatch/workspace/voxel-jam-2026/forgeax-sdk';
 const OUT = 'docs/evidence/m8';
-const WORK = '/tmp/aether-m8-e2e';
+const WORK = '/home/hatch/workspace/m8-e2e-work';
+process.env.AETHER_SDK_TMPDIR = '/home/hatch/workspace/m8-e2e-work/tmp';
+process.env.TMPDIR = '/home/hatch/workspace/m8-e2e-work/tmp';
 mkdirSync(OUT, { recursive: true });
 rmSync(WORK, { recursive: true, force: true });
 mkdirSync(WORK, { recursive: true });
+mkdirSync(process.env.AETHER_SDK_TMPDIR, { recursive: true });
 
 const evidence: Record<string, unknown> = { evidenceClass: 'local-real', checks: [] as string[] };
 function assert(cond: boolean, msg: string): void {
@@ -84,6 +87,19 @@ assert(build.ok, `web build ok (${build.errors.join('; ')})`);
 assert(verifyManifest(build.manifest!).ok, 'manifest verifies');
 evidence['webBuild'] = { buildId: build.buildId, reproducibilityHash: build.manifest!.reproducibilityHash, files: build.manifest!.files.length, outputDir: alloc.dir };
 
+// ---- 3) M8-FX conversion ---------------------------------------------------
+const fx = convertToForgeax(scene, graphs, assets, {
+  sdkDir: SDK, stagingDir: join(WORK, 'fx-staging'), publishDir: join(WORK, 'fx-game'),
+  commercial: false, runSdk: true, sdkTimeoutMs: 1_200_000,
+});
+assert(fx.ok, `ForgeAX conversion ok (${fx.stage}: ${fx.errors.join('; ').slice(0, 4000)})`);
+assert(fx.report!.gates.G1.startsWith('pass'), `G1 ${fx.report!.gates.G1}`);
+assert(fx.report!.gates.G2.startsWith('pass'), `G2 ${fx.report!.gates.G2}`);
+assert(fx.report!.sdk.check.startsWith('pass') && fx.report!.sdk.build === 'pass' && fx.report!.sdk.package === 'pass', `G3 SDK check/build/package pass (${JSON.stringify(fx.report!.sdk)})`);
+evidence['conversion'] = fx.report;
+
+// Serve + play in headless Chrome (after SDK work: Chrome+SwiftShader
+// memory pressure starves the SDK pack module-load timeout on this VM).
 // Serve + play in headless Chrome.
 const server: ChildProcess = spawn('python3', ['-m', 'http.server', '8899', '--directory', alloc.dir], { stdio: 'ignore' });
 try {
@@ -100,16 +116,6 @@ try {
   server.kill('SIGKILL');
 }
 
-// ---- 3) M8-FX conversion ---------------------------------------------------
-const fx = convertToForgeax(scene, graphs, assets, {
-  sdkDir: SDK, stagingDir: join(WORK, 'fx-staging'), publishDir: join(WORK, 'fx-game'),
-  commercial: false, runSdk: true, sdkTimeoutMs: 1_200_000,
-});
-assert(fx.ok, `ForgeAX conversion ok (${fx.stage}: ${fx.errors.join('; ').slice(0, 400)})`);
-assert(fx.report!.gates.G1.startsWith('pass'), `G1 ${fx.report!.gates.G1}`);
-assert(fx.report!.gates.G2.startsWith('pass'), `G2 ${fx.report!.gates.G2}`);
-assert(fx.report!.sdk.check === 'pass' && fx.report!.sdk.build === 'pass' && fx.report!.sdk.package === 'pass', `G3 SDK check/build/package pass (${JSON.stringify(fx.report!.sdk)})`);
-evidence['conversion'] = fx.report;
 
 // G4 behavior equivalence on the gameplay graph.
 const gameplay = graphs[0]!;

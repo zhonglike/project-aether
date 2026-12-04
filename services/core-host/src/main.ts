@@ -974,7 +974,7 @@ async function main(): Promise<void> {
           if (bytes) assets.push({ assetId: e.assetId, name: e.name, bytes, ext: e.format, license: e.license });
         }
         const playerBundleDir = process.env.AETHER_PLAYER_DIST ?? path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'apps', 'player', 'dist');
-        const alloc = allocateOutputDir({ root: path.join(args.sceneDir, 'builds'), sourceProjectDir: args.sceneDir }, `export-${Date.now()}`);
+        const alloc = allocateOutputDir({ root: path.join(path.dirname(args.sceneDir), 'aether-builds'), sourceProjectDir: args.sceneDir }, `export-${Date.now()}`);
         const result = buildProject(
           { name: state.name, scenes: [state], graphs: graphs.map((g) => ({ graphId: g.graphId, document: g })), assets, playerBundleDir, commitSha: 'host', engineVersion: '0.1.0' },
           { target, commercial, outputDir: alloc.dir, cacheDir: path.join(args.sceneDir, 'build-cache'), stateDir: path.join(args.sceneDir, 'build-states') },
@@ -999,7 +999,7 @@ async function main(): Promise<void> {
           const bytes = store.assets.read(e.assetId);
           if (bytes) assets.push({ assetId: e.assetId, name: e.name, bytes, ext: e.format, license: e.license });
         }
-        const alloc = allocateOutputDir({ root: path.join(args.sceneDir, 'builds'), sourceProjectDir: args.sceneDir }, `forgeax-${Date.now()}`);
+        const alloc = allocateOutputDir({ root: path.join(path.dirname(args.sceneDir), 'aether-builds'), sourceProjectDir: args.sceneDir }, `forgeax-${Date.now()}`);
         const result = convertToForgeax(state, graphs, assets, {
           sdkDir, stagingDir: alloc.dir + '.staging', publishDir: alloc.dir,
           commercial: params['commercial'] === true, runSdk: params['runSdk'] !== false, sdkTimeoutMs: 1_200_000,

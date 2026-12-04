@@ -1,0 +1,19 @@
+{
+  "evidenceClass": "local-real",
+  "checks": [
+    "export build via API ok ({\"ok\":true,\"buildId\":\"build-598aac317ab4\",\"stage\":\"done\",\"errors\":[],\"outputDir\":\"/home/hatch/workspace/m8-e2e-work/panel-data/projects/7150c0ddc007/scenes/aether-builds/game1\",\"manifest\":{\"reproducib)",
+    "states recorded separately (BUILD_GENERATED,PACKAGE_VERIFIED)",
+    "panel build completed, state badges visible (screenshot m8-02)"
+  ],
+  "apiBuild": {
+    "ok": true,
+    "buildId": "build-598aac317ab4",
+    "stage": "done",
+    "errors": [],
+    "outputDir": "/home/hatch/workspace/m8-e2e-work/panel-data/projects/7150c0ddc007/scenes/aether-builds/game1",
+    "manifest": {
+      "reproducibilityHash": "12cdf39b1efdae34a3d50e39b332065da19579991c96ef4090453b2b3064bb71",
+      "files": 5
+    }
+  }
+}
