@@ -715,3 +715,46 @@ describe('M9-T36: batch delete locked semantics (review #8 action item)', () => 
     expect(JSON.stringify(ex.getState().entities['kid'])).toBe(kidBefore);
   });
 });
+
+describe('M14: graph.save/graph.delete M0 commands', () => {
+  it('M14-T33: graph.save stores versioned graph in settings; undo restores; delete removes', async () => {
+    const { ex } = makeExecutor();
+    const graph = {
+      format: 'aether-graph', formatVersion: 1, graphId: 'g1', name: 'G', version: 1,
+      permissions: [], variables: [], nodes: [{ id: 'n1', type: 'event.onStart', x: 0, y: 0, params: {} }], edges: [], groups: [],
+      futureField: 'kept',
+    };
+    const r1 = await ex.submit(cmdAt(ex, { type: 'graph.save', params: { graphId: 'g1', graph } }));
+    expect(r1.status).toBe('committed');
+    const stored = (ex.getState().settings['graphs'] as Record<string, Record<string, unknown>>)['g1']!;
+    expect(stored['version']).toBe(1);
+    expect(stored['futureField']).toBe('kept');
+    const r2 = await ex.submit(cmdAt(ex, { type: 'graph.save', params: { graphId: 'g1', graph: { ...graph, name: 'G2' } } }));
+    expect(r2.status).toBe('committed');
+    expect(((ex.getState().settings['graphs'] as Record<string, Record<string, unknown>>)['g1']!)['version']).toBe(2);
+    const u = await ex.undo('owner');
+    expect(u.status).toBe('committed');
+    expect(((ex.getState().settings['graphs'] as Record<string, Record<string, unknown>>)['g1']!)['name']).toBe('G');
+    const rd = await ex.submit(cmdAt(ex, { type: 'graph.delete', params: { graphId: 'g1' } }));
+    expect(rd.status).toBe('committed');
+    expect((ex.getState().settings['graphs'] as Record<string, unknown>)['g1']).toBeUndefined();
+    const rd2 = await ex.submit(cmdAt(ex, { type: 'graph.delete', params: { graphId: 'g1' } }));
+    expect(rd2.status).toBe('rejected');
+  });
+
+  it('M14-T34: graph.save rejects malformed graphs with zero change', async () => {
+    const { ex } = makeExecutor();
+    const before = JSON.stringify(ex.getState());
+    const bads: Record<string, unknown>[] = [
+      { graphId: 'g1', graph: { format: 'nope', graphId: 'g1', nodes: [], edges: [], variables: [] } },
+      { graphId: 'g1', graph: { format: 'aether-graph', graphId: 'other', nodes: [], edges: [], variables: [] } },
+      { graphId: 'g1', graph: { format: 'aether-graph', graphId: 'g1', nodes: [{ id: 'n1', type: 'x' }, { id: 'n1', type: 'y' }], edges: [], variables: [] } },
+      { graphId: 'g1', graph: 'not-an-object' },
+    ];
+    for (const params of bads) {
+      const r = await ex.submit(cmdAt(ex, { type: 'graph.save', params }));
+      expect(r.status).toBe('rejected');
+    }
+    expect(JSON.stringify(ex.getState())).toBe(before);
+  });
+});

@@ -1,0 +1,316 @@
+import { describe, it, expect } from 'vitest';
+import { emptyGraph, type GraphDocument, type GraphNode } from '../src/graph.js';
+import { compileGraph } from '../src/compiler.js';
+import { CommandAdapter, type CommandIntent, type CommandSink, type SinkResult } from '../src/adapter.js';
+import { ScriptExecutor, type ScriptHost } from '../src/executor.js';
+
+function node(id: string, type: string, params: Record<string, unknown> = {}): GraphNode {
+  return { id, type, x: 0, y: 0, params };
+}
+function edge(id: string, fn: string, fp: string, tn: string, tp: string) {
+  return { id, from: { node: fn, port: fp }, to: { node: tn, port: tp } };
+}
+
+class RecordingSink implements CommandSink {
+  intents: CommandIntent[] = [];
+  flags = new Map<string, boolean>();
+  items = new Map<string, number>();
+  failTypes = new Set<string>();
+  execute(intent: CommandIntent): SinkResult {
+    if (this.failTypes.has(intent.type)) return { ok: false, code: 'SINK_FAIL', message: `sink rejects ${intent.type}` };
+    this.intents.push(intent);
+    if (intent.type === 'game.setFlag') this.flags.set(String(intent.params['flag']), intent.params['value'] === true);
+    if (intent.type === 'game.giveItem') {
+      const id = String(intent.params['itemId']);
+      const total = (this.items.get(id) ?? 0) + Number(intent.params['count'] ?? 1);
+      this.items.set(id, total);
+      return { ok: true, outputs: { total } };
+    }
+    if (intent.type === 'game.completeQuest') return { ok: true, outputs: { completed: true } };
+    return { ok: true, outputs: {} };
+  }
+  executeTransaction(intents: CommandIntent[]): SinkResult {
+    // Atomic: validate all first, then apply.
+    for (const i of intents) if (this.failTypes.has(i.type)) return { ok: false, code: 'SINK_FAIL', message: `sink rejects ${i.type}`, applied: 0 };
+    for (const i of intents) this.execute(i);
+    return { ok: true, applied: intents.length };
+  }
+}
+
+function makeHost(sink: RecordingSink): ScriptHost {
+  let t = 0;
+  return {
+    now: () => t++,
+    query: (kind, params) => {
+      if (kind === 'game.getFlag') return sink.flags.get(String(params['flag'])) === true;
+      if (kind === 'game.getItemCount') return sink.items.get(String(params['itemId'])) ?? 0;
+      if (kind === 'scene.getPosition') return { x: 1, y: 2, z: 3 };
+      if (kind === 'input.isPressed') return false;
+      return null;
+    },
+  };
+}
+
+function buildExecutor(g: GraphDocument, sink = new RecordingSink(), opts = {}) {
+  const compiled = compileGraph(g);
+  if (!compiled.plan) throw new Error(`compile failed: ${JSON.stringify(compiled.diagnostics)}`);
+  const adapter = new CommandAdapter(sink, new Set(g.permissions));
+  return { ex: new ScriptExecutor(compiled.plan, adapter, makeHost(sink), opts), sink, adapter };
+}
+
+function rewardGraph(): GraphDocument {
+  const g = emptyGraph('reward', 'Reward');
+  g.permissions = ['game.inventory', 'ui.message'];
+  g.nodes = [
+    node('ev', 'event.onQuestComplete', { questId: 'q1' }),
+    node('give', 'game.giveItem', { itemId: 'gem' }),
+    node('msg', 'ui.showMessage', { text: 'Quest done!' }),
+  ];
+  g.edges = [edge('e1', 'ev', 'out', 'give', 'in'), edge('e2', 'give', 'out', 'msg', 'in')];
+  return g;
+}
+
+describe('M14 unit 3: runtime executor', async () => {
+  it('M14-T16: event dispatch executes effects in order with trace', async () => {
+    const { ex, sink } = buildExecutor(rewardGraph());
+    const r = await ex.dispatch({ eventId: 'ev-1', type: 'questComplete', payload: { questId: 'q1', title: 'Q' } });
+    expect(r.status).toBe('completed');
+    expect(sink.items.get('gem')).toBe(1);
+    expect(r.effects.map((e) => e.type)).toEqual(['game.giveItem', 'ui.showMessage']);
+    expect(r.trace.length).toBeGreaterThan(0);
+    expect(r.traceHash).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it('M14-T17 (TD-015): redelivered eventId is dropped — reward granted exactly once', async () => {
+    const { ex, sink } = buildExecutor(rewardGraph());
+    const ev = { eventId: 'ev-1', type: 'questComplete', payload: { questId: 'q1', title: 'Q' } };
+    expect((await ex.dispatch(ev)).status).toBe('completed');
+    const dup = await ex.dispatch(ev);
+    expect(dup.status).toBe('duplicate');
+    expect(dup.effects).toEqual([]);
+    expect(sink.items.get('gem')).toBe(1);
+    // A genuinely new event still runs.
+    expect((await ex.dispatch({ ...ev, eventId: 'ev-2' })).status).toBe('completed');
+    expect(sink.items.get('gem')).toBe(2);
+  });
+
+  it('M14-T18: event filter mismatch yields no-entry and zero effects', async () => {
+    const { ex, sink } = buildExecutor(rewardGraph());
+    const r = await ex.dispatch({ eventId: 'ev-9', type: 'questComplete', payload: { questId: 'other' } });
+    expect(r.status).toBe('no-entry');
+    expect(sink.intents).toEqual([]);
+  });
+
+  it('M14-T19: branch + loop execution with variable state across dispatches', async () => {
+    const g = emptyGraph('counter', 'Counter');
+    g.permissions = ['game.flags'];
+    g.variables = [{ id: 'v-n', name: 'n', type: 'number', initial: 0 }];
+    g.nodes = [
+      node('ev', 'event.onStart'),
+      node('lp', 'flow.forLoop'),
+      node('inc', 'var.increment', { variableId: 'v-n' }),
+      node('end', 'math.constNumber', { value: 5 }),
+      node('get', 'var.get', { variableId: 'v-n' }),
+      node('five', 'math.constNumber', { value: 5 }),
+      node('cmp', 'math.compare', { op: '==' }),
+      node('br', 'flow.branch'),
+      node('flag', 'game.setFlag', { flag: 'done' }),
+      node('yes', 'math.constBool', { value: true }),
+    ];
+    g.edges = [
+      edge('e1', 'ev', 'out', 'lp', 'in'),
+      edge('e2', 'lp', 'body', 'inc', 'in'),
+      edge('e3', 'end', 'value', 'lp', 'end'),
+      edge('e4', 'lp', 'completed', 'br', 'in'),
+      edge('e5', 'get', 'value', 'cmp', 'a'),
+      edge('e6', 'five', 'value', 'cmp', 'b'),
+      edge('e7', 'cmp', 'result', 'br', 'condition'),
+      edge('e8', 'br', 'true', 'flag', 'in'),
+      edge('e9', 'yes', 'value', 'flag', 'value'),
+    ];
+    const { ex, sink } = buildExecutor(g);
+    const r = await ex.dispatch({ eventId: 's1', type: 'start' });
+    expect(r.status).toBe('completed');
+    expect(sink.flags.get('done')).toBe(true);
+    expect(ex.snapshotState().vars['v-n']).toBe(5);
+  });
+
+  it('M14-T20: while loop exceeding maxIterations errors and halts instance', async () => {
+    const g = emptyGraph('spin', 'Spin');
+    g.variables = [{ id: 'v-n', name: 'n', type: 'number', initial: 0 }];
+    g.nodes = [
+      node('ev', 'event.onStart'),
+      node('lp', 'flow.whileLoop', { maxIterations: 3 }),
+      node('yes', 'math.constBool', { value: true }),
+      node('inc', 'var.increment', { variableId: 'v-n' }),
+    ];
+    g.edges = [edge('e1', 'ev', 'out', 'lp', 'in'), edge('e2', 'yes', 'value', 'lp', 'condition'), edge('e3', 'lp', 'body', 'inc', 'in')];
+    const { ex } = buildExecutor(g);
+    const r = await ex.dispatch({ eventId: 's1', type: 'start' });
+    expect(r.status).toBe('error');
+    expect(r.errors[0]!.code).toBe('LOOP_BUDGET');
+    expect(r.errors[0]!.nodeId).toBe('lp');
+    expect(ex.halted).toBe(true);
+    expect((await ex.dispatch({ eventId: 's2', type: 'start' })).status).toBe('halted');
+  });
+
+  it('M14-T21: node execution budget aborts dispatch deterministically', async () => {
+    const g = emptyGraph('budget', 'Budget');
+    g.variables = [{ id: 'v-n', name: 'n', type: 'number', initial: 0 }];
+    g.nodes = [
+      node('ev', 'event.onStart'), node('lp', 'flow.forLoop', { maxIterations: 10000 }),
+      node('inc', 'var.increment', { variableId: 'v-n' }), node('end', 'math.constNumber', { value: 5000 }),
+    ];
+    g.edges = [edge('e1', 'ev', 'out', 'lp', 'in'), edge('e2', 'lp', 'body', 'inc', 'in'), edge('e3', 'end', 'value', 'lp', 'end')];
+    const { ex } = buildExecutor(g, new RecordingSink(), { maxNodeExecutions: 50 });
+    const r = await ex.dispatch({ eventId: 's1', type: 'start' });
+    expect(r.status).toBe('budget-exceeded');
+    expect(r.budgetUsed).toBeGreaterThan(50);
+    expect(ex.halted).toBe(false); // budget abort does not halt the instance
+  });
+
+  it('M14-T22: node error halts instance; other instances unaffected (error isolation)', async () => {
+    const g = emptyGraph('failer', 'Failer');
+    g.permissions = ['game.flags'];
+    g.nodes = [
+      node('ev', 'event.onStart'), node('boom', 'debug.fail', { message: 'kaboom' }),
+      node('flag', 'game.setFlag', { flag: 'after' }), node('yes', 'math.constBool', { value: true }),
+    ];
+    g.edges = [edge('e1', 'ev', 'out', 'boom', 'in'), edge('e2', 'boom', 'out', 'flag', 'in'), edge('e3', 'yes', 'value', 'flag', 'value')];
+    const sink = new RecordingSink();
+    const { ex } = buildExecutor(g, sink);
+    const r = await ex.dispatch({ eventId: 's1', type: 'start' });
+    expect(r.status).toBe('error');
+    expect(r.errors[0]).toMatchObject({ nodeId: 'boom', code: 'INJECTED_FAILURE' });
+    expect(sink.flags.has('after')).toBe(false);
+    expect((await ex.dispatch({ eventId: 's2', type: 'start' })).status).toBe('halted');
+    // A second instance on the same sink still runs.
+    const other = buildExecutor(rewardGraph(), sink);
+    expect((await other.ex.dispatch({ eventId: 'q1', type: 'questComplete', payload: { questId: 'q1' } })).status).toBe('completed');
+  });
+
+  it('M14-T23: trace hash is reproducible for same plan + events', async () => {
+    const run = async () => buildExecutor(rewardGraph()).ex.dispatch({ eventId: 'ev-1', type: 'questComplete', payload: { questId: 'q1', title: 'Q' } });
+    const a = await run();
+    const b = await run();
+    expect(a.traceHash).toBe(b.traceHash);
+    expect(a.trace.map((t) => t.nodeId)).toEqual(b.trace.map((t) => t.nodeId));
+  });
+
+  it('M14-T24: atomic block rolls back all effects on inner failure, instance continues', async () => {
+    const g = emptyGraph('atomic', 'Atomic');
+    g.permissions = ['game.inventory', 'game.flags'];
+    g.nodes = [
+      node('ev', 'event.onStart'), node('at', 'flow.atomic'),
+      node('give', 'game.giveItem', { itemId: 'gem' }),
+      node('boom', 'debug.fail', { message: 'mid-atomic failure' }),
+      node('flag', 'game.setFlag', { flag: 'rolled-back' }),
+      node('yes', 'math.constBool', { value: true }),
+    ];
+    g.edges = [
+      edge('e1', 'ev', 'out', 'at', 'in'),
+      edge('e2', 'at', 'body', 'give', 'in'),
+      edge('e3', 'give', 'out', 'boom', 'in'),
+      edge('e4', 'at', 'rolledBack', 'flag', 'in'),
+      edge('e5', 'yes', 'value', 'flag', 'value'),
+    ];
+    const { ex, sink } = buildExecutor(g);
+    const r = await ex.dispatch({ eventId: 's1', type: 'start' });
+    expect(r.status).toBe('completed');
+    expect(sink.items.get('gem') ?? 0).toBe(0); // buffered effect discarded
+    expect(sink.flags.get('rolled-back')).toBe(true); // rolledBack path ran
+    expect(r.errors.some((e) => e.code === 'INJECTED_FAILURE')).toBe(true);
+    expect(ex.halted).toBe(false);
+  });
+
+  it('M14-T25: atomic block commits as one transaction on success', async () => {
+    const g = emptyGraph('atomic2', 'Atomic2');
+    g.permissions = ['game.inventory', 'game.flags'];
+    g.nodes = [
+      node('ev', 'event.onStart'), node('at', 'flow.atomic'),
+      node('give', 'game.giveItem', { itemId: 'gem' }),
+      node('flag', 'game.setFlag', { flag: 'in-atomic' }),
+      node('yes', 'math.constBool', { value: true }),
+      node('done', 'game.setFlag', { flag: 'committed' }),
+    ];
+    g.edges = [
+      edge('e1', 'ev', 'out', 'at', 'in'), edge('e2', 'at', 'body', 'give', 'in'),
+      edge('e3', 'give', 'out', 'flag', 'in'), edge('e4', 'yes', 'value', 'flag', 'value'),
+      edge('e5', 'at', 'committed', 'done', 'in'), edge('e6', 'yes', 'value', 'done', 'value'),
+    ];
+    const { ex, sink } = buildExecutor(g);
+    const r = await ex.dispatch({ eventId: 's1', type: 'start' });
+    expect(r.status).toBe('completed');
+    expect(sink.items.get('gem')).toBe(1);
+    expect(sink.flags.get('in-atomic')).toBe(true);
+    expect(sink.flags.get('committed')).toBe(true);
+  });
+
+  it('M14-T26: function graph call passes args and returns value', async () => {
+    const fn = emptyGraph('fn-double', 'Double');
+    fn.nodes = [
+      node('entry', 'event.funcEntry'),
+      node('mul', 'math.multiply'),
+      node('two', 'math.constNumber', { value: 2 }),
+      node('ret', 'func.return'),
+    ];
+    fn.edges = [
+      edge('e1', 'entry', 'out', 'ret', 'in'),
+      edge('e2', 'entry', 'arg0', 'mul', 'a'),
+      edge('e3', 'two', 'value', 'mul', 'b'),
+      edge('e4', 'mul', 'value', 'ret', 'value'),
+    ];
+    const main = emptyGraph('main', 'Main');
+    main.variables = [{ id: 'v-out', name: 'out', type: 'number', initial: 0 }];
+    main.nodes = [
+      node('ev', 'event.onStart'),
+      node('call', 'func.call', { graphId: 'fn-double' }),
+      node('seven', 'math.constNumber', { value: 7 }),
+      node('set', 'var.set', { variableId: 'v-out' }),
+    ];
+    main.edges = [
+      edge('e1', 'ev', 'out', 'call', 'in'),
+      edge('e2', 'seven', 'value', 'call', 'arg0'),
+      edge('e3', 'call', 'out', 'set', 'in'),
+      edge('e4', 'call', 'result', 'set', 'value'),
+    ];
+    const compiled = compileGraph(main, { graphs: { 'fn-double': fn } });
+    expect(compiled.plan).not.toBeNull();
+    const ex = new ScriptExecutor(compiled.plan!, new CommandAdapter(new RecordingSink(), new Set()), makeHost(new RecordingSink()));
+    const r = await ex.dispatch({ eventId: 's1', type: 'start' });
+    expect(r.status).toBe('completed');
+    expect(ex.snapshotState().vars['v-out']).toBe(14);
+  });
+
+  it('M14-T27: dispose releases instance; snapshot/restore preserves vars + seen events', async () => {
+    const { ex } = buildExecutor(rewardGraph());
+    await ex.dispatch({ eventId: 'ev-1', type: 'questComplete', payload: { questId: 'q1' } });
+    const snap = ex.snapshotState();
+    const fresh = buildExecutor(rewardGraph());
+    fresh.ex.restoreState(snap);
+    expect((await fresh.ex.dispatch({ eventId: 'ev-1', type: 'questComplete', payload: { questId: 'q1' } })).status).toBe('duplicate');
+    ex.dispose();
+    expect((await ex.dispatch({ eventId: 'ev-2', type: 'questComplete', payload: { questId: 'q1' } })).status).toBe('disposed');
+  });
+
+  it('M14-T28: custom events chain within one dispatch tree, bounded', async () => {
+    const g = emptyGraph('custom', 'Custom');
+    g.permissions = ['game.flags'];
+    g.nodes = [
+      node('ev', 'event.onStart'),
+      node('emit', 'flow.emitCustom', { name: 'ping' }),
+      node('on', 'event.onCustom', { name: 'ping' }),
+      node('flag', 'game.setFlag', { flag: 'pong' }),
+      node('yes', 'math.constBool', { value: true }),
+    ];
+    g.edges = [
+      edge('e1', 'ev', 'out', 'emit', 'in'),
+      edge('e2', 'on', 'out', 'flag', 'in'),
+      edge('e3', 'yes', 'value', 'flag', 'value'),
+    ];
+    const { ex, sink } = buildExecutor(g);
+    const r = await ex.dispatch({ eventId: 's1', type: 'start' });
+    expect(r.status).toBe('completed');
+    expect(sink.flags.get('pong')).toBe(true);
+  });
+});

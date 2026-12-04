@@ -457,6 +457,58 @@ export const BUILTIN_COMMANDS: CommandDef[] = [
     apply: (params, state) => { state.settings[str(params, 'key')] = structuredClone(params['value']); },
   },
   {
+    // M14: script graphs live in settings.graphs, edited only via M0 commands.
+    // Core performs light structural validation; full compile validation is
+    // @aether/scripting's job (editor blocks save on compile errors, runtime
+    // disables invalid graphs). Stored version is bumped authoritatively.
+    type: 'graph.save',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params) => ({ read: [{ kind: 'sceneSetting', key: 'graphs' }], write: [{ kind: 'sceneSetting', key: 'graphs' }] }),
+    validate: (params) => {
+      const graphId = str(params, 'graphId');
+      const g = params['graph'];
+      if (!g || typeof g !== 'object' || Array.isArray(g)) throw new AetherError(ERR.VALIDATION, 'graph must be an object');
+      const doc = g as Record<string, unknown>;
+      if (doc['format'] !== 'aether-graph') throw new AetherError(ERR.VALIDATION, 'graph format must be aether-graph');
+      if (doc['graphId'] !== graphId) throw new AetherError(ERR.VALIDATION, 'graphId mismatch');
+      if (!Array.isArray(doc['nodes']) || !Array.isArray(doc['edges']) || !Array.isArray(doc['variables'])) {
+        throw new AetherError(ERR.VALIDATION, 'graph nodes/edges/variables must be arrays');
+      }
+      if ((doc['nodes'] as unknown[]).length > 2000 || (doc['edges'] as unknown[]).length > 8000) {
+        throw new AetherError(ERR.VALIDATION, 'graph too large');
+      }
+      const ids = new Set<string>();
+      for (const n of doc['nodes'] as Record<string, unknown>[]) {
+        if (!n || typeof n['id'] !== 'string' || typeof n['type'] !== 'string') throw new AetherError(ERR.VALIDATION, 'graph node missing id/type');
+        if (ids.has(n['id'])) throw new AetherError(ERR.VALIDATION, `duplicate graph node id ${n['id']}`);
+        ids.add(n['id']);
+      }
+    },
+    apply: (params, state) => {
+      const graphId = str(params, 'graphId');
+      const graphs = (state.settings['graphs'] ??= {}) as Record<string, Record<string, unknown>>;
+      const prev = graphs[graphId];
+      const prevVersion = typeof prev?.['version'] === 'number' ? (prev['version'] as number) : 0;
+      graphs[graphId] = { ...structuredClone(params['graph'] as Record<string, unknown>), version: prevVersion + 1 };
+    },
+  },
+  {
+    type: 'graph.delete',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: () => ({ read: [{ kind: 'sceneSetting', key: 'graphs' }], write: [{ kind: 'sceneSetting', key: 'graphs' }] }),
+    validate: (params, state) => {
+      const graphId = str(params, 'graphId');
+      const graphs = state.settings['graphs'] as Record<string, unknown> | undefined;
+      if (!graphs || !(graphId in graphs)) throw new AetherError(ERR.VALIDATION, `graph ${graphId} not found`);
+    },
+    apply: (params, state) => {
+      const graphs = state.settings['graphs'] as Record<string, unknown>;
+      delete graphs[str(params, 'graphId')];
+    },
+  },
+  {
     type: 'scene.incrementCounter',
     capability: 'scene.edit',
     determinism: 'DETERMINISTIC',
