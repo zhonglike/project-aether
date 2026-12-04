@@ -1,6 +1,6 @@
 # PLATFORM_SUPPORT.md — 平台支持声明（P2-R4）
 
-更新：2026-12-04（桥接审查 #5 R3：WAL 持锁写入 + epoch++ 入临界区）
+更新：2026-12-04（桥接审查 #6 裁决后对齐：RC-P1-01 PASS（Linux python-fcntl 路径）；flock-cli 回退标 NOT VERIFIED；Windows 仍 NOT VERIFIED）
 
 ## 单写者权威（M0 Core Host）支持状态
 
@@ -9,7 +9,7 @@
 | Linux（Ubuntu 24.04 实测） | 内核 flock(2)（watchdog 持有权威锁）+ WAL 临界区 flock（持锁辅助进程执行全部 WAL 变更：append/truncate/rewrite/fsync/unlink，持锁者==写入者）+ epoch++ 在 WAL 临界区内 + fencing epoch + WAL epoch 单调恢复（运行最大值判过期、floor 不截断链有效历史帧） | **已验证** | 单写者不变量经 LOCK-T01..T20 故障注入验证（见 docs/RC-P1-01_FENCING_CHAIN.md） |
 | Windows | O_EXCL claim + heartbeat（`mechanism: 'oxcl-fallback'`）；WAL 临界区 `none-degraded`（无内核互斥，进程内直写） | **NOT VERIFIED** | 显式降级模式，**不宣称与 Linux 等价**。heartbeat 过期、PID 复用、进程暂停、时钟偏差、文件系统行为均可能使租约判断出错 |
 
-WAL 临界区机制标签（status 接口 `walLockMechanism` 可查）：`python-fcntl`（python3 fcntl.flock 常驻辅助进程，Linux 生产路径，持锁写入）；`flock-cli`（常驻 sh 持锁进程，util-linux flock fd 锁 + shell 工具执行 WAL 变更，同样持锁者==写入者，WL-T07 覆盖）；`none-degraded`（无 flock 时进程内直写，显式降级）。接管顺序（Linux）：权威 flock → WAL flock → epoch++ → WAL 恢复 → 复核 → 释放 WAL 临界区 → 接受命令。
+WAL 临界区机制标签（status 接口 `walLockMechanism` 可查）：`python-fcntl`（python3 fcntl.flock 常驻辅助进程，Linux 生产路径，持锁写入，**已验证路径**，LOCK-T19a/b/c 故障注入覆盖）；`flock-cli`（常驻 sh 持锁进程，util-linux flock fd 锁 + shell 工具执行 WAL 变更，WL-T07 基础覆盖）——**NOT VERIFIED**（审查 #6）：shell 持锁父进程与 dd 等写入子进程的关系未做与 python-fcntl 同等级的故障注入（父进程持锁不自动证明子进程写入受同一临界区保护），取得 T19 级同等证据前不得作为已验证替代方案或受支持路径启用；`none-degraded`（无 flock 时进程内直写，显式降级）。接管顺序（Linux）：权威 flock → WAL flock → epoch++ → WAL 恢复 → 复核 → 释放 WAL 临界区 → 接受命令。
 
 ## P2 验收范围
 

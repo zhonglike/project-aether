@@ -119,3 +119,9 @@
 - 剩余行动：flock-cli 回退标 NOT VERIFIED（shell 持锁父进程与写入子进程关系未同等故障注入，不得作受支持路径）；Windows LockFileEx 未验证；保留全部失败/审查记录。PLATFORM_SUPPORT 已同步标注。
 - Phase 3 约束（审查 #3/#4/#6）：M9→M14→M15→M13；命令管线/预览提交分离/Mirror 只读；Graph→Compile→Validate→Plan→Executor、执行预算与幂等；插件权限 M0 统一+崩溃注入测试；M13 只出结构化建议；新增：视觉脚本可诊断（节点错误/轨迹/资源/日志）、AI 批量修改事务化可撤销。
 - 状态：待所有者批准 P2；批准前不启动 Phase 3。
+
+## 2026-12-04 审查 #6 后状态对齐（文档一致性修正）
+
+- 发现不一致：审查 #6 提交（af42d83）信息与裁决存档称 flock-cli 已在 PLATFORM_SUPPORT 与状态标注中降为 NOT VERIFIED，但该提交实际未修改 PLATFORM_SUPPORT/PROJECT_STATE/TASK_LEDGER/NEXT_ACTIONS/HANDOFF——PLATFORM_SUPPORT 仍把 flock-cli 写为「同样持锁者==写入者，WL-T07 覆盖」无 NOT VERIFIED 标注，状态文件仍记 RC-P1-01/P2 为 BLOCKED→待桥接 #6 复审，与审查 #6 裁决（RC-P1-01 PASS、P2 PASS WITH ACTIONS）矛盾。
+- 修正：PLATFORM_SUPPORT 明确 flock-cli NOT VERIFIED（shell 持锁父进程与写入子进程未同等故障注入，TD-019 新登记）；PROJECT_STATE/TASK_LEDGER/NEXT_ACTIONS/HANDOFF/KNOWN_ISSUES 同步为审查 #6 裁决（PASS WITH ACTIONS、待所有者批准、批准前不启动 Phase 3）；新增 docs/PHASE3_KICKOFF.md（批准范围、模块正典口径 M9/M14/M15 Live Preview/M13 AI Visual Debugger、审查 #6 三条新增约束映射、M9 首批单元、TD-013/TD-015 闭环安排、NL 凭据边界）。
+- 本修正只对齐文档与既有裁决，不改变任何代码与测试结论，不跨 P2 检查点。
