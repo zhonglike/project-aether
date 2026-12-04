@@ -180,3 +180,6 @@
 ## F4 资产引用报告（2026-12-04）
 - asset-library：29/29（F4-T01..T05 六类引用/定位/stale/悬空/多场景）。
 - E2E e2e-f4-references PASS；回归 e2e-m16-library PASS。
+
+## F5 重复资产查找（2026-12-04）
+- asset-library：35/35（F5-T01..T06）。E2E e2e-f5-duplicates PASS（影响报告后库不变）。

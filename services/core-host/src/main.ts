@@ -11,7 +11,7 @@ import {
 } from '@aether/engine-core';
 import { SceneStore } from '@aether/engine-core/node';
 import { AssetPipeline, makeThumbnail } from '@aether/asset-pipeline';
-import { LibraryStore, adapterById, buildReferenceReport, deletionGuard, defaultJsonTransport, defaultTransport } from '@aether/asset-library';
+import { LibraryStore, adapterById, buildReferenceReport, deletionGuard, findDuplicates, mergeImpact, defaultJsonTransport, defaultTransport } from '@aether/asset-library';
 import { checkExport, type LicenseRecord } from '@aether/engine-core';
 import { GenerationService, testDoubleProvider, createAgentProvider, DECLARED_PROVIDERS, GenerationError, type GenerationKind } from '@aether/providers';
 import { procedural3dProvider, gateModelBytes, GENERATORS, readGlb, buildLodChain, budgetReport, collisionBox, collisionHullPoints, collisionTrimesh, triangleCount } from '@aether/modeling';
@@ -488,6 +488,19 @@ async function main(): Promise<void> {
         });
         audits.push({ event: 'library.download', provider: adapter.id, ok: outcome.ok });
         return outcome;
+      }
+      case 'libraryDuplicates': {
+        // F5: duplicate groups + near candidates; impact report only.
+        const entries = library.list({});
+        const duplicates = findDuplicates(entries);
+        const keepAssetId = typeof params['keepAssetId'] === 'string' ? params['keepAssetId'] : null;
+        const groupAssetIds = Array.isArray(params['groupAssetIds']) ? params['groupAssetIds'].filter((x): x is string => typeof x === 'string') : null;
+        let impact = null;
+        if (keepAssetId && groupAssetIds && groupAssetIds.length > 1) {
+          const references = buildReferenceReport([executor.getState()], entries);
+          impact = mergeImpact(entries, references, groupAssetIds, keepAssetId);
+        }
+        return { duplicates, impact };
       }
       case 'libraryReferences': {
         // F4: reverse-reference report over the loaded scene + library.

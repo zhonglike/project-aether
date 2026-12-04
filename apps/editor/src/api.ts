@@ -78,6 +78,10 @@ export const apiClient = {
     api<ExportCheckInfo>(`/api/scenes/${sceneId}/library/export-check`, { method: 'POST', body: JSON.stringify({ commercial }) }),
   libraryReferences: (sceneId: string, assetId?: string) =>
     api<LibraryReferencesResult>(`/api/scenes/${sceneId}/library/references${assetId ? `?asset_id=${encodeURIComponent(assetId)}` : ''}`),
+  libraryDuplicates: (sceneId: string) =>
+    api<LibraryDuplicatesResult>(`/api/scenes/${sceneId}/library/duplicates`),
+  libraryMergeImpact: (sceneId: string, keepAssetId: string, groupAssetIds: string[]) =>
+    api<LibraryDuplicatesResult>(`/api/scenes/${sceneId}/library/duplicates/impact`, { method: 'POST', body: JSON.stringify({ keepAssetId, groupAssetIds }) }),
   generationProviders: (sceneId: string) =>
     api<{ providers: ProviderInfo[] }>(`/api/scenes/${sceneId}/generation/providers`),
   generationTasks: (sceneId: string) =>
@@ -403,6 +407,36 @@ export interface LibraryReferencesResult {
     scannedScenes: string[];
   };
   guard?: { assetId: string; referenced: boolean; referenceCount: number; locations: string[] };
+}
+
+export interface DuplicateMemberInfo {
+  assetId: string;
+  name: string;
+  contentHash: string;
+  byteLength: number;
+  format: string;
+  kind: string;
+  menu: string;
+  licenseId: string;
+  integrityError?: string;
+}
+
+export interface LibraryDuplicatesResult {
+  duplicates: {
+    exactGroups: { contentHash: string; members: DuplicateMemberInfo[]; licenseConflict: boolean; conflictDetail?: string }[];
+    nearCandidates: { a: DuplicateMemberInfo; b: DuplicateMemberInfo; reasons: string[]; licenseConflict: boolean }[];
+    totalAssets: number;
+  };
+  impact: {
+    keepAssetId: string;
+    removeAssetIds: string[];
+    repoint: { fromAssetId: string; locations: string[] }[];
+    totalRepointReferences: number;
+    licenseConsequence: string;
+    licenseConflict: boolean;
+    stateNotes: string[];
+    reportOnly: true;
+  } | null;
 }
 
 export interface LibraryImportResult {

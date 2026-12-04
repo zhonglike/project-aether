@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 import { create } from 'zustand';
 import { Badge, Button, SectionTitle, useToast } from '@aether/editor-ui';
 import { layerFromCatalog, unverifiedRecord, LICENSE_CATALOG, type LicenseRecord } from '@aether/engine-core';
-import { apiClient, type LibraryEntryInfo, type ExportCheckInfo, type RemoteAssetInfo, type LibraryReferencesResult } from './api.js';
+import { apiClient, type LibraryEntryInfo, type ExportCheckInfo, type RemoteAssetInfo, type LibraryReferencesResult, type LibraryDuplicatesResult } from './api.js';
 import { useEditor } from './store.js';
 
 type Menu = 'commercial' | 'noncommercial' | 'unverified';
@@ -21,6 +21,7 @@ interface LibraryUiState {
   exportResult: ExportCheckInfo | null;
   remoteResults: RemoteAssetInfo[];
   references: LibraryReferencesResult | null;
+  duplicates: LibraryDuplicatesResult | null;
   set: (patch: Partial<LibraryUiState>) => void;
 }
 const useLibraryUi = create<LibraryUiState>((set) => ({
@@ -32,6 +33,7 @@ const useLibraryUi = create<LibraryUiState>((set) => ({
   exportResult: null,
   remoteResults: [],
   references: null,
+  duplicates: null,
   set: (patch) => set(patch),
 }));
 
@@ -70,6 +72,8 @@ export function AssetLibraryPanel() {
     ui.set({ entries: r.entries, counts: r.counts, staged: r.staged });
     const refs = await apiClient.libraryReferences(sceneId).catch(() => null);
     if (refs) ui.set({ references: refs });
+    const dups = await apiClient.libraryDuplicates(sceneId).catch(() => null);
+    if (dups) ui.set({ duplicates: dups });
   };
 
   useEffect(() => { void refresh().catch((e) => toast.push(String(e))); }, [sceneId, ui.menu]);
@@ -84,6 +88,18 @@ export function AssetLibraryPanel() {
         if (!sceneId) return null;
         const r = await apiClient.libraryReferences(sceneId, assetId);
         ui.set({ references: r });
+        return r;
+      },
+      duplicates: async () => {
+        if (!sceneId) return null;
+        const r = await apiClient.libraryDuplicates(sceneId);
+        ui.set({ duplicates: r });
+        return r;
+      },
+      mergeImpact: async (keepAssetId: string, groupAssetIds: string[]) => {
+        if (!sceneId) return null;
+        const r = await apiClient.libraryMergeImpact(sceneId, keepAssetId, groupAssetIds);
+        ui.set({ duplicates: r });
         return r;
       },
       exportCheck: async (commercial: boolean) => {
@@ -314,6 +330,49 @@ export function AssetLibraryPanel() {
               <summary>LICENSES 清单</summary>
               <pre style={{ whiteSpace: 'pre-wrap', fontSize: 11 }}>{ui.exportResult.licensesManifest}</pre>
             </details>
+          </div>
+        )}
+      </div>
+      <div style={{ marginTop: 12, borderTop: '1px solid var(--border, #333)', paddingTop: 8 }} data-testid="duplicates-section">
+        <SectionTitle>重复资产（F5）</SectionTitle>
+        <div style={{ fontSize: 12, opacity: 0.8 }}>仅报告与影响分析：不会自动合并或删除任何资产；哈希相同不代表许可相同。</div>
+        {ui.duplicates && ui.duplicates.duplicates.exactGroups.length === 0 && ui.duplicates.duplicates.nearCandidates.length === 0 && (
+          <div style={{ marginTop: 6 }}>未发现重复或近似重复资产（共 {ui.duplicates.duplicates.totalAssets} 项）。</div>
+        )}
+        {ui.duplicates?.duplicates.exactGroups.map((g) => (
+          <div key={g.contentHash} style={{ marginTop: 8, border: '1px solid var(--border, #333)', padding: 8 }}>
+            <div>精确重复组（哈希 {g.contentHash.slice(0, 12)}…）{g.licenseConflict && <span style={{ color: '#e5484d' }}> · 许可冲突</span>}</div>
+            {g.members.map((m) => (
+              <div key={m.assetId} style={{ fontSize: 12 }}>· {m.name} — {m.licenseId} / {m.menu}{m.integrityError ? '（完整性异常）' : ''}</div>
+            ))}
+            {g.conflictDetail && <div style={{ fontSize: 12, color: '#e5484d' }}>{g.conflictDetail}</div>}
+            <div style={{ display: 'flex', gap: 6, marginTop: 4 }}>
+              {g.members.map((m) => (
+                <Button key={m.assetId} variant="ghost" onClick={() => sceneId && void apiClient.libraryMergeImpact(sceneId, m.assetId, g.members.map((x) => x.assetId)).then((r) => ui.set({ duplicates: r }))}>
+                  保留 {m.name} 的影响报告
+                </Button>
+              ))}
+            </div>
+          </div>
+        ))}
+        {ui.duplicates?.duplicates.nearCandidates.map((c, i) => (
+          <div key={i} style={{ marginTop: 8, border: '1px dashed var(--border, #333)', padding: 8 }}>
+            <div>近似重复候选{c.licenseConflict && <span style={{ color: '#e5484d' }}> · 许可冲突</span>}</div>
+            <div style={{ fontSize: 12 }}>· {c.a.name} — {c.a.licenseId} / {c.a.menu}</div>
+            <div style={{ fontSize: 12 }}>· {c.b.name} — {c.b.licenseId} / {c.b.menu}</div>
+            <div style={{ fontSize: 12, opacity: 0.85 }}>理由：{c.reasons.join('；')}</div>
+          </div>
+        ))}
+        {ui.duplicates?.impact && (
+          <div data-testid="merge-impact" style={{ marginTop: 8, border: '1px solid #f5a524', padding: 8 }}>
+            <div>合并影响报告（仅报告，未执行任何合并）</div>
+            <div style={{ fontSize: 12 }}>保留 {ui.duplicates.impact.keepAssetId}；移除候选 {ui.duplicates.impact.removeAssetIds.join(', ') || '无'}</div>
+            <div style={{ fontSize: 12 }}>需重指向引用 {ui.duplicates.impact.totalRepointReferences} 处</div>
+            {ui.duplicates.impact.repoint.map((r) => (
+              <div key={r.fromAssetId} style={{ fontSize: 12 }}>· 来自 {r.fromAssetId}：{r.locations.join('；')}</div>
+            ))}
+            <div style={{ fontSize: 12, color: ui.duplicates.impact.licenseConflict ? '#e5484d' : undefined }}>{ui.duplicates.impact.licenseConsequence}</div>
+            {ui.duplicates.impact.stateNotes.map((n, i) => <div key={i} style={{ fontSize: 12 }}>· {n}</div>)}
           </div>
         )}
       </div>

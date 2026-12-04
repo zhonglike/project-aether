@@ -516,6 +516,22 @@ def library_download(scene_id: str, body: LibraryDownload, x_aether_token: str |
     return result
 
 
+@app.get("/api/scenes/{scene_id}/library/duplicates")
+def library_duplicates(scene_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    return ipc_or_502(lambda: client.call("libraryDuplicates", {}))
+
+
+@app.post("/api/scenes/{scene_id}/library/duplicates/impact")
+def library_duplicates_impact(scene_id: str, body: dict, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    return ipc_or_502(lambda: client.call("libraryDuplicates", {"keepAssetId": body.get("keepAssetId"), "groupAssetIds": body.get("groupAssetIds")}))
+
+
 @app.get("/api/scenes/{scene_id}/library/references")
 def library_references(scene_id: str, asset_id: str | None = None, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
     actor = authenticate(x_aether_token, x_aether_actor)

@@ -68,6 +68,23 @@
 
 ### 设计与验收标准
 
+- 新模块 `packages/asset-library/src/duplicates.ts`：
+  - 精确重复：contentHash 相同分组（≥2 条目）。
+  - 近似重复候选（仅候选、永不自动合并/删除）：同 kind+format 且（规范化名称相同/编辑距离 ≤2，或字节长相同且名称词元重叠），每候选带理由。
+  - 哈希相同 ≠ 许可相同：每组逐资产呈现 judgeLicense 判定（menu/licenseId）；组内 menu 或 licenseId 不一致 → licenseConflict 标记并列明。
+  - `mergeImpact(entries, referenceReport, group, keepId)`：合并影响报告（只报告不执行）——需重指向的引用清单、保留资产的许可后果、被引用/隔离状态保留说明。
+- Core Host IPC `libraryDuplicates`；编辑器面板「重复资产」区：分组、许可冲突徽标、影响报告展开；无合并/删除按钮。
+- 验收：精确重复检出；近似候选带理由且不误报无关资产；许可冲突标记；影响报告引用数与 F4 报告一致；纯函数零变更（输入条目不被修改）。
+
+### 实施记录（2026-12-04）
+
+- 实现：`packages/asset-library/src/duplicates.ts`（findDuplicates/mergeImpact/normalizeAssetName）；Core Host `libraryDuplicates` IPC + 后端 GET/POST 路由；面板「重复资产」区（分组、许可冲突、影响报告；无合并/删除按钮）。
+- 测试：asset-library 35/35（F5-T01..T06：精确分组、许可冲突逐资产呈现、近似候选理由与误报排除、影响报告重指向+许可后果、纯函数零变更）；E2E `tests/e2e-f5-duplicates.mts` PASS（近似候选检出、影响报告后库条目数不变=未执行合并，证据 `docs/evidence/features/f5-01-duplicates-panel.png`）。
+- 边界：库导入按哈希去重，故单库内精确重复主要来自历史/外部条目集——精确分组路径由单测覆盖；近似判定基于名称/字节长信号（不解码几何），仅作候选。
+- 状态：IMPLEMENTED + TESTED + VERIFIED。
+
+### 设计与验收标准
+
 - 新模块 `packages/asset-library/src/references.ts`：`buildReferenceReport(scenes, entries, registry?)` 反向引用查询，覆盖全部真实引用类型：
   - `scene-entity`：实体组件 assetRef 字段（注册表驱动，含未知组件的 assetRef 形状深扫）；
   - `prefab-template`：`settings.prefabs[].template[].components` 内 assetRef；
@@ -87,3 +104,7 @@
 - 测试：asset-library 29/29（新增 F4-T01..T05：六类引用全覆盖与精确定位、未引用为空、stale 哈希、悬空分离、多场景归属）；E2E `tests/e2e-f4-references.mts` PASS（API 断言 + 面板徽标/守卫目检，证据 `docs/evidence/features/f4-01-reference-panel.png`，SwiftShader）；回归 e2e-m16-library PASS。
 - 边界：Core Host 报告覆盖当前加载场景（函数本身支持多场景）；脚本图字符串参数仅当与已知资产 ID 精确匹配时计引用（避免误报）。
 - 状态：IMPLEMENTED + TESTED + VERIFIED。
+
+---
+
+## 3. F5 — 重复资产查找（asset-library + 编辑器）
