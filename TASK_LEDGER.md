@@ -42,8 +42,8 @@
 | M3 World Builder | Phase 2 | NOT STARTED | — |
 | M6 Game Runtime | Phase 2 | NOT STARTED | — |
 | M9 Editor | Phase 3 | VERIFIED | 审查 #8 PASS WITH ACTIONS（2026-12-04）；行动项 M9-T36 已闭环（批量删除五规则，commit dfac301） |
-| M14 Visual Scripting | Phase 3 | IMPLEMENTED | 八单元完成（scripting 35 测试/runtime 36/e2e-editor-m14/e2e-m14-gameplay/截图）；TD-015 闭环；NL PARTIALLY VERIFIED；待 GPT 桥接审查裁决（docs/M14_REPORT.md） |
-| M15 Live Preview | Phase 3 | NOT STARTED | — |
+| M14 Visual Scripting | Phase 3 | VERIFIED | 审查 #9 PASS WITH ACTIONS（2026-12-04）；行动项 M14-T42/ACTION-03/外部副作用规则于 M15 段 0 闭环；NL PARTIALLY VERIFIED（docs/M14_REPORT.md） |
+| M15 Live Preview | Phase 3 | IN PROGRESS | 审查 #9 批准开工；架构定版 docs/M15_ARCHITECTURE.md；段 0 M14 行动项先行 |
 | M13 AI Visual Debugger | Phase 3 | NOT STARTED | — |
 | M16 Asset Library | Phase 4 | NOT STARTED | — |
 | M4 AI Asset Generator | Phase 4 | NOT STARTED | — |

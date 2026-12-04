@@ -224,3 +224,8 @@
 - 原桥接对话上下文满，按所有者指示点「新聊天」续审：新对话「AI游戏引擎功能规划 (4)」https://chatgpt.com/c/6b125493-4e2c-83ec-a98c-fc9d1f7fc7bc（后续桥接走此对话）。
 - GPT 裁决（存档 docs/reviews/M14_REVIEW_BRIDGE_009.md）：M9-T36 PASS 关闭；M14 PASS WITH ACTIONS 批准（A/B/D PASS，C/E PASS WITH ACTIONS）；M15 批准开工（五方面 + M15-T01 热重载原子切换）；M13 等待 M15；P3 未到达。
 - M14 行动项（非阻塞）：M14-T42 seenEvents 淘汰与持久化幂等、ACTION-03 setComponentField 持久化边界、外部副作用原子块规则——先行闭环后 M15 实施。
+
+## 2026-12-04 M15 开工（审查 #9 批准）
+
+- 状态对齐：PROJECT_STATE/TASK_LEDGER/NEXT_ACTIONS/HANDOFF 同步审查 #9（M14 VERIFIED、M15 IN PROGRESS、桥接对话 (4)）。
+- 架构定版 docs/M15_ARCHITECTURE.md：真实 Worker 隔离（@aether/preview host-core 双传输）、M15-T01 原子切换线性化点、场景增量 patch、崩溃真实终止+检查点恢复、资源计数；段 0 先闭环 M14 行动项（T42/ACTION-03/外部副作用）。

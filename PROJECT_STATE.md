@@ -1,10 +1,10 @@
 # PROJECT_STATE.md — 当前项目状态
 
-更新：2026-12-04（**Phase 3：M9 已批准、M9-T36 已闭环、M14 已完成待桥接审查裁决**）
+更新：2026-12-04（**Phase 3：M14 已批准（审查 #9）、M15 Live Preview 实施中**）
 
 ## 当前位置
 
-- 阶段：**Phase 3 进行中**；M9 已获 GPT 批准（审查 #8 PASS WITH ACTIONS，行动项 M9-T36 已闭环：批量删除五规则+测试）；M14 Visual Scripting 已完成（IMPLEMENTED，待 GPT 桥接审查裁决：五验收门逐项证据见 docs/M14_REPORT.md；TD-015 已闭环；NL 子路径 PARTIALLY VERIFIED 待所有者凭据）；顺序 M9→M14→M15→M13→P3 停 GPT 裁决批准
+- 阶段：**Phase 3 进行中**；M9 已批准（审查 #8）、M9-T36 已闭环；M14 已批准（审查 #9 PASS WITH ACTIONS，2026-12-04 13:51，桥接对话迁至「AI游戏引擎功能规划 (4)」）；**M15 Live Preview & Hot Reload 实施中**（段 0 先闭环 M14 行动项 T42/ACTION-03/外部副作用规则；架构定版 docs/M15_ARCHITECTURE.md）；顺序 M15→M13→P3 停 GPT 裁决批准
 - P2 报告：docs/P2_REPORT.md；审查 #3–#6：docs/reviews/P2_REVIEW_BRIDGE_003.md … P2_REVIEW_BRIDGE_006.md；最终报告 docs/P2_FINAL_REPORT_006.md
 - RC-P1-01：**PASS（Linux python-fcntl 路径，审查 #6 裁决）**——WAL 持锁写入（持锁者==写入者）+ epoch++ 入 WAL 临界区 + 恢复运行最大值判过期 + excision 纵深；LOCK-T17..T20 全过。剩余标注：flock-cli 回退 **NOT VERIFIED**（未同等故障注入，TD-019）；Windows LockFileEx 未验证（TD-010）；全部失败/审查记录保留
 - 下一阶段（批准后）：Phase 3：M9 Editor → M14 Visual Scripting → M15 Live Preview → M13 AI Visual Debugger → P3（模块口径以 docs/MODULE_MAPPING.md 为准；审查 #6 三条新增约束已映射入 docs/PHASE3_KICKOFF.md）
@@ -19,7 +19,8 @@
 
 ## 未完成 / 待办
 
-- **M14 Visual Scripting**：八单元完成（scripting 包 35 测试、runtime 36、engine-core 144、e2e-editor-m14/e2e-m14-gameplay、截图 docs/evidence/m14/）；待 GPT 桥接审查裁决（所有者授权 GPT 代行批准）；裁决通过后进 M15
+- **M15 Live Preview & Hot Reload**：实施中（真实 Worker 隔离、M15-T01 原子切换、崩溃注入矩阵、泄漏计数）；段 0：M14-T42 持久化幂等、ACTION-03 持久化边界、外部副作用原子块规则
+- M14 NL 真生成待所有者凭据（A4），凭据到达后另行验收 NL 子路径
 - LOCK-T14 已标记 RESOLVED—TEST HARNESS SYNCHRONIZATION DEFECT（审查 #4 裁决），历史失败记录保留，见 KI-2026-12-03-D
 - 技术债务：TD-004..019（M1 LOD 接缝等、调色、程序化建筑、Windows LockFileEx、审查 #3 M3/M6 后续项、flock-cli 同等故障注入）
 - 外部条件：Provider 凭据（M4）、PC 配对（未授权）、Blender（未装）、WebGPU/光追真机验证

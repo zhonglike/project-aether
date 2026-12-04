@@ -1,6 +1,6 @@
 # HANDOFF.md — 交接文件
 
-更新：2026-12-04（Phase 3：M9 已批准、M9-T36 已闭环、M14 已完成待桥接审查裁决；下一步由主 Agent 送桥接审查，PASS 后进 M15）
+更新：2026-12-04（Phase 3：M14 已批准（审查 #9）、M15 实施中；桥接对话已迁至「AI游戏引擎功能规划 (4)」https://chatgpt.com/c/6b125493-4e2c-83ec-a98c-fc9d1f7fc7bc）
 
 ## A. 项目身份
 
@@ -48,3 +48,10 @@
 - 语义定版（后续模块须遵守）：世界几何实体几何在组件坐标（Gizmo 平移几何）；删父=子节点提升；Prefab 覆写冲突策略（覆写胜出/被删组件覆写保留/版本冲突拒绝）；运行时参数仅开发者模式可写；导入守卫（版本/原型污染/深度/冒号 ID）；桥连接审计 BRIDGE_DISCONNECTED（有路场景启用）。
 - M14 前置：NL 生成需 LLM 凭据（所有者例外事项）；核心先行、NL 路径标 PARTIALLY VERIFIED；LLM 生成 Graph 按不可信输入全量校验（桥接 #7）。
 - 环境：后端/编辑器 dev 进程为临时启动（超时自停）；IT-01 需 AETHER_DATA_DIR 与后端一致（KI-2026-12-03-C）。
+
+## M15 交接（2026-12-04）
+
+- 审查 #9 裁决：M9-T36 PASS 关闭；M14 PASS WITH ACTIONS 批准；M15 批准开工（五方面+M15-T01）；M13 等待 M15；P3 未到达。存档 docs/reviews/M14_REVIEW_BRIDGE_009.md。
+- M15 架构定版 docs/M15_ARCHITECTURE.md：真实 Worker 隔离（@aether/preview host-core + browser/node 传输）、热重载原子切换（Prepare→Quiesce→Swap 线性化点→Dispose fence）、场景增量 patch、崩溃真实终止+检查点恢复、资源计数。
+- 段 0 先行：M14-T42（持久事件/持久意图键永不淘汰+随存档）、ACTION-03（三路持久化语义+setPersistentField+UI 标注）、外部副作用禁入 flow.atomic（编译定位+运行时守卫）。持久化语义定版 docs/SCRIPT_PERSISTENCE.md。
+- 治理：GPT 代行批准（所有者授权）；凭据/花钱/PC 配对/发布/删数据归所有者；M15 完成由主 Agent 送桥接审查，不自批。
