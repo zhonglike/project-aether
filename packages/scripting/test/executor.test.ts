@@ -293,6 +293,69 @@ describe('M14 unit 3: runtime executor', async () => {
     expect((await ex.dispatch({ eventId: 'ev-2', type: 'questComplete', payload: { questId: 'q1' } })).status).toBe('disposed');
   });
 
+  it('M14-T42: durable quest event survives >10000 transient evictions and save/restore; transient event replays', async () => {
+    const g = emptyGraph('t42', 'T42');
+    g.permissions = ['game.inventory', 'ui.message'];
+    g.nodes = [
+      node('evQ', 'event.onQuestComplete', { questId: 'q1' }),
+      node('give', 'game.giveItem', { itemId: 'gem' }),
+      node('evC', 'event.onCustom', { name: 'ping' }),
+      node('msg', 'ui.showMessage', { text: 'ping' }),
+    ];
+    g.edges = [edge('e1', 'evQ', 'out', 'give', 'in'), edge('e2', 'evC', 'out', 'msg', 'in')];
+    const { ex, sink } = buildExecutor(g);
+    const questEv = { eventId: 'quest-1', type: 'questComplete', payload: { questId: 'q1', title: 'Q' } };
+    expect((await ex.dispatch(questEv)).status).toBe('completed');
+    expect(sink.items.get('gem')).toBe(1);
+    const customEv = { eventId: 'custom-1', type: 'custom', payload: { name: 'ping' } };
+    expect((await ex.dispatch(customEv)).status).toBe('completed');
+    // Flood transient cache past 10000 (no-entry tick events are remembered).
+    for (let i = 0; i < 10001; i++) {
+      await ex.dispatch({ eventId: `flood-${i}`, type: 'tick' });
+    }
+    expect(ex.transientSeenCount).toBeLessThanOrEqual(10000);
+    expect(ex.durableSeenCount).toBe(1);
+    // Old durable event: still duplicate, reward not re-granted.
+    const dup = await ex.dispatch(questEv);
+    expect(dup.status).toBe('duplicate');
+    expect(sink.items.get('gem')).toBe(1);
+    // Evicted transient event: the graph re-executes (executor layer replayed),
+    // while the adapter's own key cache still dedupes the identical intent —
+    // transient effects repeat only after BOTH layers evict (adapter layer
+    // replay is covered by the M14-T42 adapter test).
+    const replay = await ex.dispatch(customEv);
+    expect(replay.status).toBe('completed');
+    expect(replay.effects).toHaveLength(1);
+    expect(replay.effects[0]!.deduped).toBe(true);
+    expect(sink.intents.filter((i) => i.type === 'ui.showMessage')).toHaveLength(1);
+    // Save/restore into a fresh executor+adapter: durable event stays duplicate.
+    const snap = ex.snapshotState();
+    expect(snap.durableSeenEvents).toEqual(['quest-1']);
+    expect(snap.durableEffectKeys.length).toBeGreaterThan(0);
+    const fresh = buildExecutor(g);
+    fresh.ex.restoreState(snap);
+    expect((await fresh.ex.dispatch(questEv)).status).toBe('duplicate');
+    expect(fresh.sink.items.get('gem') ?? 0).toBe(0);
+  });
+
+  it('M14-T42b: an event committing a durable effect is promoted (interact -> reward cannot re-grant after eviction)', async () => {
+    const g = emptyGraph('t42b', 'T42b');
+    g.permissions = ['game.inventory'];
+    g.nodes = [
+      node('ev', 'event.onInteract', { entityId: 'lever' }),
+      node('give', 'game.giveItem', { itemId: 'coin' }),
+    ];
+    g.edges = [edge('e1', 'ev', 'out', 'give', 'in')];
+    const { ex, sink } = buildExecutor(g);
+    const ev = { eventId: 'lever-1', type: 'interact', payload: { entityId: 'lever', entity: 'lever', kind: 'lever' } };
+    expect((await ex.dispatch(ev)).status).toBe('completed');
+    expect(sink.items.get('coin')).toBe(1);
+    expect(ex.durableSeenCount).toBe(1); // promoted by the committed durable effect
+    for (let i = 0; i < 10001; i++) await ex.dispatch({ eventId: `flood-${i}`, type: 'tick' });
+    expect((await ex.dispatch(ev)).status).toBe('duplicate');
+    expect(sink.items.get('coin')).toBe(1);
+  });
+
   it('M14-T28: custom events chain within one dispatch tree, bounded', async () => {
     const g = emptyGraph('custom', 'Custom');
     g.permissions = ['game.flags'];

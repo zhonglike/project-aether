@@ -229,3 +229,9 @@
 
 - 状态对齐：PROJECT_STATE/TASK_LEDGER/NEXT_ACTIONS/HANDOFF 同步审查 #9（M14 VERIFIED、M15 IN PROGRESS、桥接对话 (4)）。
 - 架构定版 docs/M15_ARCHITECTURE.md：真实 Worker 隔离（@aether/preview host-core 双传输）、M15-T01 原子切换线性化点、场景增量 patch、崩溃真实终止+检查点恢复、资源计数；段 0 先闭环 M14 行动项（T42/ACTION-03/外部副作用）。
+
+## 2026-12-04 M14-T42 闭环（审查 #9 行动项，M15 段 0 单元 1）
+
+- 两层持久幂等：执行器持久事件集（questComplete/pickup+显式 durable+提交持久副作用晋升）永不淘汰、瞬时 FIFO 10000 插入序淘汰；适配器持久意图键（DURABLE_INTENT_TYPES）永不淘汰。两者随存档持久化（durableSeenEvents/durableEffectKeys/RNG 状态）；旧存档 seenEvents 迁移按持久处理。
+- 测试：M14-T42（适配器键/执行器事件/运行时存档三层，>10000 瞬时洪泛后旧持久事件仍 duplicate、瞬时重放语义明示）、M14-T42b（interact 发奖晋升）。原运行时原子回滚测试改号 M14-T45（断言不变，T42 改配审查 #9）。
+- 语义定版 docs/SCRIPT_PERSISTENCE.md；scripting 38/38、runtime 37/37。

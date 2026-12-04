@@ -2,8 +2,12 @@
 // plans. Guarantees (review #8 gate C/D/E):
 // - execution budget: max node executions + optional time budget per dispatch
 // - loops bounded by maxIterations (compile-clamped 1..10000)
-// - event idempotency: a redelivered eventId is dropped; effect intents
-//   carry idempotency keys the adapter dedupes (TD-015)
+// - event idempotency (M14-T42 two-tier): progress events (questComplete /
+//   pickup, or durability:'durable') and any event that commits a durable
+//   effect are recorded in a durable set that is NEVER evicted and persists
+//   with the save; transient events use a bounded FIFO cache (10000,
+//   insertion-order eviction) and may replay after eviction. Effect
+//   intents carry idempotency keys the adapter dedupes (TD-015)
 // - node errors halt the instance (never the host runtime) and are reported
 //   with node id + stage; flow.atomic blocks roll back and continue
 // - diagnostics: per-node trace + reproducible trace hash (same plan, same
@@ -18,6 +22,30 @@ export interface ScriptEvent {
   eventId: string;
   type: string;
   payload?: Record<string, unknown>;
+  /**
+   * Idempotency durability (M14-T42). 'durable' events are never evicted
+   * from the seen set and persist with the save. Default: questComplete /
+   * pickup are durable; everything else transient (FIFO-bounded), unless
+   * the dispatch commits a durable effect, which promotes the event.
+   */
+  durability?: 'durable' | 'transient';
+}
+
+/** Event types that are progress facts by themselves (M14-T42). */
+export const DURABLE_EVENT_TYPES: ReadonlySet<string> = new Set(['questComplete', 'pickup']);
+
+/** Serializable executor instance state (save/load + hot-reload migration). */
+export interface ScriptInstanceState {
+  vars: Record<string, unknown>;
+  /** Transient seen-event FIFO cache (bounded, insertion order). */
+  seenEvents: string[];
+  /** Durable seen events: never evicted (M14-T42). */
+  durableSeenEvents: string[];
+  /** Adapter durable idempotency keys (M14-T42). */
+  durableEffectKeys: string[];
+  /** Per-node seeded-RNG state for deterministic continuation. */
+  rngStates: Record<string, number>;
+  halted: boolean;
 }
 
 export interface ScriptHost {
@@ -75,6 +103,8 @@ export interface ExecutorOptions {
   maxTimeMs?: number;
   maxCallDepth?: number;
   instanceId?: string;
+  /** Called once by dispose() after the disposed flag is set (resource accounting / tests). */
+  onDispose?: () => void;
 }
 
 class NodeError extends Error {
@@ -118,21 +148,21 @@ function canonical(value: unknown): string {
   return `{${Object.keys(obj).sort().map((k) => `${JSON.stringify(k)}:${canonical(obj[k])}`).join(',')}}`;
 }
 
-function mulberry32(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
+function mulberry32Next(state: { a: number }): number {
+  state.a = (state.a + 0x6d2b79f5) >>> 0;
+  let t = state.a;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
 
 export class ScriptExecutor {
   private vars = new Map<string, unknown>();
+  /** Transient seen-event cache: FIFO-bounded at MAX_SEEN_EVENTS. */
   private seenEvents = new Set<string>();
-  private rngByNode = new Map<string, () => number>();
+  /** Durable seen events: never evicted, persisted with the save. */
+  private durableSeenEvents = new Set<string>();
+  private rngByNode = new Map<string, { a: number }>();
   private haltedFlag = false;
   private disposedFlag = false;
   private cancelFlag = false;
@@ -140,6 +170,7 @@ export class ScriptExecutor {
   private readonly maxTimeMs: number;
   private readonly maxCallDepth: number;
   private readonly instanceId: string;
+  private readonly onDispose: (() => void) | undefined;
   private readonly nodeById = new Map<string, CompiledNode>();
   private readonly volatileByPlan = new Map<ExecutionPlan, Set<string>>();
 
@@ -153,6 +184,7 @@ export class ScriptExecutor {
     this.maxTimeMs = opts.maxTimeMs ?? 50;
     this.maxCallDepth = opts.maxCallDepth ?? 8;
     this.instanceId = opts.instanceId ?? plan.graphId;
+    this.onDispose = opts.onDispose;
     for (const n of plan.nodes) this.nodeById.set(n.id, n);
     for (const v of plan.variables) this.vars.set(v.id, structuredClone(v.initial));
   }
@@ -160,6 +192,9 @@ export class ScriptExecutor {
   get halted(): boolean { return this.haltedFlag; }
   get disposed(): boolean { return this.disposedFlag; }
   get graphId(): string { return this.plan.graphId; }
+  get planHash(): string { return this.plan.planHash; }
+  get graphVersion(): number { return this.plan.graphVersion; }
+  get executionPlan(): ExecutionPlan { return this.plan; }
 
   /** Pure nodes whose value can change mid-dispatch are not memoized. */
   private volatileOf(plan: ExecutionPlan): Set<string> {
@@ -193,6 +228,16 @@ export class ScriptExecutor {
       errors: [], effects: [], logs: [], trace: [], traceHash: '',
     };
     const finish = (status: DispatchStatus): ExecutionReport => {
+      // M14-T42 promotion: an event that committed a durable effect becomes
+      // durable itself, so its replay can never re-grant after transient
+      // eviction. Rolled-back atomic effects never reach the adapter's
+      // durable set, so they do not promote.
+      if (status !== 'duplicate' && status !== 'no-entry' && status !== 'disposed' && status !== 'halted') {
+        if (report.effects.some((e) => this.adapter.isDurableCommitted(e.idempotencyKey))) {
+          this.durableSeenEvents.add(event.eventId);
+          this.seenEvents.delete(event.eventId);
+        }
+      }
       report.status = status;
       report.budgetUsed = report.nodeExecutions;
       report.traceHash = sha256Hex(canonical(report.trace.map((t) => [t.nodeId, t.inputs, t.outputs, t.status])));
@@ -200,8 +245,8 @@ export class ScriptExecutor {
     };
     if (this.disposedFlag) return finish('disposed');
     if (this.haltedFlag) return finish('halted');
-    if (this.seenEvents.has(event.eventId)) return finish('duplicate');
-    this.rememberEvent(event.eventId);
+    if (this.durableSeenEvents.has(event.eventId) || this.seenEvents.has(event.eventId)) return finish('duplicate');
+    this.rememberEvent(event);
     this.cancelFlag = false;
 
     const entries = this.plan.entries.filter((e) => this.entryMatches(e, event));
@@ -250,30 +295,63 @@ export class ScriptExecutor {
   cancel(): void { this.cancelFlag = true; }
 
   dispose(): void {
+    // Flag first: even if a cleanup hook throws, the instance stays fenced.
     this.disposedFlag = true;
     this.vars.clear();
     this.rngByNode.clear();
+    this.onDispose?.();
   }
 
-  /** Serializable instance state for save/load (vars + seen event ids). */
-  snapshotState(): { vars: Record<string, unknown>; seenEvents: string[]; halted: boolean } {
-    return { vars: Object.fromEntries(this.vars), seenEvents: [...this.seenEvents], halted: this.haltedFlag };
+  /** Serializable instance state for save/load (vars + seen events + RNG). */
+  snapshotState(): ScriptInstanceState {
+    return {
+      vars: Object.fromEntries(this.vars),
+      seenEvents: [...this.seenEvents],
+      durableSeenEvents: [...this.durableSeenEvents],
+      durableEffectKeys: this.adapter.snapshotDurableKeys(),
+      rngStates: Object.fromEntries([...this.rngByNode].map(([k, v]) => [k, v.a])),
+      halted: this.haltedFlag,
+    };
   }
 
-  restoreState(state: { vars: Record<string, unknown>; seenEvents: string[]; halted?: boolean }): void {
+  restoreState(state: {
+    vars: Record<string, unknown>; seenEvents: string[]; halted?: boolean;
+    durableSeenEvents?: string[]; durableEffectKeys?: string[]; rngStates?: Record<string, number>;
+  }): void {
     for (const v of this.plan.variables) {
       if (v.id in state.vars) this.vars.set(v.id, structuredClone(state.vars[v.id]));
     }
     this.seenEvents = new Set(state.seenEvents.slice(-MAX_SEEN_EVENTS));
+    // Legacy saves (pre-T42) stored one bounded set; treat it as durable so
+    // no previously-seen progress event can re-grant after migration.
+    this.durableSeenEvents = new Set(state.durableSeenEvents ?? state.seenEvents);
+    this.adapter.restoreDurableKeys(state.durableEffectKeys ?? []);
+    this.rngByNode = new Map(Object.entries(state.rngStates ?? {}).map(([k, a]) => [k, { a: a >>> 0 }]));
     this.haltedFlag = state.halted === true;
   }
 
-  private rememberEvent(id: string): void {
+  /** Fence: this instance must never execute again (hot-reload swap). */
+  fence(): void {
+    this.disposedFlag = true;
+    this.cancelFlag = true;
+  }
+
+  get durableSeenCount(): number { return this.durableSeenEvents.size; }
+  get transientSeenCount(): number { return this.seenEvents.size; }
+
+  private rememberEvent(event: ScriptEvent): void {
+    const durable = event.durability === 'durable'
+      || (event.durability !== 'transient' && DURABLE_EVENT_TYPES.has(event.type));
+    if (durable) {
+      this.durableSeenEvents.add(event.eventId);
+      return;
+    }
+    // Transient FIFO: insertion-order eviction at MAX_SEEN_EVENTS.
     if (this.seenEvents.size >= MAX_SEEN_EVENTS) {
       const first = this.seenEvents.values().next().value;
       if (first !== undefined) this.seenEvents.delete(first);
     }
-    this.seenEvents.add(id);
+    this.seenEvents.add(event.eventId);
   }
 
   private entryMatches(entry: ExecutionPlan['entries'][number], event: ScriptEvent): boolean {
@@ -629,11 +707,11 @@ export class ScriptExecutor {
         let rng = this.rngByNode.get(node.id);
         if (!rng) {
           const seed = (Number(node.params['seed'] ?? 1) ^ parseInt(sha256Hex(node.id).slice(0, 8), 16)) >>> 0;
-          rng = mulberry32(seed);
+          rng = { a: seed };
           this.rngByNode.set(node.id, rng);
         }
         const min = await num('min'); const max = await num('max');
-        outputs = { value: min + rng() * (max - min) };
+        outputs = { value: min + mulberry32Next(rng) * (max - min) };
         break;
       }
       case 'logic.and': outputs = { result: await inp('a') === true && await inp('b') === true }; break;

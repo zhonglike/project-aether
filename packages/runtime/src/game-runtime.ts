@@ -289,13 +289,14 @@ export class GameRuntime {
       const id = `ev-${++this.eventSeq}`;
       switch (ev.type) {
         case 'pickup':
-          this.dispatchScriptEvent({ eventId: id, type: 'pickup', payload: { entityId: ev.entityId, entity: ev.entityId, itemId: ev.itemId, count: ev.count } });
+          // Progress facts are durable events (M14-T42): never evicted.
+          this.dispatchScriptEvent({ eventId: id, type: 'pickup', durability: 'durable', payload: { entityId: ev.entityId, entity: ev.entityId, itemId: ev.itemId, count: ev.count } });
           break;
         case 'interact':
           this.dispatchScriptEvent({ eventId: id, type: 'interact', payload: { entityId: ev.entityId, entity: ev.entityId, kind: ev.kind } });
           break;
         case 'questComplete':
-          this.dispatchScriptEvent({ eventId: id, type: 'questComplete', payload: { questId: ev.questId, title: ev.title } });
+          this.dispatchScriptEvent({ eventId: id, type: 'questComplete', durability: 'durable', payload: { questId: ev.questId, title: ev.title } });
           break;
         case 'trigger':
           this.dispatchScriptEvent({ eventId: id, type: 'trigger', payload: { entityId: ev.entityId, entity: ev.entityId, action: ev.action, message: ev.message } });

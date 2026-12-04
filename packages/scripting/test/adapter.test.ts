@@ -54,6 +54,34 @@ describe('M14 unit 4: M0 command adapter', async () => {
     expect(sink.applied.length).toBe(2);
   });
 
+  it('M14-T42 (adapter): durable intent keys survive >10000 transient evictions; transient keys replay', async () => {
+    const sink = new Sink();
+    const adapter = new CommandAdapter(sink, new Set(['game.inventory', 'ui.message']));
+    const give: CommandIntent = { capability: 'game.inventory', type: 'game.giveItem', params: { itemId: 'gem', count: 1 }, idempotencyKey: 'durable-1', actor: 'script:test' };
+    expect((await adapter.execute(give)).ok).toBe(true);
+    const transient: CommandIntent = { capability: 'ui.message', type: 'ui.showMessage', params: { text: 'hi' }, idempotencyKey: 'transient-1', actor: 'script:test' };
+    expect((await adapter.execute(transient)).ok).toBe(true);
+    // Flood the transient FIFO past its 10000 bound.
+    for (let i = 0; i < 10001; i++) {
+      await adapter.execute({ ...transient, idempotencyKey: `flood-${i}` });
+    }
+    expect(adapter.transientKeyCount).toBeLessThanOrEqual(10000);
+    expect(adapter.durableKeyCount).toBe(1);
+    // Durable key: still deduped, sink never re-executes the grant.
+    const dupDurable = await adapter.execute(give);
+    expect(dupDurable.deduped).toBe(true);
+    expect(sink.applied.filter((i) => i.idempotencyKey === 'durable-1')).toHaveLength(1);
+    // Transient key evicted: documented replay semantics.
+    const replayed = await adapter.execute(transient);
+    expect(replayed.deduped).toBeUndefined();
+    expect(sink.applied.filter((i) => i.idempotencyKey === 'transient-1')).toHaveLength(2);
+    // Durable keys persist across save/restore into a fresh adapter.
+    const restored = new CommandAdapter(sink, new Set(['game.inventory']));
+    restored.restoreDurableKeys(adapter.snapshotDurableKeys());
+    expect((await restored.execute(give)).deduped).toBe(true);
+    expect(sink.applied.filter((i) => i.idempotencyKey === 'durable-1')).toHaveLength(1);
+  });
+
   it('M14-T32: architecture — scripting package has no direct scene-write path', async () => {
     const srcDir = join(__dirname, '..', 'src');
     const files = readdirSync(srcDir).filter((f) => f.endsWith('.ts'));

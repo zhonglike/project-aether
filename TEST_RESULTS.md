@@ -78,3 +78,7 @@
 - E2E（后端 127.0.0.1:8000）：e2e-editor、e2e-editor-m9、e2e-editor-m14、e2e-m14-gameplay、e2e-m9-crossmodule、e2e-terrain、e2e-world、e2e-materials、e2e-assets 全 PASS
 - IT-01（AETHER_DATA_DIR=/tmp/aether-m14-data）→ IT01_PASS；IT-03+IT-04 → IT04_PASS；Player build 成功
 - 截图：docs/evidence/m14/m14-01..03（headless Chrome CDP，tests/screenshot-m14.mts）；诊断样例 docs/evidence/m14/trace-sample.json
+
+## 2026-12-04 M14-T42（审查 #9 行动项）
+- `pnpm --filter @aether/scripting test` → 38/38（M14-T42 适配器/执行器两层、M14-T42b 晋升）
+- `pnpm --filter @aether/runtime test` → 37/37（M14-T42 存档/读档后旧持久事件 duplicate；原原子回滚改号 M14-T45）

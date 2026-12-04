@@ -22,9 +22,19 @@ export interface QuestState {
 
 /** M14: script instance state persisted with the save (backward-compatible optional field). */
 export interface ScriptSaveState {
-  instances: Record<string, { vars: Record<string, unknown>; seenEvents: string[]; halted: boolean }>;
+  instances: Record<string, {
+    vars: Record<string, unknown>;
+    seenEvents: string[];
+    halted: boolean;
+    /** M14-T42: durable seen events + durable effect keys (never evicted). */
+    durableSeenEvents?: string[];
+    durableEffectKeys?: string[];
+    rngStates?: Record<string, number>;
+  }>;
   /** Script-driven entity overrides reapplied on load (transform/visibility). */
   transforms: Record<string, { position?: { x: number; y: number; z: number }; rotation?: { x: number; y: number; z: number }; scale?: { x: number; y: number; z: number }; visible?: boolean }>;
+  /** M14-ACTION-03: persistent component-field overrides (key entity|component|field), reapplied on load. */
+  persistentFields?: Record<string, unknown>;
   eventSeq: number;
   stepCount: number;
 }
@@ -189,7 +199,12 @@ export function parseSave(json: string): SaveData {
     for (const inst of Object.values(ss.instances)) {
       if (!inst || typeof inst !== 'object' || typeof inst.vars !== 'object' || inst.vars === null
         || !isStrArray(inst.seenEvents) || typeof inst.halted !== 'boolean') throw bad('scriptState instance invalid');
+      if (inst.durableSeenEvents !== undefined && !isStrArray(inst.durableSeenEvents)) throw bad('scriptState durableSeenEvents invalid');
+      if (inst.durableEffectKeys !== undefined && !isStrArray(inst.durableEffectKeys)) throw bad('scriptState durableEffectKeys invalid');
+      if (inst.rngStates !== undefined && (typeof inst.rngStates !== 'object' || inst.rngStates === null || Array.isArray(inst.rngStates)
+        || !Object.values(inst.rngStates).every((n) => typeof n === 'number' && Number.isFinite(n)))) throw bad('scriptState rngStates invalid');
     }
+    if (ss.persistentFields !== undefined && (typeof ss.persistentFields !== 'object' || ss.persistentFields === null || Array.isArray(ss.persistentFields))) throw bad('scriptState persistentFields invalid');
     if (typeof ss.transforms !== 'object' || ss.transforms === null || Array.isArray(ss.transforms)) throw bad('scriptState.transforms invalid');
     if (!Number.isInteger(ss.eventSeq) || ss.eventSeq < 0 || !Number.isInteger(ss.stepCount) || ss.stepCount < 0) throw bad('scriptState counters invalid');
   }

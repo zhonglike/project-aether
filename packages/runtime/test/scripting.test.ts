@@ -197,7 +197,7 @@ describe('M14 runtime scripting', () => {
     rt2.dispose();
   });
 
-  it('M14-T42: runtime atomic block rolls back all effects on failure', async () => {
+  it('M14-T45: runtime atomic block rolls back all effects on failure', async () => {
     const g: GraphDocument = {
       format: 'aether-graph', formatVersion: 1, graphId: 'atomic-g', name: 'Atomic', version: 1,
       permissions: ['game.flags', 'scene.transform'],
@@ -225,6 +225,38 @@ describe('M14 runtime scripting', () => {
     expect(rt.state.flags.get('in-atomic')).toBeUndefined();
     expect(rt.scriptReports.some((r) => r.trace.some((t) => t.status === 'rolledBack'))).toBe(true);
     rt.dispose();
+  });
+
+  it('M14-T42: durable quest event survives >10000 transient events and save/load without re-granting', async () => {
+    const storage = new MemorySaveStorage();
+    const rt = new GameRuntime();
+    await rt.load(buildScene({ 'door-quest': doorGraph() }));
+    settle(rt, 5);
+    const questEv = { eventId: 't42-quest', type: 'questComplete', durability: 'durable' as const, payload: { questId: 'q1', title: 'Q' } };
+    rt.dispatchScriptEvent(questEv);
+    await rt.flushScripts();
+    expect(rt.state.itemCount('star')).toBe(1);
+    // Flood transient seen-cache past 10000 via no-entry tick events.
+    for (let i = 0; i < 10001; i++) rt.dispatchScriptEvent({ eventId: `t42-flood-${i}`, type: 'tick' });
+    await rt.flushScripts();
+    rt.dispatchScriptEvent(questEv);
+    await rt.flushScripts();
+    expect(rt.state.itemCount('star')).toBe(1);
+    expect(rt.scriptReports.some((r) => r.eventId === 't42-quest' && r.status === 'duplicate')).toBe(true);
+    const data = rt.save(storage);
+    expect(data.scriptState?.instances['door-quest']?.durableSeenEvents).toContain('t42-quest');
+    expect((data.scriptState?.instances['door-quest']?.durableEffectKeys ?? []).length).toBeGreaterThan(0);
+    rt.dispose();
+
+    const rt2 = new GameRuntime();
+    await rt2.load(buildScene({ 'door-quest': doorGraph() }));
+    settle(rt2, 5);
+    rt2.loadSave(storage);
+    expect(rt2.state.itemCount('star')).toBe(1);
+    rt2.dispatchScriptEvent(questEv);
+    await rt2.flushScripts();
+    expect(rt2.state.itemCount('star')).toBe(1);
+    rt2.dispose();
   });
 
   it('M14-T43: a failing script halts only its instance; runtime and other graphs continue', async () => {

@@ -25,7 +25,7 @@
 - **门 B（Compiler/Validator）**：失败定位到节点/边/端口（诊断样例下）；验证与执行分离（compileGraph 纯函数、无副作用）；类型/权限/引用/依赖/循环全检（M14-T07..T13）；不支持节点 UNSUPPORTED_NODE 明确报错（M14-T06）；计划确定性可复现（planHash 源序无关，M14-T06）。
 - **门 C（Executor）**：预算（节点数+时间+调用深度，M14-T20）；循环检测与最大迭代（M14-T19/T13）；事件幂等（eventId 去重 + 适配器幂等键，TD-015 闭环见下）；生命周期（dispose 后 dispatch 返回 disposed、snapshot/restore 恢复 vars 与 seenEvents，M14-T28）；异常隔离（节点错误停实例不拖垮 Runtime，M14-T22/T43）；超时/取消确定性（预算中止不误停实例，M14-T20；运行时使用模拟时钟，墙钟负载不影响结果）。
 - **门 D（诊断）**：节点级错误带 stage；轨迹含输入/输出摘要与失败阶段（rolledBack 状态）；资源消耗 budgetUsed/Max；同图同输入同 traceHash（M14-T23）；诊断输出自身有测试（故障注入节点→轨迹定位到 boom 且后续节点未执行，M14-T21；样例文件）。
-- **门 E（M0 管线/权限）**：注册≠许可（节点注册表不授予能力，图 permissions + 适配器双重校验）；未授权命令拒绝零修改（M14-T29/T36）；重复 commandId/幂等键无重复副作用（M14-T30/T40）；事务语义定版——图内原子块 = 适配器组缓冲，M0 侧映射 submitTransaction 真原子（M14-T37 锁定目标整单回滚），运行时侧快照回滚（M14-T42）；非原子效果逐条提交、失败停实例并报告（已执行效果保留，语义明示于下）。
+- **门 E（M0 管线/权限）**：注册≠许可（节点注册表不授予能力，图 permissions + 适配器双重校验）；未授权命令拒绝零修改（M14-T29/T36）；重复 commandId/幂等键无重复副作用（M14-T30/T40）；事务语义定版——图内原子块 = 适配器组缓冲，M0 侧映射 submitTransaction 真原子（M14-T37 锁定目标整单回滚），运行时侧快照回滚（M14-T45；审查 #9 将 T42 改配持久化幂等，原子回滚测试改号 T45，断言不变）；非原子效果逐条提交、失败停实例并报告（已执行效果保留，语义明示于下）。
 
 ## TD-015 闭环证据
 
@@ -57,7 +57,7 @@ tsc 全仓绿（12 个包/应用）；单测：engine-core 144/144、scripting 3
 
 - 未连接可选输入被填类型零值 0，导致 giveItem count=0、var.increment by=0、forLoop step=0 语义错误（M14-T16/T17/T19/T25 首跑失败）；PortDef 增加 default 并定版语义（count/by/step/clamp/random/raycast/setTransform 的 null 跳过）。
 - buildIntent 中 `inp(k)` 变量参数调用漏 await，Promise 泄漏进 M0 命令参数（DataCloneError）；已修复并由 M14-T35 覆盖。
-- 原子回滚轨迹状态未标 rolledBack（仅写在 outputs）；TraceRecord.status 增加 'rolledBack' 并由 M14-T37/T42 断言。
+- 原子回滚轨迹状态未标 rolledBack（仅写在 outputs）；TraceRecord.status 增加 'rolledBack' 并由 M14-T37/T45 断言。
 - 运行时脚本时间预算初版用墙钟 performance.now()，并行负载下超时截断效果链（M14-T39 间歇失败：门开了但消息丢失）；改用确定性模拟时钟（sim 时间在派发内冻结，节点数预算为绑定上限）。
 - parseGraph 对缺失变量 initial 填 null，number 变量 increment 触发 TYPE_ERROR 停实例；改为按类型填零值。
 - 失败与审查记录全部保留于 git 历史与 docs/reviews/，未删除或弱化任何失败断言（T32 架构断言按 m0-sink 单桥设计修正为「仅 m0-sink 可引用 CommandExecutor」，其余文件仍全禁）。
@@ -71,7 +71,7 @@ tsc 全仓绿（12 个包/应用）；单测：engine-core 144/144、scripting 3
 - 脚本 setTransform 对 NPC 实体会被 NPC 同步覆盖（NPC 应经 npc.* 节点控制）；拾取物旋转由运行时自旋覆盖。
 - 脚本驱动的场景变化经 scriptState.transforms 持久化（变换/可见性覆写）；组件字段覆写（setComponentField）不入存档，读档后不重放。
 - 编辑器图编辑为草稿+显式保存（保存走 M0 命令可 Undo）；草稿期拖拽/连线不逐项入 M0 历史。
-- 执行器 seenEvents 有界（10000，FIFO 淘汰）；超长会话的极旧事件重投可能重复执行（适配器幂等键同为有界）。
+- 执行器 seenEvents 有界（10000，FIFO 淘汰）；超长会话的极旧事件重投可能重复执行（适配器幂等键同为有界）。**已由 M14-T42 闭环（审查 #9）**：持久事件/持久意图键永不淘汰并随存档持久化，瞬时 FIFO 语义明示，见 docs/SCRIPT_PERSISTENCE.md。
 
 ## 状态与后续
 
