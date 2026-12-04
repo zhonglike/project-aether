@@ -1,6 +1,6 @@
 # PROJECT_STATE.md — 当前项目状态
 
-更新：2026-12-04（**M16 APPROVED（审查 #12）；M4 第一层 IMPLEMENTED 待桥接裁决（第二层 PARTIALLY VERIFIED）；Phase 4：M4 → M36 → M38 → M5 → P4**）
+更新：2026-12-04（**M4 APPROVED（审查 #13 PASS WITH ACTIONS，Agent 图片生成 VERIFIED 限定）；M36 Professional 3D 实施中；Phase 4：M36 → M38 → M5 → P4**）
 
 ## 当前位置
 

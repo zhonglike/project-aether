@@ -330,3 +330,8 @@
 - 段 2：docs/M4_PROVIDER_ONBOARDING.md + 一键验收脚本（无凭据 BLOCKED）。
 - 失败记录保留：队列取消/重试竞态（runSeq 修复）、恢复未泵送、超时码覆盖；WebP 格式支持新增（M2）。
 - 状态：M4 第一层 IMPLEMENTED，docs/M4_REPORT.md 待桥接第 13 条裁决；裁决前不启动 M36。
+
+## 2026-12-04 16:04 审查 #13：M4 批准，Agent 生图口径认可，M36 开工
+
+- GPT 裁决（存档 docs/reviews/M4_REVIEW_BRIDGE_013.md）：M16-ACTION-01/02 关闭、TD-023 关闭（TD-022 跟踪）；M4 第一层 PASS WITH ACTIONS；Agent 中介图片模态 VERIFIED（限定通道与样本），API/3D 仍 PARTIALLY VERIFIED；纹理样本隔离正确、不得擅自解除。
+- M36 批准：强制验收含拓扑/法线/UV/PBR、单位一致性、几何质量检测、LOD/碰撞体/预算、GLB 往返、M16/M2/M0 集成、失败零污染；「GLB 能加载」不算通过。
