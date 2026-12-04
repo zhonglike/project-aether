@@ -173,6 +173,31 @@ class GenerationCreate(BaseModel):
     idempotencyKey: str | None = None
 
 
+class ToolRegister(BaseModel):
+    definition: dict
+
+
+class ToolProbe(BaseModel):
+    toolId: str | None = None
+
+
+class ToolSetEnabled(BaseModel):
+    enabled: bool
+
+
+class ToolTaskCreate(BaseModel):
+    toolId: str
+    operationId: str
+    params: dict | None = None
+    inputs: list | None = None
+    idempotencyKey: str | None = None
+    maxAttempts: int | None = None
+
+
+class ToolApproveSuggestion(BaseModel):
+    index: int = 0
+
+
 # ---- routes ---------------------------------------------------------------
 
 @app.get("/api/health")
@@ -513,6 +538,105 @@ def modeling_lod(scene_id: str, asset_id: str, x_aether_token: str | None = Head
     scene = scene_or_404(scene_id)
     client = host_client(scene, actor)
     return ipc_or_502(lambda: client.call("modelingLod", {"assetId": asset_id}))
+
+
+# ---- M38 external tools -----------------------------------------------------
+
+
+@app.get("/api/scenes/{scene_id}/external-tools")
+def external_tools_list(scene_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    return ipc_or_502(lambda: client.call("toolsList", {}))
+
+
+@app.post("/api/scenes/{scene_id}/external-tools/discover")
+def external_tools_discover(scene_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.call("toolsDiscover", {}))
+    db.audit(actor, scene_id, "external-tools.discover", {"discovered": result.get("discovered"), "ok": result.get("ok")})
+    return result
+
+
+@app.post("/api/scenes/{scene_id}/external-tools/register")
+def external_tools_register(scene_id: str, body: ToolRegister, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.call("toolsRegister", {"definition": body.definition}))
+    db.audit(actor, scene_id, "external-tools.register", {"toolId": (body.definition or {}).get("id"), "ok": result.get("ok")})
+    return result
+
+
+@app.post("/api/scenes/{scene_id}/external-tools/probe")
+def external_tools_probe(scene_id: str, body: ToolProbe, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.call("toolsProbe", body.model_dump(exclude_none=True)))
+    db.audit(actor, scene_id, "external-tools.probe", {"toolId": body.toolId, "ok": result.get("ok")})
+    return result
+
+
+@app.post("/api/scenes/{scene_id}/external-tools/{tool_id}/enabled")
+def external_tools_set_enabled(scene_id: str, tool_id: str, body: ToolSetEnabled, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.call("toolsSetEnabled", {"toolId": tool_id, "enabled": body.enabled}))
+    db.audit(actor, scene_id, "external-tools.set-enabled", {"toolId": tool_id, "enabled": body.enabled, "ok": result.get("ok")})
+    return result
+
+
+@app.get("/api/scenes/{scene_id}/external-tools/tasks")
+def external_tool_tasks(scene_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    return ipc_or_502(lambda: client.call("toolTasksList", {}))
+
+
+@app.post("/api/scenes/{scene_id}/external-tools/tasks")
+def external_tool_task_create(scene_id: str, body: ToolTaskCreate, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.call("toolTaskCreate", body.model_dump(exclude_none=True)))
+    db.audit(actor, scene_id, "external-tools.task-create", {"toolId": body.toolId, "operationId": body.operationId, "ok": result.get("ok")})
+    return result
+
+
+@app.post("/api/scenes/{scene_id}/external-tools/tasks/{task_id}/cancel")
+def external_tool_task_cancel(scene_id: str, task_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.call("toolTaskCancel", {"taskId": task_id}))
+    db.audit(actor, scene_id, "external-tools.task-cancel", {"taskId": task_id, "ok": result.get("ok")})
+    return result
+
+
+@app.post("/api/scenes/{scene_id}/external-tools/tasks/{task_id}/retry")
+def external_tool_task_retry(scene_id: str, task_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.call("toolTaskRetry", {"taskId": task_id}))
+    db.audit(actor, scene_id, "external-tools.task-retry", {"taskId": task_id, "ok": result.get("ok")})
+    return result
+
+
+@app.post("/api/scenes/{scene_id}/external-tools/tasks/{task_id}/approve-suggestion")
+def external_tool_approve_suggestion(scene_id: str, task_id: str, body: ToolApproveSuggestion, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.call("toolTaskApproveSuggestion", {"taskId": task_id, "index": body.index}))
+    db.audit(actor, scene_id, "external-tools.approve-suggestion", {"taskId": task_id, "ok": result.get("ok")})
+    return result
 
 
 @app.post("/api/scenes/{scene_id}/checkpoint")

@@ -463,6 +463,9 @@ importers:
       '@aether/engine-core':
         specifier: workspace:*
         version: link:../../packages/engine-core
+      '@aether/external-tools':
+        specifier: workspace:*
+        version: link:../../packages/external-tools
       '@aether/modeling':
         specifier: workspace:*
         version: link:../../packages/modeling

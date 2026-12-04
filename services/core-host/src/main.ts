@@ -15,6 +15,10 @@ import { LibraryStore, adapterById, defaultJsonTransport, defaultTransport } fro
 import { checkExport, type LicenseRecord } from '@aether/engine-core';
 import { GenerationService, testDoubleProvider, createAgentProvider, DECLARED_PROVIDERS, GenerationError, type GenerationKind } from '@aether/providers';
 import { procedural3dProvider, gateModelBytes, GENERATORS, readGlb, buildLodChain, budgetReport, collisionBox, collisionHullPoints, collisionTrimesh, triangleCount } from '@aether/modeling';
+import {
+  ExternalToolService, ToolError, ToolRegistry, createTransports, type ToolDefinition,
+} from '@aether/external-tools';
+import { fileURLToPath } from 'node:url';
 import { AuthorityLock } from './lock.js';
 
 const PROTOCOL_VERSION = 1;
@@ -221,6 +225,34 @@ async function main(): Promise<void> {
       },
     },
   );
+  // M38 external tools: registry + task service. A registry/service load
+  // failure degrades to an explicit error surface; the editor and project
+  // data stay usable (tool unavailability must not crash the host).
+  let toolRegistry: ToolRegistry | undefined;
+  let toolService: ExternalToolService | undefined;
+  let toolServiceError: string | undefined;
+  try {
+    const assetsDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'packages', 'external-tools', 'assets');
+    const transports = createTransports({ assetsDir });
+    toolRegistry = new ToolRegistry({
+      dir: path.join(args.sceneDir, 'external-tools'),
+      transports,
+      configDirs: [path.join(args.sceneDir, 'external-tools', 'config')],
+    });
+    toolService = new ExternalToolService({
+      dir: path.join(args.sceneDir, 'external-tools'),
+      registry: toolRegistry,
+      transports,
+      library,
+      readAssetBytes: (assetId) => store.assets.read(assetId) ?? undefined,
+      canApproveSuggestions: (actor) => executor.permissions.has(actor, 'scene.admin'),
+    });
+    void toolRegistry.probeAll().catch(() => undefined);
+    void toolService.pump();
+  } catch (e) {
+    toolServiceError = e instanceof Error ? e.message : String(e);
+    audits.push({ event: 'external-tools.init-failed', error: toolServiceError });
+  }
   lock.onLost = () => {
     audits.push({ event: 'authority-lock-lost' });
   };
@@ -262,8 +294,19 @@ async function main(): Promise<void> {
       throw new AetherError(ERR.IPC_ACTOR, `actor ${req.actor} does not match session-bound actor ${boundActor}`);
     }
     const actor = boundActor;
-    const isWrite = ['submit', 'submitTransaction', 'undo', 'redo', 'grant', 'revoke', 'checkpoint', 'stageAsset', 'publishAsset', 'importAsset', 'libraryImport', 'librarySetLicense', 'libraryRecoverStaging', 'libraryDownload', 'generationCreate', 'generationCancel', 'generationRetry'].includes(method);
+    const isWrite = ['submit', 'submitTransaction', 'undo', 'redo', 'grant', 'revoke', 'checkpoint', 'stageAsset', 'publishAsset', 'importAsset', 'libraryImport', 'librarySetLicense', 'libraryRecoverStaging', 'libraryDownload', 'generationCreate', 'generationCancel', 'generationRetry', 'toolsDiscover', 'toolsRegister', 'toolsProbe', 'toolsSetEnabled', 'toolTaskCreate', 'toolTaskCancel', 'toolTaskRetry', 'toolTaskApproveSuggestion'].includes(method);
     if (isWrite) lock.assertOwned();
+    const requireCap = (capability: string): void => {
+      if (!executor.permissions.has(actor, capability)) {
+        throw new AetherError(ERR.PERMISSION_DENIED, `actor ${actor} lacks capability ${capability}`);
+      }
+    };
+    const requireTools = (): { registry: ToolRegistry; service: ExternalToolService } => {
+      if (!toolRegistry || !toolService) {
+        throw new AetherError(ERR.VALIDATION, `external tools unavailable: ${toolServiceError ?? 'not initialized'}`);
+      }
+      return { registry: toolRegistry, service: toolService };
+    };
     switch (method) {
       case 'status':
         return {
@@ -515,6 +558,101 @@ async function main(): Promise<void> {
           };
         } catch (e) {
           return { ok: false, error: (e as Error).message };
+        }
+      }
+      case 'toolsList': {
+        return { tools: toolRegistry?.list() ?? [], error: toolServiceError ?? null };
+      }
+      case 'toolsDiscover': {
+        requireCap('scene.admin');
+        const { registry } = requireTools();
+        const result = await registry.discover();
+        audits.push({ event: 'external-tools.discover', discovered: result.discovered, errors: result.errors.length });
+        return { ok: true, ...result };
+      }
+      case 'toolsRegister': {
+        requireCap('scene.admin');
+        const { registry } = requireTools();
+        try {
+          const record = await registry.register(params['definition'] as ToolDefinition);
+          audits.push({ event: 'external-tools.register', toolId: record.definition.id, status: record.status });
+          return { ok: true, tool: record };
+        } catch (e) {
+          if (e instanceof ToolError) return { ok: false, errorCode: e.code, error: e.message };
+          throw e;
+        }
+      }
+      case 'toolsProbe': {
+        requireCap('scene.edit');
+        const { registry } = requireTools();
+        try {
+          const toolId = typeof params['toolId'] === 'string' ? params['toolId'] : undefined;
+          const tools = toolId ? [await registry.probe(toolId)] : await registry.probeAll();
+          audits.push({ event: 'external-tools.probe', toolId: toolId ?? 'all', count: tools.length });
+          return { ok: true, tools };
+        } catch (e) {
+          if (e instanceof ToolError) return { ok: false, errorCode: e.code, error: e.message };
+          throw e;
+        }
+      }
+      case 'toolsSetEnabled': {
+        requireCap('scene.admin');
+        const { registry } = requireTools();
+        try {
+          const record = registry.setEnabled(String(params['toolId']), params['enabled'] === true);
+          audits.push({ event: 'external-tools.set-enabled', toolId: record.definition.id, enabled: record.enabled });
+          return { ok: true, tool: record };
+        } catch (e) {
+          if (e instanceof ToolError) return { ok: false, errorCode: e.code, error: e.message };
+          throw e;
+        }
+      }
+      case 'toolTasksList': {
+        return { tasks: toolService?.listTasks() ?? [], error: toolServiceError ?? null };
+      }
+      case 'toolTaskCreate': {
+        requireCap('scene.edit');
+        const { service } = requireTools();
+        try {
+          const { task, duplicate } = service.createTask({
+            toolId: String(params['toolId']),
+            operationId: String(params['operationId']),
+            ...(params['params'] ? { params: params['params'] as Record<string, string | number | boolean> } : {}),
+            ...(Array.isArray(params['inputs']) ? { inputs: params['inputs'] as { assetId?: string; role: string; name: string }[] } : {}),
+            ...(params['idempotencyKey'] ? { idempotencyKey: String(params['idempotencyKey']) } : {}),
+            ...(typeof params['maxAttempts'] === 'number' ? { maxAttempts: params['maxAttempts'] } : {}),
+          });
+          audits.push({ event: 'external-tools.task-create', taskId: task.taskId, toolId: task.toolId, duplicate });
+          return { ok: true, task, duplicate };
+        } catch (e) {
+          if (e instanceof ToolError) return { ok: false, errorCode: e.code, error: e.message };
+          throw e;
+        }
+      }
+      case 'toolTaskCancel': {
+        requireCap('scene.edit');
+        const { service } = requireTools();
+        const result = service.cancel(String(params['taskId']));
+        audits.push({ event: 'external-tools.task-cancel', taskId: String(params['taskId']), ok: result.ok });
+        return result;
+      }
+      case 'toolTaskRetry': {
+        requireCap('scene.edit');
+        const { service } = requireTools();
+        const result = service.retry(String(params['taskId']));
+        audits.push({ event: 'external-tools.task-retry', taskId: String(params['taskId']), ok: result.ok });
+        return result;
+      }
+      case 'toolTaskApproveSuggestion': {
+        requireCap('scene.admin');
+        const { service } = requireTools();
+        try {
+          const result = service.approveSuggestedCommand(String(params['taskId']), Number(params['index'] ?? 0), actor);
+          audits.push({ event: 'external-tools.approve-suggestion', taskId: String(params['taskId']), ok: result.ok });
+          return result;
+        } catch (e) {
+          if (e instanceof ToolError) return { ok: false, errorCode: e.code, error: e.message };
+          throw e;
         }
       }
       default:

@@ -92,7 +92,66 @@ export const apiClient = {
     api<ModelingQualityInfo>(`/api/scenes/${sceneId}/modeling/quality/${assetId}`),
   modelingLod: (sceneId: string, assetId: string) =>
     api<ModelingLodInfo>(`/api/scenes/${sceneId}/modeling/lod/${assetId}`),
+  externalTools: (sceneId: string) =>
+    api<{ tools: ExternalToolInfo[]; error: string | null }>(`/api/scenes/${sceneId}/external-tools`),
+  externalToolsDiscover: (sceneId: string) =>
+    api<{ ok: boolean; discovered?: string[]; errors?: string[]; tools?: ExternalToolInfo[] }>(`/api/scenes/${sceneId}/external-tools/discover`, { method: 'POST', body: '{}' }),
+  externalToolsRegister: (sceneId: string, definition: Record<string, unknown>) =>
+    api<{ ok: boolean; tool?: ExternalToolInfo; errorCode?: string; error?: string }>(`/api/scenes/${sceneId}/external-tools/register`, { method: 'POST', body: JSON.stringify({ definition }) }),
+  externalToolsProbe: (sceneId: string, toolId?: string) =>
+    api<{ ok: boolean; tools?: ExternalToolInfo[]; error?: string }>(`/api/scenes/${sceneId}/external-tools/probe`, { method: 'POST', body: JSON.stringify(toolId ? { toolId } : {}) }),
+  externalToolsSetEnabled: (sceneId: string, toolId: string, enabled: boolean) =>
+    api<{ ok: boolean; tool?: ExternalToolInfo; error?: string }>(`/api/scenes/${sceneId}/external-tools/${toolId}/enabled`, { method: 'POST', body: JSON.stringify({ enabled }) }),
+  externalToolTasks: (sceneId: string) =>
+    api<{ tasks: ToolTaskInfo[]; error: string | null }>(`/api/scenes/${sceneId}/external-tools/tasks`),
+  externalToolTaskCreate: (sceneId: string, body: Record<string, unknown>) =>
+    api<{ ok: boolean; task?: ToolTaskInfo; duplicate?: boolean; errorCode?: string; error?: string }>(`/api/scenes/${sceneId}/external-tools/tasks`, { method: 'POST', body: JSON.stringify(body) }),
+  externalToolTaskCancel: (sceneId: string, taskId: string) =>
+    api<{ ok: boolean }>(`/api/scenes/${sceneId}/external-tools/tasks/${taskId}/cancel`, { method: 'POST', body: '{}' }),
+  externalToolTaskRetry: (sceneId: string, taskId: string) =>
+    api<{ ok: boolean }>(`/api/scenes/${sceneId}/external-tools/tasks/${taskId}/retry`, { method: 'POST', body: '{}' }),
+  externalToolApproveSuggestion: (sceneId: string, taskId: string, index: number) =>
+    api<{ ok: boolean; error?: string; errorCode?: string }>(`/api/scenes/${sceneId}/external-tools/tasks/${taskId}/approve-suggestion`, { method: 'POST', body: JSON.stringify({ index }) }),
 };
+
+export interface ExternalToolInfo {
+  definition: {
+    id: string;
+    displayName: string;
+    transport: string;
+    supportLevel: string;
+    executable?: string;
+    endpoint?: string;
+    dropDir?: string;
+    declaredLicenseId?: string;
+    notes?: string;
+    operations: { id: string; description: string; inputKinds: string[]; outputKinds: string[]; defaultOutputName?: string }[];
+  };
+  status: string;
+  version?: string;
+  capabilities: string[];
+  probeDetail?: string;
+  lastProbeAt?: string;
+  enabled: boolean;
+  source: string;
+}
+
+export interface ToolTaskInfo {
+  taskId: string;
+  toolId: string;
+  operationId: string;
+  status: string;
+  attempts: number;
+  maxAttempts: number;
+  errorCode?: string;
+  error?: string;
+  outputs: { assetId: string; contentHash: string; menu: string; name: string }[];
+  stagedOutputs: { name: string; byteLength: number; sha256: string }[];
+  suggestedCommands: { text: string; approved: boolean }[];
+  evidenceClass: string;
+  log?: string;
+  createdAt: string;
+}
 
 export interface ProviderInfo {
   id: string;

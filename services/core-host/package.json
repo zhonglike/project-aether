@@ -14,7 +14,8 @@
     "@aether/asset-pipeline": "workspace:*",
     "@aether/engine-core": "workspace:*",
     "@aether/modeling": "workspace:*",
-    "@aether/providers": "workspace:*"
+    "@aether/providers": "workspace:*",
+    "@aether/external-tools": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^26.6.11"
