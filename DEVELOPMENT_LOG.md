@@ -142,3 +142,10 @@
 - 所有者指示：「批不批不要问我，问GPT」。即日起 P 检查点批准与技术 go/no-go 由 GPT 经桥接裁决代行：GPT PASS/建议批准→进入下一阶段；BLOCKED→按其清单整改循环。裁决结果回报所有者（只报结果、不请示）。
 - 例外（GPT 无权代行）：凭据/API 密钥、花钱、PC 配对与设备访问、公开发布、删除所有者数据——仍须所有者决定。
 - AGENTS.md 与 PHASE3_KICKOFF 已同步；下条桥接消息将向 GPT 明示此授权（其裁决即批准决定，请其按批准标准裁决而非仅建议）。
+
+## 2026-12-04 M9 单元 2：选择与 Gizmo
+
+- 选择模型：store.selectedIds 多选（Ctrl 切换、Shift+拖拽框选 pickRect 中心投影、空点清除）；渲染器选中高亮 BoxHelper。
+- Gizmo：three TransformControls 挂质心代理（世界空间）；拖动仅本地预览（backend.setPreviewTransforms，不碰 Mirror/权威）；松手提交单事务（commitTransforms→submitTransaction，revision 恰 +1）；Esc 取消零命令；W/E/R 切模式、F 聚焦；吸附（网格 0.5/角度 15°/缩放 0.1，可开关，U5 完善 UI）。
+- 玩家模式守卫先行落地：submit/submitTransaction 在 player 模式直接拒绝 PLAYER_MODE（U7 补模式 UI 与核心权限断言）。
+- 验证：tests/e2e-editor-m9.mts 对活后端全过（取消零命令、提交恰一事务、Undo/Redo 恢复、玩家模式拒绝、保存重开一致）；editor/renderer tsc 通过。视觉截图在 U9 统一采集（深链 ?select= 已支持）。
