@@ -1,0 +1,23 @@
+Project Aether 2.0
+Copyright 2026 zhonglike
+
+This product includes software developed by third parties. The following
+components are used under their respective licenses; this NOTICE is
+informational and does not modify the Apache License 2.0 terms that
+apply to Project Aether itself.
+
+- Three.js (MIT License) — https://threejs.org
+- Rapier physics engine, via @dimforge/rapier3d-compat (Apache License 2.0) — https://rapier.rs
+- React, React DOM (MIT License) — https://react.dev
+- Vite, esbuild, Rollup and related build tooling (MIT License)
+- Zustand (MIT License)
+- Vitest (MIT License)
+- TypeScript (Apache License 2.0) — https://www.typescriptlang.org
+- FastAPI, Starlette, Uvicorn, Pydantic (MIT / BSD licenses) — https://fastapi.tiangolo.com
+- SQLite (public domain) — https://sqlite.org
+- Node.js (MIT License) — https://nodejs.org
+
+Asset sources integrated by the asset library (Poly Haven, ambientCG,
+Kenney, Quaternius) publish assets under their own terms (typically
+CC0); Aether records per-asset license evidence at import time and
+does not relicense third-party assets.

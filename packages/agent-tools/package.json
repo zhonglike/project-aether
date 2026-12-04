@@ -11,5 +11,6 @@
   },
   "dependencies": {
     "@aether/engine-core": "workspace:*"
-  }
+  },
+  "license": "Apache-2.0"
 }

@@ -17,5 +17,6 @@
   },
   "devDependencies": {
     "@types/three": "^0.187.0"
-  }
+  },
+  "license": "Apache-2.0"
 }

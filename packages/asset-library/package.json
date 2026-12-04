@@ -1,1 +1,21 @@
-{"dependencies":{"@aether/asset-pipeline":"workspace:*","@aether/engine-core":"workspace:*"},"description":"M16 unified asset library: license-governed registry, source adapters, export gate","devDependencies":{"@types/node":"^24.0.0"},"main":"src/index.ts","name":"@aether/asset-library","private":true,"scripts":{"test":"vitest run","typecheck":"tsc --noEmit -p tsconfig.json"},"type":"module","types":"src/index.ts","version":"0.1.0"}
+{
+  "dependencies": {
+    "@aether/asset-pipeline": "workspace:*",
+    "@aether/engine-core": "workspace:*"
+  },
+  "description": "M16 unified asset library: license-governed registry, source adapters, export gate",
+  "devDependencies": {
+    "@types/node": "^24.0.0"
+  },
+  "main": "src/index.ts",
+  "name": "@aether/asset-library",
+  "private": true,
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "type": "module",
+  "types": "src/index.ts",
+  "version": "0.1.0",
+  "license": "Apache-2.0"
+}

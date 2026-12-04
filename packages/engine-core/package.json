@@ -17,5 +17,6 @@
   "exports": {
     ".": "./src/index.ts",
     "./node": "./src/node.ts"
-  }
+  },
+  "license": "Apache-2.0"
 }

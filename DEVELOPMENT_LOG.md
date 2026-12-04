@@ -404,3 +404,9 @@
 - Phase 5 批准，固定顺序：GitHub 私人仓库存储与恢复验证 → M26 Perf Lab → M32 QA Lab → M8 Build & Export（含 M8-FX）→ M17 Multi-Platform。不得跳过/并行。
 - 保留边界：Provider/LLM 端到端 PARTIALLY VERIFIED、TD-028/030、GPU NOT VERIFIED、TD-010 HIGH、TD-019；TD-032 交 M26 建基线；IPC 超时 502 语义持续回归。
 - 立即执行：GitHub 私人仓库 zhonglike/project-aether 一次性快照存储（所有者指令）+ 恢复验证；通过后启动 M26。
+
+## 2026-12-04 18:54 所有者决定开源（Apache-2.0）
+
+- 所有者将 GitHub 存储由私人仓库改为**开源公开仓库**，许可证选定 **Apache-2.0**。LICENSE（全文，Copyright 2026 zhonglike）、NOTICE（第三方声明）、README.md（英文主+中文简介，含许可说明：用 Aether 做的游戏归作者、AI 样本许可未核实不商用）已写入；各 package.json license 字段统一 Apache-2.0。
+- 公开前卫生处理（9b1172b）：私人桥接链接隐去、UA 域名更新、Chrome 路径环境变量化；密钥扫描干净。
+- 存储仍为连接器快照推送（文本全进、二进制证据留本地）；仓库需所有者在 GitHub 建为 Public（连接器无建仓权限，403）。

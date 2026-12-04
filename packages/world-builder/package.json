@@ -6,7 +6,10 @@
   "description": "M5 AI World Building: World Blueprint planning, deterministic world generation via M0, M13 quality loop",
   "main": "src/index.ts",
   "types": "src/index.ts",
-  "scripts": { "test": "vitest run", "typecheck": "tsc --noEmit -p tsconfig.json" },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
   "dependencies": {
     "@aether/asset-library": "workspace:*",
     "@aether/engine-core": "workspace:*",
@@ -17,5 +20,6 @@
     "@aether/physics": "workspace:*",
     "@aether/runtime": "workspace:*",
     "@types/node": "^24.0.0"
-  }
+  },
+  "license": "Apache-2.0"
 }

@@ -2,7 +2,7 @@
   "name": "project-aether",
   "version": "0.1.0",
   "private": true,
-  "description": "Project Aether 2.0 — AI-Native Game Development & Automation Platform",
+  "description": "Project Aether 2.0 \u2014 AI-Native Game Development & Automation Platform",
   "packageManager": "pnpm@12.25.1",
   "scripts": {
     "typecheck": "pnpm -r --if-present run typecheck",
@@ -17,5 +17,6 @@
   },
   "engines": {
     "node": ">=20"
-  }
+  },
+  "license": "Apache-2.0"
 }
