@@ -6,6 +6,24 @@ Project Aether 2.0 is a game engine and toolchain designed from the ground up fo
 
 > 中文简介：Project Aether 2.0 是 AI 原生 3D 游戏开发平台——自研 ECS 引擎、事务式命令管线、完整编辑器、可视化脚本、AI 资产生成、许可治理资产库、AI 世界构建与可玩运行时，全部在本地浏览器运行，让 AI 能做出完整游戏并打包导出。
 
+**▶ [在线预览 / Live preview](https://zhonglike.tech/aether/)** — playable demo + editor UI preview.
+
+![AI world building — demo world generated from a natural-language requirement](docs/images/world-building.svg)
+
+*AI world building (M5): a village + river + bridge + road network + forest demo world generated from one natural-language requirement, with M13 quality checks and visual-script gameplay.*
+
+![Aether Studio editor](docs/images/editor.svg)
+
+*Aether Studio editor: viewport with Gizmo, hierarchy, and schema-driven inspector.*
+
+![Visual scripting](docs/images/script-graph.svg)
+
+*Visual scripting (M14): door & quest logic as a node graph, compiled to a deterministic execution plan.*
+
+![Playable runtime](docs/images/gameplay.svg)
+
+*Playable runtime (M6): quest HUD in the demo world — collect crystals, talk to villagers, open the gate.*
+
 ## Why Aether
 
 Most engines assume a human clicks through an editor. Aether assumes an AI agent does the building — so every edit is a serializable, undoable **Command**; every AI output is treated as **untrusted input** until it passes validation; every asset carries **machine-checked license data**; and every claim of "done" is backed by reproducible tests. The result is an engine where an AI can generate a world, a script, or a model — and the system can prove what it did, roll it back, and keep unlicensed content out of commercial builds.
