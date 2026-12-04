@@ -69,3 +69,9 @@
 - M32 完成 IMPLEMENTED（提交 67479f1..58d716d 及收尾提交）；报告 docs/M32_REPORT.md，证据 docs/evidence/m32/。
 - 待主 Agent：送桥接 #21；#21 PASS 后启动 M8（含 M8-FX，TD-010 导出门优先）；aebfeea 之后本地提交按快照规则推送 GitHub（远端头 a449275）。
 - TD-011/012/014/016/017 已关闭；TD-007/010/019 状态不变；GPU NOT VERIFIED 不变。
+
+## 部署包交接（2026-12-05）
+
+- Ubuntu 部署包（deploy/ubuntu/）+ 启动更新检查（CLI/后端接口/编辑器提示条）完成并验证：cli 16/16、pytest 8/8、E2E PASS、真实网络检查实测、install --dry-run、systemd-analyze 解析通过。证据 docs/evidence/deploy/。
+- 待主 Agent：快照推送（792999a 起的部署提交）；桥接 #21 与 M8 顺序不变（部署不占 M8 范围）。
+- 未验证：目标服务器真实 systemd boot 与 nginx 运行（VM 无 systemd 运行态、未装 nginx），待所有者部署后回报。

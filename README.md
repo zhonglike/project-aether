@@ -106,6 +106,12 @@ npx tsx tests/e2e-m5-world.mts             # end-to-end (needs CHROME env for he
 
 Aether runs on Ubuntu (developed and verified on Ubuntu 24.04): the Python backend + Node Core Host as services, the editor and player as static sites. A deployment package (install script, systemd units, nginx example, update script) lives in `deploy/ubuntu/`; see [docs/DEPLOY_UBUNTU.md](docs/DEPLOY_UBUNTU.md).
 
+```bash
+git clone https://github.com/zhonglike/project-aether.git
+cd project-aether
+sudo bash deploy/ubuntu/install.sh
+```
+
 **Startup update check:** every engine start checks GitHub for a newer release and tells you when one is available (the editor shows a dismissible notice). Updating is always your choice — the check never blocks startup and never auto-updates.
 
 Aether is local-first and single-writer by design: services bind to localhost by default. For public exposure put them behind a reverse proxy with TLS and authentication; there is no multi-user account system yet.

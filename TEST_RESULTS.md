@@ -217,3 +217,15 @@
 - 故障注入 10/10、基础设施自测 5/5、LOCK-T03 压力 18/18、规模测量 1k/5k/20k VALID（docs/evidence/m32/）。
 - 矩阵 7 套件全 exit 0（环境 CONTAMINATED——共享 VM 外部负载，计时裁决按设计不作性能结论；VALID 计时见 audit-scale 与 IS-03 空闲运行）。
 - 全量回归：engine-core/scripting/preview 24/24/perf-lab/qa-lab 7/7/core-host 30/30/terrain 15/15/asset-pipeline 19/19（AETHER_CHROME）/renderer 12/12/physics 10/10/asset-library 35/35/providers 17/17/modeling 54/54/external-tools 38/38/world-builder 35/35/runtime 52/52；typecheck 全包+apps 绿；backend pytest 5 passed；E2E e2e-m32-qa PASS、e2e-m13-diagnostics PASS（async 适配）；editor/player 构建成功。
+
+## 2026-12-05 — Ubuntu 部署 + 启动更新检查
+
+| 命令 | 结果 | 证据 |
+|---|---|---|
+| `pnpm --filter @aether/cli test` | 16/16 PASS（doctor 8 + update-check 8：新版/等版/离线/畸形/提交回退/原子写） | tools/cli/test/update-check.test.ts |
+| `npx tsx tools/cli/src/cli.ts update-check --project .`（真实网络） | exit 0；updateAvailable=true（main 提交新于本地 f4545ed，远程 66ced00） | docs/evidence/deploy/update-check-real.txt |
+| `cd services/backend && .venv/bin/python -m pytest tests/ -q` | 8 passed（原 5 + update-status 3：缺失/正常/损坏） | services/backend/tests/test_update_status.py |
+| `CHROME=... npx tsx tests/e2e-update-banner.mts` | PASS（状态文件→后端→编辑器提示条→忽略→最新时无提示） | docs/evidence/deploy/update-banner.png（SwiftShader） |
+| `bash deploy/ubuntu/install.sh --dry-run` | exit 0，10 步计划输出 | docs/evidence/deploy/install-dry-run.txt |
+| `systemd-analyze verify deploy/ubuntu/*.service` | 单元解析通过；仅 /opt/aether 路径未装预期提示 | docs/evidence/deploy/units-verify.txt |
+| `pnpm -r run typecheck` / player+editor 生产构建 | 全绿 / 构建成功 | 本次会话输出 |

@@ -2,6 +2,11 @@
 
 All notable changes to Project Aether 2.0 are recorded here. Versioning follows development checkpoints (P0–P8) until the first stable release.
 
+## Unreleased — Ubuntu deployment + startup update check (2026-12-05)
+
+- **Ubuntu deployment package** (`deploy/ubuntu/`) — idempotent `install.sh` (Node 20+/pnpm/Python venv, builds, data dir, `.env`, systemd units; `--dry-run` previews), `update.sh` with recorded rollback point, `aether-host` preflight + `aether-backend` units (localhost binding, dedicated user), nginx example (static editor/player + `/api/` proxy, TLS/auth guidance). Guide: `docs/DEPLOY_UBUNTU.md`.
+- **Startup update check** — `aether update-check` compares the local version with the latest GitHub release and main-branch commits (5s timeout, always exits 0, writes `data/update-status.json`). systemd units run it on every start; the backend serves `GET /api/update-status`; the editor shows a dismissible bilingual notice when an update exists. Checking is mandatory on every startup (AGENTS.md rule for humans and AI agents alike); updating stays optional and never automatic.
+
 ## Unreleased — M32 QA Lab (2026-12-04)
 
 - **QA detectors (six classes)** — collision, navigation, asset, flow, runtime and UI checks over scene snapshots: read-only, reproducible report bindings (scene revision + scene hash + detector/rules versions + environment fingerprint + report hash), per-class negative/positive/boundary/incomplete-input tests, repairs only through the authorized atomic-transaction path. Editor diagnostics panel groups all six classes with the existing repair flow.

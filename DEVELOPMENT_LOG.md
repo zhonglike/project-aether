@@ -457,3 +457,11 @@
 - TD-014/016/017：生命周期/物理/NPC 边界 13 项；修复天花板穿透、水平移动改 Rapier KCC 精确扫掠（射线扇凸角误判，M5-T07 回归）、NPC 穿墙三修复、POI 散布通路、NaN 碰撞消毒。
 - @aether/qa-lab：环境指纹、证据四类（禁跨类升级）、append-only 失败记录、性能预算四路裁决、7 套件集成矩阵；故障注入 10/10（真实进程/文件）；基础设施自测 5/5（变异杀死、负载分类、超时审计 103 处、顺序无关）。
 - 报告 docs/M32_REPORT.md，证据 docs/evidence/m32/；完成停点待桥接 #21，未启动 M8/M17。
+
+## 2026-12-05 — Ubuntu 部署包 + 启动更新检查（所有者指令）
+
+- 所有者：有 Ubuntu 服务器要部署 Aether；文档须指示 AI 每次启动引擎时检查 GitHub 版本并告诉使用者（可不更、必须查）。
+- 交付：`aether update-check` CLI（Release+main 提交双比对、5s 超时、恒 exit 0、写 data/update-status.json；注入 fetch 单元测试 8/8；真实网络实测：本地 0.1.0@f4545ed → 远程 main 66ced00 更新，updateAvailable=true，证据 docs/evidence/deploy/update-check-real.txt）；后端 GET /api/update-status（只读、缺失/损坏空安全，pytest 3 例）；编辑器顶部可忽略双语提示条（E2E 全链 PASS，截图 docs/evidence/deploy/update-banner.png，SwiftShader）。
+- 部署包 deploy/ubuntu/：install.sh（幂等、--dry-run、超时齐全）、update.sh（回滚点）、aether-host（oneshot 前置+更新检查）与 aether-backend（ExecStartPre 每次启动跑检查、非致命）systemd 单元、nginx 本机默认示例、.env.example。systemd-analyze 解析通过（仅 /opt/aether 路径在 VM 未装的预期提示）；nginx 未装于 VM、目标机 install 时 nginx -t。
+- 文档：docs/DEPLOY_UBUNTU.md（中文主+英文摘要）、AGENTS.md 新增「启动更新检查」规则、README 双语部署段补三条命令、CHANGELOG Unreleased 条目。提交：792999a（CLI）、0a8f8b2（后端+提示条）、0c238e0（部署包）及文档收尾提交。
+- 边界：systemd 未在本 VM 真实 boot 验证（VM 无 systemd 运行态）；目标机真实安装待所有者服务器执行后回报。未动 M32/M8 范围；桥接 #21 仍待 GPT 裁决。

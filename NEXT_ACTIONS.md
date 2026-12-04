@@ -49,3 +49,9 @@ ForgeAX 转换器归 Phase 5 M8 子模块 M8-FX — ForgeAX Export Adapter，顺
 1. 主 Agent 送桥接 #21：M32 QA Lab 验收（docs/M32_REPORT.md）。子 Agent 已停，未启动 M8/M17、未自批。
 2. #21 PASS 后启动 M8 Build & Export（含 M8-FX ForgeAX 适配，审查 #16 路线 C）；TD-010 Windows LockFileEx 为导出门优先项，不得降级绕过。
 3. 本地提交 aebfeea 之后全部（含审查 #20、README 清理、M32 单元提交）待主 Agent 按快照同步规则推送 GitHub（远端头 a449275）。
+
+## 部署交接（2026-12-05）
+
+- Ubuntu 部署包 + 启动更新检查完成（提交 792999a/0a8f8b2/0c238e0 + 文档收尾）；待主 Agent 快照推送 GitHub。
+- 所有者服务器部署：克隆后 `sudo bash deploy/ubuntu/install.sh`；真实安装结果待所有者回报（systemd 真实 boot、nginx -t 在目标机验证）。
+- 每次启动必跑 update-check 已入 AGENTS.md 规则与 systemd ExecStartPre；AI 不得未经批准自动更新。
