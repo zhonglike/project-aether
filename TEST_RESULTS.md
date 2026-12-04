@@ -92,3 +92,8 @@
 ## 2026-12-04 M15 预览核心（段 1 单元 1–6）
 - `pnpm --filter @aether/preview test` → 16/16（host 11 + worker 5，真实 worker_threads 崩溃矩阵）
 - `pnpm --filter @aether/runtime test` → 39/39；preview/runtime tsc 绿
+
+## 2026-12-04 M15 编辑器集成 + 全量回归（段 1 单元 7）
+- `npx tsx tests/e2e-m15-preview.mts` → E2E PASS（真实浏览器 Worker 实玩/草稿热重载/M0 保存热切换/崩溃恢复/实时 patch）
+- 包测试：engine-core 144/144、scripting 43/43、runtime 39/39、preview 17/17、physics 10/10、terrain 15/15、asset-pipeline 19/19、renderer 12/12、core-host 30/30；backend pytest 5/5
+- `pnpm -r run typecheck` → 绿；E2E：editor/m9/m14/m14-gameplay/m9-crossmodule/terrain/world/materials/assets/m15-preview + unit×3 + IT-01/03/04 全 PASS；editor/player build 绿

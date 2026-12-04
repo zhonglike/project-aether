@@ -56,6 +56,10 @@ export class PreviewClient {
   private lastSwap: ScriptSwapReport | null = null;
   private crashInfo: PreviewStatus['crashInfo'] = null;
   private reloadSeq = 0;
+  /** Host plan versions restart at 1 per Worker incarnation; the client
+   * keeps a monotonic effective version across recoveries via this offset. */
+  private planVersionOffset = 0;
+  private recovering = false;
   private pendingReloads = new Map<number, PendingReload>();
   private readyWaiters: { resolve: () => void; reject: (e: Error) => void; timer: ReturnType<typeof setTimeout> }[] = [];
   private frameWaiters: { target: number; resolve: (f: PreviewFrame) => void; timer: ReturnType<typeof setTimeout> }[] = [];
@@ -118,11 +122,14 @@ export class PreviewClient {
     this.checkpoint = null;
     this.lastSwap = null;
     this.crashInfo = null;
+    this.planVersionOffset = 0;
+    this.recovering = false;
     this.lastSentScene = structuredClone(scene);
     await this.spawnAndInit(scene, false);
   }
 
   private async spawnAndInit(scene: SceneData, restore: boolean): Promise<void> {
+    this.recovering = restore;
     this.setState('starting');
     const transport = this.createTransport();
     this.counters.workersCreated++;
@@ -175,9 +182,15 @@ export class PreviewClient {
     switch (msg.kind) {
       case 'ready': {
         if (this.lastGood) {
-          this.lastGood.planVersion = msg.planVersion;
+          if (this.recovering) {
+            // New incarnation restarts host versions at 1; keep the
+            // client's effective version monotonic across recovery.
+            this.planVersionOffset = this.lastGood.planVersion - msg.planVersion;
+          }
+          this.lastGood.planVersion = msg.planVersion + this.planVersionOffset;
           this.lastGood.planHashes = msg.planHashes;
         }
+        this.recovering = false;
         this.applyFrame(msg.frame);
         for (const w of this.readyWaiters.splice(0)) { clearTimeout(w.timer); w.resolve(); }
         break;
@@ -189,10 +202,10 @@ export class PreviewClient {
         this.applyFrame(msg.frame);
         break;
       case 'hotReloadResult': {
-        this.lastSwap = msg.report;
+        this.lastSwap = { ...msg.report, planVersion: msg.report.planVersion + this.planVersionOffset };
         if (msg.report.ok && this.lastGood) {
           // Acked swap becomes the new last-good (unacked swaps never do).
-          this.lastGood.planVersion = msg.report.planVersion;
+          this.lastGood.planVersion = msg.report.planVersion + this.planVersionOffset;
           this.lastGood.planHashes = msg.report.planHashes;
         }
         this.applyFrame(msg.frame);
@@ -254,6 +267,7 @@ export class PreviewClient {
   /** Forward one input step to the Worker (fire-and-forget; frames via onFrame). */
   step(input: PreviewInput, dt = 1 / 60): void {
     if (!this.isRunning || !this.transport) return;
+    this.framesExpected++; // every step produces exactly one frame
     this.transport.post({ kind: 'step', dt, input });
   }
 
@@ -308,7 +322,7 @@ export class PreviewClient {
       : { kind: 'hotReload', requestId, graphs: structuredClone(graphs) });
     const report = await result;
     if (report.ok && this.lastGood) this.lastGood.graphs = structuredClone(graphs);
-    return report;
+    return { ...report, planVersion: report.planVersion + this.planVersionOffset };
   }
 
   pause(): void {

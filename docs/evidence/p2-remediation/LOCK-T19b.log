@@ -1,5 +1,5 @@
-LOCK-T19b evidence 2026-12-04T05:43:36.162Z
-{"at":"2026-12-04T05:43:36.874Z","event":"A ready","epoch":1,"hostPid":22571,"walHelperPid":22581}
-{"at":"2026-12-04T05:43:37.066Z","event":"helper died mid-append; partial frame only","walHelperPid":22581,"walOffset":389,"commandId":"t19b-a","aExitCode":4}
-{"at":"2026-12-04T05:43:37.790Z","event":"B recovered (tail truncated) + committed","epoch":2,"walOffset":779,"commandId":"t19b-b","stateHash":"356f992d5d14acf120ee9d7ae5b0d5b9582f68403216f876da3a795b6d3aba9f"}
+LOCK-T19b evidence 2026-12-04T06:32:25.035Z
+{"at":"2026-12-04T06:32:26.032Z","event":"A ready","epoch":1,"hostPid":576888,"walHelperPid":576963}
+{"at":"2026-12-04T06:32:26.224Z","event":"helper died mid-append; partial frame only","walHelperPid":576963,"walOffset":389,"commandId":"t19b-a","aExitCode":4}
+{"at":"2026-12-04T06:32:27.282Z","event":"B recovered (tail truncated) + committed","epoch":2,"walOffset":779,"commandId":"t19b-b","stateHash":"356f992d5d14acf120ee9d7ae5b0d5b9582f68403216f876da3a795b6d3aba9f"}
 LOCK-T19b PASS: mid-append helper death leaves only a truncatable partial frame; no ACK; successor recovery clean; ACKed commit survives restart

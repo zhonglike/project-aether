@@ -20,7 +20,8 @@
     "@aether/editor-ui": "workspace:*",
     "three": "^0.187.0",
     "@aether/terrain": "workspace:*",
-    "@aether/scripting": "workspace:*"
+    "@aether/scripting": "workspace:*",
+    "@aether/preview": "workspace:*"
   },
   "devDependencies": {
     "vite": "^6.0.0",

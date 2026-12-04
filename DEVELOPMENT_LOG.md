@@ -254,3 +254,10 @@
 - 新包 @aether/preview：版本化协议（PREVIEW_PROTOCOL_VERSION=1）、PreviewHostCore（Worker 内沙箱 GameRuntime、Worker 本地 MemorySaveStorage 存档、300 步自动 checkpoint、热重载 ack 后 checkpoint）、PreviewClient（last-good 账本、未 ack 切换视为未提交、崩溃检测+checkpoint 恢复、资产 hash 断言、帧序数等待防竞态）、Node worker_threads 传输（真实 process.exit 崩溃注入）。
 - 测试 M15-T01..T15（host 11 + worker 5）：原子切换、Prepare 失败旧实例续跑、迁移拒绝/接受、切换窗口排队恰一次、fence+持久去重跨切换、50 次热重载计数稳定（created 51/disposed 50/active 1、效果恰 50 次）、场景 patch、资产 hash 不变、暂停/单步/重启、架构断言；崩溃矩阵五场景全真实终止（启动/执行/提交前/提交后/连续×3），恢复均落 last-good、奖励不重复、正式 Runtime 不受影响。
 - 修复记录：var.set 参数名 variableId/math.constNumber（测试图修正）；客户端帧等待改为序数目标（暂停 ack 帧曾抢答 step 等待者，T10/T14 失败根因）。
+
+## 2026-12-04 M15 段 1 单元 7：编辑器集成与实玩 E2E
+
+- 编辑器新增「实时预览」面板（PreviewPanel）：独立画布 + ThreeBackend（基础场景按镜像变更同步一次、每帧只更新变换组）、WASD/E/拖拽视角输入转发、启动/停止/暂停/单步/重启/检查点恢复、计划版本与切换报告、脚本错误点选定位到节点（previewBus → ScriptPanel 选图选节点并切页签）。浏览器 Worker 入口 preview-worker.ts（PreviewHostCore 只在此实例化）；ScriptPanel 保存成功自动热重载已保存图、新增「热重载草稿到预览」按钮（草稿不落 M0）。深链 ?tab=preview&preview=auto 自动启动；window.__aetherPreview 自动化钩子。
+- E2E tests/e2e-m15-preview.mts（自包含：后端+vite+headless Chrome CDP）：预览实玩开门（权威修订不变）→草稿热重载行为改变（门 4.5→9、奖励 star→moon，修订不变）→M0 保存恰一修订且预览自动热切换 v3→真实 Worker 崩溃（编辑器存活+横幅）→检查点恢复 last-good v3→M0 移动拉杆实时 patch 进预览。截图 docs/evidence/m15/ 四张。
+- 失败记录（保留）：①每帧 syncScene 全量重建拖垮主线程（帧超时）→基础场景单次同步+变换更新；②面板循环 fire-and-forget step 未计帧序号致 stepAndWait 被抢答→step() 计入 framesExpected；③浏览器崩溃注入同步 throw 被宿主 catch 吞、self.close() 不通知父级→异步未捕获抛错+延迟 close；④恢复后计划版本回退→客户端版本偏移保持单调；⑤VM 算力下帧延迟偶发超 15s→预览渲染节流 20fps+超时 30s+walkTo 重试。React StrictMode 开发双挂载会多 spawn 一个 Worker 后终止（生产构建无此行为）。
+- 全量回归：engine-core 144、scripting 43、runtime 39、preview 17、physics 10、terrain 15、asset-pipeline 19、renderer 12、core-host 30、backend pytest 5；tsc 工作区绿；E2E 十一 + unit 三 + IT-01/03/04 全 PASS；editor/player 构建绿。

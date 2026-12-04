@@ -10,6 +10,7 @@ import {
   type GraphDocument, type NodeCategory,
 } from '@aether/scripting';
 import { useEditor } from './store.js';
+import { previewBus } from './previewBus.js';
 import {
   addGroup, addNode, addVariable, compileSummary, connectPorts, createDraftGraph,
   moveNode, removeEdge, removeNode, removeVariable, requiredCapabilities,
@@ -78,6 +79,12 @@ export function ScriptPanel() {
   );
   const required = useMemo(() => (draft ? requiredCapabilities(draft) : []), [draft]);
 
+  // M15: preview script errors navigate here (graph + node selection).
+  useEffect(() => previewBus.onSelectNode((graphId, nodeId) => {
+    if (draft?.graphId !== graphId) openGraph(graphId);
+    setSelectedNode(nodeId);
+  }), [draft, savedGraphs]);
+
   if (!mirror) return null;
 
   const update = (g: GraphDocument) => { setDraft(g); setDirty(true); };
@@ -88,6 +95,8 @@ export function ScriptPanel() {
     if (r.status === 'committed') {
       setDirty(false);
       setMessage(`已保存（修订 ${r.revision}，计划 ${summary.planHash?.slice(0, 12)}…）`);
+      // M15: saved graphs hot-swap into the running preview (sandbox only).
+      previewBus.emitHotReload({ ...savedGraphs, [draft.graphId]: draft }, 'saved');
     } else {
       setMessage(`保存被拒：${r.code} ${r.message ?? ''}`);
     }
@@ -196,6 +205,11 @@ export function ScriptPanel() {
         {dev && draft && <Button onClick={duplicateGraph}>复制</Button>}
         {dev && draft && savedGraphs[draft.graphId] && <Button variant="danger" onClick={() => void deleteGraph()}>删除图</Button>}
         {draft && <Button onClick={exportGraph}>导出 JSON</Button>}
+        {dev && draft && (
+          <Button disabled={!summary?.ok} onClick={() => previewBus.emitHotReload({ ...savedGraphs, [draft.graphId]: draft }, 'draft')}>
+            热重载草稿到预览
+          </Button>
+        )}
         {dev && draft && (
           <Button variant="primary" disabled={!summary?.ok || !dirty} onClick={() => void save()}>
             保存图（M0 命令）

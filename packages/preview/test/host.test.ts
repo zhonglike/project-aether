@@ -390,4 +390,15 @@ describe('M15 preview host + client (loopback)', () => {
     expect(nodeEntry).toMatch(/new PreviewHostCore/);
     expect(nodeEntry).toMatch(/process\.exit/);
   });
+
+  it('M15-T15b: architecture — editor main thread never instantiates the game runtime; only the worker entry hosts it', () => {
+    const panel = readFileSync(new URL('../../../apps/editor/src/PreviewPanel.tsx', import.meta.url), 'utf8');
+    expect(panel).not.toMatch(/new GameRuntime/);
+    expect(panel).not.toMatch(/new ScriptExecutor/);
+    expect(panel).not.toMatch(/from '@aether\/runtime'/);
+    const workerEntry = readFileSync(new URL('../../../apps/editor/src/preview-worker.ts', import.meta.url), 'utf8');
+    expect(workerEntry).toMatch(/new PreviewHostCore/);
+    const transport = readFileSync(new URL('../../../apps/editor/src/previewTransport.ts', import.meta.url), 'utf8');
+    expect(transport).toMatch(/new Worker\(/);
+  });
 });

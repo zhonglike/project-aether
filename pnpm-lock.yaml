@@ -203,6 +203,9 @@ importers:
       '@aether/engine-core':
         specifier: workspace:*
         version: link:../../packages/engine-core
+      '@aether/preview':
+        specifier: workspace:*
+        version: link:../../packages/preview
       '@aether/renderer':
         specifier: workspace:*
         version: link:../../packages/renderer
