@@ -332,11 +332,14 @@ function sleepMs(ms: number): void {
 }
 
 function pidAlive(pid: number): boolean {
+  // Zombie-aware: a dead-but-unreaped child still answers kill(pid, 0);
+  // /proc state 'Z' means the process is gone (flock already released).
   try {
-    process.kill(pid, 0);
-    return true;
-  } catch (e) {
-    return (e as NodeJS.ErrnoException).code === 'EPERM';
+    const stat = fs.readFileSync(`/proc/${pid}/stat`, 'utf8');
+    const state = stat.slice(stat.lastIndexOf(')') + 2).split(' ')[0];
+    return state !== 'Z' && state !== 'X';
+  } catch {
+    return false;
   }
 }
 

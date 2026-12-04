@@ -338,4 +338,88 @@ describe('WAL excision defense (review #4 R3)', () => {
       fs.rmSync(dirB, { recursive: true, force: true });
     }
   });
+
+  it('EP-T11 (review #5 floor fix): chain-valid frames below the manifest floor are history, never truncated', async () => {
+    const { store, ex } = await openStore(1);
+    await ex.submit({ commandId: 'ep11-c1', actor: 'owner', baseRevision: 0, type: 'scene.setSetting', params: { key: 'k', value: 1 } });
+    const pos = store.walPosition();
+    store.close();
+    // Successor epoch-2 frame built on the epoch-1 prefix.
+    const succ = new WalWriter(walDir(), { segmentId: pos.segmentId, offset: pos.offset, lastLogSeq: pos.logSeq, lastHash: pos.lastHash, epoch: 2 });
+    succ.append(decision('ep11-succ'));
+    succ.close();
+    // Scan as a checkpoint with floor=2 would (anchor before both
+    // frames): the ACKed epoch-1 frame must survive as history.
+    const scan = scanWal(walDir(), { segmentId: 1, offset: 0, nextLogSeq: 1, prevHash: GENESIS_HASH, epochFloor: 2 });
+    expect(scan.corruption).toBeUndefined();
+    expect(scan.frames.map((f) => f.record.commandId)).toEqual(['ep11-c1', 'ep11-succ']);
+    expect(scan.acceptedStaleHistory?.length).toBe(1);
+    expect(scan.acceptedStaleHistory?.[0]?.epoch).toBe(1);
+    // Full recovery keeps both; revision/state intact; writable.
+    const { store: store2, ex: ex2 } = await openStore(3);
+    expect(ex2.writeBlocked).toBe(false);
+    expect(ex2.currentRevision).toBe(1);
+    expect(ex2.getState().settings['k']).toBe(1);
+    const r = await ex2.submit({ commandId: 'ep11-c2', actor: 'owner', baseRevision: 1, type: 'scene.setSetting', params: { key: 'k', value: 2 } });
+    expect(r.status).toBe('committed');
+    store2.close();
+  });
+
+  it('EP-T12 (review #5): successor bypass at floor 0 excises the superseded frame, successor survives', async () => {
+    const { store, ex } = await openStore(2);
+    await ex.submit({ commandId: 'ep12-c1', actor: 'owner', baseRevision: 0, type: 'scene.setSetting', params: { key: 'k', value: 1 } });
+    const pos = store.walPosition();
+    store.close();
+    // Superseded epoch-1 frame chained on the prefix (not yet stale at
+    // floor 0: running maximum is 2 only after c1... craft the floor-0
+    // shape: zombie frame first at seq 2 with epoch 1, successor epoch 2
+    // re-chains onto the prefix). c1 is epoch 2, so use a fresh WAL:
+    // rebuild with epoch-1 c1 to get the true floor-0 interleaving.
+    const dirB = fs.mkdtempSync(path.join(os.tmpdir(), 'aether-epoch12-'));
+    try {
+      const storeB = new SceneStore(dirB, { authorityEpoch: 1 });
+      const sceneB = emptyScene('scene-epoch', 'Epoch Test');
+      storeB.create(sceneB);
+      const exB = new CommandExecutor({
+        initialScene: sceneB, registry: builtinRegistry(), persistence: storeB,
+        assets: storeB.assets, initialGrants: { owner: ['scene.edit'] },
+      });
+      await exB.recover();
+      await exB.submit({ commandId: 'ep12-c1', actor: 'owner', baseRevision: 0, type: 'scene.setSetting', params: { key: 'k', value: 1 } });
+      const posB = storeB.walPosition();
+      storeB.close();
+      // Zombie epoch-1 frame chained on the prefix (chain-valid).
+      const zombie = new WalWriter(path.join(dirB, 'wal'), { segmentId: posB.segmentId, offset: posB.offset, lastLogSeq: posB.logSeq, lastHash: posB.lastHash, epoch: 1 });
+      zombie.append(decision('ep12-zombie'));
+      zombie.close();
+      // Successor epoch-2 frame re-chains onto the prefix (bypass).
+      const succRecord = decision('ep12-succ');
+      const succHash = computeRecordHash(posB.lastHash, posB.logSeq + 1, succRecord, 2);
+      fs.appendFileSync(path.join(dirB, 'wal', segmentName(1)),
+        encodeFrame({ logSeq: posB.logSeq + 1, prevHash: posB.lastHash, recordHash: succHash, epoch: 2, record: succRecord }));
+      const scan = scanWal(path.join(dirB, 'wal'), { segmentId: 1, offset: 0, nextLogSeq: 1, prevHash: GENESIS_HASH, epochFloor: 0 });
+      expect(scan.corruption).toBeUndefined();
+      expect(scan.excisions?.length).toBe(1);
+      expect(scan.excisions?.[0]?.epoch).toBe(1);
+      expect(scan.frames.map((f) => f.record.commandId)).toEqual(['ep12-c1', 'ep12-succ']);
+      // Recovery physically excises; successor commit survives; writable.
+      const store3 = new SceneStore(dirB, { authorityEpoch: 3 });
+      const load = await store3.load();
+      expect(load?.excisedStaleFrames).toBe(1);
+      const ex3 = new CommandExecutor({
+        initialScene: sceneB, registry: builtinRegistry(), persistence: store3,
+        assets: store3.assets, initialGrants: { owner: ['scene.edit'] },
+      });
+      await ex3.recover();
+      expect(ex3.writeBlocked).toBe(false);
+      expect(ex3.currentRevision).toBe(1);
+      const rescan = scanWal(path.join(dirB, 'wal'), { segmentId: 1, offset: 0, nextLogSeq: 1, prevHash: GENESIS_HASH, epochFloor: 0 });
+      expect(rescan.corruption).toBeUndefined();
+      expect(rescan.frames.map((f) => f.record.commandId)).toEqual(['ep12-c1', 'ep12-succ']);
+      store3.close();
+    } finally {
+      fs.rmSync(dirB, { recursive: true, force: true });
+    }
+    void pos;
+  });
 });

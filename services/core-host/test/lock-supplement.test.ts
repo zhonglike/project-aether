@@ -712,4 +712,317 @@ describe('RC-P1-01 L6-L12 supplement', () => {
     writeEvidence('LOCK-T18.log', log);
     void pB;
   }, 120000);
+
+  it('LOCK-T19a (review #5 helper death): helper killed in-section before append; zombie writes nothing, successor ACK survives', async () => {
+    const log: string[] = [`LOCK-T19a evidence ${new Date().toISOString()}`];
+    const stamp = (event: string, extra: Record<string, unknown> = {}): void => {
+      log.push(JSON.stringify({ at: new Date().toISOString(), event, ...extra }));
+    };
+    const sockA = path.join(dir, 't19aa.sock');
+    const sockB = path.join(dir, 't19ab.sock');
+    const pA = startHost(sockA, '', { AETHER_TEST_PAUSE_IN_WAL_CS: '1' });
+    await waitReady();
+    const dA = discovery()!;
+    const cA = await IpcClient.connect(sockA);
+    await cA.handshake();
+    const statusA = await cA.call('status');
+    const helperPid = (statusA.result as { walHelperPid: number }).walHelperPid;
+    expect((statusA.result as { walLockMechanism: string }).walLockMechanism).toBe('python-fcntl');
+    expect(helperPid).toBeGreaterThan(0);
+    stamp('A ready', { epoch: dA.fencingEpoch, hostPid: dA.pid, walHelperPid: helperPid });
+
+    // A enters the WAL section (epoch check passed) and pauses before
+    // the frame reaches the holder.
+    const submitPromise = submitSetting(cA, 't19a-a', 'race', 'A', 0)
+      .catch((e) => ({ ok: false, code: 'CONN', error: String(e) }) as IpcResponse);
+    await waitFor(() => fs.existsSync(path.join(sceneDir, 'test-pause-cs-ready.json')));
+    const walSize0 = walSegmentSize();
+    stamp('A paused inside WAL section', { epoch: dA.fencingEpoch, walOffset: walSize0, commandId: 't19a-a', hookPhase: 'inCsAfterEpochCheck' });
+    expect(walSize0).toBe(0);
+
+    // Kill the WAL helper (flock holder+writer) AND the watchdog; B
+    // takes over. B can only acquire the WAL flock after the helper's
+    // death released it.
+    const helperKilledAt = new Date().toISOString();
+    process.kill(helperPid, 'SIGKILL');
+    stamp('WAL helper killed', { walHelperPid: helperPid, at: helperKilledAt });
+    killWatchdog();
+    const pB = startHost(sockB);
+    await waitReady(dA.hostInstanceId);
+    const dB = discovery()!;
+    expect(dB.fencingEpoch).toBe(dA.fencingEpoch + 1);
+    stamp('B takeover (WAL flock acquired after helper death)', { epoch: dB.fencingEpoch, hostPid: dB.pid });
+    const cB = await IpcClient.connect(sockB);
+    await cB.handshake();
+    const bSubmit = await submitSetting(cB, 't19a-b', 'bval', 'B', 0);
+    expect((bSubmit.result as { status: string }).status).toBe('committed');
+    const stB = await cB.call('getState');
+    const hashB = (stB.result as { stateHash: string }).stateHash;
+    const walSize1 = walSegmentSize();
+    stamp('B committed + ACKed', { epoch: dB.fencingEpoch, walOffset: walSize1, commandId: 't19a-b', stateHash: hashB });
+
+    // Release A: its append has no living holder to write through ->
+    // LOCK_LOST, zero bytes, exit 4. The business Host never writes.
+    fs.writeFileSync(path.join(sceneDir, 'test-pause-cs-release'), 'go');
+    const aResult = await submitPromise;
+    const aCommitted = aResult.ok === true && (aResult.result as { status?: string } | undefined)?.status === 'committed';
+    expect(aCommitted).toBe(false);
+    cA.close();
+    expect(await exitCode(pA)).toBe(4);
+    expect(walSegmentSize()).toBe(walSize1); // zero bytes from A after helper death
+    const scan = scanWal(path.join(sceneDir, 'wal'), { segmentId: 1, offset: 0, nextLogSeq: 1, prevHash: GENESIS_HASH, epochFloor: 0 });
+    expect(scan.corruption).toBeUndefined();
+    expect(scan.frames.length).toBe(1);
+    expect(scan.frames[0]!.epoch).toBe(dB.fencingEpoch);
+    stamp('A append refused (holder dead), exit 4, zero bytes', { epoch: dA.fencingEpoch, walOffset: walSegmentSize(), commandId: 't19a-a' });
+
+    // Restart B: ACKed commit intact.
+    cB.close();
+    killGroup(pB);
+    await exitCode(pB);
+    startHost(sockB);
+    await waitReady(dB.hostInstanceId);
+    const c2 = await IpcClient.connect(sockB);
+    await c2.handshake();
+    const st2 = await c2.call('getState');
+    expect((st2.result as { revision: number }).revision).toBe(1);
+    expect((st2.result as { stateHash: string }).stateHash).toBe(hashB);
+    c2.close();
+    log.push('LOCK-T19a PASS: helper death in-section -> business host has no write path (holder==writer); successor acquired flock only after helper death; ACKed commit survives restart');
+    writeEvidence('LOCK-T19a.log', log);
+  }, 120000);
+
+  it('LOCK-T19b (review #5 helper death): helper dies mid-append; partial frame truncated, never ACKed', async () => {
+    const log: string[] = [`LOCK-T19b evidence ${new Date().toISOString()}`];
+    const stamp = (event: string, extra: Record<string, unknown> = {}): void => {
+      log.push(JSON.stringify({ at: new Date().toISOString(), event, ...extra }));
+    };
+    const sockA = path.join(dir, 't19ba.sock');
+    const sockB = path.join(dir, 't19bb.sock');
+    const pA = startHost(sockA, '', { AETHER_TEST_HELPER_DIE_MID_APPEND: '1' });
+    await waitReady();
+    const dA = discovery()!;
+    const cA = await IpcClient.connect(sockA);
+    await cA.handshake();
+    const statusA = await cA.call('status');
+    const helperPid = (statusA.result as { walHelperPid: number }).walHelperPid;
+    stamp('A ready', { epoch: dA.fencingEpoch, hostPid: dA.pid, walHelperPid: helperPid });
+
+    // The helper writes half the frame then dies (simulated SIGKILL
+    // mid-writeSync). A must not ACK; it exits 4.
+    const aResult = await submitSetting(cA, 't19b-a', 'race', 'A', 0)
+      .catch((e) => ({ ok: false, code: 'CONN', error: String(e) }) as IpcResponse);
+    const aCommitted = aResult.ok === true && (aResult.result as { status?: string } | undefined)?.status === 'committed';
+    expect(aCommitted).toBe(false);
+    if (aResult.ok === true) {
+      expect((aResult.result as { code: string }).code).toBe('AUTHORITY_LOCK_LOST');
+    }
+    cA.close();
+    expect(await exitCode(pA)).toBe(4);
+    const partialSize = walSegmentSize();
+    expect(partialSize).toBeGreaterThan(0);
+    const scanPartial = scanWal(path.join(sceneDir, 'wal'), { segmentId: 1, offset: 0, nextLogSeq: 1, prevHash: GENESIS_HASH, epochFloor: 0 });
+    expect(scanPartial.frames.length).toBe(0);
+    expect(scanPartial.corruption?.class).toBe('INCOMPLETE_TAIL');
+    stamp('helper died mid-append; partial frame only', { walHelperPid: helperPid, walOffset: partialSize, commandId: 't19b-a', aExitCode: 4 });
+
+    // B recovers: partial tail truncated, commits, ACK survives restart.
+    const pB = startHost(sockB);
+    await waitReady(dA.hostInstanceId);
+    const dB = discovery()!;
+    const cB = await IpcClient.connect(sockB);
+    await cB.handshake();
+    const st0 = await cB.call('getState');
+    expect((st0.result as { revision: number }).revision).toBe(0);
+    const bSubmit = await submitSetting(cB, 't19b-b', 'bval', 'B', 0);
+    expect((bSubmit.result as { status: string }).status).toBe('committed');
+    const stB = await cB.call('getState');
+    const hashB = (stB.result as { stateHash: string }).stateHash;
+    stamp('B recovered (tail truncated) + committed', { epoch: dB.fencingEpoch, walOffset: walSegmentSize(), commandId: 't19b-b', stateHash: hashB });
+    cB.close();
+    killGroup(pB);
+    await exitCode(pB);
+    startHost(sockB);
+    await waitReady(dB.hostInstanceId);
+    const c2 = await IpcClient.connect(sockB);
+    await c2.handshake();
+    const st2 = await c2.call('getState');
+    expect((st2.result as { revision: number }).revision).toBe(1);
+    expect((st2.result as { stateHash: string }).stateHash).toBe(hashB);
+    const scan = scanWal(path.join(sceneDir, 'wal'), { segmentId: 1, offset: 0, nextLogSeq: 1, prevHash: GENESIS_HASH, epochFloor: 0 });
+    expect(scan.corruption).toBeUndefined();
+    expect(scan.frames.filter((f) => f.record.kind === 'commit').length).toBe(1);
+    c2.close();
+    log.push('LOCK-T19b PASS: mid-append helper death leaves only a truncatable partial frame; no ACK; successor recovery clean; ACKed commit survives restart');
+    writeEvidence('LOCK-T19b.log', log);
+  }, 120000);
+
+  it('LOCK-T19c (review #5 helper death): helper dies after durable append; ACK truthful, next write refused', async () => {
+    const log: string[] = [`LOCK-T19c evidence ${new Date().toISOString()}`];
+    const stamp = (event: string, extra: Record<string, unknown> = {}): void => {
+      log.push(JSON.stringify({ at: new Date().toISOString(), event, ...extra }));
+    };
+    const sockA = path.join(dir, 't19ca.sock');
+    const sockB = path.join(dir, 't19cb.sock');
+    const pA = startHost(sockA, '', { AETHER_TEST_KILL_WAL_HELPER_AFTER_APPEND: '1' });
+    await waitReady();
+    const dA = discovery()!;
+    const cA = await IpcClient.connect(sockA);
+    await cA.handshake();
+    const statusA = await cA.call('status');
+    const helperPid = (statusA.result as { walHelperPid: number }).walHelperPid;
+    stamp('A ready', { epoch: dA.fencingEpoch, hostPid: dA.pid, walHelperPid: helperPid });
+
+    // Append completes durably in the holder; the hook then kills the
+    // helper before fence #2. The frame was fsynced under the flock,
+    // so the ACK is truthful (linearization precedes helper death).
+    const aResult = await submitSetting(cA, 't19c-a', 'race', 'A', 0);
+    expect(aResult.ok).toBe(true);
+    expect((aResult.result as { status: string }).status).toBe('committed');
+    expect((aResult.result as { revision: number }).revision).toBe(1);
+    stamp('A ACK after helper death (frame durable first)', { epoch: dA.fencingEpoch, walHelperPid: helperPid, walOffset: walSegmentSize(), commandId: 't19c-a', revision: 1 });
+
+    // Next write: no living holder -> refused, A exits 4.
+    const second = await submitSetting(cA, 't19c-a2', 'race', 'zombie', 1)
+      .catch((e) => ({ ok: false, code: 'CONN', error: String(e) }) as IpcResponse);
+    const secondCommitted = second.ok === true && (second.result as { status?: string } | undefined)?.status === 'committed';
+    expect(secondCommitted).toBe(false);
+    cA.close();
+    expect(await exitCode(pA)).toBe(4);
+    stamp('A second submit refused (holder dead), exit 4', { epoch: dA.fencingEpoch, commandId: 't19c-a2' });
+
+    // B recovers the ACKed frame exactly once and continues.
+    const pB = startHost(sockB);
+    await waitReady(dA.hostInstanceId);
+    const dB = discovery()!;
+    const cB = await IpcClient.connect(sockB);
+    await cB.handshake();
+    const stB = await cB.call('getState');
+    expect((stB.result as { revision: number }).revision).toBe(1);
+    const hashB = (stB.result as { stateHash: string }).stateHash;
+    const retry = await submitSetting(cB, 't19c-a', 'race', 'A', 1);
+    expect((retry.result as { status: string }).status).toBe('committed');
+    expect((retry.result as { revision: number }).revision).toBe(1);
+    const third = await submitSetting(cB, 't19c-b', 'bval', 'B', 1);
+    expect((third.result as { status: string }).status).toBe('committed');
+    const stB2 = await cB.call('getState');
+    expect((stB2.result as { revision: number }).revision).toBe(2);
+    const hashB2 = (stB2.result as { stateHash: string }).stateHash;
+    stamp('B recovered ACKed frame exactly once', { epoch: dB.fencingEpoch, revision: 2, stateHash: hashB2 });
+    cB.close();
+    killGroup(pB);
+    await exitCode(pB);
+    startHost(sockB);
+    await waitReady(dB.hostInstanceId);
+    const c2 = await IpcClient.connect(sockB);
+    await c2.handshake();
+    const st2 = await c2.call('getState');
+    expect((st2.result as { revision: number }).revision).toBe(2);
+    expect((st2.result as { stateHash: string }).stateHash).toBe(hashB2);
+    const scan = scanWal(path.join(sceneDir, 'wal'), { segmentId: 1, offset: 0, nextLogSeq: 1, prevHash: GENESIS_HASH, epochFloor: 0 });
+    expect(scan.corruption).toBeUndefined();
+    expect(scan.frames.map((f) => f.epoch)).toEqual([dA.fencingEpoch, dB.fencingEpoch]);
+    expect(scan.frames.filter((f) => f.record.kind === 'commit' && f.record.commandId === 't19c-a').length).toBe(1);
+    c2.close();
+    log.push('LOCK-T19c PASS: helper death after durable append keeps ACK truthful; subsequent writes refused; successor recovers ACKed frame exactly once');
+    writeEvidence('LOCK-T19c.log', log);
+  }, 120000);
+
+  it('LOCK-T20 (review #5 epoch ordering): epoch++ waits for WAL section; in-section frame becomes history, never truncated', async () => {
+    const log: string[] = [`LOCK-T20 evidence ${new Date().toISOString()}`];
+    const stamp = (event: string, extra: Record<string, unknown> = {}): void => {
+      log.push(JSON.stringify({ at: new Date().toISOString(), event, ...extra }));
+    };
+    const sockA = path.join(dir, 't20a.sock');
+    const sockB = path.join(dir, 't20b.sock');
+    const pA = startHost(sockA, '', { AETHER_TEST_PAUSE_IN_WAL_CS: '1' });
+    await waitReady();
+    const dA = discovery()!;
+    const cA = await IpcClient.connect(sockA);
+    await cA.handshake();
+    stamp('A ready', { epoch: dA.fencingEpoch, hostPid: dA.pid });
+
+    // A enters the WAL section, epoch check passes, pauses before write.
+    const submitPromise = submitSetting(cA, 't20-a', 'race', 'A', 0)
+      .catch((e) => ({ ok: false, code: 'CONN', error: String(e) }) as IpcResponse);
+    await waitFor(() => fs.existsSync(path.join(sceneDir, 'test-pause-cs-ready.json')));
+    expect(walSegmentSize()).toBe(0);
+    stamp('A paused inside WAL section (epoch check passed, not yet written)', { epoch: dA.fencingEpoch, walOffset: 0, commandId: 't20-a', hookPhase: 'inCsAfterEpochCheck' });
+
+    // Kill A's watchdog; B takes the authority flock but must NOT
+    // advance the epoch while A holds the WAL section.
+    killWatchdog();
+    stamp('A watchdog killed', { epoch: dA.fencingEpoch });
+    const pB = startHost(sockB);
+    const epochPath = path.join(sceneDir, 'authority.epoch');
+    const observations: { at: string; epochFile: number; discoveryInstance: string | null; bAlive: boolean }[] = [];
+    const obsDeadline = Date.now() + 2500;
+    while (Date.now() < obsDeadline) {
+      const epochFile = parseInt(fs.readFileSync(epochPath, 'utf8'), 10);
+      observations.push({ at: new Date().toISOString(), epochFile, discoveryInstance: discovery()?.hostInstanceId ?? null, bAlive: pB.exitCode === null });
+      expect(epochFile).toBe(dA.fencingEpoch); // epoch++ has NOT happened
+      expect(discovery()?.hostInstanceId).toBe(dA.hostInstanceId); // B not serving yet
+      await new Promise((r) => setTimeout(r, 200));
+    }
+    stamp('B blocked before epoch++ while A in section', { observations: observations.length, epochFile: dA.fencingEpoch, bAlive: pB.exitCode === null });
+
+    // Release A: epoch is still 1, so the holder's epoch check passes
+    // and the frame lands durably; fence #2 then refuses the ACK
+    // (watchdog dead) and A exits 4.
+    fs.writeFileSync(path.join(sceneDir, 'test-pause-cs-release'), 'go');
+    const aResult = await submitPromise;
+    const aCommitted = aResult.ok === true && (aResult.result as { status?: string } | undefined)?.status === 'committed';
+    expect(aCommitted).toBe(false);
+    cA.close();
+    expect(await exitCode(pA)).toBe(4);
+    const walSize1 = walSegmentSize();
+    expect(walSize1).toBeGreaterThan(0);
+    const scan1 = scanWal(path.join(sceneDir, 'wal'), { segmentId: 1, offset: 0, nextLogSeq: 1, prevHash: GENESIS_HASH, epochFloor: 0 });
+    expect(scan1.corruption).toBeUndefined();
+    expect(scan1.frames.length).toBe(1);
+    expect(scan1.frames[0]!.epoch).toBe(dA.fencingEpoch);
+    stamp('A frame durable (epoch still current at write), ACK refused, exit 4', { epoch: dA.fencingEpoch, walOffset: walSize1, commandId: 't20-a' });
+
+    // B now advances epoch inside the section, recovers INCLUDING A's
+    // epoch-1 frame (history, not truncated), and serves.
+    await waitReady(dA.hostInstanceId);
+    const dB = discovery()!;
+    expect(dB.fencingEpoch).toBe(dA.fencingEpoch + 1);
+    stamp('B epoch++ + recovery after section released', { epoch: dB.fencingEpoch, hostPid: dB.pid });
+    const cB = await IpcClient.connect(sockB);
+    await cB.handshake();
+    const stB = await cB.call('getState');
+    expect((stB.result as { revision: number }).revision).toBe(1);
+    expect(((stB.result as { state: { settings: Record<string, unknown> } }).state.settings['race'])).toBe('A');
+    // Retry of A's command: exactly once via rebuilt terminal.
+    const retry = await submitSetting(cB, 't20-a', 'race', 'A', 1);
+    expect((retry.result as { status: string }).status).toBe('committed');
+    expect((retry.result as { revision: number }).revision).toBe(1);
+    const bSubmit = await submitSetting(cB, 't20-b', 'bval', 'B', 1);
+    expect((bSubmit.result as { status: string }).status).toBe('committed');
+    const stB2 = await cB.call('getState');
+    expect((stB2.result as { revision: number }).revision).toBe(2);
+    const hashB = (stB2.result as { stateHash: string }).stateHash;
+    stamp('B retry exactly once + own commit ACKed', { epoch: dB.fencingEpoch, revision: 2, stateHash: hashB, walOffset: walSegmentSize() });
+    cB.close();
+
+    // Restart B: both frames survive; ACKed commits intact.
+    killGroup(pB);
+    await exitCode(pB);
+    startHost(sockB);
+    await waitReady(dB.hostInstanceId);
+    const c2 = await IpcClient.connect(sockB);
+    await c2.handshake();
+    const st2 = await c2.call('getState');
+    expect((st2.result as { revision: number }).revision).toBe(2);
+    expect((st2.result as { stateHash: string }).stateHash).toBe(hashB);
+    const scan = scanWal(path.join(sceneDir, 'wal'), { segmentId: 1, offset: 0, nextLogSeq: 1, prevHash: GENESIS_HASH, epochFloor: 0 });
+    expect(scan.corruption).toBeUndefined();
+    expect(scan.frames.map((f) => f.epoch)).toEqual([dA.fencingEpoch, dB.fencingEpoch]);
+    expect(scan.frames.filter((f) => f.record.kind === 'commit' && f.record.commandId === 't20-a').length).toBe(1);
+    stamp('B restart: epoch-1 history frame + epoch-2 ACKed frame intact', { revision: 2, stateHash: hashB, walTailHash: scan.lastHash });
+    c2.close();
+    log.push('LOCK-T20 PASS: epoch++ serialized inside WAL section (observed epoch unchanged while predecessor in-section); in-section frame recovered as history; all ACKed commits retained after restart');
+    writeEvidence('LOCK-T20.log', log);
+  }, 120000);
 });
