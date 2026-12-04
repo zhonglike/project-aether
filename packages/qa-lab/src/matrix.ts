@@ -107,7 +107,7 @@ export async function runMatrix(opts: {
     const monitor = new LoadMonitor();
     await monitor.start();
     monitor.beginMeasuredSpan();
-    const run = await runChild(s.command, opts.cwd, s.timeoutMs, (pid) => extMonitor.setRoot(pid));
+    const run = await runChild(extMonitor.wrapCommand(s.command), opts.cwd, s.timeoutMs, (pid) => extMonitor.attach(pid));
     monitor.endMeasuredSpan();
     const load = monitor.stop();
     const externalLoad = await extMonitor.stop();
@@ -140,7 +140,7 @@ export async function runMatrix(opts: {
         outputTail: run.output,
       }));
     }
-    opts.onProgress?.(`matrix: ${s.suite} -> ${evaluation.verdict} (${Math.round(run.durationMs / 1000)}s, env ${evaluation.environmentClass}, steal ${externalLoad.stealPct?.toFixed(2) ?? 'n/a'}%, ext ${externalLoad.externalShare !== null ? (externalLoad.externalShare * 100).toFixed(1) : 'n/a'}%)`);
+    opts.onProgress?.(`matrix: ${s.suite} -> ${evaluation.verdict} (${Math.round(run.durationMs / 1000)}s, env ${evaluation.environmentClass}, steal ${externalLoad.stealPct?.toFixed(2) ?? 'n/a'}%, ext ${externalLoad.externalShare !== null ? (externalLoad.externalShare * 100).toFixed(1) : 'n/a'}%, acct ${externalLoad.treeAccounting})`);
   }
   const summary = { total: results.length, pass: 0, correctness: 0, performance: 0, contamination: 0, infra: 0 };
   for (const r of results) {
