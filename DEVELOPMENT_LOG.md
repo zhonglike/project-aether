@@ -371,3 +371,8 @@
 - 全量回归：pnpm test exit 0（engine-core 179/scripting 43/physics 10/terrain 15/asset-pipeline 19/renderer 12/asset-library 24+3 跳过/providers 17/runtime 39/modeling 54/preview 23/external-tools 30/core-host 30）；backend 5/5；pnpm typecheck exit 0；E2E m38/m36/m4/m16 全 PASS。
 - 失败记录保留：43k 面自交 Set 爆炸（前置段修复）；脱敏顺序 bug；E2E 探测时序与面板闭包陈旧（已修）；并行负载下 T11 计时改两次取最小（断言不变）。
 - 状态：M38 IMPLEMENTED，docs/M38_REPORT.md 待桥接第 15 条裁决；裁决前不启动 M5。
+
+## 2026-12-04 17:30 审查 #15：M38 批准，M5 开工
+
+- GPT 裁决（存档 docs/reviews/M38_REVIEW_BRIDGE_015.md）：M38 PASS WITH ACTIONS；许可三状态 DECLARED/VERIFIED/CONFLICTED；自定义脚本哈希登记强制（哈希≠安全）；顺序泵与 TD-024 暂不合并（顺序泵独立 TD、TD-024 补定义）；TD-028/029/030/025 跟踪。
+- M5 批准（Phase 4 最后模块）：World Blueprint 规划/执行分离、世界生成、M13 闭环修复、M4/M16/M36/M38 集成、演示世界+一致性验证；完成出 P4 报告。
