@@ -12,7 +12,7 @@ Project Aether 2.0 is a game engine and toolchain designed from the ground up fo
 
 ![AI world building — demo world generated from a natural-language requirement](docs/images/world-building.svg)
 
-*AI world building (M5): a village + river + bridge + road network + forest demo world generated from one natural-language requirement, with M13 quality checks and visual-script gameplay.*
+*AI world building: a village + river + bridge + road network + forest demo world generated from one natural-language requirement, with geometry quality checks and visual-script gameplay.*
 
 ![Aether Studio editor](docs/images/editor.svg)
 
@@ -20,11 +20,11 @@ Project Aether 2.0 is a game engine and toolchain designed from the ground up fo
 
 ![Visual scripting](docs/images/script-graph.svg)
 
-*Visual scripting (M14): door & quest logic as a node graph, compiled to a deterministic execution plan.*
+*Visual scripting: door & quest logic as a node graph, compiled to a deterministic execution plan.*
 
 ![Playable runtime](docs/images/gameplay.svg)
 
-*Playable runtime (M6): quest HUD in the demo world — collect crystals, talk to villagers, open the gate.*
+*Playable runtime: quest HUD in the demo world — collect crystals, talk to villagers, open the gate.*
 
 ## Why Aether
 
@@ -33,19 +33,19 @@ Most engines assume a human clicks through an editor. Aether assumes an AI agent
 ## Features
 
 - **Custom ECS engine core** — zero DOM/Three.js dependencies in `engine-core`; versioned canonical scene JSON with unknown-field preservation and migration chains.
-- **Transactional command pipeline (M0)** — all edits are commands; WAL + fsync before apply/ack, hash-chained commits, crash recovery, single-writer authority with fencing epochs.
+- **Transactional command pipeline** — all edits are commands; WAL + fsync before apply/ack, hash-chained commits, crash recovery, single-writer authority with fencing epochs.
 - **Full editor** — selection & Gizmo with preview/submit separation, Hierarchy, schema-driven Inspector, Prefabs with overrides, JSON/MOD config import with malicious-input guards.
-- **Visual scripting (M14)** — 55-node graph → deterministic compiler → budgeted executor; three-layer event idempotency (durable keys never evicted); node-level diagnostics with reproducible trace hashes.
-- **Live preview (M15)** — the game runtime runs in an isolated Worker; hot reload via prepare → quiesce → atomic swap with commit-record recovery; leak-counted reloads and a five-scenario crash matrix.
-- **AI visual debugger (M13)** — deterministic geometry detectors (floating / buried / road & bridge connectivity / out-of-bounds), zero false positives on a counterexample set, authorized single-transaction batch repair with Undo.
-- **License-governed asset library (M16)** — license as first-class data: four-layer judgment (asset / model weights / model code / generation result), commercial & non-commercial menus, License-Unverified quarantine, export gate with a LICENSES manifest.
-- **AI asset generation (M4)** — provider task model with queue/cancel/timeout/retry/recovery, license inheritance on ingest, and an agent-mediated channel where a connected AI agent fulfills generation tasks through a hash-validated file channel.
-- **Professional 3D (M36)** — geometry quality suite (manifold / normals / UV / self-intersection detection with defect fixtures), parametric generators, PBR, LOD, Rapier-verified colliders, GLB round-trip.
-- **External tool integration (M38)** — CLI / HTTP / file-delivery / MCP channels with sandboxing, mandatory script-hash registration, and governance-chain import; external tools can never write the authoritative scene directly.
-- **AI world building (M5)** — World Blueprint planning separated from execution, deterministic single-transaction world generation, terrain-aware placement, M13 quality loop, and a complete playable demo world (village + river + bridge + road network + forest + mountains) driven by visual-script gameplay.
-- **Terrain & world builder (M1/M3)** — chunked heightfield terrain with LOD, roads/rivers/bridges/buildings, world audit with structured fix suggestions.
-- **Game runtime (M6)** — fixed-step simulation, character controller, NPC navigation, quests/interactables, save/load; standalone player shell.
-- **Performance lab (M26)** — reproducible benchmark suite with load-contamination control: every run classified VALID/CONTAMINATED/INVALID, formal claims require ≥3 independent-process VALID runs, contaminated samples never mixed into pass claims.
+- **Visual scripting** — 55-node graph → deterministic compiler → budgeted executor; three-layer event idempotency (durable keys never evicted); node-level diagnostics with reproducible trace hashes.
+- **Live preview** — the game runtime runs in an isolated Worker; hot reload via prepare → quiesce → atomic swap with commit-record recovery; leak-counted reloads and a five-scenario crash matrix.
+- **AI visual debugger** — deterministic geometry detectors (floating / buried / road & bridge connectivity / out-of-bounds), zero false positives on a counterexample set, authorized single-transaction batch repair with Undo.
+- **License-governed asset library** — license as first-class data: four-layer judgment (asset / model weights / model code / generation result), commercial & non-commercial menus, License-Unverified quarantine, export gate with a LICENSES manifest.
+- **AI asset generation** — provider task model with queue/cancel/timeout/retry/recovery, license inheritance on ingest, and an agent-mediated channel where a connected AI agent fulfills generation tasks through a hash-validated file channel.
+- **Professional 3D** — geometry quality suite (manifold / normals / UV / self-intersection detection with defect fixtures), parametric generators, PBR, LOD, Rapier-verified colliders, GLB round-trip.
+- **External tool integration** — CLI / HTTP / file-delivery / MCP channels with sandboxing, mandatory script-hash registration, and governance-chain import; external tools can never write the authoritative scene directly.
+- **AI world building** — World Blueprint planning separated from execution, deterministic single-transaction world generation, terrain-aware placement, geometry quality loop, and a complete playable demo world (village + river + bridge + road network + forest + mountains) driven by visual-script gameplay.
+- **Terrain & world builder** — chunked heightfield terrain with LOD, roads/rivers/bridges/buildings, world audit with structured fix suggestions.
+- **Game runtime** — fixed-step simulation, character controller, NPC navigation, quests/interactables, save/load; standalone player shell.
+- **Performance lab** — reproducible benchmark suite with load-contamination control: every run classified VALID/CONTAMINATED/INVALID, formal claims require ≥3 independent-process VALID runs, contaminated samples never mixed into pass claims.
 - **Authoring helpers (F1–F10)** — `aether doctor` health check; asset reference report + deletion guard; duplicate asset finder with license-conflict flagging; Blueprint preset gallery (island/canyon/harbor/plains) and seed variants with preview-before-commit; script-graph node search; Hierarchy filtering; read-only Undo history timeline over WAL records; shortcut cheatsheet from a single-source catalog; Player PNG screenshot export.
 
 ## Architecture
@@ -75,7 +75,7 @@ tests/             Cross-package integration & E2E tests
 docs/              Specifications, module reports, review archives, evidence
 ```
 
-Design invariants: the backend Core Host holds the single authoritative scene state (the editor is a read-only mirror); M0 is the only scene-write path; AI output is untrusted until validated; unknown licenses never default to commercial.
+Design invariants: the backend Core Host holds the single authoritative scene state (the editor is a read-only mirror); the command pipeline is the only scene-write path; AI output is untrusted until validated; unknown licenses never default to commercial.
 
 ## Quick start
 
@@ -103,10 +103,10 @@ npx tsx tests/e2e-m5-world.mts             # end-to-end (needs CHROME env for he
 
 ## Project status
 
-Aether is developed in phases (P0–P8) with hard checkpoints; each module ships with test evidence and an explicit status (IMPLEMENTED / PARTIALLY VERIFIED / VERIFIED). As of the P4 checkpoint:
+Aether is developed in stages with hard review checkpoints; each subsystem ships with test evidence and an explicit verification status. Current state:
 
-- **Phase 0–4 complete**: engine core & command pipeline, terrain/world/runtime, editor & visual scripting & live preview & visual debugger, and the full asset ecosystem (library, AI generation, 3D modeling, external tools, AI world building).
-- **Phase 5 in progress**: performance lab (M26) and the F1–F10 authoring-helper batch are complete and awaiting checkpoint review; QA lab, build & export (including a ForgeAX/Tiangong export adapter), and multi-platform remain.
+- **Core platform complete**: engine core & command pipeline, terrain/world/runtime, editor & visual scripting & live preview & visual debugger, and the full asset ecosystem (library, AI generation, 3D modeling, external tools, AI world building).
+- **Now**: performance lab and ten authoring helpers (health-check CLI, asset reference & duplicate reports, world preset gallery, seed variants, node search, hierarchy filter, history timeline, shortcut cheatsheet, screenshot capture) are complete; QA lab, build & export (including a ForgeAX/Tiangong export adapter), and multi-platform are next.
 - Honest boundaries: real AI-provider end-to-end paths require the user's own provider credentials (interfaces and offline pipelines are verified; live provider calls are PARTIALLY VERIFIED without credentials). GPU performance and Windows-native verification require real hardware and are tracked as open items, not claimed.
 
 Development documents, module reports, and review archives live in `docs/`. Start with `docs/MODULE_MAPPING.md` for the module canon and `PROJECT_STATE.md` for current state.
