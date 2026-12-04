@@ -638,6 +638,22 @@ def world_validate(scene_id: str, body: WorldBlueprintBody, x_aether_token: str 
     return ipc_or_502(lambda: client.call("worldValidate", body.model_dump(exclude_none=True), timeout=60.0))
 
 
+@app.get("/api/scenes/{scene_id}/world/presets")
+def world_presets(scene_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    return ipc_or_502(lambda: client.call("worldPresets", {}))
+
+
+@app.post("/api/scenes/{scene_id}/world/preset")
+def world_preset(scene_id: str, body: dict, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    return ipc_or_502(lambda: client.call("worldPreset", body, timeout=120.0))
+
+
 @app.get("/api/scenes/{scene_id}/world/demo")
 def world_demo(scene_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
     actor = authenticate(x_aether_token, x_aether_actor)

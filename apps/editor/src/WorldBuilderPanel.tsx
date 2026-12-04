@@ -11,7 +11,7 @@ import { useEffect, useState } from 'react';
 import { Badge, Button, SectionTitle, TextInput, useToast } from '@aether/editor-ui';
 import {
   apiClient, type WorldBlueprintInfo, type WorldBlueprintIssue,
-  type WorldGenerationReport, type WorldQualityResult,
+  type WorldGenerationReport, type WorldPresetInfo, type WorldQualityResult,
 } from './api.js';
 import { useEditor } from './store.js';
 
@@ -35,6 +35,7 @@ export function WorldBuilderPanel() {
   const [repairNote, setRepairNote] = useState('');
   const [agentReqId, setAgentReqId] = useState('');
   const [busy, setBusy] = useState(false);
+  const [presets, setPresets] = useState<WorldPresetInfo[]>([]);
 
   const refreshVersions = async (): Promise<void> => {
     if (!sceneId) return;
@@ -45,6 +46,24 @@ export function WorldBuilderPanel() {
   };
 
   useEffect(() => { void refreshVersions(); }, [sceneId]);
+
+  useEffect(() => {
+    if (!sceneId) return;
+    void apiClient.worldPresets(sceneId).then((r) => setPresets(r.templates)).catch(() => { /* gallery optional */ });
+  }, [sceneId]);
+
+  const loadPreset = async (templateId: string): Promise<void> => {
+    if (!sceneId) return;
+    setBusy(true);
+    try {
+      const r = await apiClient.worldPreset(sceneId, { templateId, seed: Number(seed) || 7, mode });
+      if (!r.blueprint) { toast.push(`预设构建失败：${r.error ?? r.errorCode ?? ''}`); setIssues(r.issues ?? []); return; }
+      setBlueprintText(JSON.stringify(r.blueprint, null, 2));
+      setIssues(r.issues ?? []);
+      setTrace([{ rule: 'preset', detail: templateId }]);
+      toast.push(r.ok ? `已载入预设 ${templateId}（校验通过，可生成）` : `预设 ${templateId} 有校验问题`);
+    } catch (e) { toast.push(String(e)); } finally { setBusy(false); }
+  };
 
   const parseBlueprintText = (): unknown | null => {
     try { return JSON.parse(blueprintText) as unknown; }
@@ -175,6 +194,8 @@ export function WorldBuilderPanel() {
       issues,
       plan: () => plan(),
       loadDemo: () => loadDemo(),
+      loadPreset: (id: string) => loadPreset(id),
+      presets: presets.map((p) => p.id),
       generate: () => generate(),
       runQuality: () => runQuality(),
       repair: (authorized: boolean) => repair(authorized),
@@ -191,6 +212,21 @@ export function WorldBuilderPanel() {
         需求 → World Blueprint（结构化数据）→ 校验 → 确定性生成（单个 M0 事务，可整世界撤销）→ M13 质量诊断 → 授权修复。
         内置规划器为确定性规则规划器（非 LLM）；LLM 规划待所有者凭据（PARTIALLY VERIFIED）；Agent 通道可由连接的 AI Agent 提交 Blueprint，走同一校验门。
         资产全部经 M16 许可判定与 M36 质量门，商用模式自动排除许可不明资产并报告。
+      </div>
+
+      <div data-testid="preset-gallery">
+        <SectionTitle>预设画廊（F6）</SectionTitle>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {presets.map((p) => (
+            <div key={p.id} style={{ border: '1px solid var(--aether-border)', borderRadius: 6, padding: 8, width: 180 }}>
+              <div><strong>{p.nameZh}</strong> <span style={{ fontSize: 11, opacity: 0.75 }}>{p.name}</span></div>
+              <div style={{ fontSize: 12, opacity: 0.85, margin: '4px 0' }}>{p.description}</div>
+              <div style={{ fontSize: 11, opacity: 0.7 }}>地形 {p.terrainPreset} · {p.defaultSize}m</div>
+              <Button disabled={busy} onClick={() => void loadPreset(p.id)}>载入预设</Button>
+            </div>
+          ))}
+          {presets.length === 0 && <div style={{ fontSize: 12, opacity: 0.7 }}>预设加载中…</div>}
+        </div>
       </div>
 
       <label style={{ fontSize: 12 }}>世界需求（自然语言）</label>

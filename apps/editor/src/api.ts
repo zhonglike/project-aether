@@ -98,6 +98,10 @@ export const apiClient = {
     api<WorldValidateResult>(`/api/scenes/${sceneId}/world/validate`, { method: 'POST', body: JSON.stringify({ blueprint }) }),
   worldDemo: (sceneId: string) =>
     api<{ ok: boolean; blueprint: unknown }>(`/api/scenes/${sceneId}/world/demo`),
+  worldPresets: (sceneId: string) =>
+    api<{ ok: boolean; templates: WorldPresetInfo[] }>(`/api/scenes/${sceneId}/world/presets`),
+  worldPreset: (sceneId: string, body: { templateId: string; seed?: number; size?: number; mode?: string }) =>
+    api<WorldPlanResult>(`/api/scenes/${sceneId}/world/preset`, { method: 'POST', body: JSON.stringify(body) }),
   worldGenerate: (sceneId: string, body: { blueprint?: unknown; blueprintId?: string; version?: number }) =>
     api<WorldGenerateResult>(`/api/scenes/${sceneId}/world/generate`, { method: 'POST', body: JSON.stringify(body) }),
   worldQuality: (sceneId: string) =>
@@ -508,6 +512,9 @@ export interface WorldBlueprintIssue { code: string; severity: string; message: 
 export interface WorldPlanResult {
   ok: boolean; blueprint?: unknown; trace?: { rule: string; detail: string }[];
   warnings?: string[]; planner?: string; error?: string; errorCode?: string; issues?: WorldBlueprintIssue[];
+}
+export interface WorldPresetInfo {
+  id: string; name: string; nameZh: string; description: string; terrainPreset: string; defaultSize: number;
 }
 export interface WorldValidateResult { ok: boolean; issues: WorldBlueprintIssue[]; error?: string }
 export interface WorldAssetReport {

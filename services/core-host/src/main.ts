@@ -20,10 +20,11 @@ import {
 } from '@aether/external-tools';
 import {
   BlueprintStore, BlueprintStoreError, PlannerError, WorldGenerationError,
+  PRESET_TEMPLATES, buildPresetBlueprint,
   collectWorldBlueprint, demoBlueprint, diffBlueprints, generateWorld,
   parseBlueprint, planFromRequirement, repairWorld, runWorldQuality,
   terrainParamsFor, validateAgainstTerrain, validateBlueprint,
-  writeWorldRequirement, type WorldRequirementManifest,
+  writeWorldRequirement, type PresetTemplateId, type WorldRequirementManifest,
 } from '@aether/world-builder';
 import { generateTerrain } from '@aether/engine-core';
 import {
@@ -783,6 +784,23 @@ async function main(): Promise<void> {
       }
       case 'worldDemo': {
         return { ok: true, blueprint: demoBlueprint() };
+      }
+      case 'worldPresets': {
+        return { ok: true, templates: PRESET_TEMPLATES };
+      }
+      case 'worldPreset': {
+        const templateId = String(params['templateId'] ?? '') as PresetTemplateId;
+        if (!PRESET_TEMPLATES.some((t) => t.id === templateId)) {
+          return { ok: false, errorCode: 'UNKNOWN_TEMPLATE', error: `unknown preset template ${templateId}` };
+        }
+        const blueprint = buildPresetBlueprint(templateId, {
+          ...(typeof params['seed'] === 'number' ? { seed: params['seed'] } : {}),
+          ...(typeof params['size'] === 'number' ? { size: params['size'] } : {}),
+          ...(params['mode'] === 'commercial' || params['mode'] === 'noncommercial' ? { mode: params['mode'] } : {}),
+        });
+        const issues = validateBlueprint(blueprint);
+        issues.push(...validateAgainstTerrain(blueprint, generateTerrain(terrainParamsFor(blueprint))));
+        return { ok: !issues.some((i) => i.severity === 'error'), blueprint, issues, planner: 'preset' };
       }
       case 'worldBlueprintList': {
         return { ok: true, blueprints: blueprintStore.list() };

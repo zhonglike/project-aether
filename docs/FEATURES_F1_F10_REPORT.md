@@ -108,3 +108,22 @@
 ---
 
 ## 3. F5 — 重复资产查找（asset-library + 编辑器）
+
+### 设计与验收标准
+
+- 新模块 `packages/world-builder/src/presets.ts`：四个确定性模板构建器 `buildPresetBlueprint(templateId, {seed, size?, mode?})`：
+  - `island`（海岛村落）、`canyon`（峡谷要塞）、`harbor`（湖畔港口）、`plains`（平原城镇）。
+  - 每模板含聚落、道路/桥梁、水系、植被区、POI（出生点/水晶/NPC）与任务 gameplay；地形感知放置：采样真实地形网格把聚落/POI 吸附到坡度与水位合法点（确定性搜索）。
+  - Blueprint 记录 `template: {templateId, generatorVersion, parameters}` 快照（seed/size/mode）；`PRESET_GENERATOR_VERSION` 常量随构建器版本化。
+- Core Host IPC `worldPresets`（列表）/ `worldPreset`（按模板+种子构建，返回 blueprint 走既有校验→生成流程）；编辑器 WorldBuilderPanel 预设画廊区（模板卡 + 种子 + 载入蓝图）。
+- 验收：每模板 validateBlueprint + validateAgainstTerrain 零 error；generateWorld 成功且 M13 基线无 error 级诊断；确定性（同 seed+version+params → blueprintHash 相同，不同 seed → 不同）；模板元数据完整。
+
+### 实施记录（2026-12-04）
+
+- 实现：`packages/world-builder/src/presets.ts`（四模板地形感知构建、PRESET_GENERATOR_VERSION=1.0.0、template 元数据快照）；Core Host `worldPresets`/`worldPreset` IPC + 后端路由；WorldBuilderPanel 预设画廊（卡片载入既有校验→生成流程）。
+- 测试：world-builder 31/31（F6-T01..T05：三一种子×四模板空间+地形校验零 error、元数据往返、确定性哈希、四模板生成世界 M13 零 error 诊断）；E2E `tests/e2e-f6-presets.mts` PASS（API 确定性 + 生成 + 画廊目检，证据 `docs/evidence/features/f6-01-preset-gallery.png`，SwiftShader）。
+- 状态：IMPLEMENTED + TESTED + VERIFIED。
+
+---
+
+## 4. F6 — Blueprint 预设画廊（world-builder + 编辑器）

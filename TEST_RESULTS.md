@@ -183,3 +183,6 @@
 
 ## F5 重复资产查找（2026-12-04）
 - asset-library：35/35（F5-T01..T06）。E2E e2e-f5-duplicates PASS（影响报告后库不变）。
+
+## F6 Blueprint 预设画廊（2026-12-04）
+- world-builder：31/31（F6-T01..T05）。E2E e2e-f6-presets PASS。
