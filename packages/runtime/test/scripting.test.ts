@@ -311,6 +311,31 @@ describe('M14 runtime scripting', () => {
     rt3.dispose();
   });
 
+  it('M14-T49: graph with external node inside atomic is disabled at load with EXTERNAL_IN_ATOMIC diagnostic', async () => {
+    const g: GraphDocument = {
+      format: 'aether-graph', formatVersion: 1, graphId: 'ext-g', name: 'Ext', version: 1,
+      permissions: ['ui.message'],
+      variables: [],
+      nodes: [
+        { id: 'ev', type: 'event.onStart', x: 0, y: 0, params: {} },
+        { id: 'at', type: 'flow.atomic', x: 0, y: 0, params: {} },
+        { id: 'msg', type: 'ui.showMessage', x: 0, y: 0, params: { text: 'hi' } },
+      ],
+      edges: [
+        { id: 'e1', from: { node: 'ev', port: 'out' }, to: { node: 'at', port: 'in' } },
+        { id: 'e2', from: { node: 'at', port: 'body' }, to: { node: 'msg', port: 'in' } },
+      ],
+      groups: [],
+    };
+    const rt = new GameRuntime();
+    await rt.load(buildScene({ 'ext-g': g, 'door-quest': doorGraph() }));
+    expect(rt.scriptInstanceIds).toEqual(['door-quest']);
+    expect(rt.scriptDiagnostics[0]!.diagnostics.some((d) => d.code === 'EXTERNAL_IN_ATOMIC' && d.nodeId === 'msg')).toBe(true);
+    await rt.flushScripts();
+    expect(rt.events.some((e) => e.type === 'message')).toBe(false);
+    rt.dispose();
+  });
+
   it('M14-T43: a failing script halts only its instance; runtime and other graphs continue', async () => {
     const failGraph: GraphDocument = {
       format: 'aether-graph', formatVersion: 1, graphId: 'fail-g', name: 'Fail', version: 1,

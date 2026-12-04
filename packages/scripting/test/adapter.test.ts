@@ -82,6 +82,22 @@ describe('M14 unit 4: M0 command adapter', async () => {
     expect(sink.applied.filter((i) => i.idempotencyKey === 'durable-1')).toHaveLength(1);
   });
 
+  it('M14-T48: adapter group guard rejects external intents inside atomic groups', async () => {
+    const sink = new Sink();
+    const adapter = new CommandAdapter(sink, new Set(['audio.play', 'game.flags']));
+    adapter.beginGroup();
+    const ext = await adapter.execute({ capability: 'audio.play', type: 'audio.playSfx', params: { name: 'x' }, idempotencyKey: 'ext-1', actor: 'script:test' });
+    expect(ext.ok).toBe(false);
+    expect(ext.code).toBe('EXTERNAL_IN_ATOMIC');
+    await adapter.execute(intent('game.flags', 'g1'));
+    const commit = await adapter.commitGroup();
+    expect(commit.ok).toBe(true);
+    expect(sink.applied.map((i) => i.type)).toEqual(['game.setFlag']);
+    // Outside a group the same external intent executes (its commit point).
+    const direct = await adapter.execute({ capability: 'audio.play', type: 'audio.playSfx', params: { name: 'x' }, idempotencyKey: 'ext-2', actor: 'script:test' });
+    expect(direct.ok).toBe(true);
+  });
+
   it('M14-T32: architecture — scripting package has no direct scene-write path', async () => {
     const srcDir = join(__dirname, '..', 'src');
     const files = readdirSync(srcDir).filter((f) => f.endsWith('.ts'));

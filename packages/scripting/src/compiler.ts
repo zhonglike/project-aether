@@ -175,6 +175,80 @@ export function compileGraph(graph: GraphDocument, opts: CompileOptions = {}): C
   const cycleNode = findCycle(graph.nodes.map((n) => n.id), execAdj);
   if (cycleNode) err('EXEC_CYCLE', `execution cycle through node ${cycleNode} does not pass a loop body`, cycleNode);
 
+  // Atomic-block external-side-effect rule (review #9): flow.atomic rollback
+  // covers scene/physics/NPC/game state only. External effects (audio,
+  // network, UI messages, impulses, NPC talk, scene switch) cannot be
+  // rolled back, so they are forbidden inside an atomic body — including
+  // through func.call into a function graph. Their commit point is node
+  // execution; authors place them after the atomic `committed` output.
+  const fullAdj = new Map<string, string[]>();
+  for (const e of execEdges) {
+    const arr = fullAdj.get(e.fromNode) ?? [];
+    arr.push(e.toNode);
+    fullAdj.set(e.fromNode, arr);
+  }
+  const reachableFrom = (starts: string[], stopAt?: string): Set<string> => {
+    const seen = new Set<string>();
+    const queue = [...starts];
+    while (queue.length > 0) {
+      const id = queue.pop()!;
+      if (id === stopAt || seen.has(id)) continue;
+      seen.add(id);
+      for (const t of fullAdj.get(id) ?? []) queue.push(t);
+    }
+    return seen;
+  };
+  const functionHasExternal = (target: GraphDocument): string | null => {
+    const tAdj = new Map<string, string[]>();
+    const tById = new Map(target.nodes.map((n) => [n.id, n]));
+    for (const e of target.edges) {
+      const fd = NODE_DEF_BY_TYPE.get(tById.get(e.from.node)?.type ?? '');
+      const out = fd?.outputs.find((p) => p.name === e.from.port);
+      if (out?.type !== 'exec') continue;
+      const arr = tAdj.get(e.from.node) ?? [];
+      arr.push(e.to.node);
+      tAdj.set(e.from.node, arr);
+    }
+    const seen = new Set<string>();
+    const queue = target.nodes.filter((n) => n.type === 'event.funcEntry').map((n) => n.id);
+    while (queue.length > 0) {
+      const id = queue.pop()!;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const d = NODE_DEF_BY_TYPE.get(tById.get(id)?.type ?? '');
+      if (d?.external) return id;
+      for (const t of tAdj.get(id) ?? []) queue.push(t);
+    }
+    return null;
+  };
+  for (const n of graph.nodes) {
+    if (n.type !== 'flow.atomic') continue;
+    const bodyStarts = execEdges.filter((e) => e.fromNode === n.id && e.fromPort === 'body').map((e) => e.toNode);
+    const body = reachableFrom(bodyStarts, n.id);
+    for (const id of body) {
+      const bn = nodeById.get(id)!;
+      const bd = defOf(bn);
+      if (bn.type === 'flow.atomic') {
+        err('NESTED_ATOMIC', `atomic block ${id} is nested inside atomic block ${n.id}; nested atomic blocks are not supported`, id);
+        continue;
+      }
+      if (bd?.external) {
+        err('EXTERNAL_IN_ATOMIC', `node ${id} (${bn.type}) has an external side effect that cannot roll back; move it after the atomic block's "committed" output`, id);
+        continue;
+      }
+      if (bn.type === 'func.call') {
+        const targetId = bn.params['graphId'];
+        const target = typeof targetId === 'string' ? (opts.graphs ?? {})[targetId] : undefined;
+        if (target) {
+          const extNode = functionHasExternal(target);
+          if (extNode) {
+            err('EXTERNAL_IN_ATOMIC', `function graph "${String(targetId)}" contains external node ${extNode}; the call inside atomic block ${n.id} cannot roll back`, id);
+          }
+        }
+      }
+    }
+  }
+
   // Data cycles among pure nodes.
   const dataAdj = new Map<string, string[]>();
   for (const [key, src] of dataInputs) {

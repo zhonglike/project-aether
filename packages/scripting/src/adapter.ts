@@ -62,6 +62,15 @@ export function isDurableIntentType(type: string): boolean {
   return DURABLE_INTENT_TYPES.has(type);
 }
 
+/**
+ * Intent types with external (non-rollbackable) side effects. Forbidden
+ * inside flow.atomic groups (compiler rejects; this is the runtime guard).
+ */
+export const EXTERNAL_INTENT_TYPES: ReadonlySet<string> = new Set([
+  'audio.playSfx', 'net.sendLocal', 'ui.showMessage',
+  'physics.applyImpulse', 'npc.talk', 'game.switchScene',
+]);
+
 export class CommandAdapter {
   private seenKeys = new Map<string, SinkResult>();
   private durableResults = new Map<string, SinkResult>();
@@ -79,6 +88,12 @@ export class CommandAdapter {
     const prior = this.seenKeys.get(intent.idempotencyKey) ?? this.durableResults.get(intent.idempotencyKey);
     if (prior) return { ...prior, deduped: true };
     if (this.group) {
+      if (EXTERNAL_INTENT_TYPES.has(intent.type)) {
+        return {
+          ok: false, code: 'EXTERNAL_IN_ATOMIC',
+          message: `intent ${intent.type} has an external side effect and cannot run inside an atomic block; place it after the "committed" output`,
+        };
+      }
       this.group.push(intent);
       return { ok: true, outputs: {} };
     }

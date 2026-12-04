@@ -241,3 +241,9 @@
 - 三路持久化语义落地：临时（setComponentField 改名 Temporary、注册表 persistence:transient、UI 标注「临时 · 不入存档」）/ 持久进度（新增 scene.setPersistentField，能力 scene.persistent，覆写入 scriptState.persistentFields 并读档重放；变量/旗标/背包/任务同属持久通道）/ 资产（编辑器 M0 component.set；m0-sink 工具上下文映射明示）。原子块快照回滚覆盖持久字段记录。
 - 全部效果节点在注册表声明 persistence（测试断言无静默默认）；节点数 55→56。语义正典 docs/SCRIPT_PERSISTENCE.md。
 - 测试：M14-ACTION-03（注册表/UI 标签、执行器意图、运行时存档/读档+原子回滚）；scripting 40/40、runtime 38/38、editor tsc 绿。
+
+## 2026-12-04 外部副作用原子块规则闭环（M15 段 0 单元 3）
+
+- 定版：audio/net/ui.showMessage/physics.applyImpulse/npc.talk/game.switchScene 为不可回滚外部副作用（注册表 external:true），禁止进入 flow.atomic；提交点=节点执行时刻，应置于 committed 之后。编译期可达集检查（含 func.call 函数图）报 EXTERNAL_IN_ATOMIC 定位节点；嵌套原子报 NESTED_ATOMIC；适配器组内守卫+运行时事务守卫兜底；原子回滚截断 body 内排队自定义事件。
+- 测试：M14-T46（编译三场景）、T47（自定义事件回滚截断）、T48（适配器守卫）、T49（运行时加载禁用+诊断）；scripting 43/43、runtime 39/39、engine-core 144/144。
+- 段 0（M14 行动项）全部闭环：T42 + ACTION-03 + 外部副作用规则。语义正典 docs/SCRIPT_PERSISTENCE.md。

@@ -4,7 +4,7 @@
 // itself holds no scene state. Transactions snapshot bridge state and
 // restore it wholesale on failure (true atomicity at runtime level).
 
-import type { CommandIntent, CommandSink, ScriptHost, SinkResult } from '@aether/scripting';
+import { EXTERNAL_INTENT_TYPES, type CommandIntent, type CommandSink, type ScriptHost, type SinkResult } from '@aether/scripting';
 
 export interface Vec3Like { x: number; y: number; z: number }
 
@@ -146,6 +146,12 @@ export class RuntimeCommandSink implements CommandSink {
   }
 
   executeTransaction(intents: CommandIntent[]): SinkResult {
+    // Defense in depth: external effects never enter a rollback domain.
+    for (const intent of intents) {
+      if (EXTERNAL_INTENT_TYPES.has(intent.type)) {
+        return { ok: false, code: 'EXTERNAL_IN_ATOMIC', message: `intent ${intent.type} cannot run inside an atomic transaction`, applied: 0 };
+      }
+    }
     const snap = this.bridge.snapshot();
     for (let i = 0; i < intents.length; i++) {
       const r = this.execute(intents[i]!);

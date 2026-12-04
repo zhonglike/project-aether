@@ -154,4 +154,61 @@ describe('M14 unit 2: compiler + validator', () => {
     expect(r.plan).toBeNull();
     expect(r.diagnostics.some((d) => d.code === 'LOOP_BUDGET')).toBe(true);
   });
+
+  it('M14-T46: external side effects are forbidden inside atomic blocks (incl. via function graphs); committed path is fine', () => {
+    const g = emptyGraph('ext', 'Ext');
+    g.permissions = ['audio.play', 'game.flags'];
+    g.nodes = [
+      node('ev', 'event.onStart'), node('at', 'flow.atomic'),
+      node('sfx', 'audio.playSfx', { name: 'boom' }),
+      node('flag', 'game.setFlag', { flag: 'ok' }), node('yes', 'math.constBool', { value: true }),
+    ];
+    g.edges = [
+      edge('e1', 'ev', 'out', 'at', 'in'),
+      edge('e2', 'at', 'body', 'sfx', 'in'),
+      edge('e3', 'at', 'committed', 'flag', 'in'),
+      edge('e4', 'yes', 'value', 'flag', 'value'),
+    ];
+    const bad = compileGraph(g);
+    expect(bad.plan).toBeNull();
+    const d = bad.diagnostics.find((x) => x.code === 'EXTERNAL_IN_ATOMIC');
+    expect(d).toBeDefined();
+    expect(d!.nodeId).toBe('sfx');
+
+    // Same node after `committed` compiles.
+    const ok = emptyGraph('ext2', 'Ext2');
+    ok.permissions = ['audio.play', 'game.flags'];
+    ok.nodes = [
+      node('ev', 'event.onStart'), node('at', 'flow.atomic'),
+      node('flag', 'game.setFlag', { flag: 'ok' }), node('yes', 'math.constBool', { value: true }),
+      node('sfx', 'audio.playSfx', { name: 'boom' }),
+    ];
+    ok.edges = [
+      edge('e1', 'ev', 'out', 'at', 'in'),
+      edge('e2', 'at', 'body', 'flag', 'in'),
+      edge('e3', 'yes', 'value', 'flag', 'value'),
+      edge('e4', 'at', 'committed', 'sfx', 'in'),
+    ];
+    expect(compileGraph(ok).plan).not.toBeNull();
+
+    // External reachable through a function call inside the body is rejected at the call.
+    const fn = emptyGraph('fn-sfx', 'FnSfx');
+    fn.permissions = ['audio.play'];
+    fn.nodes = [node('entry', 'event.funcEntry'), node('sfx', 'audio.playSfx', { name: 'x' })];
+    fn.edges = [edge('e1', 'entry', 'out', 'sfx', 'in')];
+    const caller = emptyGraph('caller', 'Caller');
+    caller.nodes = [node('ev', 'event.onStart'), node('at', 'flow.atomic'), node('call', 'func.call', { graphId: 'fn-sfx' })];
+    caller.edges = [edge('e1', 'ev', 'out', 'at', 'in'), edge('e2', 'at', 'body', 'call', 'in')];
+    const viaFn = compileGraph(caller, { graphs: { 'fn-sfx': fn } });
+    expect(viaFn.plan).toBeNull();
+    expect(viaFn.diagnostics.some((x) => x.code === 'EXTERNAL_IN_ATOMIC' && x.nodeId === 'call')).toBe(true);
+
+    // Nested atomic blocks are rejected.
+    const nested = emptyGraph('nested', 'Nested');
+    nested.nodes = [node('ev', 'event.onStart'), node('a1', 'flow.atomic'), node('a2', 'flow.atomic')];
+    nested.edges = [edge('e1', 'ev', 'out', 'a1', 'in'), edge('e2', 'a1', 'body', 'a2', 'in')];
+    const nr = compileGraph(nested);
+    expect(nr.plan).toBeNull();
+    expect(nr.diagnostics.some((x) => x.code === 'NESTED_ATOMIC' && x.nodeId === 'a2')).toBe(true);
+  });
 });

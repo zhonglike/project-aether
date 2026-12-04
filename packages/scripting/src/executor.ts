@@ -524,11 +524,20 @@ export class ScriptExecutor {
   }
 
   private async execAtomic(ctx: DispatchCtx, frame: Frame, node: CompiledNode): Promise<string[]> {
-    this.adapter.beginGroup();
+    try {
+      this.adapter.beginGroup();
+    } catch {
+      throw new NodeError('NESTED_ATOMIC', 'nested atomic blocks are not supported');
+    }
+    // Custom events queued inside the body are part of the transaction:
+    // rollback truncates them so they never dispatch.
+    const pendingBefore = ctx.pendingCustom.length;
+    const rollbackPending = (): void => { ctx.pendingCustom.length = pendingBefore; };
     try {
       await this.runChain(ctx, frame, node.execOut['body'] ?? [], node.id);
     } catch (e) {
       this.adapter.discardGroup();
+      rollbackPending();
       if (e instanceof AbortDispatch) throw e;
       if (e instanceof NodeError) {
         ctx.report.errors.push({ nodeId: (e as NodeError & { nodeId?: string }).nodeId ?? node.id, stage: e.stage, code: e.code, message: `${e.message} (atomic block rolled back)` });
@@ -539,6 +548,7 @@ export class ScriptExecutor {
     }
     const commit = await this.adapter.commitGroup();
     if (!commit.ok) {
+      rollbackPending();
       ctx.report.errors.push({ nodeId: node.id, stage: 'effect', code: commit.code ?? 'COMMIT_FAILED', message: commit.message ?? 'atomic commit failed' });
       this.trace(ctx, node.id, node.kind, 'rolledBack', '', summarize({ code: commit.code ?? 'COMMIT_FAILED' }));
       return node.execOut['rolledBack'] ?? [];

@@ -85,3 +85,6 @@
 
 ## 2026-12-04 M14-ACTION-03
 - `pnpm --filter @aether/scripting test` → 40/40；`pnpm --filter @aether/runtime test` → 38/38；editor typecheck 绿
+
+## 2026-12-04 外部副作用原子块规则（段 0 单元 3）
+- `pnpm --filter @aether/scripting test` → 43/43；`pnpm --filter @aether/runtime test` → 39/39；`pnpm --filter @aether/engine-core test` → 144/144

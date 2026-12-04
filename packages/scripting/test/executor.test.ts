@@ -381,6 +381,31 @@ describe('M14 unit 3: runtime executor', async () => {
     expect(ex.snapshotState().durableEffectKeys).toContain(sink.intents[0]!.idempotencyKey);
   });
 
+  it('M14-T47: atomic rollback discards custom events queued inside the body', async () => {
+    const g = emptyGraph('atomic-custom', 'AtomicCustom');
+    g.permissions = ['game.flags'];
+    g.nodes = [
+      node('ev', 'event.onStart'), node('at', 'flow.atomic'),
+      node('emit', 'flow.emitCustom', { name: 'ping' }),
+      node('boom', 'debug.fail', { message: 'rollback' }),
+      node('on', 'event.onCustom', { name: 'ping' }),
+      node('flag', 'game.setFlag', { flag: 'pong' }),
+      node('yes', 'math.constBool', { value: true }),
+    ];
+    g.edges = [
+      edge('e1', 'ev', 'out', 'at', 'in'),
+      edge('e2', 'at', 'body', 'emit', 'in'),
+      edge('e3', 'emit', 'out', 'boom', 'in'),
+      edge('e4', 'on', 'out', 'flag', 'in'),
+      edge('e5', 'yes', 'value', 'flag', 'value'),
+    ];
+    const { ex, sink } = buildExecutor(g);
+    const r = await ex.dispatch({ eventId: 's1', type: 'start' });
+    expect(r.status).toBe('completed'); // rolledBack path (no continuation) completes dispatch
+    expect(sink.flags.get('pong')).toBeUndefined(); // queued custom event never dispatched
+    expect(r.trace.some((t) => t.status === 'rolledBack')).toBe(true);
+  });
+
   it('M14-T28: custom events chain within one dispatch tree, bounded', async () => {
     const g = emptyGraph('custom', 'Custom');
     g.permissions = ['game.flags'];
