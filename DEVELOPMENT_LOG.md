@@ -421,3 +421,10 @@
 
 - 发布包 project-aether-v0.1.0-p4.zip（5.7MB）：仓库文本快照 + player/editor 构建产物 + RELEASE_NOTES（快速游玩/完整引擎启动说明）。
 - 在线预览上线 https://zhonglike.tech/aether/ （门户仓库 /aether/ 目录，4 次分批推送避开 413 上限）：落地页 + 可玩 Player 演示（本地无头 Chrome 实测渲染游玩，SwiftShader）+ Editor 界面（静态预览，完整功能需本地后端，页面已明示）。线上三页与资源均 200 实测。
+
+## 2026-12-04 19:40 CST — GitHub Release v0.1.0-p4 正式发布
+
+- Release：https://github.com/zhonglike/project-aether/releases/tag/v0.1.0-p4（标签 v0.1.0-p4 @ 5c8eef0，Latest，非草稿非 pre-release；连接器无建 Release 工具，经所有者 Chrome 网页发布）。
+- 附件 project-aether-v0.1.0-p4.zip（5,700,232 字节，sha256 157b8e6c…，与本地发布包一致）；发布说明双语（功能清单/下载/诚实边界/Apache-2.0）。
+- 同批完成：README 双语切换（README.md ↔ README.zh-CN.md，提交 b50ceef）；审查 #18 存档与治理落地（AGENTS.md 开源与五天自主更新节、FEATURE_ROADMAP 按 GPT 定序与 P0–P3、cron aether-5day-update 按 L0–L3 更新，远程提交 5c8eef0）。
+- 下一步：M26 完成 → 桥接 #19 → F1–F10 按序启动；五天周期首跑 2026-12-09。
