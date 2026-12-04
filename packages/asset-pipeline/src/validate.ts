@@ -31,6 +31,8 @@ export function validateAsset(format: AssetFormat, bytes: Uint8Array): Validatio
     case 'wav': return validateWav(bytes);
     case 'mp3': return validateMp3(bytes);
     case 'ogg': return validateOgg(bytes);
+    case 'json': return validateJson(bytes);
+    case 'text': return validateText(bytes);
     default: return fail([`unsupported or unrecognized format (first bytes: ${[...bytes.subarray(0, 4)].map((b) => b.toString(16)).join(' ')})`]);
   }
 }
@@ -388,4 +390,32 @@ function validateOgg(bytes: Uint8Array): ValidationResult {
   if (bytes.length < 27) return fail(['OGG page header truncated']);
   const codec = text.includes('OpusHead') ? 'opus' : text.includes('vorbis') ? 'vorbis' : 'unknown';
   return pass({ codec });
+}
+
+// ---- data assets (JSON / text tool reports) --------------------------------
+
+const MAX_DATA_ASSET_BYTES = 16 * 1024 * 1024;
+
+function validateJson(bytes: Uint8Array): ValidationResult {
+  if (bytes.length > MAX_DATA_ASSET_BYTES) return fail([`JSON asset exceeds ${MAX_DATA_ASSET_BYTES} bytes`]);
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+  } catch (err) {
+    return fail([`JSON parse failed: ${(err as Error).message}`]);
+  }
+  const kind = Array.isArray(parsed) ? 'array' : parsed === null ? 'null' : typeof parsed;
+  return pass({ jsonKind: kind });
+}
+
+function validateText(bytes: Uint8Array): ValidationResult {
+  if (bytes.length > MAX_DATA_ASSET_BYTES) return fail([`text asset exceeds ${MAX_DATA_ASSET_BYTES} bytes`]);
+  let text: string;
+  try {
+    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    return fail(['text asset is not valid UTF-8']);
+  }
+  if (text.includes('\0')) return fail(['text asset contains NUL bytes']);
+  return pass({ lines: text.split('\n').length });
 }

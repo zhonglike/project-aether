@@ -1,6 +1,6 @@
 // Format detection by magic bytes (extension only as tiebreaker).
-export type AssetFormat = 'glb' | 'gltf' | 'obj' | 'stl' | 'png' | 'jpeg' | 'webp' | 'wav' | 'mp3' | 'ogg' | 'unknown';
-export type AssetKind = 'model' | 'image' | 'audio' | 'unknown';
+export type AssetFormat = 'glb' | 'gltf' | 'obj' | 'stl' | 'png' | 'jpeg' | 'webp' | 'wav' | 'mp3' | 'ogg' | 'json' | 'text' | 'unknown';
+export type AssetKind = 'model' | 'image' | 'audio' | 'data' | 'unknown';
 
 export function detectFormat(bytes: Uint8Array, name: string): AssetFormat {
   const ext = name.toLowerCase().split('.').pop() ?? '';
@@ -34,6 +34,14 @@ export function detectFormat(bytes: Uint8Array, name: string): AssetFormat {
   }
   if (ext === 'stl') return 'stl';
   if (ext === 'glb') return 'glb';
+  // Data assets (tool reports etc.): JSON by extension or parseable sniff,
+  // plain text by extension with a UTF-8 sanity check.
+  if (ext === 'json') return 'json';
+  const trimmed = text.trimStart();
+  if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+    try { JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)); return 'json'; } catch { /* not JSON */ }
+  }
+  if (['txt', 'md', 'csv', 'log'].includes(ext)) return 'text';
   return 'unknown';
 }
 
@@ -42,6 +50,7 @@ export function kindOf(format: AssetFormat): AssetKind {
     case 'glb': case 'gltf': case 'obj': case 'stl': return 'model';
     case 'png': case 'jpeg': case 'webp': return 'image';
     case 'wav': case 'mp3': case 'ogg': return 'audio';
+    case 'json': case 'text': return 'data';
     default: return 'unknown';
   }
 }
@@ -58,6 +67,8 @@ export const FORMAT_SUPPORT: Record<string, { level: 'native' | 'convert' | 'uns
   wav: { level: 'native', note: 'WAV PCM' },
   mp3: { level: 'native', note: 'MP3 (header validation; decode by runtime)' },
   ogg: { level: 'native', note: 'OGG container (header validation)' },
+  json: { level: 'native', note: 'JSON data asset (parse validation; tool reports)' },
+  text: { level: 'native', note: 'UTF-8 text data asset (tool reports/logs)' },
   fbx: { level: 'convert', note: 'FBX requires external converter (Blender path, A6 decision pending)' },
   usd: { level: 'convert', note: 'USD requires external converter' },
   blend: { level: 'convert', note: 'Blender native requires Blender (A6 decision pending)' },
