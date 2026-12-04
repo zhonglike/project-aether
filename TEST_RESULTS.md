@@ -97,3 +97,12 @@
 - `npx tsx tests/e2e-m15-preview.mts` → E2E PASS（真实浏览器 Worker 实玩/草稿热重载/M0 保存热切换/崩溃恢复/实时 patch）
 - 包测试：engine-core 144/144、scripting 43/43、runtime 39/39、preview 17/17、physics 10/10、terrain 15/15、asset-pipeline 19/19、renderer 12/12、core-host 30/30；backend pytest 5/5
 - `pnpm -r run typecheck` → 绿；E2E：editor/m9/m14/m14-gameplay/m9-crossmodule/terrain/world/materials/assets/m15-preview + unit×3 + IT-01/03/04 全 PASS；editor/player build 绿
+
+## 2026-12-04 M15-T50（审查 #10 行动项）+ M13 核心
+- `pnpm --filter @aether/preview test` → 23/23（新增 M15-T50/T50a/T50b/T50b-host/T50c/T50d；M15-T10 按 commit-record 新语义重写）
+- `pnpm --filter @aether/runtime test` → 39/39；`pnpm --filter @aether/engine-core test` → 161/161（新增 M13-T01..T15 共 17 项：只读架构断言/可复现/五类检测/误报反例/授权事务/过期锁定/合并/解释契约/干净场景零误报）
+
+## 2026-12-04 M13 编辑器集成 + P3 全量回归
+- `npx tsx tests/e2e-m13-diagnostics.mts` → E2E PASS（坏场景五类检出+对照干净→检测零写入→定位→授权单事务修复→重检清零→Undo 重现；截图 docs/evidence/m13/）
+- 包测试：engine-core 161/161、scripting 43/43、runtime 39/39、preview 23/23、physics 10/10、terrain 15/15、asset-pipeline 19/19、renderer 12/12、core-host 30/30；backend pytest 5/5
+- `pnpm -r run typecheck` → 绿；E2E：editor/m9/m14/m14-gameplay/m9-crossmodule/terrain/world/materials/assets/m15-preview/m13-diagnostics + IT-01/03/04 全 PASS；editor/player build 绿

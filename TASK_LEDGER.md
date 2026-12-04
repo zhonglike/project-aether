@@ -43,8 +43,8 @@
 | M6 Game Runtime | Phase 2 | NOT STARTED | — |
 | M9 Editor | Phase 3 | VERIFIED | 审查 #8 PASS WITH ACTIONS（2026-12-04）；行动项 M9-T36 已闭环（批量删除五规则，commit dfac301） |
 | M14 Visual Scripting | Phase 3 | VERIFIED | 审查 #9 PASS WITH ACTIONS（2026-12-04）；行动项 M14-T42/ACTION-03/外部副作用规则于 M15 段 0 闭环；NL PARTIALLY VERIFIED（docs/M14_REPORT.md） |
-| M15 Live Preview | Phase 3 | IMPLEMENTED | 段 0 M14 行动项闭环（T42/ACTION-03/外部副作用规则）；真 Worker 隔离+M15-T01 原子切换+迁移+50 次泄漏计数+五场景崩溃注入+浏览器实玩 E2E；报告 docs/M15_REPORT.md 待 GPT 裁决 |
-| M13 AI Visual Debugger | Phase 3 | NOT STARTED | — |
+| M15 Live Preview | Phase 3 | APPROVED | 审查 #10 PASS WITH ACTIONS（2026-12-04）；行动项 M15-T50 于 M13 段 0 闭环（commit record 判定 generation，preview 23/23），待 P3 裁决确认关闭（docs/M15_REPORT.md） |
+| M13 AI Visual Debugger | Phase 3 | IMPLEMENTED | 五类确定性几何检测+结构化诊断+受控批量修复（单 M0 事务/过期锁定拒绝/Undo 恢复）+模板解释契约+编辑器诊断面板；engine-core 161/161、e2e-m13-diagnostics PASS；报告 docs/M13_REPORT.md，P3 报告 docs/P3_REPORT.md 待 GPT 裁决 |
 | M16 Asset Library | Phase 4 | NOT STARTED | — |
 | M4 AI Asset Generator | Phase 4 | NOT STARTED | — |
 | M36 AI 3D Studio | Phase 4 | NOT STARTED | — |

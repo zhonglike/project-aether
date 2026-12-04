@@ -1,13 +1,13 @@
 # PROJECT_STATE.md — 当前项目状态
 
-更新：2026-12-04（**M15 APPROVED（审查 #10 PASS WITH ACTIONS）；M13 实施中；Phase 3：M13 → P3 停等裁决**）
+更新：2026-12-04（**P3 停等裁决：Phase 3 四模块完成，行动项清零，P3 报告待 GPT 裁决（桥接第 11 条）**）
 
 ## 当前位置
 
-- 阶段：**Phase 3 进行中**；M9 已批准（审查 #8）、M9-T36 已闭环；M14 已批准（审查 #9 PASS WITH ACTIONS，行动项 T42/ACTION-03/外部副作用规则已于 M15 段 0 闭环）；**M15 已批准（审查 #10 PASS WITH ACTIONS，行动项 M15-T50 跟踪中）**；**M13 AI Visual Debugger 实施中**，完成后出 P3 报告停等 GPT 裁决
-- P2 报告：docs/P2_REPORT.md；审查 #3–#6：docs/reviews/P2_REVIEW_BRIDGE_003.md … P2_REVIEW_BRIDGE_006.md；最终报告 docs/P2_FINAL_REPORT_006.md
+- 阶段：**P3 检查点停等裁决**；M9 已批准（审查 #8）、M14 已批准（审查 #9）、M15 已批准（审查 #10）；**M13 IMPLEMENTED（待裁决）**；行动项 M9-T36/M14-T42/ACTION-03/外部副作用规则均已 PASS 关闭，M15-T50 已闭环待 P3 裁决确认
+- P3 报告：docs/P3_REPORT.md；M13 报告：docs/M13_REPORT.md；M15 报告：docs/M15_REPORT.md；审查 #7–#10：docs/reviews/
 - RC-P1-01：**PASS（Linux python-fcntl 路径，审查 #6 裁决）**——WAL 持锁写入（持锁者==写入者）+ epoch++ 入 WAL 临界区 + 恢复运行最大值判过期 + excision 纵深；LOCK-T17..T20 全过。剩余标注：flock-cli 回退 **NOT VERIFIED**（未同等故障注入，TD-019）；Windows LockFileEx 未验证（TD-010）；全部失败/审查记录保留
-- 下一阶段（批准后）：Phase 3：M9 Editor → M14 Visual Scripting → M15 Live Preview → M13 AI Visual Debugger → P3（模块口径以 docs/MODULE_MAPPING.md 为准；审查 #6 三条新增约束已映射入 docs/PHASE3_KICKOFF.md）
+- 下一阶段（P3 裁决通过后）：Phase 4 拟序 M16 → M4 → M36 → M38 → M5（M4/M5 需所有者 Provider 凭据，凭据前标 PARTIALLY VERIFIED）；裁决前不启动 Phase 4
 
 ## 已完成（有证据）
 
@@ -15,15 +15,16 @@
 - M1 地形 VERIFIED：格式 v2 分块地形、生成/笔刷/河道/整平命令、LOD 网格、高度场碰撞、散布、导入导出（TER 15/15、IT-01、docs/evidence/m1/）
 - M3 世界构建 VERIFIED：道路/河流/湖/桥/建筑/城镇、空间质量检测器、编辑器世界面板（WB 10/10、IT-02、e2e-world、docs/evidence/m3/）
 - M6 游戏运行时 VERIFIED：玩家控制器/双视角/交互/任务/NPC/触发器/场景切换/存档、独立 Player 外壳（RT 12/12、CC 2/2、IT-03/04、docs/evidence/m6/）
-- 全量回归 2026-12-04（M15 收尾）：tsc 全仓绿；engine-core 144、scripting 43、runtime 39、preview 17、physics 10、terrain 15、asset-pipeline 19、renderer 12、core-host 30、backend 5；E2E 十一件（+m15-preview 浏览器实玩）+ unit 三件 + IT-01/03/04 全 PASS；editor/player 构建成功
-- M15 IMPLEMENTED（待裁决）：真 Worker 隔离、M15-T01 原子切换、状态迁移、50 次热重载泄漏计数、五场景真实崩溃注入、编辑器预览面板实玩 E2E（docs/M15_REPORT.md、docs/evidence/m15/）
+- 全量回归 2026-12-04（P3 时点）：tsc 全仓绿；engine-core 161、scripting 43、runtime 39、preview 23、physics 10、terrain 15、asset-pipeline 19、renderer 12、core-host 30、backend 5；E2E 十二件（editor/m9/m14/m14-gameplay/m9-crossmodule/terrain/world/materials/assets/m15-preview/m13-diagnostics）+ IT-01/03/04 全 PASS；editor/player 构建成功
+- M15 APPROVED（审查 #10）：真 Worker 隔离、M15-T01 原子切换、状态迁移、50 次热重载泄漏计数、五场景真实崩溃注入、编辑器预览面板实玩 E2E；M15-T50 已闭环（commit record 判定 generation）（docs/M15_REPORT.md、docs/evidence/m15/）
+- M13 IMPLEMENTED（待裁决）：五类确定性几何检测（悬空/穿地/道路断连/桥梁连通/越界）、结构化诊断、误报反例零误报、授权批量修复单 M0 事务、模板解释契约、编辑器诊断面板 E2E（docs/M13_REPORT.md、docs/evidence/m13/）
 
 ## 未完成 / 待办
 
-- **M15 桥接审查裁决**：报告 docs/M15_REPORT.md 待主 Agent 经对话「AI游戏引擎功能规划 (4)」送 GPT；裁决前不启动 M13
-- M14 NL 真生成待所有者凭据（A4），凭据到达后另行验收 NL 子路径
+- **P3 桥接审查裁决**：docs/P3_REPORT.md + docs/M13_REPORT.md 待主 Agent 经对话「AI游戏引擎功能规划 (4)」送 GPT（桥接第 11 条）；裁决前不启动 Phase 4
+- M14 NL 真生成与 M13 LLM 解释待所有者凭据（A4），凭据到达后另行验收
 - LOCK-T14 已标记 RESOLVED—TEST HARNESS SYNCHRONIZATION DEFECT（审查 #4 裁决），历史失败记录保留，见 KI-2026-12-03-D
-- 技术债务：TD-004..019（M1 LOD 接缝等、调色、程序化建筑、Windows LockFileEx、审查 #3 M3/M6 后续项、flock-cli 同等故障注入）
+- 技术债务：TD-004..021（M1 LOD 接缝等、调色、程序化建筑、Windows LockFileEx、审查 #3 M3/M6 后续项、flock-cli 同等故障注入、预览帧全量变换/地形全量重载 LOW 两项）
 - 外部条件：Provider 凭据（M4）、PC 配对（未授权）、Blender（未装）、WebGPU/光追真机验证
 
 ## 关键决策（详见 ARCHITECTURE_DECISIONS.md）

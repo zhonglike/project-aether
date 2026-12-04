@@ -281,3 +281,11 @@
 - M15-T50 闭环：提交记录先行语义（swapCommitRecord→客户端持久化确认→原子替换→checkpoint→ACK 通知）；恢复以记录判定 generation 并重放窗口事件（去重恰一次、重放后落 checkpoint、记录消费一次）；记录拒绝/超时 abort 旧集继续。运行时拆分 quiesce/execute/abort 三阶段。原 M15-T10「未 ack 视为未提交」语义被审查 #10 取代，T10 按新语义重写（断言强度不降：generation 一致/窗口事件恰一次/fence/双恢复）。
 - 失败记录（保留）：①同步 loopback 传输下 commitRecordAck 在 waiter 注册前重入到达致记录被误判拒绝→宿主先注册 waiter 再发记录；②恢复重放窗口事件后未落 checkpoint，二次崩溃恢复丢失重放效果（T50 初版失败）→重放后请求新 checkpoint。两项均有回归测试覆盖（T50a/T50）。
 - 证据：preview 23/23（新增 T50/T50b/T50a/T50b-host/T50c/T50d）、runtime 39/39、preview typecheck 绿。
+
+## 2026-12-04 M13 完成 + P3 检查点（停等裁决）
+
+- M13 核心（e0561d9）：diagnostics.ts 只读五类确定性检测器（悬空支撑链/穿地占比门/道路并查集/桥梁四判/边界包含式）+ diagnostics-fix.ts 修复规划（STALE_DIAGNOSIS/STALE_OBJECT/OBJECT_MISSING/LOCKED/NOT_AUTO_FIXABLE、同对象合并、重建取代位置修复）+ 模板解释与数字溯源校验（LLM 层无凭据 PARTIALLY VERIFIED）。问题模型：稳定 ID、measured/threshold 证据、sceneRevision+objectVersion 绑定、resultHash 可复现。M3 auditWorld 未改动（WB 回归全绿）。
+- M13 编辑器（827ac0a）：「诊断」页签面板（运行诊断/证据展开/点击定位高亮/勾选授权确认/单事务批量修复/自动重检对比/记录导出/玩家模式只读）；面板状态存模块级 store。E2E 坏场景全链 PASS（检出 6 问题→零写入断言→单事务修复→清零→Undo 重现）。
+- 失败记录（保留）：①诊断面板状态在选中对象切换 App 布局分支重挂载时丢失（E2E 首次 authorizeFix 返回 null）→状态提升模块级 zustand store；②桥重建引道垫高 (0,0) 地形埋住落点在路口的悬空箱，检测器正确报新增 BURIED（introduced=1）→E2E 种子将悬空箱挪离引道，断言不变；③检测器 TS 回调赋值窄化为 never→holder 对象修复。未弱化任何断言。
+- P3 时点全量回归：包测试 161/43/39/23/10/15/19/12/30、backend 5、typecheck 全绿、E2E 十二件+IT-01/03/04 全 PASS、editor/player 构建成功。
+- 产出：docs/M13_REPORT.md、docs/P3_REPORT.md；状态文件更新为 P3 停等裁决。Phase 4 未启动。
