@@ -229,3 +229,13 @@
 | `bash deploy/ubuntu/install.sh --dry-run` | exit 0，10 步计划输出 | docs/evidence/deploy/install-dry-run.txt |
 | `systemd-analyze verify deploy/ubuntu/*.service` | 单元解析通过；仅 /opt/aether 路径未装预期提示 | docs/evidence/deploy/units-verify.txt |
 | `pnpm -r run typecheck` / player+editor 生产构建 | 全绿 / 构建成功 | 本次会话输出 |
+
+## 2026-12-05 — Windows 部署包
+
+| 命令 | 结果 | 证据 |
+|---|---|---|
+| `./node_modules/.bin/tsx tools/cli/src/cli.ts update-check --project . --data-dir <tmp>`（Linux，同 start.ps1 调用形式） | exit 0；updateAvailable=false（0.1.0 vs 0.1.0-p4）；update-status.json 写入完整 | docs/evidence/deploy-windows/update-check-linux.txt |
+| `node deploy/windows/serve.mjs` + 本地后端（Linux） | 编辑器 200、Player 200、/api/health 代理 200、/api/update-status 代理通、路径穿越 403、SPA 回退 200 | docs/evidence/deploy-windows/serve-test.txt |
+| PowerShell 静态检查（Python 扫描 8 个 .ps1） | 全过：括号/圆括号/方括号平衡、PS7 专用算子无、Unix 痕迹无、Join-Path 全覆盖、执行策略指引、winget 显式同意、PID/进程树/计划任务/回滚点/超时齐全 | docs/evidence/deploy-windows/static-checks.txt |
+| pwsh 语法解析 | 未运行：本 VM 无 pwsh（command -v pwsh 为空）；待所有者 PC 用 Windows PowerShell 解析（清单第 1 项） | static-checks.txt 首行记录 |
+| 真实 Windows 安装/启动/服务/场景打开 | 未验证：无 Windows 机器；待所有者 PC 按 docs/DEPLOY_WINDOWS.md 清单回报 | — |

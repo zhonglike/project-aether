@@ -75,3 +75,9 @@
 - Ubuntu 部署包（deploy/ubuntu/）+ 启动更新检查（CLI/后端接口/编辑器提示条）完成并验证：cli 16/16、pytest 8/8、E2E PASS、真实网络检查实测、install --dry-run、systemd-analyze 解析通过。证据 docs/evidence/deploy/。
 - 待主 Agent：快照推送（792999a 起的部署提交）；桥接 #21 与 M8 顺序不变（部署不占 M8 范围）。
 - 未验证：目标服务器真实 systemd boot 与 nginx 运行（VM 无 systemd 运行态、未装 nginx），待所有者部署后回报。
+
+## Windows 部署包交接（2026-12-05）
+
+- deploy/windows/ 完成（提交 4d63c9e）：install/start/stop/status/install-service/uninstall-service/update + serve.mjs + aether-common.ps1；文档 docs/DEPLOY_WINDOWS.md；证据 docs/evidence/deploy-windows/。
+- 已验证（Linux 侧）：serve.mjs 全链、update-check 同款调用、PowerShell 静态检查全过。未验证：pwsh 解析、真实 Windows 安装/启动/服务、场景 IPC、文件锁并发——全部待所有者 PC 清单。
+- 待主 Agent：快照推送 4d63c9e 起的提交；所有者回报 PC 清单后更新 Windows 支持等级表述（README/DEPLOY_WINDOWS 状态段）。

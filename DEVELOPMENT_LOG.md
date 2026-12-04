@@ -465,3 +465,10 @@
 - 部署包 deploy/ubuntu/：install.sh（幂等、--dry-run、超时齐全）、update.sh（回滚点）、aether-host（oneshot 前置+更新检查）与 aether-backend（ExecStartPre 每次启动跑检查、非致命）systemd 单元、nginx 本机默认示例、.env.example。systemd-analyze 解析通过（仅 /opt/aether 路径在 VM 未装的预期提示）；nginx 未装于 VM、目标机 install 时 nginx -t。
 - 文档：docs/DEPLOY_UBUNTU.md（中文主+英文摘要）、AGENTS.md 新增「启动更新检查」规则、README 双语部署段补三条命令、CHANGELOG Unreleased 条目。提交：792999a（CLI）、0a8f8b2（后端+提示条）、0c238e0（部署包）及文档收尾提交。
 - 边界：systemd 未在本 VM 真实 boot 验证（VM 无 systemd 运行态）；目标机真实安装待所有者服务器执行后回报。未动 M32/M8 范围；桥接 #21 仍待 GPT 裁决。
+
+## 2026-12-05 — Windows 部署包（所有者指令）
+
+- 所有者问 Windows 部署包。交付 deploy/windows/（提交 4d63c9e）：install.ps1（幂等、-DryRun、缺依赖给下载链接、winget 仅 -InstallDeps 显式同意、corepack pnpm、双构建、venv、.env 保留、启动更新检查、默认自动启动）、start.ps1（更新检查必跑+后端/Web 后台进程+PID/日志、-Foreground 监督重启）、stop.ps1（进程树停止、-ForceHosts 清 Core Host）、status.ps1、install-service.ps1/uninstall-service.ps1（当前用户计划任务登录自启，NSSM 仅文档说明）、update.ps1（回滚点 data/rollback-points.txt、-Release/-NoPull/-DryRun、健康检查失败给回滚命令）、serve.mjs（零依赖 Node 静态服务：编辑器 /、Player /player/、/api 代理，路径穿越防护）、aether-common.ps1（超时命令执行、.cmd 包装、更新检查）。
+- 验证：serve.mjs 在 Linux 实测（编辑器/Player 200、/api/health 与 /api/update-status 代理通、穿越 403、SPA 回退 200，证据 docs/evidence/deploy-windows/serve-test.txt）；update-check 以 start.ps1 同款调用形式实测 exit 0（update-check-linux.txt）；PowerShell 静态检查全过（括号平衡/PS7 专用算子/Unix 痕迹/Join-Path/执行策略指引，static-checks.txt）。本 VM 无 pwsh，未做真实语法解析。
+- 文档：docs/DEPLOY_WINDOWS.md（中文主+英文摘要，含 10 项真机验证清单）、README 双语 Windows 部署段、CHANGELOG Unreleased 条目。
+- 边界（未验证）：真实 Windows 安装/启动/服务/场景 IPC 待所有者 PC 清单验证；脚本式部署非 NSIS/MSI 安装器；Windows 文件锁并发在真机验证前保持 fail-closed，不宣称并发安全。未动 packages/apps/services/tools 代码；M8 并行工作未受影响。

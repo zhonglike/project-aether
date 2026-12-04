@@ -55,3 +55,9 @@ ForgeAX 转换器归 Phase 5 M8 子模块 M8-FX — ForgeAX Export Adapter，顺
 - Ubuntu 部署包 + 启动更新检查完成（提交 792999a/0a8f8b2/0c238e0 + 文档收尾）；待主 Agent 快照推送 GitHub。
 - 所有者服务器部署：克隆后 `sudo bash deploy/ubuntu/install.sh`；真实安装结果待所有者回报（systemd 真实 boot、nginx -t 在目标机验证）。
 - 每次启动必跑 update-check 已入 AGENTS.md 规则与 systemd ExecStartPre；AI 不得未经批准自动更新。
+
+## Windows 部署交接（2026-12-05）
+
+- Windows 部署包完成（提交 4d63c9e + 本状态提交）；待主 Agent 快照推送 GitHub。
+- 所有者 PC 验证：按 docs/DEPLOY_WINDOWS.md 10 项清单逐项跑并回报（第 6 项场景全链路为关键门：Core Host IPC + 文件锁行为）；结果决定 Windows 支持等级表述。
+- 若场景打开失败：优先查 Core Host IPC 传输（当前 Unix socket 路径 + 后端以 npx 拉起宿主）在 Windows 上的兼容性，再决定是否做传输层移植（属多平台工作，不在本包范围）。

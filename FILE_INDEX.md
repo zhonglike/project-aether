@@ -65,3 +65,17 @@ apps/editor、apps/player、packages/engine-core、packages/renderer、packages/
 | deploy/ubuntu/.env.example | 环境模板 |
 | tools/cli/src/update-check.ts | 启动更新检查实现 |
 | docs/evidence/deploy/ | 部署证据（真实检查/dry-run/单元验证/提示条截图） |
+
+## Windows 部署（2026-12-05）
+
+| 文件 | 用途 |
+|---|---|
+| docs/DEPLOY_WINDOWS.md | Windows 部署指南（安装/启停/服务/更新/安全/排障/真机验证清单） |
+| deploy/windows/install.ps1 | 幂等安装脚本（-DryRun/-InstallDeps/-NoStart） |
+| deploy/windows/start.ps1 / stop.ps1 / status.ps1 | 启停与状态（PID 文件、日志、更新检查、监督模式） |
+| deploy/windows/install-service.ps1 / uninstall-service.ps1 | 计划任务服务模式（登录自启+监督重启） |
+| deploy/windows/update.ps1 | 更新脚本（回滚点） |
+| deploy/windows/serve.mjs | 零依赖 Node 静态服务 + /api 代理 |
+| deploy/windows/aether-common.ps1 | 共享助手（环境解析/超时命令/更新检查） |
+| deploy/windows/.env.example | 环境模板 |
+| docs/evidence/deploy-windows/ | 证据（静态检查/serve 实测/update-check 实测） |
