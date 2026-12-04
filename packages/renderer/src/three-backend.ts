@@ -117,6 +117,11 @@ export class ThreeBackend implements IRenderBackend {
   private sceneSettings: Record<string, unknown> = {};
   private terrain = new TerrainRenderer();
   private world = new WorldRenderer();
+  // M9 editor support: local preview transforms (never authoritative),
+  // selection highlight boxes, editor-only scene objects (gizmo proxy).
+  private previewTransforms = new Map<string, { position: Vec3; rotation: Vec3; scale: Vec3 }>();
+  private selectionBoxes = new Map<string, THREE.BoxHelper>();
+  private lastScene: SceneData | null = null;
 
   constructor() {
     this.camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.1, 1000);
@@ -148,6 +153,7 @@ export class ThreeBackend implements IRenderBackend {
   }
 
   async syncScene(scene: SceneData, resolveAsset: AssetResolver): Promise<void> {
+    this.lastScene = scene;
     this.sceneSettings = scene.settings ?? {};
     const cam = this.editorCamera ?? this.camera;
     this.terrain.sync(scene.terrain?.grid ?? null, { x: cam.position.x, z: cam.position.z });
@@ -182,6 +188,7 @@ export class ThreeBackend implements IRenderBackend {
         this.groups.set(entity.id, group);
       }
       this.applyTransform(group, entity);
+      this.applyPreview(group, entity.id);
       group.visible = entity.visible !== false;
     }
     // Pass 2: hierarchy
@@ -347,6 +354,7 @@ export class ThreeBackend implements IRenderBackend {
     const cam = this.editorCamera ?? this.camera;
     this.terrain.update({ x: cam.position.x, z: cam.position.z }, this.clock.elapsedTime);
     this.world.update(this.clock.elapsedTime);
+    for (const box of this.selectionBoxes.values()) box.update();
     this.renderer.render(this.scene, this.editorCamera ?? this.camera);
     this.lastFrameMs = performance.now() - start;
     if (dt > 0) this.fpsEma = this.fpsEma * 0.92 + (1 / dt) * 0.08;
@@ -362,6 +370,68 @@ export class ThreeBackend implements IRenderBackend {
       this.editorCamera.aspect = aspect;
       this.editorCamera.updateProjectionMatrix();
     }
+  }
+
+  // ---- M9 editor support -------------------------------------------------
+  /** The THREE scene (editor gizmo helpers attach here; not authoritative). */
+  get threeScene(): THREE.Scene { return this.scene; }
+
+  private applyPreview(group: THREE.Group, entityId: string): void {
+    const pv = this.previewTransforms.get(entityId);
+    if (!pv) return;
+    group.position.set(pv.position.x, pv.position.y, pv.position.z);
+    group.rotation.set(
+      THREE.MathUtils.degToRad(pv.rotation.x),
+      THREE.MathUtils.degToRad(pv.rotation.y),
+      THREE.MathUtils.degToRad(pv.rotation.z),
+    );
+    group.scale.set(pv.scale.x, pv.scale.y, pv.scale.z);
+  }
+
+  /** Local-only preview transforms (gizmo drag). Passing null clears. */
+  setPreviewTransforms(map: Map<string, { position: Vec3; rotation: Vec3; scale: Vec3 }> | null): void {
+    this.previewTransforms = map ?? new Map();
+    if (!this.lastScene) return;
+    for (const entity of Object.values(this.lastScene.entities)) {
+      const group = this.groups.get(entity.id);
+      if (!group) continue;
+      this.applyTransform(group, entity);
+      this.applyPreview(group, entity.id);
+    }
+  }
+
+  /** Selection highlight boxes (editor only). */
+  setSelection(ids: string[]): void {
+    const want = new Set(ids);
+    for (const [id, box] of this.selectionBoxes) {
+      if (!want.has(id)) { this.scene.remove(box); this.selectionBoxes.delete(id); }
+    }
+    for (const id of ids) {
+      const group = this.groups.get(id);
+      if (!group || this.selectionBoxes.has(id)) continue;
+      const box = new THREE.BoxHelper(group, 0xffb020);
+      this.selectionBoxes.set(id, box);
+      this.scene.add(box);
+    }
+  }
+
+  /** Entity group (editor gizmo math). */
+  entityObject(id: string): THREE.Group | null { return this.groups.get(id) ?? null; }
+
+  /** Box select: entity ids whose world origin projects inside the NDC rect. */
+  pickRect(x0: number, y0: number, x1: number, y1: number): string[] {
+    const cam = this.editorCamera ?? this.camera;
+    const [lx, hx] = [Math.min(x0, x1), Math.max(x0, x1)];
+    const [ly, hy] = [Math.min(y0, y1), Math.max(y0, y1)];
+    const out: string[] = [];
+    const v = new THREE.Vector3();
+    for (const [id, group] of this.groups) {
+      if (!group.visible) continue;
+      group.getWorldPosition(v);
+      v.project(cam);
+      if (v.z < 1 && v.x >= lx && v.x <= hx && v.y >= ly && v.y <= hy) out.push(id);
+    }
+    return out;
   }
 
   pick(ndcX: number, ndcY: number): string | null {

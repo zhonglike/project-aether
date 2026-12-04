@@ -7,7 +7,7 @@
 - 顺序：**M9 Editor → M14 Visual Scripting → M15 Live Preview → M13 AI Visual Debugger → P3 停等批准**。
 - 模块口径以 `docs/MODULE_MAPPING.md` 为正典（模块 ID 永不改号）。审查 #6 约束中「插件隔离/崩溃注入」映射到 M15 的预览/脚本隔离与错误回滚（M27 Plugin SDK 属 Phase 6，不在 Phase 3 范围）；「CV 结构化建议」映射到 M13 AI Visual Debugger 的检测+修复建议（几何检测子集先行，M32 完整 QA 实验室属 Phase 5）。
 - 批准不包含：Windows 单写者已验证声明（TD-010 未闭环）、flock-cli 已验证声明（TD-019）、M27 插件 SDK、M4 真 AI 生成、PC Host Bridge 配对（A5 另行授权）、Provider 凭据（A3/A4 到达时另行索取）。
-- 治理不变：PART 13 持续开发（P 检查点之间不等待）、每单元验证门 A–F、状态词表（VERIFIED 须可复现证据）、技术问题经桥接问 GPT 并按其技术指示整改、GPT 对话上下文满时按 GPT 指示开新对话续审（首条带状态摘要、存档注明新链接）、P3 停等所有者批准、永不自批。
+- 治理不变：PART 13 持续开发（P 检查点之间不等待）、每单元验证门 A–F、状态词表（VERIFIED 须可复现证据）、技术问题经桥接问 GPT 并按其技术指示整改、GPT 对话上下文满时按 GPT 指示开新对话续审（首条带状态摘要、存档注明新链接）、P3 停送 GPT 裁决批准（所有者 2026-12-04 授权代行批准，批不批问 GPT）；永不自批；凭据/花钱/PC 配对/发布/删数据仍归所有者。
 
 ## 审查 #6 三条新增约束（入验收门）
 

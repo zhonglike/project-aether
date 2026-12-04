@@ -1,0 +1,77 @@
+// M9 editor e2e: drives the real editor store against a live backend.
+// Run: AETHER_E2E_BASE=http://127.0.0.1:8000 npx tsx tests/e2e-editor-m9.mts
+const BASE = process.env.AETHER_E2E_BASE ?? 'http://127.0.0.1:8000';
+const origFetch = globalThis.fetch;
+globalThis.fetch = ((input: string | URL | Request, init?: RequestInit) => {
+  const url = typeof input === 'string' && input.startsWith('/') ? BASE + input : input;
+  return origFetch(url as never, init);
+}) as typeof fetch;
+
+const { initSession } = await import('../apps/editor/src/api.js');
+const { useEditor, entityTransform } = await import('../apps/editor/src/store.js');
+
+function assert(cond: boolean, msg: string): void {
+  if (!cond) throw new Error(`E2E FAIL: ${msg}`);
+  console.log(`  ok: ${msg}`);
+}
+const st = () => useEditor.getState();
+
+await initSession();
+await st().init();
+await st().createProject('M9 E2E Project');
+await st().createScene('M9 E2E Scene');
+assert(st().sceneId !== null, 'scene opened');
+
+// --- Unit 2: gizmo commit/cancel semantics -------------------------------
+const ids: string[] = [];
+for (const name of ['A', 'B', 'C']) {
+  const r = await st().submit('entity.create', { name: `M9-${name}` });
+  assert(r.status === 'committed', `create ${name}`);
+  ids.push(Object.values(st().mirror!.entities).find((e) => e.name === `M9-${name}`)!.id);
+}
+st().setSelection(ids);
+assert(st().selectedIds.length === 3, 'multi-selection holds 3 entities');
+
+const revBefore = st().revision;
+// Cancel: preview then cancel -> zero commands.
+st().beginGizmo();
+st().updateGizmo({ [ids[0]!]: { position: { x: 99, y: 0, z: 0 }, rotation: { x: 0, y: 0, z: 0 }, scale: { x: 1, y: 1, z: 1 } } });
+st().cancelGizmo();
+assert(st().revision === revBefore, 'gizmo cancel produces zero commands (revision unchanged)');
+assert(entityTransform(st().mirror!.entities[ids[0]!]!).position.x === 0, 'cancel leaves transform untouched');
+
+// Commit: one transaction for 3 entities -> revision +1 exactly.
+st().beginGizmo();
+const preview: Record<string, ReturnType<typeof entityTransform>> = {};
+ids.forEach((id, i) => {
+  preview[id] = { position: { x: i + 1, y: 0, z: 0 }, rotation: { x: 0, y: 45 * i, z: 0 }, scale: { x: 1, y: 1, z: 1 } };
+});
+st().updateGizmo(preview);
+const commitRes = await st().commitGizmo();
+assert(commitRes?.status === 'committed', 'gizmo commit committed');
+assert(st().revision === revBefore + 1, 'gizmo commit is exactly one transaction (revision +1)');
+assert(entityTransform(st().mirror!.entities[ids[2]!]!).position.x === 3, 'committed transform applied to mirror');
+
+await st().undo();
+assert(st().revision === revBefore + 2, 'undo advances revision');
+assert(entityTransform(st().mirror!.entities[ids[2]!]!).position.x === 0, 'undo restores pre-gizmo transform');
+await st().redo();
+assert(entityTransform(st().mirror!.entities[ids[2]!]!).position.x === 3, 'redo reapplies gizmo transform');
+
+// Player mode: edit commands unreachable.
+st().setMode('player');
+const revP = st().revision;
+const pr = await st().submit('entity.create', { name: 'M9-PlayerHack' });
+assert(pr.status === 'rejected' && pr.code === 'PLAYER_MODE', 'player mode rejects edit command');
+assert(st().revision === revP, 'player mode attempt leaves revision unchanged');
+st().setMode('developer');
+
+// Save/close/reopen consistency.
+const sceneId = st().sceneId!;
+const hashBefore = JSON.stringify(st().mirror!.entities[ids[1]!]!.components);
+await st().closeScene();
+await st().openScene(sceneId);
+assert(JSON.stringify(st().mirror!.entities[ids[1]!]!.components) === hashBefore, 'reopen preserves committed transforms');
+await st().closeScene();
+
+console.log('E2E M9 PASS');

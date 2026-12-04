@@ -89,6 +89,10 @@ export function App() {
         await useEditor.getState().selectProject(pid);
         if (sid) await useEditor.getState().openScene(sid);
       }
+      const sel = params.get('select');
+      if (sel) useEditor.getState().setSelection(sel.split(',').filter(Boolean));
+      const tab = params.get('tab');
+      if (tab) setInspectorTab(tab);
     })();
     const timer = setInterval(() => void s.syncMirror(), 1000);
     return () => clearInterval(timer);

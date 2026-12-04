@@ -136,3 +136,9 @@
 - 所有者 12:19 批准 P2，Phase 3 启动（M9→M14→M15→M13→P3）。
 - 单元 1 完成：逐文件盘点现有编辑器/命令/渲染/后端 API，差距表入 docs/evidence/m9/GAP_ANALYSIS.md（16 项：已有 9 类能力复用；缺口为多选/框选/Gizmo、Hierarchy 增强、Inspector 编辑、变换操作、Prefab、预设/模式、JSON 配置、MOD 接口、TD-013）。
 - 设计定版：选择模型 selectedIds；Gizmo 预览/提交分离（松手单事务、Esc 零命令）；锁定核心守卫（validate 拒绝、Undo delta 不受影响）；Prefab 数据模型（settings.prefabs 模板 + PrefabInstance/Member + 确定性成员 id + 单命令传播）；玩家模式双层守卫（编辑器 PLAYER_MODE + 核心 PERMISSION_DENIED 断言）。
+
+## 2026-12-04 12:22 所有者授权：批不批问 GPT
+
+- 所有者指示：「批不批不要问我，问GPT」。即日起 P 检查点批准与技术 go/no-go 由 GPT 经桥接裁决代行：GPT PASS/建议批准→进入下一阶段；BLOCKED→按其清单整改循环。裁决结果回报所有者（只报结果、不请示）。
+- 例外（GPT 无权代行）：凭据/API 密钥、花钱、PC 配对与设备访问、公开发布、删除所有者数据——仍须所有者决定。
+- AGENTS.md 与 PHASE3_KICKOFF 已同步；下条桥接消息将向 GPT 明示此授权（其裁决即批准决定，请其按批准标准裁决而非仅建议）。

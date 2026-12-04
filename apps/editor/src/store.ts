@@ -5,6 +5,18 @@ import { applyDelta, emptyScene, newUuid, type SceneData } from '@aether/engine-
 import { apiClient, currentActor, type AssetInfo, type Project, type SceneInfo, type SubmitResult } from './api.js';
 
 export type WorldTool = 'road' | 'river' | 'bridge' | 'lake' | null;
+export type GizmoMode = 'translate' | 'rotate' | 'scale';
+export type EditorMode = 'developer' | 'player';
+export interface TransformValue { position: { x: number; y: number; z: number }; rotation: { x: number; y: number; z: number }; scale: { x: number; y: number; z: number } }
+
+export function entityTransform(e: { components: Record<string, Record<string, unknown>> }): TransformValue {
+  const t = e.components['Transform'] ?? {};
+  const v = (k: string, d: { x: number; y: number; z: number }) => {
+    const o = t[k] as { x?: number; y?: number; z?: number } | undefined;
+    return { x: o?.x ?? d.x, y: o?.y ?? d.y, z: o?.z ?? d.z };
+  };
+  return { position: v('position', { x: 0, y: 0, z: 0 }), rotation: v('rotation', { x: 0, y: 0, z: 0 }), scale: v('scale', { x: 1, y: 1, z: 1 }) };
+}
 
 interface EditorState {
   ready: boolean;
@@ -18,6 +30,11 @@ interface EditorState {
   writeBlockedReason: string;
   lastResult: string;
   selectedEntityId: string | null;
+  selectedIds: string[];
+  mode: EditorMode;
+  gizmoMode: GizmoMode;
+  snap: { enabled: boolean; grid: number; angle: number; scale: number };
+  gizmoPreview: Record<string, TransformValue> | null;
   assets: AssetInfo[];
   brush: { enabled: boolean; mode: string; radius: number; strength: number; paintLayer: number; painting: boolean };
   worldTool: { tool: WorldTool; points: { x: number; z: number }[]; width: number; surface: string };
@@ -32,7 +49,17 @@ interface EditorState {
   submit: (type: string, params: Record<string, unknown>) => Promise<SubmitResult>;
   undo: () => Promise<void>;
   redo: () => Promise<void>;
-  selectEntity: (id: string | null) => void;
+  selectEntity: (id: string | null, additive?: boolean) => void;
+  setSelection: (ids: string[]) => void;
+  setMode: (m: EditorMode) => void;
+  setGizmoMode: (m: GizmoMode) => void;
+  setSnap: (patch: Partial<EditorState['snap']>) => void;
+  submitTransaction: (commands: { type: string; params: Record<string, unknown> }[]) => Promise<SubmitResult>;
+  commitTransforms: (items: { entityId: string; transform: TransformValue }[]) => Promise<SubmitResult>;
+  beginGizmo: () => void;
+  updateGizmo: (preview: Record<string, TransformValue>) => void;
+  cancelGizmo: () => void;
+  commitGizmo: () => Promise<SubmitResult | null>;
   refreshAssets: () => Promise<void>;
   importAssetFile: (file: File) => Promise<void>;
   placeAsset: (asset: AssetInfo) => Promise<void>;
@@ -55,6 +82,11 @@ export const useEditor = create<EditorState>((set, get) => ({
   writeBlockedReason: '',
   lastResult: '',
   selectedEntityId: null,
+  selectedIds: [],
+  mode: 'developer',
+  gizmoMode: 'translate',
+  snap: { enabled: true, grid: 0.5, angle: 15, scale: 0.1 },
+  gizmoPreview: null,
   assets: [],
   brush: { enabled: false, mode: 'raise', radius: 10, strength: 2, paintLayer: 0, painting: false },
   worldTool: { tool: null, points: [], width: 5, surface: 'dirt' },
@@ -88,6 +120,9 @@ export const useEditor = create<EditorState>((set, get) => ({
       revision,
       writeBlocked: Boolean(status['writeBlocked']),
       writeBlockedReason: String(status['writeBlockedReason'] ?? ''),
+      selectedEntityId: null,
+      selectedIds: [],
+      gizmoPreview: null,
       lastResult: `已打开场景（修订 ${revision}）`,
     });
     await get().refreshAssets().catch(() => undefined);
@@ -118,6 +153,11 @@ export const useEditor = create<EditorState>((set, get) => ({
   submit: async (type, params) => {
     const { sceneId, revision } = get();
     if (!sceneId) throw new Error('no scene open');
+    if (get().mode === 'player') {
+      const rejected: SubmitResult = { status: 'rejected', code: 'PLAYER_MODE', message: 'player mode cannot reach edit commands', commandId: '' };
+      set({ lastResult: '已拒绝：PLAYER_MODE 玩家模式不可达编辑命令' });
+      return rejected;
+    }
     const command = { commandId: newUuid(), actor: currentActor(), baseRevision: revision, type, params };
     let result = await apiClient.submit(sceneId, command);
     if (result.status === 'rejected' && result.code === 'RESYNC_REQUIRED') {
@@ -142,7 +182,67 @@ export const useEditor = create<EditorState>((set, get) => ({
     set({ lastResult: r.status === 'committed' ? '重做成功' : `重做被拒：${r.code}` });
     await get().syncMirror();
   },
-  selectEntity: (id) => set({ selectedEntityId: id }),
+  selectEntity: (id, additive = false) => {
+    if (id === null) { set({ selectedEntityId: null, selectedIds: [] }); return; }
+    if (additive) {
+      const cur = get().selectedIds;
+      const next = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
+      set({ selectedIds: next, selectedEntityId: next.length > 0 ? next[next.length - 1]! : null });
+    } else {
+      set({ selectedEntityId: id, selectedIds: [id] });
+    }
+  },
+  setSelection: (ids) => set({ selectedIds: [...ids], selectedEntityId: ids.length > 0 ? ids[ids.length - 1]! : null }),
+  setMode: (m) => set({ mode: m, gizmoPreview: null, lastResult: m === 'player' ? '已切换到玩家模式（编辑命令不可达）' : '已切换到开发者模式' }),
+  setGizmoMode: (m) => set({ gizmoMode: m }),
+  setSnap: (patch) => set({ snap: { ...get().snap, ...patch } }),
+  submitTransaction: async (commands) => {
+    const { sceneId, revision } = get();
+    if (!sceneId) throw new Error('no scene open');
+    if (get().mode === 'player') {
+      const rejected: SubmitResult = { status: 'rejected', code: 'PLAYER_MODE', message: 'player mode cannot reach edit commands', commandId: '' };
+      set({ lastResult: '已拒绝：PLAYER_MODE 玩家模式不可达编辑命令' });
+      return rejected;
+    }
+    let result = await apiClient.submitTransaction(sceneId, {
+      transactionId: newUuid(), actor: currentActor(), baseRevision: revision, commands,
+    });
+    if (result.status === 'rejected' && result.code === 'RESYNC_REQUIRED') {
+      await get().syncMirror();
+      result = await apiClient.submitTransaction(sceneId, {
+        transactionId: newUuid(), actor: currentActor(), baseRevision: get().revision, commands,
+      });
+    }
+    set({ lastResult: result.status === 'committed' ? `已提交事务（修订 ${result.revision}）` : `事务被拒：${result.code} ${result.message ?? ''}` });
+    await get().syncMirror();
+    return result;
+  },
+  commitTransforms: async (items) => {
+    const mirror = get().mirror;
+    const usable = items.filter((i) => mirror?.entities[i.entityId] && mirror.entities[i.entityId]!['locked'] !== true);
+    const skipped = items.length - usable.length;
+    if (usable.length === 0) {
+      const rejected: SubmitResult = { status: 'rejected', code: 'VALIDATION', message: 'no editable entities (locked or missing)', commandId: '' };
+      set({ lastResult: '已拒绝：所选实体均已锁定或不存在' });
+      return rejected;
+    }
+    const r = await get().submitTransaction(usable.map((i) => ({
+      type: 'component.set',
+      params: { entityId: i.entityId, componentType: 'Transform', fields: { position: i.transform.position, rotation: i.transform.rotation, scale: i.transform.scale } },
+    })));
+    if (skipped > 0 && r.status === 'committed') set({ lastResult: `已提交变换（跳过 ${skipped} 个锁定实体，修订 ${r.revision}）` });
+    return r;
+  },
+  beginGizmo: () => set({ gizmoPreview: {} }),
+  updateGizmo: (preview) => set({ gizmoPreview: preview }),
+  cancelGizmo: () => set({ gizmoPreview: null, lastResult: '已取消变换（未提交命令）' }),
+  commitGizmo: async () => {
+    const preview = get().gizmoPreview;
+    if (!preview || Object.keys(preview).length === 0) { set({ gizmoPreview: null }); return null; }
+    const items = Object.entries(preview).map(([entityId, transform]) => ({ entityId, transform }));
+    set({ gizmoPreview: null });
+    return get().commitTransforms(items);
+  },
 
   refreshAssets: async () => {
     const { sceneId } = get();

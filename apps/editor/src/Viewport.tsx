@@ -2,6 +2,8 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { TransformControls } from 'three/addons/controls/TransformControls.js';
+import { entityTransform, type TransformValue } from './store.js';
 import { ThreeBackend, type RenderStats } from '@aether/renderer';
 import { useEditor } from './store.js';
 import { apiClient } from './api.js';
@@ -10,6 +12,11 @@ export function Viewport() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const backendRef = useRef<ThreeBackend | null>(null);
   const controlsRef = useRef<OrbitControls | null>(null);
+  const gizmoRef = useRef<TransformControls | null>(null);
+  const proxyRef = useRef<THREE.Object3D | null>(null);
+  const dragStart = useRef<{ proxyMatrix: THREE.Matrix4; worlds: Map<string, THREE.Matrix4> } | null>(null);
+  const [boxRect, setBoxRect] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
+  const boxStart = useRef<{ x: number; y: number } | null>(null);
   const [stats, setStats] = useState<RenderStats | null>(null);
   const mirror = useEditor((s) => s.mirror);
   const sceneId = useEditor((s) => s.sceneId);
@@ -43,6 +50,73 @@ export function Viewport() {
       if (camPos) cam.position.set(camPos[0]!, camPos[1]!, camPos[2]!);
       if (camTarget) controls.target.set(camTarget[0]!, camTarget[1]!, camTarget[2]!);
       controls.enableDamping = true;
+      // M9 gizmo: TransformControls on a proxy at the selection centroid.
+      // Drag = local preview only; release commits one transaction; Esc cancels.
+      const proxy = new THREE.Object3D();
+      proxyRef.current = proxy;
+      backend.threeScene.add(proxy);
+      const gizmo = new TransformControls(cam, canvas);
+      gizmoRef.current = gizmo;
+      backend.threeScene.add(gizmo.getHelper());
+      gizmo.setSpace('world');
+      const computePreview = (): Record<string, TransformValue> | null => {
+        const start = dragStart.current;
+        if (!start) return null;
+        proxy.updateMatrix();
+        const delta = proxy.matrix.clone().multiply(start.proxyMatrix.clone().invert());
+        const out: Record<string, TransformValue> = {};
+        const tmpM = new THREE.Matrix4();
+        const pos = new THREE.Vector3(); const quat = new THREE.Quaternion(); const scl = new THREE.Vector3();
+        for (const [id, world0] of start.worlds) {
+          const obj = backend.entityObject(id);
+          if (!obj) continue;
+          const world = delta.clone().multiply(world0);
+          const parentWorld = obj.parent && obj.parent !== backend.threeScene
+            ? (obj.parent.updateWorldMatrix(true, false), obj.parent.matrixWorld.clone())
+            : new THREE.Matrix4();
+          tmpM.copy(parentWorld.invert()).multiply(world);
+          tmpM.decompose(pos, quat, scl);
+          const eul = new THREE.Euler().setFromQuaternion(quat, 'XYZ');
+          out[id] = {
+            position: { x: pos.x, y: pos.y, z: pos.z },
+            rotation: { x: THREE.MathUtils.radToDeg(eul.x), y: THREE.MathUtils.radToDeg(eul.y), z: THREE.MathUtils.radToDeg(eul.z) },
+            scale: { x: scl.x, y: scl.y, z: scl.z },
+          };
+        }
+        return out;
+      };
+      gizmo.addEventListener('dragging-changed', (ev) => {
+        const dragging = Boolean((ev as unknown as { value: boolean }).value);
+        controls.enabled = !dragging && !useEditor.getState().brush.enabled && !useEditor.getState().worldTool.tool;
+        const st = useEditor.getState();
+        if (dragging) {
+          const worlds = new Map<string, THREE.Matrix4>();
+          for (const id of st.selectedIds) {
+            const obj = backend.entityObject(id);
+            if (obj) { obj.updateWorldMatrix(true, false); worlds.set(id, obj.matrixWorld.clone()); }
+          }
+          proxy.updateMatrix();
+          dragStart.current = { proxyMatrix: proxy.matrix.clone(), worlds };
+          st.beginGizmo();
+        } else if (dragStart.current) {
+          const preview = computePreview();
+          dragStart.current = null;
+          if (preview && Object.keys(preview).length > 0) {
+            st.updateGizmo(preview);
+            void st.commitGizmo();
+          } else {
+            st.cancelGizmo();
+          }
+          backend.setPreviewTransforms(null);
+        }
+      });
+      gizmo.addEventListener('objectChange', () => {
+        if (!dragStart.current) return;
+        const preview = computePreview();
+        if (!preview) return;
+        useEditor.getState().updateGizmo(preview);
+        backend.setPreviewTransforms(new Map(Object.entries(preview)));
+      });
       const resize = () => {
         const parent = canvas.parentElement;
         if (parent) backend.resize(parent.clientWidth, parent.clientHeight);
@@ -65,6 +139,7 @@ export function Viewport() {
       loop();
       (backend as unknown as { __cleanup?: () => void }).__cleanup = () => {
         ro.disconnect();
+        gizmo.dispose();
         controls.dispose();
       };
     })();
@@ -97,6 +172,71 @@ export function Viewport() {
     void backend.syncScene(mirror, resolve);
   }, [mirror, sceneId]);
 
+  const selectedIds = useEditor((s) => s.selectedIds);
+  const gizmoMode = useEditor((s) => s.gizmoMode);
+  const snap = useEditor((s) => s.snap);
+  const mode = useEditor((s) => s.mode);
+  useEffect(() => {
+    const backend = backendRef.current;
+    const gizmo = gizmoRef.current;
+    const proxy = proxyRef.current;
+    if (!backend || !gizmo || !proxy) return;
+    backend.setSelection(selectedIds);
+    if (selectedIds.length === 0 || mode === 'player') { gizmo.detach(); return; }
+    const center = new THREE.Vector3();
+    let n = 0;
+    for (const id of selectedIds) {
+      const obj = backend.entityObject(id);
+      if (obj) { const v = new THREE.Vector3(); obj.getWorldPosition(v); center.add(v); n++; }
+    }
+    if (n === 0) { gizmo.detach(); return; }
+    center.divideScalar(n);
+    proxy.position.copy(center);
+    proxy.quaternion.identity();
+    proxy.scale.set(1, 1, 1);
+    proxy.updateMatrix();
+    gizmo.attach(proxy);
+    gizmo.setMode(gizmoMode);
+    gizmo.translationSnap = snap.enabled ? snap.grid : null;
+    gizmo.rotationSnap = snap.enabled ? THREE.MathUtils.degToRad(snap.angle) : null;
+    gizmo.scaleSnap = snap.enabled ? snap.scale : null;
+  }, [selectedIds, gizmoMode, snap, mode, mirror]);
+
+  // Keyboard: W/E/R gizmo mode, Esc cancel drag, F focus selection.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
+      const st = useEditor.getState();
+      if (e.key === 'Escape' && dragStart.current) {
+        dragStart.current = null;
+        st.cancelGizmo();
+        backendRef.current?.setPreviewTransforms(null);
+        const proxy = proxyRef.current;
+        const gizmo = gizmoRef.current;
+        if (proxy && gizmo) { gizmo.detach(); gizmo.attach(proxy); }
+        return;
+      }
+      if (e.key === 'w' || e.key === 'W') st.setGizmoMode('translate');
+      else if (e.key === 'e' || e.key === 'E') st.setGizmoMode('rotate');
+      else if (e.key === 'r' || e.key === 'R') st.setGizmoMode('scale');
+      else if ((e.key === 'f' || e.key === 'F') && st.selectedIds.length > 0) {
+        const backend = backendRef.current;
+        const controls = controlsRef.current;
+        if (backend && controls) {
+          const center = new THREE.Vector3(); let n = 0;
+          for (const id of st.selectedIds) {
+            const obj = backend.entityObject(id);
+            if (obj) { const v = new THREE.Vector3(); obj.getWorldPosition(v); center.add(v); n++; }
+          }
+          if (n > 0) controls.target.copy(center.divideScalar(n));
+        }
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
   const onClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const backend = backendRef.current;
     const canvas = canvasRef.current;
@@ -111,8 +251,10 @@ export function Viewport() {
       if (hit) useEditor.getState().addWorldPoint({ x: hit.point.x, z: hit.point.z });
       return;
     }
+    if (dragStart.current) return;
     const id = backend.pick(ndcX, ndcY);
-    if (id) selectEntity(id);
+    if (id) selectEntity(id, e.ctrlKey || e.metaKey);
+    else if (!e.ctrlKey && !e.metaKey) selectEntity(null);
   };
 
   const brushing = useRef(false);
@@ -146,15 +288,45 @@ export function Viewport() {
   };
 
   const onPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!useEditor.getState().brush.enabled) return;
-    brushing.current = true;
-    lastBrushAt.current = 0;
-    applyBrushAt(e);
+    if (useEditor.getState().brush.enabled) {
+      brushing.current = true;
+      lastBrushAt.current = 0;
+      applyBrushAt(e);
+      return;
+    }
+    // Shift+drag: box select (M9).
+    if (e.shiftKey && !useEditor.getState().worldTool.tool) {
+      const rect = canvasRef.current!.getBoundingClientRect();
+      boxStart.current = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+      setBoxRect({ x0: boxStart.current.x, y0: boxStart.current.y, x1: boxStart.current.x, y1: boxStart.current.y });
+      if (controlsRef.current) controlsRef.current.enabled = false;
+    }
   };
   const onPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (brushing.current) applyBrushAt(e);
+    if (boxStart.current) {
+      const rect = canvasRef.current!.getBoundingClientRect();
+      setBoxRect({ x0: boxStart.current.x, y0: boxStart.current.y, x1: e.clientX - rect.left, y1: e.clientY - rect.top });
+    }
   };
-  const onPointerUp = () => { brushing.current = false; };
+  const onPointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    brushing.current = false;
+    if (boxStart.current && boxRect) {
+      const backend = backendRef.current;
+      const rect = canvasRef.current!.getBoundingClientRect();
+      if (backend) {
+        const toNdc = (x: number, y: number) => ({ x: (x / rect.width) * 2 - 1, y: -((y / rect.height) * 2 - 1) });
+        const a = toNdc(boxRect.x0, boxRect.y0);
+        const b = toNdc(boxRect.x1, boxRect.y1);
+        const ids = backend.pickRect(a.x, a.y, b.x, b.y);
+        const st = useEditor.getState();
+        st.setSelection(e.ctrlKey || e.metaKey ? [...new Set([...st.selectedIds, ...ids])] : ids);
+      }
+      boxStart.current = null;
+      setBoxRect(null);
+      if (controlsRef.current) controlsRef.current.enabled = true;
+    }
+  };
 
   return (
     <div style={{ position: 'relative', flex: 1, minHeight: 240, background: '#101318' }}>
@@ -167,6 +339,34 @@ export function Viewport() {
         onPointerLeave={onPointerUp}
         style={{ width: '100%', height: '100%', display: 'block', cursor: brush.enabled ? 'crosshair' : 'default', touchAction: brush.enabled ? 'none' : 'auto' }}
       />
+      {boxRect && (
+        <div style={{
+          position: 'absolute',
+          left: Math.min(boxRect.x0, boxRect.x1), top: Math.min(boxRect.y0, boxRect.y1),
+          width: Math.abs(boxRect.x1 - boxRect.x0), height: Math.abs(boxRect.y1 - boxRect.y0),
+          border: '1px solid #ffb020', background: 'rgba(255,176,32,0.12)', pointerEvents: 'none',
+        }} />
+      )}
+      {mode === 'developer' && mirror && (
+        <div style={{
+          position: 'absolute', left: 8, bottom: 8, display: 'flex', gap: 4,
+          background: 'rgba(10,10,10,0.65)', padding: 4, borderRadius: 6,
+        }}>
+          {(['translate', 'rotate', 'scale'] as const).map((m) => (
+            <button key={m} onClick={() => useEditor.getState().setGizmoMode(m)}
+              style={{
+                fontSize: 11, padding: '3px 8px', borderRadius: 4, cursor: 'pointer',
+                border: '1px solid ' + (gizmoMode === m ? '#ffb020' : '#444'),
+                background: gizmoMode === m ? 'rgba(255,176,32,0.2)' : 'transparent', color: '#e8e8e8',
+              }}>
+              {m === 'translate' ? '移动 W' : m === 'rotate' ? '旋转 E' : '缩放 R'}
+            </button>
+          ))}
+          <span style={{ fontSize: 11, color: '#a3a3a3', alignSelf: 'center', marginLeft: 4 }}>
+            已选 {selectedIds.length} · Shift+拖拽框选 · Esc 取消拖动
+          </span>
+        </div>
+      )}
       {brush.enabled && (
         <div style={{
           position: 'absolute', right: 8, top: 8, fontSize: 11, color: '#d8d8d8',
