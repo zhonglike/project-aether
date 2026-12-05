@@ -37,6 +37,20 @@ export interface BuildManifest {
   closureHash: string;
   licenseReportHash: string;
   qualityReportHash: string;
+  /**
+   * FID-03 export disposition summary (review #23). Waiver timestamps are
+   * audit data recorded here but stripped from the reproducibility hash
+   * (documented nondeterminism source #2). Absent on pre-FID-03 manifests.
+   */
+  qaDisposition?: {
+    policyVersion: string;
+    rulesVersion: string;
+    reportHash: string;
+    verdict: 'pass' | 'blocked';
+    blockingCount: number;
+    warningCount: number;
+    waiversApplied: { ruleId: string; issueId?: string; operator: string; reason: string; at: string }[];
+  };
   parameters: Record<string, unknown>;
   files: BuildFileEntry[];
   /** sha256 over canonical {source, toolchain, closureHash, license, quality, parameters, files}. */
@@ -59,6 +73,13 @@ export function computeReproducibilityHash(m: Omit<BuildManifest, 'reproducibili
     closureHash: m.closureHash,
     licenseReportHash: m.licenseReportHash,
     qualityReportHash: m.qualityReportHash,
+    // FID-03: waiver timestamps stripped (audit-only nondeterminism).
+    ...(m.qaDisposition ? {
+      qaDisposition: {
+        ...m.qaDisposition,
+        waiversApplied: m.qaDisposition.waiversApplied.map(({ at: _at, ...w }) => w),
+      },
+    } : {}),
     parameters: m.parameters,
     files: [...m.files].sort((a, b) => a.path.localeCompare(b.path)),
   });

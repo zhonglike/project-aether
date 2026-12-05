@@ -5,9 +5,12 @@
 // Mapping Validation → SDK Validation → Atomic Publish. The source
 // project is never modified. ZaoHua host compatibility is NOT claimed
 // without the lifecycle bridge (stub integration point + explicit flag).
-import { canonicalStringify, checkExport, sha256Hex, type ExportAssetRef, type SceneData } from '@aether/engine-core';
+import {
+  canonicalStringify, checkExport, computeExportDisposition, formatBlockingReasons, judgeLicense, sha256Hex,
+  type ExportAssetRef, type ExportDispositionReport, type ExportWaiver, type QaAssetIndexEntry, type SceneData,
+} from '@aether/engine-core';
 import { gateGlbBytes } from '@aether/modeling';
-import type { GraphDocument } from '@aether/scripting';
+import { compileGraph, type GraphDocument } from '@aether/scripting';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -24,6 +27,9 @@ export interface ForgeaxConvertOptions {
   stagingDir: string;
   publishDir: string;
   commercial: boolean;
+  /** FID-03: scene revision binding + waivers for export disposition. */
+  sceneRevision?: number;
+  waivers?: ExportWaiver[];
   /** Run real SDK check/build/package (slow; tests may use a subset). */
   runSdk: boolean;
   sdkTimeoutMs?: number;
@@ -56,6 +62,8 @@ export interface ConvertResult {
   report?: ConversionReport;
   publishDir?: string;
   graphConversions?: GraphConversion[];
+  /** FID-03 disposition report (present once the qa-disposition stage ran). */
+  disposition?: ExportDispositionReport;
 }
 
 function run(cmd: string, args: string[], cwd: string, timeoutMs: number): { code: number; out: string } {
@@ -156,6 +164,35 @@ export function convertToForgeax(
   const lic = checkExport(refs, { commercial: opts.commercial });
   if (!lic.ok) return fail('license-gate', lic.blocked.map((b) => `${b.name} (${b.menu}): ${b.reasons.join('; ')}`));
 
+  // FID-03 QA disposition (review #23): same export-time re-validation as
+  // native builds — conversion is an export path and must not bypass it.
+  const assetIndex: QaAssetIndexEntry[] = assets.map((a) => {
+    const j = judgeLicense(a.license);
+    return {
+      assetId: a.assetId, contentHash: assetHashes.get(a.assetId)!,
+      licenseStatus: j.commercialAllowed ? 'commercial' : (j.menu === 'noncommercial' ? 'noncommercial' : 'quarantined'),
+    };
+  });
+  const disposition = computeExportDisposition({
+    scenes: [{ scene, sceneRevision: opts.sceneRevision ?? 0 }],
+    commercial: opts.commercial,
+    assetIndex,
+    knownSceneIds: [scene.sceneId],
+    environmentFingerprint: 'forgeax-convert',
+    compileDiagnostics: graphs.map((g) => {
+      const r = compileGraph(g, { graphs: Object.fromEntries(graphs.map((x) => [x.graphId, x])) });
+      return { graphId: g.graphId, diagnostics: r.diagnostics.map((d) => ({ severity: d.severity, code: d.code, message: d.message, ...(d.nodeId ? { nodeId: d.nodeId } : {}) })) };
+    }),
+    licenseBlocked: refs.map((r) => ({ r, j: judgeLicense(r.license) })).filter(({ j }) => !j.commercialAllowed)
+      .map(({ r, j }) => ({ assetId: r.assetId, name: r.name, reasons: j.reasons })),
+    assetHashMismatches: assets.filter((a) => a.expectedContentHash && a.expectedContentHash !== sha256Hex(a.bytes))
+      .map((a) => ({ assetId: a.assetId, expected: a.expectedContentHash!, actual: sha256Hex(a.bytes) })),
+    waivers: opts.waivers ?? [],
+  });
+  if (disposition.verdict === 'blocked') {
+    return { ...fail('qa-disposition', formatBlockingReasons(disposition)), disposition };
+  }
+
   // Staging: real SDK project creation.
   rmSync(opts.stagingDir, { recursive: true, force: true });
   mkdirSync(dirname(opts.stagingDir), { recursive: true });
@@ -190,6 +227,12 @@ export function convertToForgeax(
     mkdirSync(assetsDir, { recursive: true });
     for (const a of assets) writeFileSync(join(assetsDir, `${a.assetId}.${a.ext}`), a.bytes);
     writeFileSync(join(opts.stagingDir, 'LICENSES.txt'), lic.licensesManifest);
+    writeFileSync(join(opts.stagingDir, 'qa-disposition.json'), JSON.stringify({
+      ...disposition, computedAt: undefined,
+      findings: disposition.findings.map((f) => ({ ...f, waiver: f.waiver ? { ...f.waiver, at: undefined } : undefined })),
+      waiversApplied: disposition.waiversApplied.map((w) => ({ ...w, at: undefined })),
+      waiversRejected: disposition.waiversRejected.map((x) => ({ ...x, waiver: { ...x.waiver, at: undefined } })),
+    }, null, 2));
   } catch (e) {
     return fail('mapping', [e instanceof Error ? e.message : String(e)]);
   }
@@ -275,7 +318,7 @@ export function convertToForgeax(
   if (opts.faults?.crashAt === 'publish') return fail('publish', ['simulated crash during publish']);
   if (existsSync(opts.publishDir)) return fail('publish', [`publish dir exists: ${opts.publishDir}`]);
   renameSync(opts.stagingDir, opts.publishDir);
-  return { ok: true, stage: 'done', errors: [], report, publishDir: opts.publishDir, graphConversions };
+  return { ok: true, stage: 'done', errors: [], report, publishDir: opts.publishDir, graphConversions, disposition };
 }
 
 export function conversionFingerprint(report: ConversionReport): string {

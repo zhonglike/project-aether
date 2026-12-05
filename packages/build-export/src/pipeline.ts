@@ -4,10 +4,13 @@
 // in a staging directory and publish is a rename. Fault-injection hooks
 // exist for tests (mid-build crash, disk-full, write failure, ...).
 import {
-  canonicalStringify, checkExport, sha256Hex,
-  type ExportAssetRef, type LicenseRecord, type SceneData,
+  canonicalStringify, checkExport, computeExportDisposition, formatBlockingReasons,
+  judgeLicense, sha256Hex, validateDispositionReport,
+  type ExportAssetRef, type ExportDispositionReport, type ExportWaiver,
+  type LicenseRecord, type QaAssetIndexEntry, type SceneData,
 } from '@aether/engine-core';
 import { gateGlbBytes } from '@aether/modeling';
+import { compileGraph, parseGraph } from '@aether/scripting';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { BuildCache } from './cache.js';
@@ -21,6 +24,8 @@ export interface BuildAsset {
   bytes: Uint8Array;
   ext: string; // e.g. 'glb', 'png'
   license: LicenseRecord;
+  /** Registered content hash; mismatch with bytes is a FID-03 security block. */
+  expectedContentHash?: string;
 }
 
 export interface BuildProject {
@@ -42,6 +47,19 @@ export interface BuildOptions {
   cacheDir: string;
   stateDir: string;
   parameters?: Record<string, unknown>;
+  /**
+   * FID-03 export disposition inputs (review #23). The pipeline always
+   * re-validates at export time; a precomputed report is used only when
+   * its binding (scene hash/revision, rule version, policy version,
+   * report hash) still validates — stale reports are rejected and the
+   * disposition is recomputed fresh.
+   */
+  qa?: {
+    sceneRevisions?: Record<string, number>;
+    waivers?: ExportWaiver[];
+    precomputedReport?: ExportDispositionReport;
+    environmentFingerprint?: string;
+  };
   /** Test-only fault injection points. */
   faults?: {
     crashAt?: 'staging' | 'verify' | 'publish';
@@ -61,6 +79,10 @@ export interface BuildResult {
   errors: string[];
   cacheHits: number;
   cacheMisses: number;
+  /** FID-03 disposition report (present once the qa-disposition stage ran). */
+  disposition?: ExportDispositionReport;
+  /** Why a caller-supplied precomputed report was rejected as stale. */
+  dispositionStaleReasons?: string[];
 }
 
 function listFiles(dir: string, base = ''): { rel: string; abs: string }[] {
@@ -126,6 +148,70 @@ export function buildProject(project: BuildProject, opts: BuildOptions): BuildRe
   const lic = checkExport(exportRefs, { commercial: opts.commercial });
   if (!lic.ok) return fail('license-gate', lic.blocked.map((b) => `${b.name} (${b.menu}): ${b.reasons.join('; ')}`));
 
+  // ---- QA disposition (FID-03, review #23) -------------------------------
+  // Export-time re-validation: fresh M13+M32 detectors + graph compile +
+  // structure/resource/license/quality/security findings, bound to scene
+  // revisions and rule version. Core blocks cannot be waived; waivers for
+  // non-core blocks are audited into the manifest.
+  stage('qa-disposition');
+  const dispositionScenes = project.scenes.map((s) => ({
+    scene: s, sceneRevision: opts.qa?.sceneRevisions?.[s.sceneId] ?? 0,
+  }));
+  let disposition: ExportDispositionReport | undefined;
+  let dispositionStaleReasons: string[] | undefined;
+  if (opts.qa?.precomputedReport && !(opts.qa.waivers?.length)) {
+    const v = validateDispositionReport(opts.qa.precomputedReport, { scenes: dispositionScenes, commercial: opts.commercial });
+    if (v.ok) disposition = opts.qa.precomputedReport;
+    else dispositionStaleReasons = v.reasons; // stale: rejected, recompute below
+  }
+  if (!disposition) {
+    const assetIndex: QaAssetIndexEntry[] = closure.assets.map((ca) => {
+      const a = assetById.get(ca.assetId)!;
+      const j = judgeLicense(a.license);
+      return {
+        assetId: a.assetId, contentHash: ca.contentHash,
+        licenseStatus: j.commercialAllowed ? 'commercial' : (j.menu === 'noncommercial' ? 'noncommercial' : 'quarantined'),
+      };
+    });
+    const parsedGraphs = new Map(project.graphs.map((x) => [x.graphId, parseGraph(x.document)]));
+    const compileDiagnostics = project.graphs.map((g) => {
+      const parsed = parsedGraphs.get(g.graphId)!;
+      const diags = parsed.diagnostics.map((d) => ({ severity: d.severity, code: d.code, message: d.message, ...(d.nodeId ? { nodeId: d.nodeId } : {}) }));
+      if (parsed.graph) {
+        const scope = Object.fromEntries([...parsedGraphs.entries()].filter(([, p]) => p.graph).map(([id, p]) => [id, p.graph!]));
+        const r = compileGraph(parsed.graph, { graphs: scope });
+        diags.push(...r.diagnostics.map((d) => ({ severity: d.severity, code: d.code, message: d.message, ...(d.nodeId ? { nodeId: d.nodeId } : {}) })));
+      }
+      return { graphId: g.graphId, diagnostics: diags };
+    });
+    const licenseBlocked = exportRefs
+      .map((r) => ({ r, j: judgeLicense(r.license) }))
+      .filter(({ j }) => !j.commercialAllowed)
+      .map(({ r, j }) => ({ assetId: r.assetId, name: r.name, reasons: j.reasons }));
+    const assetHashMismatches = closure.assets
+      .map((ca) => assetById.get(ca.assetId)!)
+      .filter((a) => a.expectedContentHash && a.expectedContentHash !== sha256Hex(a.bytes))
+      .map((a) => ({ assetId: a.assetId, expected: a.expectedContentHash!, actual: sha256Hex(a.bytes) }));
+    disposition = computeExportDisposition({
+      scenes: dispositionScenes,
+      commercial: opts.commercial,
+      assetIndex,
+      knownSceneIds: project.scenes.map((s) => s.sceneId),
+      environmentFingerprint: opts.qa?.environmentFingerprint ?? 'build-export',
+      compileDiagnostics,
+      missingAssets: closure.missingAssets,
+      missingGraphs: closure.missingGraphs,
+      missingScenes: closure.missingScenes,
+      licenseBlocked,
+      assetHashMismatches,
+      waivers: opts.qa?.waivers ?? [],
+    });
+  }
+  if (disposition.verdict === 'blocked') {
+    const r = fail('qa-disposition', formatBlockingReasons(disposition));
+    return { ...r, disposition, ...(dispositionStaleReasons ? { dispositionStaleReasons } : {}) };
+  }
+
   // ---- Staging build ----------------------------------------------------
   stage('staging');
   const files: BuildFileEntry[] = [];
@@ -176,6 +262,16 @@ export function buildProject(project: BuildProject, opts: BuildOptions): BuildRe
       writeOut(`assets/${a.assetId}.${a.ext}`, bytes, 'asset');
     }
     writeOut('LICENSES.txt', new TextEncoder().encode(lic.licensesManifest), 'license');
+    // FID-03 disposition report ships with the build. Timestamps stripped
+    // so identical inputs produce byte-identical outputs (reproducibility);
+    // the audit copy with times lives in the manifest + build states.
+    const dispositionFile = {
+      ...disposition, computedAt: undefined,
+      findings: disposition.findings.map((f) => ({ ...f, waiver: f.waiver ? { ...f.waiver, at: undefined } : undefined })),
+      waiversApplied: disposition.waiversApplied.map((w) => ({ ...w, at: undefined })),
+      waiversRejected: disposition.waiversRejected.map((x) => ({ ...x, waiver: { ...x.waiver, at: undefined } })),
+    };
+    writeOut('qa-disposition.json', new TextEncoder().encode(JSON.stringify(dispositionFile, null, 2)), 'qa-report');
 
     if (opts.target === 'windows-portable') {
       writeOut('启动游戏.bat', new TextEncoder().encode('@echo off\r\nstart "" "%~dp0index.html"\r\n'), 'launcher');
@@ -198,6 +294,15 @@ export function buildProject(project: BuildProject, opts: BuildOptions): BuildRe
       closureHash: closure.closureHash,
       licenseReportHash: hashObject({ blocked: lic.blocked, manifest: lic.licensesManifest }),
       qualityReportHash: hashObject(qualityReports),
+      qaDisposition: {
+        policyVersion: disposition.policyVersion,
+        rulesVersion: disposition.rulesVersion,
+        reportHash: disposition.reportHash,
+        verdict: disposition.verdict,
+        blockingCount: disposition.blocking.length,
+        warningCount: disposition.warnings.length,
+        waiversApplied: disposition.waiversApplied,
+      },
       parameters: opts.parameters ?? {},
       files: [...files].sort((a, b) => a.path.localeCompare(b.path)),
     };
@@ -235,7 +340,7 @@ export function buildProject(project: BuildProject, opts: BuildOptions): BuildRe
       rmSync(opts.outputDir, { recursive: true });
     }
     renameSync(staging, opts.outputDir);
-    return { ok: true, buildId, outputDir: opts.outputDir, manifest, stage: 'done', errors: [], cacheHits, cacheMisses };
+    return { ok: true, buildId, outputDir: opts.outputDir, manifest, stage: 'done', errors: [], cacheHits, cacheMisses, disposition, ...(dispositionStaleReasons ? { dispositionStaleReasons } : {}) };
   } catch (e) {
     return fail('staging', [e instanceof Error ? e.message : String(e)]);
   }

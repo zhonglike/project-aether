@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { emptyScene, emptyEntity, sha256Hex, type LicenseRecord, type SceneData } from '@aether/engine-core';
+import { emptyScene, emptyEntity, createGrid, sha256Hex, type LicenseRecord, type SceneData } from '@aether/engine-core';
 import { generatorById, writeGlb } from '@aether/modeling';
 import { ALL_CAPABILITIES, type GraphDocument } from '@aether/scripting';
 import {
@@ -253,4 +253,113 @@ describe('M8-FX conversion units', () => {
     expect(cmp.equivalent).toBe(true);
     expect(cmp.aetherEvents.map((e) => e.kind)).toContain('showMessage');
   }, 120_000);
+});
+
+describe('FID-03 export disposition in pipeline', () => {
+  const T = (x: number, y: number, z: number) => ({ position: { x, y, z }, rotation: { x: 0, y: 0, z: 0 }, scale: { x: 1, y: 1, z: 1 } });
+  function addEntity(p: BuildProject, id: string, components: Record<string, unknown>): void {
+    const e = emptyEntity(id, id, null);
+    e.components = components as typeof e.components;
+    p.scenes[0]!.entities[id] = e;
+  }
+  const questGhost = (p: BuildProject) => addEntity(p, 'quest-ghost', {
+    Transform: T(0, 0, 5),
+    Quest: { questId: 'ghost-quest', title: 'Ghost', objectiveKind: 'collect', targetId: 'ghost-item', count: 1, rewardItemId: '' },
+  });
+
+  it('FID03-B01: QA block fails at qa-disposition with rule+location; previous build untouched, no output', () => {
+    const dir = tmp('fidb01');
+    const good = buildProject(makeProject(dir), { target: 'web', commercial: true, outputDir: join(dir, 'g1'), cacheDir: join(dir, 'c'), stateDir: join(dir, 's') });
+    expect(good.ok).toBe(true);
+    const goodManifest = readFileSync(join(dir, 'g1', 'build-manifest.json'), 'utf8');
+
+    const p = makeProject(dir);
+    questGhost(p);
+    const r = buildProject(p, { target: 'web', commercial: true, outputDir: join(dir, 'g2'), cacheDir: join(dir, 'c'), stateDir: join(dir, 's') });
+    expect(r.ok).toBe(false);
+    expect(r.stage).toBe('qa-disposition');
+    expect(r.errors.join('\n')).toContain('qa.FLOW_QUEST_TARGET_MISSING');
+    expect(r.errors.join('\n')).toContain('quest-ghost');
+    expect(r.disposition?.verdict).toBe('blocked');
+    expect(existsSync(join(dir, 'g2'))).toBe(false);
+    expect(existsSync(join(dir, 'g2.staging-' + process.pid))).toBe(false);
+    expect(readFileSync(join(dir, 'g1', 'build-manifest.json'), 'utf8')).toBe(goodManifest);
+  });
+
+  it('FID03-B02: warn-only findings allow export; disposition summary in manifest + report file shipped', () => {
+    const dir = tmp('fidb02');
+    const p = makeProject(dir);
+    p.scenes[0]!.terrain.grid = createGrid(65, 65, 2, -64, -64, 0);
+    addEntity(p, 'floater', {
+      Transform: T(5, 6, 5),
+      Collider: { shape: 'box', size: { x: 1, y: 1, z: 1 }, isTrigger: false },
+      MeshRenderer: { mesh: { assetId: '' }, primitive: 'box', material: 'default' },
+    });
+    const r = buildProject(p, { target: 'web', commercial: true, outputDir: join(dir, 'g1'), cacheDir: join(dir, 'c'), stateDir: join(dir, 's') });
+    expect(r.ok, JSON.stringify(r.errors)).toBe(true);
+    expect(r.manifest!.qaDisposition?.verdict).toBe('pass');
+    expect(r.manifest!.qaDisposition!.warningCount).toBeGreaterThanOrEqual(1);
+    expect(r.manifest!.qaDisposition!.blockingCount).toBe(0);
+    const shipped = JSON.parse(readFileSync(join(dir, 'g1', 'qa-disposition.json'), 'utf8'));
+    expect(shipped.reportHash).toBe(r.manifest!.qaDisposition!.reportHash);
+    expect(shipped.warnings.some((f: { ruleId: string }) => f.ruleId === 'qa.FLOATING')).toBe(true);
+    expect(verifyManifest(r.manifest!).ok).toBe(true);
+  });
+
+  it('FID03-B03: audited waiver unblocks; manifest records operator/reason; hash stable across waiver timestamps', () => {
+    const dir = tmp('fidb03');
+    const p = makeProject(dir);
+    questGhost(p);
+    const mk = (at: string) => [{ ruleId: 'qa.FLOW_QUEST_TARGET_MISSING', operator: 'zhonglike', reason: 'demo quest is decorative', at }];
+    const r1 = buildProject(p, { target: 'web', commercial: true, outputDir: join(dir, 'g1'), cacheDir: join(dir, 'c'), stateDir: join(dir, 's'), qa: { waivers: mk('2026-12-05T01:00:00.000Z') } });
+    expect(r1.ok, JSON.stringify(r1.errors)).toBe(true);
+    expect(r1.manifest!.qaDisposition!.waiversApplied).toEqual(mk('2026-12-05T01:00:00.000Z'));
+    const r2 = buildProject(p, { target: 'web', commercial: true, outputDir: join(dir, 'g2'), cacheDir: join(dir, 'c'), stateDir: join(dir, 's'), qa: { waivers: mk('2026-12-06T09:30:00.000Z') } });
+    expect(r2.ok).toBe(true);
+    expect(r2.manifest!.reproducibilityHash).toBe(r1.manifest!.reproducibilityHash);
+    expect(readFileSync(join(dir, 'g2', 'qa-disposition.json'), 'utf8')).toBe(readFileSync(join(dir, 'g1', 'qa-disposition.json'), 'utf8'));
+  });
+
+  it('FID03-B04: stale precomputed report rejected and recomputed fresh', async () => {
+    const { computeExportDisposition } = await import('@aether/engine-core');
+    const dir = tmp('fidb04');
+    const p = makeProject(dir);
+    const stale = computeExportDisposition({ scenes: [{ scene: p.scenes[0]!, sceneRevision: 3 }], commercial: true, assetIndex: [{ assetId: 'asset-crate', licenseStatus: 'commercial' }] });
+    expect(stale.verdict).toBe('pass');
+    questGhost(p); // scene changes after the report was computed
+    const r = buildProject(p, {
+      target: 'web', commercial: true, outputDir: join(dir, 'g1'), cacheDir: join(dir, 'c'), stateDir: join(dir, 's'),
+      qa: { precomputedReport: stale, sceneRevisions: { 'scene-test': 3 } },
+    });
+    expect(r.ok).toBe(false);
+    expect(r.stage).toBe('qa-disposition');
+    expect(r.dispositionStaleReasons?.join(' ')).toContain('content changed');
+    expect(r.disposition?.verdict).toBe('blocked');
+  });
+
+  it('FID03-B05: graph compile failure blocks export (core)', () => {
+    const dir = tmp('fidb05');
+    const p = makeProject(dir);
+    const g = makeGraph();
+    g.nodes.push({ id: 'bad', type: 'no.such.node', x: 0, y: 0, params: {} });
+    p.graphs = [{ graphId: 'graph-test', document: g }];
+    const r = buildProject(p, { target: 'web', commercial: false, outputDir: join(dir, 'g1'), cacheDir: join(dir, 'c'), stateDir: join(dir, 's') });
+    expect(r.ok).toBe(false);
+    expect(r.stage).toBe('qa-disposition');
+    expect(r.errors.join('\n')).toContain('compile.graph-failure');
+  });
+
+  it('FID03-B06: asset hash mismatch blocks; core waiver attempt rejected and audited', () => {
+    const dir = tmp('fidb06');
+    const p = makeProject(dir);
+    p.assets[0]!.expectedContentHash = 'f'.repeat(64);
+    const r = buildProject(p, {
+      target: 'web', commercial: false, outputDir: join(dir, 'g1'), cacheDir: join(dir, 'c'), stateDir: join(dir, 's'),
+      qa: { waivers: [{ ruleId: 'security.asset-hash-mismatch', operator: 'op', reason: 'trust me', at: '2026-12-05T00:00:00.000Z' }] },
+    });
+    expect(r.ok).toBe(false);
+    expect(r.stage).toBe('qa-disposition');
+    expect(r.errors.join('\n')).toContain('security.asset-hash-mismatch');
+    expect(r.disposition!.waiversRejected[0]!.reason).toContain('core rule');
+  });
 });
