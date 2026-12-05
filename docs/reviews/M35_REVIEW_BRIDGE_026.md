@@ -1,0 +1,20 @@
+# Review #26 — M35 Localization & Accessibility (2026-12-05 20:37 CST)
+
+Source: ChatGPT review bridge conversation (6) https://chatgpt.com/c/6b13eb59-c330-83ee-877d-bec3aac83c9b (conversation (5) hit context limit; (6) continues the bridge, Aether reviewed independently from TIDEFRONT).
+
+## Verdicts
+
+- **M35 PASS WITH ACTIONS — formally closed.** All acceptance dimensions PASS (localization core, review queue, editor integration, player settings, zh/en + de validation, accessibility base, regression, export). Endorsed: proposals never write formal resources directly; corrupted resources don't block startup; missing keys marked+diagnosed; non-color-only status; runtime switching without restart. "AI can propose translations but cannot sign its own work — keep this principle for other AI-generated resources."
+- **RTL / screen-reader boundaries endorsed as stated, not as full support**: dir switch ≠ RTL layout pass; no RTL SUPPORTED without language pack + mirrored-layout verification; controls readable ≠ 3D editor fully screen-reader operable; 3D viewport limitation stays explicit. Future: real RTL resource (Arabic/Hebrew), layout verification incl. mixed numerals, accessible alternatives for key 3D ops (scene tree, keyboard commands, property panel), at least one real screen-reader pass over editor+player UI.
+- Retained actions: TD-034 (low), RTL sample+layout, screen-reader scope/alternatives, real MT verification when provider exists, backend diagnostic strings → structured codes + localized messages, scripting node display-name localization, GPU NOT VERIFIED, TD-010 HIGH/OPEN.
+- **M27 Plugin SDK APPROVED TO START** (local development/tests/docs/local samples only; public marketplace/hosting/auto-update/paid signing NOT authorized).
+
+## M27 binding constraints
+
+Plugin → SDK API (types, capability declarations, request validation, lifecycle) → Capability/Permission Gate (default-deny, explicit grant, revocable, auditable) → M0 / authorized services. Hard constraints: no direct scene DB/WAL writes; no M0 bypass; no access to Core Host mutable internals; no self-granted permissions; revocation effective immediately (no client-cache dependence) and durable across restart; plugin faults must not crash Core Host; no M16 license bypass; plugin scripts obey M14; previews obey M15 isolation; diagnostics keep M13 read-only boundary; generated assets pass M36 gates.
+
+Acceptance: versioned typed SDK API; manifest (ID/version/SDK compat/entry/permissions); default-deny least-privilege permissions; revocation immediate + restart-persistent; lifecycle install/load/activate/deactivate/unload/error; failure isolation; resource limits (timeout, memory/task budgets, rate limiting); safe incompatibility handling; all authoritative changes via M0; plugin + dependency license auditability; diagnostics locating plugin/version/request/failure; ≥1 complete runnable tested sample plugin; API reference + development guide + permission guide + migration docs.
+
+Mandatory security tests (must actually run): undeclared permission access; declared-but-ungranted access; granted access; post-revocation access; restart persistence of revocation; forged plugin ID/manifest/request identity; cross-plugin permission use; infinite loop/blocking; abnormal exit; timeouts; resource flooding; unauthorized file/network access; attempts to mutate Host internals; other plugins + editor keep working after a crash; duplicate commandId; conflicting scene edits; mid-transaction crash; illegal resource references; revocation concurrent with command submission (linearization — no "revoked but old request succeeded"); M0 bypass attempts. Any authority bypass, permission resurrection, or Core Host corruption = blocking defect.
+
+Governance: M27 cannot self-approve; Phase 6 not complete until all modules + checkpoint independently reviewed; owner exceptions unchanged; IMPLEMENTED/TESTED/VERIFIED/NOT VERIFIED reported separately; update module registry, Phase 6 status, evidence index, M27 checklist; preserve failure records + unverified debt. TD-010 stays HIGH/OPEN; Windows not SUPPORTED until real-machine verification.
