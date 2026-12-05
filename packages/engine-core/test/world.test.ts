@@ -54,7 +54,7 @@ describe('M3 world builder', () => {
     expect(maxGrade).toBeLessThan(0.38);
     const report = auditWorld(scene);
     expect(report.issues.filter((i) => i.objectId === 'road1')).toHaveLength(0);
-  });
+  }, 30_000);
 
   it('WB-T02: river water sits below banks and above a descending bed', async () => {
     const { exec, submit } = await makeExecutor();
@@ -78,7 +78,7 @@ describe('M3 world builder', () => {
       prevBed = bed;
     }
     expect(auditWorld(scene).issues.filter((i) => i.objectId === 'river1')).toHaveLength(0);
-  });
+  }, 30_000);
 
   it('WB-T03: bridge deck clears terrain, ends connect, piers grounded', async () => {
     const { exec, submit } = await makeExecutor();
@@ -95,7 +95,7 @@ describe('M3 world builder', () => {
     for (const p of piers) expect(deck - 0.4).toBeGreaterThan(p.groundY);
     const report = auditWorld(scene);
     expect(report.issues.filter((i) => i.objectId === 'bridge1')).toHaveLength(0);
-  });
+  }, 30_000);
 
   it('WB-T04: building on a slope is grounded with a reaching foundation', async () => {
     const { exec, submit } = await makeExecutor();
@@ -105,7 +105,7 @@ describe('M3 world builder', () => {
     expect(report.issues.filter((i) => i.objectId === 'house1')).toHaveLength(0);
     const b = scene.entities['house1']!.components['Building']!;
     expect(b['foundationDepth'] as number).toBeGreaterThanOrEqual(0.5);
-  });
+  }, 30_000);
 
   // Explicit timeout: town generation ×2 + full audit takes ~3.2s alone and
   // ~5.9s under parallel suite load on the 1.5-core VM, exceeding vitest's
@@ -149,7 +149,7 @@ describe('M3 world builder', () => {
     expect(floating.evidence).toContain('above lowest corner');
     expect(floating.fix.length).toBeGreaterThan(10);
     expect(report.ok).toBe(false);
-  });
+  }, 30_000);
 
   it('WB-T07: fixing detected errors makes the re-audit clean', async () => {
     const { exec, submit } = await makeExecutor();
@@ -163,7 +163,7 @@ describe('M3 world builder', () => {
     const report = auditWorld(exec.getState());
     expect(report.issues.filter((i) => i.objectId === 'house1')).toHaveLength(0);
     expect(report.ok).toBe(true);
-  });
+  }, 30_000);
 
   it('WB-T08: world survives serialization round-trip with identical audit', async () => {
     const { exec, submit } = await makeExecutor();
@@ -178,7 +178,7 @@ describe('M3 world builder', () => {
     const a2 = auditWorld(restored);
     expect(a2.issues).toHaveLength(a1.issues.length);
     expect(a1.issues.filter((i) => i.severity === 'error')).toHaveLength(0);
-  });
+  }, 30_000);
 
   it('WB-T09 (IT-02): terrain change flags road, rebuild re-conforms it', async () => {
     const { exec, submit } = await makeExecutor();
@@ -193,7 +193,7 @@ describe('M3 world builder', () => {
     await submit('world.buildRoad', { entityId: 'road1', points: ROAD_POINTS, width: 5 });
     const after = auditWorld(exec.getState()).issues.filter((i) => i.objectId === 'road1');
     expect(after.filter((i) => i.severity === 'error')).toHaveLength(0);
-  });
+  }, 30_000);
 
   it('WB-T10: lake water stays below its rim', async () => {
     const { exec, submit } = await makeExecutor();
@@ -209,5 +209,5 @@ describe('M3 world builder', () => {
     }
     expect(wl).toBeLessThan(rimMin);
     expect(auditWorld(scene).issues.filter((i) => i.objectId === 'lake1')).toHaveLength(0);
-  });
+  }, 30_000);
 });

@@ -206,6 +206,9 @@ importers:
       '@aether/engine-core':
         specifier: workspace:*
         version: link:../../packages/engine-core
+      '@aether/localization':
+        specifier: workspace:*
+        version: link:../../packages/localization
       '@aether/preview':
         specifier: workspace:*
         version: link:../../packages/preview
@@ -252,6 +255,9 @@ importers:
       '@aether/engine-core':
         specifier: workspace:*
         version: link:../../packages/engine-core
+      '@aether/localization':
+        specifier: workspace:*
+        version: link:../../packages/localization
       '@aether/multiplayer':
         specifier: workspace:*
         version: link:../../packages/multiplayer
@@ -322,6 +328,9 @@ importers:
 
   packages/editor-ui:
     dependencies:
+      '@aether/localization':
+        specifier: workspace:*
+        version: link:../localization
       react:
         specifier: ^19.0.0
         version: 19.3.1
@@ -350,6 +359,12 @@ importers:
       '@aether/modeling':
         specifier: workspace:*
         version: link:../modeling
+    devDependencies:
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.19.4
+
+  packages/localization:
     devDependencies:
       '@types/node':
         specifier: ^24.0.0

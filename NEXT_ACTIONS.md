@@ -1,8 +1,8 @@
 # NEXT_ACTIONS.md
 
-更新：2026-12-05（Phase 6：M34 审查 #24 PASS WITH ACTIONS 收官；大逃杀 FPS 已按所有者纠正拆为独立项目《潮汐战场》，不在本计划台账内）
+更新：2026-12-05（Phase 6：M35 本地化/无障碍 IMPLEMENTED+TESTED 待桥接 #26 裁决；M34 审查 #24 PASS WITH ACTIONS 已收官；大逃杀 FPS 已按所有者纠正拆为独立项目《潮汐战场》，不在本计划台账内）
 
-0. **M34 已收官（#24 PASS WITH ACTIONS）**：边界已写入 PLATFORM_MATRIX（A25-01 已执行）；20Hz 为合作基线。按批准序进 **M35 本地化/无障碍**（其后 M27 插件 SDK）。审查存档 docs/reviews/BR_FPS_REVIEW_BRIDGE_024_025.md（其中游戏部分已被所有者纠正取代：M39/M40 编号作废，游戏以独立项目《潮汐战场》自有 M/P 体系推进，仅以本引擎为技术底座）。M34 已知限制：NAT/TLS/公网匹配不在范围、对话任务进度重启清零、恢复化身重生、Windows 联机待真机（TD-010 门控）、LAN 真实延迟未验证。Windows 待所有者 PC §10 清单（deploy 重跑/场景全链哈希/winlock W1–W6/walLockMechanism/Windows pytest）。Web 升 SUPPORTED 需真机 GPU + 多浏览器证据。考试游戏关卡软性（KI-2026-12-05-EXAM-GATE）待指南维护者后续处理（冻结产物未改）；M34/M35/M27 后需独立 Agent 回归 Ember Vale 或新考试游戏（审查 #23 治理）。
+0. **M35 已完成待裁决**：docs/M35_REPORT.md 送桥接 #26；PASS 后按批准序进 M27 插件 SDK（裁决前不启动）。M35 边界：AI 翻译 PARTIALLY VERIFIED 待凭据（审核队列已验）、RTL 布局镜像未验、屏幕阅读器 3D 游玩不在范围、编辑器片段键翻译上下文清理为低优先债务。**M34 已收官（#24 PASS WITH ACTIONS）**：边界已写入 PLATFORM_MATRIX（A25-01 已执行）；20Hz 为合作基线。审查存档 docs/reviews/BR_FPS_REVIEW_BRIDGE_024_025.md（其中游戏部分已被所有者纠正取代：M39/M40 编号作废，游戏以独立项目《潮汐战场》自有 M/P 体系推进，仅以本引擎为技术底座）。M34 已知限制：NAT/TLS/公网匹配不在范围、对话任务进度重启清零、恢复化身重生、Windows 联机待真机（TD-010 门控）、LAN 真实延迟未验证。Windows 待所有者 PC §10 清单（deploy 重跑/场景全链哈希/winlock W1–W6/walLockMechanism/Windows pytest）。Web 升 SUPPORTED 需真机 GPU + 多浏览器证据。考试游戏关卡软性（KI-2026-12-05-EXAM-GATE）待指南维护者后续处理（冻结产物未改）；M34/M35/M27 后需独立 Agent 回归 Ember Vale 或新考试游戏（审查 #23 治理）。
 
 1. M26 Perf Lab 已完成：docs/M26_REPORT.md 送桥接 #19 裁决；PASS 后按 Phase 5 序进 M32 QA Lab，并按审查 #18 定序启动 F1–F10 功能增补（F10→F4→F5→F6→F7→F8→F1→F2→F3→F9，docs/FEATURE_ROADMAP.md）；PASS WITH ACTIONS/BLOCKED 按清单整改复审。**裁决前不启动 M32。**
 2. M36 审查 #14 行动项已在前置段闭环（7454e33）：UV 意图/豁免/警告可见/哈希入阈值/TD-025·026·027 回归。

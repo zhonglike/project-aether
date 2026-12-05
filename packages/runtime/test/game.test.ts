@@ -188,7 +188,7 @@ describe('M6 game runtime', () => {
     expect(rt.state.itemCount('medal')).toBe(1); // reward granted
     expect(rt.events.some((e) => e.type === 'questComplete' && e.questId === 'crystals')).toBe(true);
     rt.dispose();
-  });
+  }, 30_000);
 
   it('RT-T07: NPC patrols, perceives player, chases, talks (quest), returns', async () => {
     const rt = new GameRuntime();

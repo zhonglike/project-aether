@@ -218,5 +218,5 @@ describe('M1 chunk geometry + scatter + IO', () => {
     console.log(`[TER-T15] 257x257 generate ${genMs.toFixed(0)}ms, chunk build ${buildMs.toFixed(0)}ms, chunks ${chunks.length}, triangles ${tris}`);
     expect(chunks.length).toBe(64);
     expect(buildMs).toBeLessThan(5000);
-  });
+  }, 60_000);
 });

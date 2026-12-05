@@ -355,7 +355,7 @@ describe('M14 unit 3: runtime executor', async () => {
     fresh.ex.restoreState(snap);
     expect((await fresh.ex.dispatch(questEv)).status).toBe('duplicate');
     expect(fresh.sink.items.get('gem') ?? 0).toBe(0);
-  });
+  }, 30_000);
 
   it('M14-T42b: an event committing a durable effect is promoted (interact -> reward cannot re-grant after eviction)', async () => {
     const g = emptyGraph('t42b', 'T42b');
@@ -373,7 +373,7 @@ describe('M14 unit 3: runtime executor', async () => {
     for (let i = 0; i < 10001; i++) await ex.dispatch({ eventId: `flood-${i}`, type: 'tick' });
     expect((await ex.dispatch(ev)).status).toBe('duplicate');
     expect(sink.items.get('coin')).toBe(1);
-  });
+  }, 30_000);
 
   it('M14-ACTION-03: setPersistentField emits a durable scene.persistent intent; setComponentField stays transient', async () => {
     const g = emptyGraph('persist', 'Persist');

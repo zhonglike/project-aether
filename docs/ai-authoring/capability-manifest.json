@@ -4863,14 +4863,11 @@
           "cameraTransform",
           "forward",
           "lookDirection",
-          "setMovementHints",
-          "syncMirror",
           "teleport",
           "update"
         ],
         "getters": [
           "grounded",
-          "movementState",
           "position"
         ]
       },
@@ -5946,33 +5943,26 @@
       "AuthoritativeSim": {
         "methods": [
           "addPlayer",
-          "allDecks",
           "applyInteractEffect",
-          "avatarMovementSnapshot",
           "avatarOf",
           "avatarState",
           "avatarStates",
           "checkInteract",
+          "collide",
           "evaluateQuests",
+          "groundY",
           "hasPlayer",
           "inventoryState",
           "lastSeqOf",
-          "npcGroundY",
           "npcStates",
           "questProgress",
           "questStates",
           "rebuildFromScene",
           "recomputeEconomy",
-          "refreshColliders",
-          "registerDeckSurface",
-          "registerZipline",
           "removePlayer",
-          "restoreAvatarMovement",
           "setInput",
           "stateHash",
-          "step",
-          "surfacesAt",
-          "terrainY"
+          "step"
         ],
         "getters": []
       }
@@ -6219,8 +6209,7 @@
         "@aether/providers"
       ],
       "@aether/multiplayer": [
-        "@aether/engine-core",
-        "@aether/movement-core"
+        "@aether/engine-core"
       ],
       "@aether/perf-lab": [
         "@aether/engine-core",
@@ -6256,7 +6245,6 @@
       ],
       "@aether/runtime": [
         "@aether/engine-core",
-        "@aether/movement-core",
         "@aether/physics",
         "@aether/renderer",
         "@aether/scripting"
@@ -6276,6 +6264,7 @@
       "@aether/editor": [
         "@aether/editor-ui",
         "@aether/engine-core",
+        "@aether/localization",
         "@aether/preview",
         "@aether/renderer",
         "@aether/scripting",

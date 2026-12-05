@@ -60,7 +60,7 @@
 | M8 Export | Phase 5 | APPROVED（审查 #22 PASS WITH ACTIONS） | docs/M8_REPORT.md；TD-010 NOT VERIFIED |
 | M17 Multi-Platform | Phase 5 | APPROVED（审查 #23 PASS） | docs/M17_REPORT.md、docs/PLATFORM_MATRIX.md |
 | M34 Multiplayer | Phase 6 | IMPLEMENTED+TESTED（桥接就绪待 #24）：权威联机（意图→M0、会话/令牌/防重放/限流、角色吊销、快照+增量、崩溃恰好一次）、TCP/WS、编辑器面板、玩家加入；multiplayer 28/28、多进程 E2E PASS、压力 8/16 PASS（ack p95 32/64ms、0 断线）、浏览器 E2E PASS；FID-03 导出处置闭环（T01..T10/B01..B06+E2E） | docs/M34_REPORT.md、docs/evidence/m34/ |
-| M35 Localization/A11y | Phase 6 | NOT STARTED | — |
+| M35 Localization/A11y | Phase 6 | IMPLEMENTED+TESTED（桥接就绪待 #26）：本地化核心（回退链/缺键标记/占位/复数/JSON·CSV 往返/审核队列）、编辑器 1145 键 zh·en 对等+玩家 zh/en/de 实时切换、脚本/世界 textKey+编译警告、导出含 locale 资源；无障碍：UI 缩放/键盘导航/焦点指示/WCAG AA 对比度 40/40 修复/字幕/减少动态/图标+文本状态/按键重映射；M35-T01..T26 + 浏览器 E2E（zh/en 通关、德语溢出）PASS；AI 翻译/RTL 镜像 PARTIALLY VERIFIED | docs/M35_REPORT.md、docs/evidence/m35/ |
 | M27 Plugin SDK | Phase 6 | NOT STARTED | — |
 | M18 Versioning | Phase 7 | NOT STARTED | — |
 | M28 Backup/DR | Phase 7 | NOT STARTED | — |

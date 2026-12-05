@@ -1,0 +1,124 @@
+{
+  "evidenceClass": "local-real (SwiftShader headless Chrome; GPU performance NOT VERIFIED)",
+  "checks": [
+    "editor tables: no missing keys (zh/en parity)",
+    "contrast audit in panel: 0 failures (dark theme)",
+    "visible focus indicator on tab (solid 3px)",
+    "keyboard: ArrowRight moves tab selection (roving tabindex)",
+    "keyboard: ArrowLeft returns to localization tab",
+    "manual proposal lands in review queue (formal table untouched)",
+    "formal table unchanged before approval",
+    "approved proposal applies as new table version; editor UI updates live",
+    "AI translation reports unavailable without credentials",
+    "corrupt locale import -> corrupt-resource diagnostic",
+    "corrupt import creates no proposals and does not overwrite formal table",
+    "editor remains functional after corrupt locale import (fallback, no crash)",
+    "editor UI switches zh-CN -> en without restart",
+    "UI scale 1.25 enlarges controls (25.0 -> 31.5px)",
+    "reduced-motion setting applies animation/transition kill rules",
+    "zh-CN playthrough: all quests complete",
+    "zh-CN quest titles localized (收集 3 颗水晶 / 与村民阿福对话)",
+    "zh-CN win objective shown (全部任务完成，你赢了！)",
+    "en playthrough: all quests complete",
+    "en quest titles localized (Collect 3 crystals / Talk to Villager Afu)",
+    "en win objective shown (All quests complete — you win!)",
+    "de small viewport: no horizontal overflow (640 <= 640)",
+    "de long quest title stays inside viewport (right=398)",
+    "de objective text not clipped (wraps)",
+    "player pause menu: opens with keyboard focus on Resume",
+    "player pause menu: ArrowDown navigates controls",
+    "player language switches de -> en without restart (pause/settings re-render)",
+    "player HUD scale setting applies (--hud-scale=1.4)",
+    "player reduced-motion toggle applies",
+    "player key remap: interact -> KeyF",
+    "player key remap: stealing a bound key reports the conflict",
+    "player key remap: reset restores defaults",
+    "player settings persisted (locale/hudScale/reducedMotion)",
+    "font stack renders CJK + Latin glyphs (cjk=32.0 latin=10.2)",
+    "player font fallback chain includes CJK fallbacks"
+  ],
+  "editorMissing": {
+    "en": [],
+    "zh-CN": []
+  },
+  "zhPlaythrough": {
+    "locale": "zh-CN",
+    "objective": "",
+    "objectiveRaw": "",
+    "quests": [
+      {
+        "questId": "crystals",
+        "title": "收集 3 颗水晶",
+        "status": "complete",
+        "progress": 3,
+        "count": 3
+      },
+      {
+        "questId": "meet",
+        "title": "与村民阿福对话",
+        "status": "complete",
+        "progress": 1,
+        "count": 1
+      }
+    ],
+    "win": true,
+    "diagnostics": [],
+    "hudObjective": "全部任务完成，你赢了！"
+  },
+  "enPlaythrough": {
+    "locale": "en",
+    "objective": "",
+    "objectiveRaw": "",
+    "quests": [
+      {
+        "questId": "crystals",
+        "title": "Collect 3 crystals",
+        "status": "complete",
+        "progress": 3,
+        "count": 3
+      },
+      {
+        "questId": "meet",
+        "title": "Talk to Villager Afu",
+        "status": "complete",
+        "progress": 1,
+        "count": 1
+      }
+    ],
+    "win": true,
+    "diagnostics": [],
+    "hudObjective": "All quests complete — you win!"
+  },
+  "deOverflow": {
+    "docScrollW": 640,
+    "innerW": 640,
+    "questRight": 397.796875,
+    "objectiveClipped": false,
+    "questText": "✓ Sammle alle drei Kristalle entlang des Flusses und bringe sie zurück3/3"
+  },
+  "playerSettings": {
+    "locale": "en",
+    "hudScale": 1.4,
+    "subtitles": true,
+    "subtitleScale": 1,
+    "reducedMotion": true,
+    "bindings": {
+      "moveForward": "KeyW",
+      "moveBack": "KeyS",
+      "moveLeft": "KeyA",
+      "moveRight": "KeyD",
+      "jump": "Space",
+      "sprint": "ShiftLeft",
+      "interact": "KeyE",
+      "pause": "Escape",
+      "cameraToggle": "KeyC"
+    }
+  },
+  "tofu": {
+    "cjk": 32.00006103515625,
+    "latin": 10.224014282226562,
+    "uncovered": 9.600021362304688,
+    "notdef": 19.963302612304688,
+    "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Microsoft YaHei\", \"Noto Sans CJK SC\", sans-serif"
+  }
+}

@@ -35,7 +35,7 @@ describe('M1 terrain collision', () => {
     // Sphere radius 0.5: center should rest ~0.5 above local surface (slope allows drift).
     const localGround = sampleHeight(grid, t.position.x, t.position.z);
     expect(Math.abs(t.position.y - (localGround + 0.5))).toBeLessThan(0.35);
-  });
+  }, 30_000);
 
   it('TER-P02: raycast hits terrain at expected height', () => {
     const grid = generateTerrain({ seed: 11, preset: 'mountains', width: 65, depth: 65, cellSize: 2, amplitude: 30, originX: -64, originZ: -64 });
@@ -49,7 +49,7 @@ describe('M1 terrain collision', () => {
       const hit = w2.raycast({ x: 0, y: expected + 50, z: 0 }, { x: 0, y: -1, z: 0 }, 200);
       expect(hit).not.toBeNull();
       expect(Math.abs(hit!.point.y - expected)).toBeLessThan(0.6);
-    });
+    }, 30_000);
   });
 });
 

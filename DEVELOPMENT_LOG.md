@@ -529,3 +529,12 @@
 
 
 - M34 联机完成（Phase 6 首模块）：FID-03 前置段（5ab850d/ae7deea/11b84b9/6e03ebb）导出处置 severity/disposition 分离、核心阻断不可豁免、导出时复验拒陈旧、豁免审计、面板 UI，T01..T10/B01..B06+E2E PASS；M34 核心包 703e886（协议/会话/模拟/服务器/TCP+WS 传输/客户端 SDK，28 测试）；宿主嵌入+后端 c586e70；编辑器面板+玩家加入 48ce6a3；多进程 E2E+压力 fa5c9e7；浏览器 E2E 8e04be3；指南第 11 章+manifest f7a406f。开发期失败记录保留：SDK 移动向量越界致序列停滞、开门 solid 误挡、吊销读到吊销后角色致 M0 能力残留、并发编辑 baseRevision 竞态、TCP 下 join 早于快照——均已修复并有回归覆盖；MP-T30 重言式断言已替换为真实收敛断言（未弱化）。docs/M34_REPORT.md；桥接 #24 待送。
+
+## 2026-12-05 M35 本地化/无障碍完成（桥接就绪）
+
+- 单元 1（cc873ab）：@aether/localization 核心——StringTableSet 回退链 zh-CN→zh→en→key、缺键 ⟦key⟧ 标记+诊断、占位校验、Intl 复数/数字/日期、JSON·CSV 往返校验（未知键/占位不匹配/重复/编码损坏）、ReviewQueue（提案永不直写正式表、批准生成新版本）、损坏资源回退、WCAG 对比度/状态描述符/按键重映射/字幕轨/字体回退/tofu 检测。M35-T01..T18 18/18。
+- 单元 2（345fe09）：编辑器全量本地化——脚本抽取 1145 键 zh/en 对等、i18n 重建于核心（持久化 aether-locale、lang/dir 设置）、结构化拒绝标志替代中文嗅探。
+- 单元 3（b59bf66）：游戏本地化 zh/en/de 77 键、场景 titleKey/promptKey/displayNameKey、玩家暂停/设置（语言/HUD 缩放/字幕/减少动态/按键捕获重映射+冲突报告）、存档含设置、?auto=win 全流程通关脚本。
+- 单元 4（a8a65b0）：M14 textKey+编译器逐语言缺键警告、M5 世界键（POI/玩法 titleKey）、导出含 locale 文件且许可清单不变、指南第 12 章+manifest 重生成。注：manifest 当时在共享树生成，混入潮汐战场未提交方法名，单元 6 已在干净树重生成修正。
+- 单元 5（91b5d42）：编辑器「本地化」面板（键浏览/缺键报告/审核队列 diff/导入导出/AI 不可用如实报告/无障碍设置/对比度表）、无障碍基础设施（缩放 zoom/减少动态/:focus-visible 3px）、WCAG AA 令牌修复 40/40 实测通过、StatusBadge 图标+文本全量替换色盲不安全状态、键盘化标签/菜单/树/弹窗/分栏。
+- 单元 6：浏览器 E2E（编辑器 zh/en 实时切换、审核队列全流程、损坏导入回退、缩放/减少动态/键盘焦点；玩家 zh/en 通关、德语 640 宽溢出、暂停键盘/重映射/持久化、tofu 画布检测）PASS，证据 docs/evidence/m35/（8 截图+e2e-summary+对比度表）。全量回归干净 worktree：808 passed/3 skipped、tsc 0、pytest 17、指南 OK、E2E m32/m34/it03-04/m8。失败记录保留：全并行跑时多个旧测试撞 vitest 默认 5s 预算（WB/M14-T42b/TER/RT-T06，均单跑 2–4s 过）→ 按 M26-ACTION-02 先例加显式预算、断言不变；M38-T11 预算在污染轮 15786ms>8000ms 记录为污染样本、单跑过、预算未改；共享树潮汐战场改动致 collider.aabb 类失败与 M35 无关、未触碰。AI 翻译 PARTIALLY VERIFIED（无凭据）、RTL 镜像未验、GPU NOT VERIFIED。docs/M35_REPORT.md；桥接 #26 待送，未推送、M27 未启动。

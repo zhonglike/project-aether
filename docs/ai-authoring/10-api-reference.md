@@ -804,8 +804,8 @@ Methods: `activeQuests`, `addItem`, `advanceObjective`, `forceCompleteQuest`, `i
 
 ### `PlayerController`
 
-Methods: `avatarBob`, `cameraTransform`, `forward`, `lookDirection`, `setMovementHints`, `syncMirror`, `teleport`, `update`.
-Getters: `grounded`, `movementState`, `position`.
+Methods: `avatarBob`, `cameraTransform`, `forward`, `lookDirection`, `teleport`, `update`.
+Getters: `grounded`, `position`.
 
 ### `NpcAgent`
 

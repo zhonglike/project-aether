@@ -1,6 +1,6 @@
 # HANDOFF.md — 交接文件
 
-更新：2026-12-05（P5 PASS WITH ACTIONS 审查 #23 收官；Phase 6 批准序 M34→M35→M27；M34 联机 IMPLEMENTED+TESTED 待桥接 #24 裁决（docs/M34_REPORT.md）；FID-03 导出处置闭环入治理基线）
+更新：2026-12-05（Phase 6：M34 PASS WITH ACTIONS #24/#25 收官；M35 本地化/无障碍 IMPLEMENTED+TESTED 待桥接 #26 裁决（docs/M35_REPORT.md）；M27 未启动）
 
 ## A. 项目身份
 
@@ -20,7 +20,7 @@
 
 ## C. 当前工作
 
-1. M34 待裁决：docs/M34_REPORT.md 待主 Agent 送桥接 #24；裁决前不启动 M35。PASS 后按 Phase 6 序进 M35（本地化/无障碍），其后 M27。M34 要点：@aether/multiplayer 权威联机（Core Host 内嵌服务器、意图→M0、会话令牌哈希存储+轮换、seq/幂等/防重放、角色即时吊销、快照+增量、崩溃恢复恰好一次）；多进程 E2E/压力 8+16/浏览器 E2E 全 PASS；边界 localhost/LAN（NAT/TLS 不在范围）。FID-03：导出处置 severity/disposition 分离、核心阻断不可豁免、导出时复验、豁免审计——已闭环。Phase 5 收官：M26/M32/M8/M17 全过（#19/#21/#22/#23），ACTION-01/02 关闭。
+1. M35 待裁决：docs/M35_REPORT.md 待主 Agent 送桥接 #26；裁决前不启动 M27。M35 要点：@aether/localization 核心（回退链 zh-CN→zh→en→key、缺键 ⟦key⟧ 标记+诊断、占位/复数/Intl 格式化、JSON·CSV 往返校验、审核队列新版本应用、损坏资源回退不阻塞启动）；编辑器 1145 键 zh/en 对等实时切换；玩家 zh/en/de+字幕+按键重映射+设置持久化；M14 textKey 编译警告、M5 世界键、导出含 locale；无障碍：缩放/键盘/焦点 3px/WCAG AA 40/40 实测修复/图标+文本状态全量审计。AI 翻译 PARTIALLY VERIFIED（无凭据如实 unavailable）；RTL 镜像未验。回归在干净 worktree（共享树有潮汐战场未提交改动，未触碰）：808 passed/3 skipped、tsc 0、pytest 17、指南校验 OK、E2E m35/m32/m34/it03-04 PASS。M34 已 PASS WITH ACTIONS 收官。M34 要点：@aether/multiplayer 权威联机（Core Host 内嵌服务器、意图→M0、会话令牌哈希存储+轮换、seq/幂等/防重放、角色即时吊销、快照+增量、崩溃恢复恰好一次）；多进程 E2E/压力 8+16/浏览器 E2E 全 PASS；边界 localhost/LAN（NAT/TLS 不在范围）。FID-03：导出处置 severity/disposition 分离、核心阻断不可豁免、导出时复验、豁免审计——已闭环。Phase 5 收官：M26/M32/M8/M17 全过（#19/#21/#22/#23），ACTION-01/02 关闭。
 2. M26 要点：@aether/perf-lab（可复现基准：环境指纹/场景与配置哈希/冷热分离/2400 帧窗/独立进程复现；五档预设经 M0 持久化并真实作用于渲染器；瓶颈分析 5 条 findings）。TD-032 关闭（剖析定因纹理噪声字符串键查找，位精确优化 5–8×，演示世界 7928→2285ms，842 实体 2789ms）；TD-020 关闭（增量帧节省 98.9%）；TD-021 关闭（同拓扑地形补丁，拓扑变更仍重载）；TD-007 保留 OPEN（513² 基线已测）。GPU NOT VERIFIED（SwiftShader 基线，真机路径=用户 PC 性能面板）。证据 docs/evidence/m26/。
 3. M5 要点：@aether/world-builder——Blueprint 是数据（规划模块无写路径架构断言）；生成=预演零污染+单 M0 事务（整世界 Undo、哈希派生 ID 幂等）；地形镜像+足迹接地使生成世界 M13 基线零问题；资产全经 M16+M36 门（商用排除报告）；玩法经 M14 图；演示世界实玩全链+重开哈希一致+M15 预览运行（E2E PASS，证据 docs/evidence/m5/）。LLM 规划 PARTIALLY VERIFIED 待凭据；生成延迟 TD-032。IPC 超时失步已修（关 socket+长预算）。限制见 docs/M5_REPORT.md。
 4. M38 要点：@aether/external-tools（注册表+真实探测、CLI/HTTP/文件/MCP 四通道、任务幂等/重试/恢复、M2→M36→M16 治理链导入、工具产物默认隔离、建议命令永不执行、架构断言无 SceneStore 写路径）+ 前置段质量门行动项（UV 意图/豁免/警告可见/哈希含规则，TD-026/027 关闭、TD-025 部分关闭）+ 编辑器「外部工具」面板 + 真实本地工具 E2E PASS（截图 docs/evidence/m38/）。Blender 未装 PARTIALLY VERIFIED（TD-028）；远程工具/第三方 MCP 待端点（TD-030）。限制见 docs/M38_REPORT.md。

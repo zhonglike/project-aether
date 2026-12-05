@@ -1,0 +1,410 @@
+{
+  "generatedBy": "tools/m35-contrast-audit.mts",
+  "themes": {
+    "dark": [
+      {
+        "name": "text on bg",
+        "fg": "#ececec",
+        "bg": "#0a0a0a",
+        "usage": "text",
+        "ratio": 16.76,
+        "aaNormal": true,
+        "aaLarge": true,
+        "pass": true
+      },
+      {
+        "name": "text on bgElevated",
+        "fg": "#ececec",
+        "bg": "#141414",
+        "usage": "text",
+        "ratio": 15.59,
+        "aaNormal": true,
+        "aaLarge": true,
+        "pass": true
+      },
+      {
+        "name": "text on inputBg",
+        "fg": "#ececec",
+        "bg": "#101010",
+        "usage": "text",
+        "ratio": 16.11,
+        "aaNormal": true,
+        "aaLarge": true,
+        "pass": true
+      },
+      {
+        "name": "textMuted on bg",
+        "fg": "#a3a3a3",
+        "bg": "#0a0a0a",
+        "usage": "text",
+        "ratio": 7.85,
+        "aaNormal": true,
+        "aaLarge": true,
+        "pass": true
+      },
+      {
+        "name": "textMuted on bgElevated",
+        "fg": "#a3a3a3",
+        "bg": "#141414",
+        "usage": "text",
+        "ratio": 7.3,
+        "aaNormal": true,
+        "aaLarge": true,
+        "pass": true
+      },
+      {
+        "name": "textFaint on bg",
+        "fg": "#8f8f8f",
+        "bg": "#0a0a0a",
+        "usage": "text",
+        "ratio": 6.12,
+        "aaNormal": true,
+        "aaLarge": true,
+        "pass": true
+      },
+      {
+        "name": "textFaint on bgElevated",
+        "fg": "#8f8f8f",
+        "bg": "#141414",
+        "usage": "text",
+        "ratio": 5.7,
+        "aaNormal": true,
+        "aaLarge": true,
+        "pass": true
+      },
+      {
+        "name": "accentText on accent",
+        "fg": "#0a0a0a",
+        "bg": "#e8e8e8",
+        "usage": "text",
+        "ratio": 16.16,
+        "aaNormal": true,
+        "aaLarge": true,
+        "pass": true
+      },
+      {
+        "name": "danger on bg",
+        "fg": "#f87171",
+        "bg": "#0a0a0a",
+        "usage": "text",
+        "ratio": 7.16,
+        "aaNormal": true,
+        "aaLarge": true,
+        "pass": true
+      },
+      {
+        "name": "danger on bgElevated",
+        "fg": "#f87171",
+        "bg": "#141414",
+        "usage": "text",
+        "ratio": 6.66,
+        "aaNormal": true,
+        "aaLarge": true,
+        "pass": true
+      },
+      {
+        "name": "danger on dangerBg",
+        "fg": "#f87171",
+        "bg": "#2a1212",
+        "usage": "text",
+        "ratio": 6.36,
+        "aaNormal": true,
+        "aaLarge": true,
+        "pass": true
+      },
+      {
+        "name": "success on bg",
+        "fg": "#4ade80",
+        "bg": "#0a0a0a",
+        "usage": "text",
+        "ratio": 11.36,
+        "aaNormal": true,
+        "aaLarge": true,
+        "pass": true
+      },
+      {
+        "name": "success on bgElevated",
+        "fg": "#4ade80",
+        "bg": "#141414",
+        "usage": "text",
+        "ratio": 10.57,
+        "aaNormal": true,
+        "aaLarge": true,
+        "pass": true
+      },
+      {
+        "name": "warning on bg",
+        "fg": "#fbbf24",
+        "bg": "#0a0a0a",
+        "usage": "text",
+        "ratio": 11.86,
+        "aaNormal": true,
+        "aaLarge": true,
+        "pass": true
+      },
+      {
+        "name": "warning on bgElevated",
+        "fg": "#fbbf24",
+        "bg": "#141414",
+        "usage": "text",
+        "ratio": 11.04,
+        "aaNormal": true,
+        "aaLarge": true,
+        "pass": true
+      },
+      {
+        "name": "focus on bg",
+        "fg": "#7fd4ff",
+        "bg": "#0a0a0a",
+        "usage": "ui-component",
+        "ratio": 12.03,
+        "aaNormal": true,
+        "aaLarge": true,
+        "pass": true
+      },
+      {
+        "name": "focus on bgElevated",
+        "fg": "#7fd4ff",
+        "bg": "#141414",
+        "usage": "ui-component",
+        "ratio": 11.2,
+        "aaNormal": true,
+        "aaLarge": true,
+        "pass": true
+      },
+      {
+        "name": "borderStrong on bg",
+        "fg": "#737373",
+        "bg": "#0a0a0a",
+        "usage": "ui-component",
+        "ratio": 4.18,
+        "aaNormal": false,
+        "aaLarge": true,
+        "pass": true
+      },
+      {
+        "name": "borderStrong on bgElevated",
+        "fg": "#737373",
+        "bg": "#141414",
+        "usage": "ui-component",
+        "ratio": 3.89,
+        "aaNormal": false,
+        "aaLarge": true,
+        "pass": true
+      },
+      {
+        "name": "borderStrong on inputBg",
+        "fg": "#737373",
+        "bg": "#101010",
+        "usage": "ui-component",
+        "ratio": 4.01,
+        "aaNormal": false,
+        "aaLarge": true,
+        "pass": true
+      }
+    ],
+    "light": [
+      {
+        "name": "text on bg",
+        "fg": "#161616",
+        "bg": "#f7f7f7",
+        "usage": "text",
+        "ratio": 16.89,
+        "aaNormal": true,
+        "aaLarge": true,
+        "pass": true
+      },
+      {
+        "name": "text on bgElevated",
+        "fg": "#161616",
+        "bg": "#ffffff",
+        "usage": "text",
+        "ratio": 18.1,
+        "aaNormal": true,
+        "aaLarge": true,
+        "pass": true
+      },
+      {
+        "name": "text on inputBg",
+        "fg": "#161616",
+        "bg": "#ffffff",
+        "usage": "text",
+        "ratio": 18.1,
+        "aaNormal": true,
+        "aaLarge": true,
+        "pass": true
+      },
+      {
+        "name": "textMuted on bg",
+        "fg": "#555555",
+        "bg": "#f7f7f7",
+        "usage": "text",
+        "ratio": 6.96,
+        "aaNormal": true,
+        "aaLarge": true,
+        "pass": true
+      },
+      {
+        "name": "textMuted on bgElevated",
+        "fg": "#555555",
+        "bg": "#ffffff",
+        "usage": "text",
+        "ratio": 7.46,
+        "aaNormal": true,
+        "aaLarge": true,
+        "pass": true
+      },
+      {
+        "name": "textFaint on bg",
+        "fg": "#666666",
+        "bg": "#f7f7f7",
+        "usage": "text",
+        "ratio": 5.36,
+        "aaNormal": true,
+        "aaLarge": true,
+        "pass": true
+      },
+      {
+        "name": "textFaint on bgElevated",
+        "fg": "#666666",
+        "bg": "#ffffff",
+        "usage": "text",
+        "ratio": 5.74,
+        "aaNormal": true,
+        "aaLarge": true,
+        "pass": true
+      },
+      {
+        "name": "accentText on accent",
+        "fg": "#ffffff",
+        "bg": "#161616",
+        "usage": "text",
+        "ratio": 18.1,
+        "aaNormal": true,
+        "aaLarge": true,
+        "pass": true
+      },
+      {
+        "name": "danger on bg",
+        "fg": "#b91c1c",
+        "bg": "#f7f7f7",
+        "usage": "text",
+        "ratio": 6.04,
+        "aaNormal": true,
+        "aaLarge": true,
+        "pass": true
+      },
+      {
+        "name": "danger on bgElevated",
+        "fg": "#b91c1c",
+        "bg": "#ffffff",
+        "usage": "text",
+        "ratio": 6.47,
+        "aaNormal": true,
+        "aaLarge": true,
+        "pass": true
+      },
+      {
+        "name": "danger on dangerBg",
+        "fg": "#b91c1c",
+        "bg": "#fdecec",
+        "usage": "text",
+        "ratio": 5.66,
+        "aaNormal": true,
+        "aaLarge": true,
+        "pass": true
+      },
+      {
+        "name": "success on bg",
+        "fg": "#166534",
+        "bg": "#f7f7f7",
+        "usage": "text",
+        "ratio": 6.66,
+        "aaNormal": true,
+        "aaLarge": true,
+        "pass": true
+      },
+      {
+        "name": "success on bgElevated",
+        "fg": "#166534",
+        "bg": "#ffffff",
+        "usage": "text",
+        "ratio": 7.13,
+        "aaNormal": true,
+        "aaLarge": true,
+        "pass": true
+      },
+      {
+        "name": "warning on bg",
+        "fg": "#b45309",
+        "bg": "#f7f7f7",
+        "usage": "text",
+        "ratio": 4.69,
+        "aaNormal": true,
+        "aaLarge": true,
+        "pass": true
+      },
+      {
+        "name": "warning on bgElevated",
+        "fg": "#b45309",
+        "bg": "#ffffff",
+        "usage": "text",
+        "ratio": 5.02,
+        "aaNormal": true,
+        "aaLarge": true,
+        "pass": true
+      },
+      {
+        "name": "focus on bg",
+        "fg": "#005fcc",
+        "bg": "#f7f7f7",
+        "usage": "ui-component",
+        "ratio": 5.59,
+        "aaNormal": true,
+        "aaLarge": true,
+        "pass": true
+      },
+      {
+        "name": "focus on bgElevated",
+        "fg": "#005fcc",
+        "bg": "#ffffff",
+        "usage": "ui-component",
+        "ratio": 5.98,
+        "aaNormal": true,
+        "aaLarge": true,
+        "pass": true
+      },
+      {
+        "name": "borderStrong on bg",
+        "fg": "#767676",
+        "bg": "#f7f7f7",
+        "usage": "ui-component",
+        "ratio": 4.24,
+        "aaNormal": false,
+        "aaLarge": true,
+        "pass": true
+      },
+      {
+        "name": "borderStrong on bgElevated",
+        "fg": "#767676",
+        "bg": "#ffffff",
+        "usage": "ui-component",
+        "ratio": 4.54,
+        "aaNormal": true,
+        "aaLarge": true,
+        "pass": true
+      },
+      {
+        "name": "borderStrong on inputBg",
+        "fg": "#767676",
+        "bg": "#ffffff",
+        "usage": "ui-component",
+        "ratio": 4.54,
+        "aaNormal": true,
+        "aaLarge": true,
+        "pass": true
+      }
+    ]
+  },
+  "allPass": true
+}

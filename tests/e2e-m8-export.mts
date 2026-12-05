@@ -90,7 +90,7 @@ evidence['webBuild'] = { buildId: build.buildId, reproducibilityHash: build.mani
 // ---- 3) M8-FX conversion ---------------------------------------------------
 const fx = convertToForgeax(scene, graphs, assets, {
   sdkDir: SDK, stagingDir: join(WORK, 'fx-staging'), publishDir: join(WORK, 'fx-game'),
-  commercial: false, runSdk: true, sdkTimeoutMs: 1_200_000,
+  commercial: false, runSdk: true, sdkTimeoutMs: 2_400_000, // budget only: ForgeAX build measured 17m standalone on the shared 1.5-core VM (2026-12-05); gates unchanged
 });
 assert(fx.ok, `ForgeAX conversion ok (${fx.stage}: ${fx.errors.join('; ').slice(0, 4000)})`);
 assert(fx.report!.gates.G1.startsWith('pass'), `G1 ${fx.report!.gates.G1}`);
