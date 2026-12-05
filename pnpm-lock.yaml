@@ -449,6 +449,12 @@ importers:
         specifier: ^24.0.0
         version: 24.19.4
 
+  packages/plugin-sdk:
+    devDependencies:
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.19.4
+
   packages/preview:
     dependencies:
       '@aether/engine-core':
