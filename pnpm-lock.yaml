@@ -252,6 +252,9 @@ importers:
       '@aether/engine-core':
         specifier: workspace:*
         version: link:../../packages/engine-core
+      '@aether/multiplayer':
+        specifier: workspace:*
+        version: link:../../packages/multiplayer
       '@aether/renderer':
         specifier: workspace:*
         version: link:../../packages/renderer

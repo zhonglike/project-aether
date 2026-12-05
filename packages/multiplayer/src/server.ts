@@ -22,14 +22,7 @@ import {
 } from './protocol.js';
 import { SessionManager, type IntentOutcome, type PersistedSession, type Session } from './session.js';
 import { AuthoritativeSim, SIM_TICK_RATE } from './sim.js';
-
-export interface ServerConnection {
-  id: string;
-  send(data: string): void;
-  close(): void;
-  onMessage(cb: (data: string) => void): void;
-  onClose(cb: () => void): void;
-}
+import type { ServerConnection } from './transport.js';
 
 export interface MultiplayerServerOptions {
   authority: AuthorityAdapter;
@@ -156,7 +149,7 @@ export class MultiplayerServer {
 
   playerInfos(): PlayerInfo[] {
     return this.sessions.all().map((s) => ({
-      playerId: s.playerId, name: s.name, role: s.role, connected: s.connected,
+      sessionId: s.sessionId, playerId: s.playerId, name: s.name, role: s.role, connected: s.connected,
     }));
   }
 

@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@aether/engine-core": "workspace:*",
+    "@aether/multiplayer": "workspace:*",
     "@aether/renderer": "workspace:*",
     "@aether/runtime": "workspace:*"
   },

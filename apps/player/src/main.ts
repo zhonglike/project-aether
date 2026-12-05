@@ -8,6 +8,7 @@ import {
 } from '@aether/runtime';
 import type { SceneData } from '@aether/engine-core';
 import { captureScreenshot, downloadBytes, type ScreenshotResult } from './screenshot.js';
+import { PlayerMultiplayer, mountJoinUi } from './multiplayer.js';
 
 const ITEM_NAMES: Record<string, string> = { crystal: '水晶', medal: '徽章' };
 
@@ -50,6 +51,11 @@ async function main(): Promise<void> {
   };
   await loadSceneById('scene1', false);
   $('loading').style.display = 'none';
+
+  // M34: multiplayer join-by-address (WebSocket to a Core Host session).
+  // toast is defined below; the closure resolves it at call time.
+  const mp = new PlayerMultiplayer(runtime, (text) => toast(text));
+  mountJoinUi((address, name) => mp.join(address, name));
 
   // Audio: init on first user gesture (browser policy).
   let audioReady = false;
@@ -195,6 +201,7 @@ async function main(): Promise<void> {
     for (let i = 0; i < speed; i++) {
       runtime.step(dt, i === 0 ? frameInput : { ...frameInput, pressed: new Set(), lookYaw: 0, lookPitch: 0 });
     }
+    mp.afterStep(frameInput);
     if (runtime.phase === 'paused') showPause(true);
 
     // Events → HUD toasts.
@@ -219,6 +226,23 @@ async function main(): Promise<void> {
   };
 
   function updateHud(): void {
+    const mpHud = mp.hud();
+    if (mpHud) {
+      $('quest-list').innerHTML = mpHud.quests.map((q) =>
+        `<div class="quest${q.complete ? ' done' : ''}"><span>${q.title}</span><span class="prog">${q.progress}/${q.count}</span></div>`,
+      ).join('') || '<div class="quest">无</div>';
+      const inv = Object.entries(mpHud.inventory).map(([id, n]) => `${ITEM_NAMES[id] ?? id} ×${n}`).join(' · ');
+      $('inventory').textContent = `共享背包：${inv || '空'}`;
+      const prompt = $('prompt');
+      if (mpHud.prompt) { prompt.innerHTML = `<b>E</b> ${mpHud.prompt}`; prompt.style.display = 'block'; }
+      else prompt.style.display = 'none';
+      const objectiveEl = $('objective');
+      objectiveEl.textContent = mpHud.win ? '合作通关！' : `联机中 · ${mpHud.players.filter((p) => p.connected).length} 人在线`;
+      objectiveEl.style.display = 'block';
+      const stats = backend.stats();
+      $('status').innerHTML = `${runtime.renderScene?.name || runtime.sceneId} · 联机<br/>${stats.fps} fps · ${stats.drawCalls} draws`;
+      return;
+    }
     const quests = [...runtime.state.quests.values()];
     $('quest-list').innerHTML = quests.map((q) => {
       const done = q.status === 'complete';

@@ -166,7 +166,65 @@ export const apiClient = {
     api<{ ok: boolean; states: { state: string; at: string }[] }>(`/api/scenes/${sceneId}/export/states?buildId=${encodeURIComponent(buildId)}`),
   exportForgeax: (sceneId: string, body: { commercial: boolean; runSdk: boolean; waivers?: ExportWaiverInput[] }) =>
     api<ExportForgeaxResult>(`/api/scenes/${sceneId}/export/forgeax`, { method: 'POST', body: JSON.stringify(body) }),
+  mpStart: (sceneId: string, body: MpStartBody) =>
+    api<{ ok: boolean; status: MpStatus }>(`/api/scenes/${sceneId}/multiplayer/start`, { method: 'POST', body: JSON.stringify(body) }),
+  mpStop: (sceneId: string) =>
+    api<{ ok: boolean; status: MpStatus }>(`/api/scenes/${sceneId}/multiplayer/stop`, { method: 'POST', body: '{}' }),
+  mpStatus: (sceneId: string) =>
+    api<{ ok: boolean; status: MpStatus }>(`/api/scenes/${sceneId}/multiplayer/status`),
+  mpKick: (sceneId: string, sessionId: string, reason?: string) =>
+    api<{ ok: boolean }>(`/api/scenes/${sceneId}/multiplayer/kick`, { method: 'POST', body: JSON.stringify({ sessionId, ...(reason ? { reason } : {}) }) }),
+  mpSetRole: (sceneId: string, sessionId: string, role: string) =>
+    api<{ ok: boolean }>(`/api/scenes/${sceneId}/multiplayer/role`, { method: 'POST', body: JSON.stringify({ sessionId, role }) }),
+  mpRevoke: (sceneId: string, sessionId: string) =>
+    api<{ ok: boolean }>(`/api/scenes/${sceneId}/multiplayer/revoke`, { method: 'POST', body: JSON.stringify({ sessionId }) }),
+  mpLog: (sceneId: string, limit = 100) =>
+    api<{ ok: boolean; entries: MpAuditEntry[] }>(`/api/scenes/${sceneId}/multiplayer/log?limit=${limit}`),
 };
+
+export interface MpStartBody {
+  tcpPort?: number;
+  wsPort?: number;
+  host?: string;
+  maxPlayers?: number;
+  hostPlayerName?: string;
+  transports?: string[];
+}
+
+export interface MpPlayerInfo {
+  sessionId: string;
+  playerId: string;
+  name: string;
+  role: string;
+  connected: boolean;
+}
+
+export interface MpStatus {
+  running: boolean;
+  sceneId?: string;
+  revision?: number;
+  fencingEpoch?: number;
+  tick?: number;
+  win?: boolean;
+  players?: MpPlayerInfo[];
+  intentsApplied?: number;
+  intentsRejected?: number;
+  tickMsP95?: number;
+  tcp?: { host: string; port: number } | null;
+  ws?: { host: string; port: number } | null;
+  addresses?: { tcp?: string; ws?: string };
+}
+
+export interface MpAuditEntry {
+  at: string;
+  sessionId?: string;
+  playerId?: string;
+  actor?: string;
+  kind: string;
+  detail: string;
+  result: string;
+  revision?: number;
+}
 
 export interface ExportWaiverInput {
   ruleId: string;

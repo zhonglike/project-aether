@@ -8,7 +8,14 @@
 //   native/headless clients and multi-process E2E.
 // - WsTransport (ws-transport.ts): RFC6455 WebSocket for browser
 //   clients (exported games join by address).
-import type { ServerConnection } from './server.js';
+/** Server-side end of a transport connection (string messages both ways). */
+export interface ServerConnection {
+  id: string;
+  send(data: string): void;
+  close(): void;
+  onMessage(cb: (data: string) => void): void;
+  onClose(cb: () => void): void;
+}
 
 export interface TransportListener {
   onConnection(cb: (conn: ServerConnection) => void): void;

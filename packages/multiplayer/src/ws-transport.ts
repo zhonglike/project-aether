@@ -8,8 +8,7 @@
 import * as http from 'node:http';
 import * as net from 'node:net';
 import { createHash, randomBytes } from 'node:crypto';
-import type { ServerConnection } from './server.js';
-import type { ClientSocket, TransportListener } from './transport.js';
+import type { ClientSocket, ServerConnection, TransportListener } from './transport.js';
 
 const GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 const MAX_PAYLOAD = 4 * 1024 * 1024;

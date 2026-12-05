@@ -78,6 +78,7 @@ export type ClientMessage = HelloMessage | IntentMessage | PingMessage | ResyncM
 // ---- server -> client -------------------------------------------------------
 
 export interface PlayerInfo {
+  sessionId: string;
   playerId: string;
   name: string;
   role: MpRole;

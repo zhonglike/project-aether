@@ -4,8 +4,7 @@
 // and Windows; the M17 TCP IPC lessons apply: bind loopback by
 // default, explicit host for LAN).
 import * as net from 'node:net';
-import type { ServerConnection } from './server.js';
-import type { ClientSocket, TransportListener } from './transport.js';
+import type { ClientSocket, ServerConnection, TransportListener } from './transport.js';
 
 const MAX_FRAME = 4 * 1024 * 1024;
 let connSeq = 0;
