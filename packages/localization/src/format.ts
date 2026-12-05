@@ -5,7 +5,7 @@
 
 import { isPluralEntry, type LocaleId, type LocalizationDiagnostic, type StringEntry, type StringTableSet } from './tables.js';
 
-export type FormatArgs = Record<string, string | number>;
+export type FormatArgs = Record<string, string | number | undefined>;
 
 const PLACEHOLDER_RE = /\{([A-Za-z0-9_]+)\}/g;
 
@@ -39,8 +39,9 @@ export function formatText(
     }
   }
   const text = template.replace(PLACEHOLDER_RE, (_m, name: string) => {
+    if (!(name in args)) return `{${name}}`;
     const v = args[name];
-    if (v === undefined) return `{${name}}`;
+    if (v === undefined) return '';
     return typeof v === 'number' ? formatNumber(locale, v) : v;
   });
   return { text, diagnostics };

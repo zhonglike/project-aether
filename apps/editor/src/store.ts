@@ -1,6 +1,7 @@
 // Editor store: read-only mirror of authoritative scene state.
 // The mirror applies server deltas; it never writes project files directly.
 import { create } from 'zustand';
+import { t, useI18n } from '@aether/editor-ui';
 import { applyDelta, builtinRegistry, emptyScene, newUuid, type SceneData } from '@aether/engine-core';
 import { apiClient, currentActor, type AssetInfo, type Project, type SceneInfo, type SubmitResult } from './api.js';
 import { applyToPoint, compose, decompose, hasShear, invert, multiply, snapValue, worldMatrixOf } from './transformMath.js';
@@ -31,6 +32,8 @@ interface EditorState {
   writeBlocked: boolean;
   writeBlockedReason: string;
   lastResult: string;
+  /** True when lastResult reports a rejection (structured; UI must not sniff message text). */
+  lastResultRejected: boolean;
   /** Structured report of the last batch delete (M9-T36): deleted/skipped/failed kept distinct. */
   lastBatchDelete: BatchDeleteReport | null;
   selectedEntityId: string | null;
@@ -116,6 +119,7 @@ export const useEditor = create<EditorState>((set, get) => ({
   writeBlocked: false,
   writeBlockedReason: '',
   lastResult: '',
+  lastResultRejected: false,
   lastBatchDelete: null,
   selectedEntityId: null,
   selectedIds: [],
@@ -163,7 +167,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       selectedEntityId: null,
       selectedIds: [],
       gizmoPreview: null,
-      lastResult: `已打开场景（修订 ${revision}）`,
+      lastResult: t('ed.storets.eb2f70', { a0: revision }),
     });
     await get().refreshAssets().catch(() => undefined);
   },
@@ -172,7 +176,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     if (!id) return;
     await apiClient.checkpoint(id).catch(() => undefined);
     await apiClient.closeScene(id);
-    set({ sceneId: null, mirror: null, revision: 0, lastResult: '场景已保存并关闭' });
+    set({ sceneId: null, mirror: null, revision: 0, lastResult: t('ed.storets.49f867') });
   },
   syncMirror: async () => {
     const { sceneId, revision, mirror } = get();
@@ -195,7 +199,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     if (!sceneId) throw new Error('no scene open');
     if (get().mode === 'player') {
       const rejected: SubmitResult = { status: 'rejected', code: 'PLAYER_MODE', message: 'player mode cannot reach edit commands', commandId: '' };
-      set({ lastResult: '已拒绝：PLAYER_MODE 玩家模式不可达编辑命令' });
+      set({ lastResult: t('ed.storets.069a75'), lastResultRejected: true });
       return rejected;
     }
     const command = { commandId: newUuid(), actor: currentActor(), baseRevision: revision, type, params };
@@ -204,24 +208,24 @@ export const useEditor = create<EditorState>((set, get) => ({
       await get().syncMirror();
       result = await apiClient.submit(sceneId, { ...command, baseRevision: get().revision });
     }
-    set({ lastResult: result.status === 'committed' ? `已提交（修订 ${result.revision}）` : `已拒绝：${result.code} ${result.message ?? ''}` });
+    set({ lastResult: result.status === 'committed' ? t('ed.storets.b9ccab', { a0: result.revision }) : t('ed.storets.9999ff', { a0: result.code, a1: result.message ?? '' }), lastResultRejected: result.status !== 'committed' });
     await get().syncMirror();
     return result;
   },
   undo: async () => {
-    if (get().mode === 'player') { set({ lastResult: '玩家模式不可撤销' }); return; }
+    if (get().mode === 'player') { set({ lastResult: t('ed.storets.82ae39'), lastResultRejected: true }); return; }
     const { sceneId } = get();
     if (!sceneId) return;
     const r = await apiClient.undo(sceneId);
-    set({ lastResult: r.status === 'committed' ? '撤销成功' : `撤销被拒：${r.code}` });
+    set({ lastResult: r.status === 'committed' ? t('ed.storets.9656a4') : t('ed.storets.19b827', { a0: r.code }), lastResultRejected: r.status !== 'committed' });
     await get().syncMirror();
   },
   redo: async () => {
-    if (get().mode === 'player') { set({ lastResult: '玩家模式不可重做' }); return; }
+    if (get().mode === 'player') { set({ lastResult: t('ed.storets.cd6d6c'), lastResultRejected: true }); return; }
     const { sceneId } = get();
     if (!sceneId) return;
     const r = await apiClient.redo(sceneId);
-    set({ lastResult: r.status === 'committed' ? '重做成功' : `重做被拒：${r.code}` });
+    set({ lastResult: r.status === 'committed' ? t('ed.storets.110aac') : t('ed.storets.640447', { a0: r.code }), lastResultRejected: r.status !== 'committed' });
     await get().syncMirror();
   },
   selectEntity: (id, additive = false) => {
@@ -235,7 +239,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     }
   },
   setSelection: (ids) => set({ selectedIds: [...ids], selectedEntityId: ids.length > 0 ? ids[ids.length - 1]! : null }),
-  setMode: (m) => set({ mode: m, gizmoPreview: null, lastResult: m === 'player' ? '已切换到玩家模式（编辑命令不可达）' : '已切换到开发者模式' }),
+  setMode: (m) => set({ mode: m, gizmoPreview: null, lastResult: m === 'player' ? t('ed.storets.349c82') : t('ed.storets.8426d2') }),
   setGizmoMode: (m) => set({ gizmoMode: m }),
   setGizmoSpace: (gizmoSpace) => set({ gizmoSpace }),
   setGizmoPivot: (gizmoPivot) => set({ gizmoPivot }),
@@ -245,7 +249,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     if (!sceneId) throw new Error('no scene open');
     if (get().mode === 'player') {
       const rejected: SubmitResult = { status: 'rejected', code: 'PLAYER_MODE', message: 'player mode cannot reach edit commands', commandId: '' };
-      set({ lastResult: '已拒绝：PLAYER_MODE 玩家模式不可达编辑命令' });
+      set({ lastResult: t('ed.storets.069a75'), lastResultRejected: true });
       return rejected;
     }
     let result = await apiClient.submitTransaction(sceneId, {
@@ -257,7 +261,7 @@ export const useEditor = create<EditorState>((set, get) => ({
         transactionId: newUuid(), actor: currentActor(), baseRevision: get().revision, commands,
       });
     }
-    set({ lastResult: result.status === 'committed' ? `已提交事务（修订 ${result.revision}）` : `事务被拒：${result.code} ${result.message ?? ''}` });
+    set({ lastResult: result.status === 'committed' ? t('ed.storets.d113f6', { a0: result.revision }) : t('ed.storets.56920a', { a0: result.code, a1: result.message ?? '' }), lastResultRejected: result.status !== 'committed' });
     await get().syncMirror();
     return result;
   },
@@ -267,7 +271,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     const skipped = items.length - usable.length;
     if (usable.length === 0) {
       const rejected: SubmitResult = { status: 'rejected', code: 'VALIDATION', message: 'no editable entities (locked or missing)', commandId: '' };
-      set({ lastResult: '已拒绝：所选实体均已锁定或不存在' });
+      set({ lastResult: t('ed.storets.72df10'), lastResultRejected: true });
       return rejected;
     }
     // World-geometry entities (Road/River/Bridge) keep geometry in component
@@ -301,12 +305,12 @@ export const useEditor = create<EditorState>((set, get) => ({
       cmds.push({ type: 'component.set', params: { entityId: i.entityId, componentType: 'Transform', fields: { position: i.transform.position, rotation: i.transform.rotation, scale: i.transform.scale } } });
     }
     const r = await get().submitTransaction(cmds);
-    if (skipped > 0 && r.status === 'committed') set({ lastResult: `已提交变换（跳过 ${skipped} 个锁定实体，修订 ${r.revision}）` });
+    if (skipped > 0 && r.status === 'committed') set({ lastResult: t('ed.storets.f454ae', { a0: skipped, a1: r.revision }) });
     return r;
   },
   beginGizmo: () => set({ gizmoPreview: {} }),
   updateGizmo: (preview) => set({ gizmoPreview: preview }),
-  cancelGizmo: () => set({ gizmoPreview: null, lastResult: '已取消变换（未提交命令）' }),
+  cancelGizmo: () => set({ gizmoPreview: null, lastResult: t('ed.storets.dfa76e') }),
   setEntityFlags: async (ids, flags) => {
     const usable = ids.filter((id) => get().mirror?.entities[id]);
     if (usable.length === 0) return { status: 'rejected', code: 'VALIDATION', message: 'no entities', commandId: '' };
@@ -353,7 +357,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     const errors = builtinRegistry().validate(componentType, { [field]: value });
     if (errors.length > 0) {
       const rejected: SubmitResult = { status: 'rejected', code: 'VALIDATION', message: errors.join('; '), commandId: '' };
-      set({ lastResult: `已拒绝（本地校验）：${errors.join('; ')}` });
+      set({ lastResult: t('ed.storets.d9c93e', { a0: errors.join('; ') }), lastResultRejected: true });
       return rejected;
     }
     const usable = ids.filter((id) => get().mirror?.entities[id]);
@@ -404,7 +408,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       }
       commands.push({
         type: 'entity.create',
-        params: { entityId: newId, name: isRoot ? `${src.name} 副本` : src.name, parentId: newParentId, tags: [...src.tags], components },
+        params: { entityId: newId, name: isRoot ? t('ed.storets.eb9de5', { a0: src.name }) : src.name, parentId: newParentId, tags: [...src.tags], components },
       });
       for (const child of Object.values(mirror.entities)) {
         if (child.parentId === srcId) cloneSubtree(child.id, newId, false);
@@ -425,20 +429,20 @@ export const useEditor = create<EditorState>((set, get) => ({
     const plan = planBatchDelete(selectedIds, mirror.entities);
     if (plan.deleteIds.length === 0) {
       const report: BatchDeleteReport = { deleted: [], skipped: plan.skipped };
-      set({ lastBatchDelete: report, lastResult: describeBatchDelete(report) });
+      set({ lastBatchDelete: report, lastResult: describeBatchDelete(report), lastResultRejected: !!report.failed });
       return { status: 'rejected', code: 'VALIDATION', message: 'all selected skipped (locked/missing/blocked)', commandId: '' };
     }
     const r = await get().submitTransaction(plan.deleteIds.map((id) => ({ type: 'entity.delete', params: { entityId: id } })));
     if (r.status === 'committed') {
       const report: BatchDeleteReport = { deleted: plan.deleteIds, skipped: plan.skipped };
       get().setSelection([]);
-      set({ lastBatchDelete: report, lastResult: describeBatchDelete(report) });
+      set({ lastBatchDelete: report, lastResult: describeBatchDelete(report), lastResultRejected: !!report.failed });
     } else {
       const report: BatchDeleteReport = {
         deleted: [], skipped: plan.skipped,
         failed: { code: r.code ?? 'UNKNOWN', message: r.message ?? '' },
       };
-      set({ lastBatchDelete: report, lastResult: describeBatchDelete(report) });
+      set({ lastBatchDelete: report, lastResult: describeBatchDelete(report), lastResultRejected: !!report.failed });
     }
     return r;
   },
@@ -531,17 +535,17 @@ export const useEditor = create<EditorState>((set, get) => ({
     }
     const result = await apiClient.importAsset(sceneId, file.name, btoa(binary));
     if (result.ok && result.asset) {
-      set({ lastResult: `资产已导入：${result.asset.name}（${result.format}${result.asset.duplicate ? '，重复内容' : ''}）` });
+      set({ lastResult: t('ed.storets.ebe59a', { a0: result.asset.name, a1: result.format, a2: result.asset.duplicate ? t('ed.storets.c973b8') : '' }) });
       await get().refreshAssets();
     } else {
-      set({ lastResult: `资产导入被拒：${result.errors.join('；')}` });
+      set({ lastResult: t('ed.storets.62ccd2', { a0: result.errors.join('；') }) });
     }
   },
 
   placeAsset: async (asset) => {
     const { selectedEntityId } = get();
     if (!selectedEntityId) {
-      set({ lastResult: '先在层级里选中一个实体再放置资产' });
+      set({ lastResult: t('ed.storets.6c743d') });
       return;
     }
     await get().submit('asset.place', { entityId: selectedEntityId, assetId: asset.assetId, contentHash: asset.contentHash });
@@ -598,7 +602,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     const result = await apiClient.submitTransaction(sceneId, {
       transactionId: newUuid(), actor: currentActor(), baseRevision: revision, commands,
     });
-    set({ lastResult: result.status === 'committed' ? `散布 ${placements.length} 个物件（修订 ${result.revision}）` : `散布被拒：${result.code}` });
+    set({ lastResult: result.status === 'committed' ? t('ed.storets.42fd43', { a0: placements.length, a1: result.revision }) : t('ed.storets.5be9a5', { a0: result.code }), lastResultRejected: result.status !== 'committed' });
     await get().syncMirror();
     return result.status === 'committed' ? placements.length : 0;
   },

@@ -3,7 +3,9 @@
 // transaction (multi-select). Invalid values are rejected locally with a
 // message and never submitted; the core registry re-validates server-side.
 import { useMemo, useState } from 'react';
-import { Button, Icon } from '@aether/editor-ui';
+import {
+  Button, Icon, t, useI18n,
+} from '@aether/editor-ui';
 import { builtinRegistry, type FieldSchema } from '@aether/engine-core';
 import { useEditor } from './store.js';
 
@@ -12,6 +14,7 @@ const registry = builtinRegistry();
 function FieldEditor({ entityIds, componentType, field, schema, value, mixed }: {
   entityIds: string[]; componentType: string; field: string; schema: FieldSchema; value: unknown; mixed: boolean;
 }) {
+  useI18n(); // M35: re-render on locale change
   const [draft, setDraft] = useState<string | null>(null);
   const [error, setError] = useState('');
   const st = useEditor;
@@ -42,7 +45,7 @@ function FieldEditor({ entityIds, componentType, field, schema, value, mixed }: 
             defaultValue={mixed ? '' : v[axis]}
             onBlur={(e) => {
               const n = Number(e.target.value);
-              if (e.target.value === '' || !Number.isFinite(n)) { setError(`${field}.${axis} 必须是数字`); return; }
+              if (e.target.value === '' || !Number.isFinite(n)) { setError(t('ed.inspectorpanel.29f595', { a0: field, a1: axis })); return; }
               void commit({ ...v, [axis]: n });
             }}
             onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
@@ -62,17 +65,17 @@ function FieldEditor({ entityIds, componentType, field, schema, value, mixed }: 
     );
   } else if (schema.type === 'assetRef') {
     const ref = (value ?? {}) as { assetId?: string };
-    editor = <span style={{ fontSize: 12, color: 'var(--aether-text-muted)', fontFamily: 'ui-monospace, monospace' }}>{mixed ? '—' : (ref.assetId || '（无资产）')}</span>;
+    editor = <span style={{ fontSize: 12, color: 'var(--aether-text-muted)', fontFamily: 'ui-monospace, monospace' }}>{mixed ? '—' : (ref.assetId || t('ed.inspectorpanel.9bb0da'))}</span>;
   } else if (schema.type === 'any') {
     editor = (
       <div>
         <textarea style={{ ...inputStyle, minHeight: 44, fontFamily: 'ui-monospace, monospace' }} value={shown}
-          placeholder={mixed ? '—（多值不同）' : 'JSON'}
+          placeholder={mixed ? t('ed.inspectorpanel.debe4a') : 'JSON'}
           onChange={(e) => setDraft(e.target.value)} />
         <Button onClick={() => {
           try { void commit(JSON.parse(draft ?? 'null')); }
-          catch { setError('JSON 解析失败，未提交'); }
-        }}>应用</Button>
+          catch { setError(t('ed.inspectorpanel.d0debb')); }
+        }}>{t('ed.inspectorpanel.456202')}</Button>
       </div>
     );
   } else {
@@ -84,7 +87,7 @@ function FieldEditor({ entityIds, componentType, field, schema, value, mixed }: 
           if (draft === null) return;
           if (schema.type === 'number') {
             const n = Number(draft);
-            if (draft.trim() === '' || !Number.isFinite(n)) { setError(`${field} 必须是有限数字`); setDraft(null); return; }
+            if (draft.trim() === '' || !Number.isFinite(n)) { setError(t('ed.inspectorpanel.87b126', { a0: field })); setDraft(null); return; }
             void commit(n);
           } else void commit(draft);
         }}
@@ -103,6 +106,7 @@ function FieldEditor({ entityIds, componentType, field, schema, value, mixed }: 
 }
 
 export function InspectorPanel() {
+  useI18n(); // M35: re-render on locale change
   const mirror = useEditor((s) => s.mirror);
   const selectedIds = useEditor((s) => s.selectedIds);
   const mode = useEditor((s) => s.mode);
@@ -112,7 +116,7 @@ export function InspectorPanel() {
     () => (mirror ? selectedIds.map((id) => mirror.entities[id]).filter(Boolean) : []),
     [mirror, selectedIds],
   );
-  if (!mirror || entities.length === 0) return <div style={{ color: 'var(--aether-text-muted)', fontSize: 13 }}>未选择实体</div>;
+  if (!mirror || entities.length === 0) return <div style={{ color: 'var(--aether-text-muted)', fontSize: 13 }}>{t('ed.inspectorpanel.61992c')}</div>;
   const dev = mode === 'developer';
   const commonTypes = Object.keys(entities[0]!.components).filter((t) => entities.every((e) => t in e!.components));
   const primary = entities[entities.length - 1]!;
@@ -125,8 +129,8 @@ export function InspectorPanel() {
   return (
     <div>
       <div style={{ fontSize: 12, color: 'var(--aether-text-muted)', marginBottom: 6 }}>
-        {entities.length === 1 ? primary.name : `已选 ${entities.length} 个实体（共同组件）`}
-        {primary.locked ? ' · 已锁定（编辑将被拒绝）' : ''}
+        {entities.length === 1 ? primary.name : t('ed.inspectorpanel.798d1b', { a0: entities.length })}
+        {primary.locked ? t('ed.inspectorpanel.28cd94') : ''}
       </div>
       {commonTypes.map((type) => {
         const schema = registry.get(type);
@@ -137,7 +141,7 @@ export function InspectorPanel() {
               <span style={{ fontWeight: 600, flex: 1 }}>{type}</span>
               {dev && type !== 'Transform' && (
                 <Button variant="danger" onClick={() => void st.getState().removeComponent(selectedIds, type)}>
-                  <Icon name="trash" size={12} /> 移除
+                  <Icon name="trash" size={12} /> {t('ed.inspectorpanel.2f752c')}
                 </Button>
               )}
             </div>
@@ -160,10 +164,10 @@ export function InspectorPanel() {
         <div style={{ display: 'flex', gap: 6 }}>
           <select value={addType} onChange={(e) => setAddType(e.target.value)}
             style={{ flex: 1, background: 'var(--aether-input-bg)', color: 'var(--aether-text)', border: '1px solid var(--aether-border)', borderRadius: 5, padding: '4px 6px' }}>
-            <option value="">添加组件…</option>
+            <option value="">{t('ed.inspectorpanel.8073b0')}</option>
             {addable.map((t) => <option key={t} value={t}>{t}</option>)}
           </select>
-          <Button onClick={() => { if (addType) void st.getState().addComponent(selectedIds, addType); }}>添加</Button>
+          <Button onClick={() => { if (addType) void st.getState().addComponent(selectedIds, addType); }}>{t('ed.inspectorpanel.94191c')}</Button>
         </div>
       )}
     </div>

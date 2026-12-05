@@ -1,3 +1,4 @@
+import { t, useI18n } from '@aether/editor-ui';
 // Batch-delete planning (M9-T36, review #8 action item).
 //
 // Five rules for batch deletion with locked entities:
@@ -92,22 +93,22 @@ export function planBatchDelete(
 }
 
 const REASON_LABEL: Record<BatchDeleteSkipReason, string> = {
-  locked: '锁定',
-  missing: '不存在',
-  'descendant-of-selected': '已选父级子级',
-  'locked-descendant': '含锁定子级',
+  locked: t('ed.batchdeletets.0b707d'),
+  missing: t('ed.batchdeletets.0d864b'),
+  'descendant-of-selected': t('ed.batchdeletets.f65f0c'),
+  'locked-descendant': t('ed.batchdeletets.78951a'),
 };
 
 /** Human-readable summary that keeps deleted / skipped / failed distinct. */
 export function describeBatchDelete(report: BatchDeleteReport): string {
   const skipText = report.skipped.length > 0
-    ? `；跳过 ${report.skipped.length} 个（${report.skipped.map((s) => `${s.id}:${REASON_LABEL[s.reason]}`).join('、')}）`
+    ? t('ed.batchdelete.skip', { count: report.skipped.length, detail: report.skipped.map((s) => `${s.id}:${REASON_LABEL[s.reason]}`).join('、') })
     : '';
   if (report.failed) {
-    return `批量删除失败（${report.failed.code} ${report.failed.message}）：未删除任何实体，事务已整体回滚${skipText}`;
+    return t('ed.batchdeletets.e653eb', { a0: report.failed.code, a1: report.failed.message, a2: skipText });
   }
   if (report.deleted.length === 0) {
-    return `未删除：所选实体全部跳过${skipText}`;
+    return t('ed.batchdeletets.85d500', { a0: skipText });
   }
-  return `已删除 ${report.deleted.length} 个实体${skipText}`;
+  return t('ed.batchdeletets.0fec46', { a0: report.deleted.length, a1: skipText });
 }

@@ -1,5 +1,6 @@
 // 3D viewport: ThreeBackend + orbit editor camera + picking + stats.
 import { useEffect, useRef, useState } from 'react';
+import { t, useI18n } from '@aether/editor-ui';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
@@ -11,6 +12,7 @@ import { apiClient } from './api.js';
 import { VIEWPORT_KEY_ACTIONS } from './shortcutsCatalog.js';
 
 export function Viewport() {
+  useI18n(); // M35: re-render on locale change
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const backendRef = useRef<ThreeBackend | null>(null);
   const controlsRef = useRef<OrbitControls | null>(null);
@@ -118,7 +120,7 @@ export function Viewport() {
         if (!preview) return;
         useEditor.getState().updateGizmo(preview);
         const sheared = Object.values(preview).some((tv) => hasShear(compose(tv)));
-        useEditor.setState({ gizmoWarning: sheared ? '父级旋转+非均匀缩放含剪切：已按 TRS 近似（位置精确）' : null });
+        useEditor.setState({ gizmoWarning: sheared ? t('ed.viewport.0d3a3c') : null });
         backend.setPreviewTransforms(new Map(Object.entries(preview)));
       });
       const resize = () => {
@@ -377,11 +379,11 @@ export function Viewport() {
                 border: '1px solid ' + (gizmoMode === m ? '#ffb020' : '#444'),
                 background: gizmoMode === m ? 'rgba(255,176,32,0.2)' : 'transparent', color: '#e8e8e8',
               }}>
-              {m === 'translate' ? '移动 W' : m === 'rotate' ? '旋转 E' : '缩放 R'}
+              {m === 'translate' ? t('ed.viewport.2b4035') : m === 'rotate' ? t('ed.viewport.bb2cf2') : t('ed.viewport.da648a')}
             </button>
           ))}
           <span style={{ fontSize: 11, color: '#a3a3a3', alignSelf: 'center', marginLeft: 4 }}>
-            已选 {selectedIds.length} · Shift+拖拽框选 · Esc 取消拖动
+            {t('ed.viewport.f24ddc')}  {selectedIds.length} {t('ed.viewport.76189e')}
           </span>
         </div>
       )}
@@ -391,14 +393,14 @@ export function Viewport() {
           background: 'rgba(10,10,10,0.65)', padding: 4, borderRadius: 6, maxWidth: 460,
         }}>
           <button style={{ fontSize: 11, padding: '3px 8px', borderRadius: 4, cursor: 'pointer', border: '1px solid #444', background: 'transparent', color: '#e8e8e8' }}
-            onClick={() => void useEditor.getState().duplicateSelected()}>复制</button>
+            onClick={() => void useEditor.getState().duplicateSelected()}>{t('ed.viewport.4edd1d')}</button>
           <button style={{ fontSize: 11, padding: '3px 8px', borderRadius: 4, cursor: 'pointer', border: '1px solid #444', background: 'transparent', color: '#e8e8e8' }}
-            onClick={() => void useEditor.getState().deleteSelected()}>删除</button>
+            onClick={() => void useEditor.getState().deleteSelected()}>{t('ed.viewport.3755f5')}</button>
           {(['x', 'y', 'z'] as const).map((axis) => (
             <span key={axis} style={{ display: 'flex', gap: 2, alignItems: 'center' }}>
               <span style={{ fontSize: 11, color: '#a3a3a3' }}>{axis.toUpperCase()}</span>
               {(['min', 'center', 'max'] as const).map((m) => (
-                <button key={m} title={`对齐 ${axis} ${m}`} disabled={selectedIds.length < 2}
+                <button key={m} title={t('ed.viewport.87b3d3', { a0: axis, a1: m })} disabled={selectedIds.length < 2}
                   style={{ fontSize: 11, padding: '3px 5px', borderRadius: 4, cursor: 'pointer', border: '1px solid #444', background: 'transparent', color: '#e8e8e8' }}
                   onClick={() => void useEditor.getState().alignSelected(axis, m)}>
                   {m === 'min' ? '◧' : m === 'center' ? '◩' : '◨'}
@@ -408,12 +410,12 @@ export function Viewport() {
           ))}
           <label style={{ fontSize: 11, color: '#e8e8e8', display: 'flex', gap: 3, alignItems: 'center' }}>
             <input type="checkbox" checked={snap.enabled} onChange={(e) => useEditor.getState().setSnap({ enabled: e.target.checked })} />
-            吸附
+            {t('ed.viewport.990e5f')}
           </label>
-          <input type="number" step="0.1" min="0.05" value={snap.grid} title="网格吸附 (m)"
+          <input type="number" step="0.1" min="0.05" value={snap.grid} title={t('ed.viewport.979a2f')}
             style={{ width: 52, fontSize: 11, background: 'rgba(255,255,255,0.08)', color: '#e8e8e8', border: '1px solid #444', borderRadius: 4, padding: '2px 4px' }}
             onChange={(e) => useEditor.getState().setSnap({ grid: Math.max(0.05, Number(e.target.value) || 0.5) })} />
-          <input type="number" step="1" min="1" value={snap.angle} title="角度吸附 (°)"
+          <input type="number" step="1" min="1" value={snap.angle} title={t('ed.viewport.3a8fc7')}
             style={{ width: 44, fontSize: 11, background: 'rgba(255,255,255,0.08)', color: '#e8e8e8', border: '1px solid #444', borderRadius: 4, padding: '2px 4px' }}
             onChange={(e) => useEditor.getState().setSnap({ angle: Math.max(1, Number(e.target.value) || 15) })} />
         </div>
@@ -423,7 +425,7 @@ export function Viewport() {
           position: 'absolute', right: 8, top: 8, fontSize: 11, color: '#d8d8d8',
           background: 'rgba(10,10,10,0.65)', padding: '4px 8px', borderRadius: 6,
         }}>
-          笔刷：{brush.painting ? `涂抹层 ${brush.paintLayer}` : brush.mode} · 半径 {brush.radius}m · 拖拽雕刻
+          {t('ed.viewport.981f79')}{brush.painting ? t('ed.viewport.d08839', { a0: brush.paintLayer }) : brush.mode} {t('ed.viewport.d5e686')} {brush.radius}{t('ed.viewport.f4d7e3')}
         </div>
       )}
       {stats && (
@@ -437,7 +439,7 @@ export function Viewport() {
       )}
       {!mirror && (
         <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#6b6b6b', fontSize: 13 }}>
-          打开场景后显示 3D 视口
+          {t('ed.viewport.9ae80f')}
         </div>
       )}
     </div>

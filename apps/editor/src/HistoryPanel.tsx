@@ -1,25 +1,28 @@
 // F2 Undo history timeline: read-only audit view over persisted
 // command records (WAL). Viewing never mutates scene state.
 import { useEffect, useState } from 'react';
-import { Badge, Button, SectionTitle } from '@aether/editor-ui';
+import {
+  Badge, Button, SectionTitle, t, useI18n,
+} from '@aether/editor-ui';
 import { apiClient, type HistoryTimelineEntry } from './api.js';
 import { useEditor } from './store.js';
 
 function statusBadge(e: HistoryTimelineEntry) {
-  if (e.status === 'rejected') return <Badge tone="danger">已拒绝</Badge>;
-  if (e.status === 'undone') return <Badge tone="warning">已撤销</Badge>;
-  return <Badge tone="success">已提交</Badge>;
+  if (e.status === 'rejected') return <Badge tone="danger">{t('ed.historypanel.4c7c52')}</Badge>;
+  if (e.status === 'undone') return <Badge tone="warning">{t('ed.historypanel.61063b')}</Badge>;
+  return <Badge tone="success">{t('ed.historypanel.612157')}</Badge>;
 }
 
 function entryTitle(e: HistoryTimelineEntry): string {
-  if (e.kind === 'permission') return `权限 ${e.permission?.action === 'grant' ? '授予' : '回收'} ${e.permission?.capability ?? ''}`;
-  if (e.kind === 'transaction') return `事务（${(e.commandTypes ?? []).join(', ')}）`;
-  if (e.type === '__undo') return '撤销';
-  if (e.type === '__redo') return '重做';
+  if (e.kind === 'permission') return t('ed.historypanel.7ffad5', { a0: e.permission?.action === 'grant' ? t('ed.historypanel.afc60b') : t('ed.historypanel.6eda62'), a1: e.permission?.capability ?? '' });
+  if (e.kind === 'transaction') return t('ed.historypanel.14266e', { a0: (e.commandTypes ?? []).join(', ') });
+  if (e.type === '__undo') return t('ed.historypanel.9fcefd');
+  if (e.type === '__redo') return t('ed.historypanel.1238f0');
   return e.type ?? e.kind;
 }
 
 export function HistoryPanel() {
+  useI18n(); // M35: re-render on locale change
   const sceneId = useEditor((s) => s.sceneId);
   const revision = useEditor((s) => s.revision);
   const [entries, setEntries] = useState<HistoryTimelineEntry[]>([]);
@@ -50,9 +53,9 @@ export function HistoryPanel() {
   return (
     <div style={{ marginTop: 12 }}>
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-        <SectionTitle>命令历史（只读审计）</SectionTitle>
-        <span style={{ fontSize: 12, color: 'var(--aether-text-muted)' }}>共 {total} 条持久化记录</span>
-        <Button onClick={() => void load()}>刷新</Button>
+        <SectionTitle>{t('ed.historypanel.46658c')}</SectionTitle>
+        <span style={{ fontSize: 12, color: 'var(--aether-text-muted)' }}>{t('ed.historypanel.3b6ef8')} {total} {t('ed.historypanel.714eac')}</span>
+        <Button onClick={() => void load()}>{t('ed.historypanel.38108e')}</Button>
       </div>
       {error && <div style={{ color: 'var(--aether-danger)', fontSize: 12 }}>{error}</div>}
       <div data-testid="history-timeline" style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 8, maxHeight: 560, overflowY: 'auto' }}>
@@ -60,19 +63,19 @@ export function HistoryPanel() {
           <div key={e.seq} style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 12, flexWrap: 'wrap' }}>
             {statusBadge(e)}
             <span>{entryTitle(e)}</span>
-            {e.revision !== undefined && <span style={{ color: 'var(--aether-text-muted)' }}>修订 {e.revision}</span>}
+            {e.revision !== undefined && <span style={{ color: 'var(--aether-text-muted)' }}>{t('ed.historypanel.b977cd')} {e.revision}</span>}
             <span style={{ color: 'var(--aether-text-muted)' }}>{e.actor}</span>
             <span style={{ color: 'var(--aether-text-muted)' }}>
-              {e.ts !== null ? new Date(e.ts).toLocaleTimeString() : '时间未知（旧记录）'}
+              {e.ts !== null ? new Date(e.ts).toLocaleTimeString() : t('ed.historypanel.86d602')}
             </span>
-            {e.replayed && <Badge>恢复重放</Badge>}
+            {e.replayed && <Badge>{t('ed.historypanel.489339')}</Badge>}
             {e.status === 'rejected' && <span style={{ color: 'var(--aether-danger)' }}>{e.code} {e.message}</span>}
-            {e.undoOf && <span style={{ color: 'var(--aether-text-muted)' }}>撤销了 {e.undoOf.slice(0, 12)}…</span>}
-            {e.redoOf && <span style={{ color: 'var(--aether-text-muted)' }}>重做了 {e.redoOf.slice(0, 12)}…</span>}
+            {e.undoOf && <span style={{ color: 'var(--aether-text-muted)' }}>{t('ed.historypanel.c4ca19')} {e.undoOf.slice(0, 12)}…</span>}
+            {e.redoOf && <span style={{ color: 'var(--aether-text-muted)' }}>{t('ed.historypanel.975e18')} {e.redoOf.slice(0, 12)}…</span>}
             <span style={{ color: 'var(--aether-text-faint)' }}>{(e.commandId ?? e.transactionId ?? '').slice(0, 12)}</span>
           </div>
         ))}
-        {entries.length === 0 && <div style={{ fontSize: 12, color: 'var(--aether-text-muted)' }}>暂无命令记录</div>}
+        {entries.length === 0 && <div style={{ fontSize: 12, color: 'var(--aether-text-muted)' }}>{t('ed.historypanel.b733de')}</div>}
       </div>
     </div>
   );

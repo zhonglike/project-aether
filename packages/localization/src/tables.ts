@@ -63,7 +63,7 @@ export function isPluralEntry(e: StringEntry): e is PluralEntry {
 export interface ResolveResult {
   text: string;
   /** Locale that actually supplied the entry (undefined = missing). */
-  sourceLocale?: LocaleId;
+  sourceLocale?: LocaleId | undefined;
   missing: boolean;
 }
 

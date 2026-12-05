@@ -6,7 +6,9 @@
 // snapshots into the sandbox.
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { Button } from '@aether/editor-ui';
+import {
+  Button, t, useI18n,
+} from '@aether/editor-ui';
 import { ThreeBackend } from '@aether/renderer';
 import {
   PreviewClient,
@@ -28,6 +30,7 @@ interface FrameSummary {
 }
 
 export function PreviewPanel() {
+  useI18n(); // M35: re-render on locale change
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const backendRef = useRef<ThreeBackend | null>(null);
   const clientRef = useRef<PreviewClient | null>(null);
@@ -183,15 +186,15 @@ export function PreviewPanel() {
     const existing = clientRef.current;
     if (existing && (existing.isRunning || existing.status.state === 'starting')) return;
     const m = useEditor.getState().mirror;
-    if (!m) { setMessage('先打开场景'); return; }
+    if (!m) { setMessage(t('ed.previewpanel.bb301b')); return; }
     baseSceneRef.current = structuredClone(m);
     syncBase();
     const client = ensureClient();
     try {
       await client.start(structuredClone(m));
-      setMessage(`预览已启动（计划 v${client.status.planVersion}，Worker 隔离）`);
+      setMessage(t('ed.previewpanel.fd40a8', { a0: client.status.planVersion }));
     } catch (e) {
-      setMessage(`启动失败：${e instanceof Error ? e.message : String(e)}`);
+      setMessage(t('ed.previewpanel.e27856', { a0: e instanceof Error ? e.message : String(e) }));
     }
   };
 
@@ -208,12 +211,12 @@ export function PreviewPanel() {
   // Hot-reload requests from ScriptPanel (draft or saved).
   useEffect(() => previewBus.onHotReload((graphs, source) => {
     const client = clientRef.current;
-    if (!client?.isRunning) { setMessage('预览未运行，热重载已忽略'); return; }
+    if (!client?.isRunning) { setMessage(t('ed.previewpanel.b45a08')); return; }
     void client.hotReload(graphs).then((report) => {
       setMessage(report.ok
-        ? `热重载成功（${source === 'draft' ? '草稿' : '已保存'}，计划 v${report.planVersion}，排队事件 ${report.pendingEventsFlushed}）`
-        : `热重载被拒：${report.rejected.map((r) => r.code).join(', ') || report.diagnostics.map((d) => d.graphId).join(', ')}（旧计划继续运行）`);
-    }).catch((e) => setMessage(`热重载失败：${e instanceof Error ? e.message : String(e)}`));
+        ? t('ed.previewpanel.2189f6', { a0: source === 'draft' ? t('ed.previewpanel.0f4368') : t('ed.previewpanel.cdfab9'), a1: report.planVersion, a2: report.pendingEventsFlushed })
+        : t('ed.previewpanel.88e5af', { a0: report.rejected.map((r) => r.code).join(', ') || report.diagnostics.map((d) => d.graphId).join(', ') }));
+    }).catch((e) => setMessage(t('ed.previewpanel.a475d8', { a0: e instanceof Error ? e.message : String(e) })));
   }), []);
 
   // Input loop: forward held keys / look deltas to the Worker each rAF.
@@ -310,29 +313,29 @@ export function PreviewPanel() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8, height: '100%' }}>
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-        {!running && !crashed && <Button onClick={() => void start()} disabled={!mirror}>启动预览</Button>}
-        {running && <Button onClick={() => clientRef.current?.stop()}>停止</Button>}
-        {st?.state === 'running' && <Button onClick={() => clientRef.current?.pause()}>暂停</Button>}
-        {st?.state === 'paused' && <Button onClick={() => clientRef.current?.resume()}>继续</Button>}
-        {running && <Button onClick={() => void clientRef.current?.stepOnceAndWait({ held: [], pressed: [], lookYaw: 0, lookPitch: 0 })}>单步</Button>}
-        {running && <Button onClick={() => void clientRef.current?.restartFresh()}>重启预览</Button>}
-        {crashed && <Button onClick={() => void clientRef.current?.recover()}>从检查点恢复</Button>}
+        {!running && !crashed && <Button onClick={() => void start()} disabled={!mirror}>{t('ed.previewpanel.dcb338')}</Button>}
+        {running && <Button onClick={() => clientRef.current?.stop()}>{t('ed.previewpanel.a17f70')}</Button>}
+        {st?.state === 'running' && <Button onClick={() => clientRef.current?.pause()}>{t('ed.previewpanel.130448')}</Button>}
+        {st?.state === 'paused' && <Button onClick={() => clientRef.current?.resume()}>{t('ed.previewpanel.1fc1af')}</Button>}
+        {running && <Button onClick={() => void clientRef.current?.stepOnceAndWait({ held: [], pressed: [], lookYaw: 0, lookPitch: 0 })}>{t('ed.previewpanel.175a1d')}</Button>}
+        {running && <Button onClick={() => void clientRef.current?.restartFresh()}>{t('ed.previewpanel.4caa11')}</Button>}
+        {crashed && <Button onClick={() => void clientRef.current?.recover()}>{t('ed.previewpanel.6ac117')}</Button>}
         {running && (
           <Button onClick={() => {
             const m = useEditor.getState().mirror;
             if (m) previewBus.emitHotReload((m.settings['graphs'] ?? {}) as Record<string, unknown>, 'saved');
-          }}>热重载已保存脚本</Button>
+          }}>{t('ed.previewpanel.cbf03c')}</Button>
         )}
         <Button onClick={() => setCameraMode(cameraMode === 'game' ? 'overview' : 'game')}>
-          {cameraMode === 'game' ? '总览视角' : '游戏视角'}
+          {cameraMode === 'game' ? t('ed.previewpanel.229486') : t('ed.previewpanel.68e312')}
         </Button>
         <span style={{ fontSize: 12, opacity: 0.8 }}>
-          {st ? `状态 ${st.state} · 计划 v${st.planVersion} · tick ${summary?.tick ?? st.tick}` : '未启动'} · 权威修订 {revision}
+          {st ? t('ed.previewpanel.dede52', { a0: st.state, a1: st.planVersion, a2: summary?.tick ?? st.tick }) : t('ed.previewpanel.5464ac')} {t('ed.previewpanel.66a816')} {revision}
         </span>
       </div>
       {crashed && (
         <div style={{ background: 'rgba(200,40,40,0.15)', border: '1px solid rgba(200,40,40,0.5)', padding: 6, fontSize: 12 }}>
-          预览 Worker 已崩溃（{st?.crashInfo?.message ?? `code ${st?.crashInfo?.code ?? '?'}`}）。编辑器与权威场景不受影响；点「从检查点恢复」回到最后有效版本。
+          {t('ed.previewpanel.a97e2e')}{st?.crashInfo?.message ?? `code ${st?.crashInfo?.code ?? '?'}`}{t('ed.previewpanel.85d1f0')}
         </div>
       )}
       {message && <div style={{ fontSize: 12 }}>{message}</div>}
@@ -365,21 +368,21 @@ export function PreviewPanel() {
         <canvas ref={canvasRef} style={{ width: '100%', height: '100%', display: 'block' }} />
       </div>
       <div style={{ fontSize: 12, display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-        <span>玩家 {summary?.playerPos ?? '-'}</span>
-        <span>目标 {summary?.objective || '-'}</span>
-        <span>背包 {summary ? Object.entries(summary.inventory).map(([k, v]) => `${k}×${v}`).join(' ') || '空' : '-'}</span>
-        <span>操作：点画布后 WASD 移动 · E 互动 · 拖拽转视角 · C 切视角</span>
+        <span>{t('ed.previewpanel.e7c319')} {summary?.playerPos ?? '-'}</span>
+        <span>{t('ed.previewpanel.941f08')} {summary?.objective || '-'}</span>
+        <span>{t('ed.previewpanel.ff3d08')} {summary ? Object.entries(summary.inventory).map(([k, v]) => `${k}×${v}`).join(' ') || t('ed.previewpanel.empty') : '-'}</span>
+        <span>{t('ed.previewpanel.583193')}</span>
       </div>
       {st?.lastSwap && (
         <div style={{ fontSize: 12 }}>
-          最近切换：{st.lastSwap.ok ? `成功 v${st.lastSwap.planVersion}` : '被拒'}
-          {st.lastSwap.migrations.map((m) => ` · ${m.graphId} 迁移[${m.migratedVars.join(',')}] 新增[${m.addedVars.join(',')}] 丢弃[${m.droppedVars.join(',')}]`).join('')}
-          {st.lastSwap.rejected.map((r) => ` · 拒绝 ${r.graphId}: ${r.code}`).join('')}
+          {t('ed.previewpanel.lastSwap')}{st.lastSwap.ok ? t('ed.previewpanel.338b6d', { a0: st.lastSwap.planVersion }) : t('ed.previewpanel.230c5b')}
+          {st.lastSwap.migrations.map((m) => t('ed.previewpanel.4a2457', { a0: m.graphId, a1: m.migratedVars.join(','), a2: m.addedVars.join(','), a3: m.droppedVars.join(',') })).join('')}
+          {st.lastSwap.rejected.map((r) => t('ed.previewpanel.245af8', { a0: r.graphId, a1: r.code })).join('')}
         </div>
       )}
       {summary && summary.errors.length > 0 && (
         <div style={{ fontSize: 12 }}>
-          脚本错误（点定位到节点）：
+          {t('ed.previewpanel.00cd21')}
           {summary.errors.map((e, i) => (
             <button
               key={i}
@@ -391,7 +394,7 @@ export function PreviewPanel() {
           ))}
         </div>
       )}
-      {!sceneId && <div style={{ fontSize: 12 }}>先打开一个场景再启动预览。</div>}
+      {!sceneId && <div style={{ fontSize: 12 }}>{t('ed.previewpanel.218158')}</div>}
     </div>
   );
 }

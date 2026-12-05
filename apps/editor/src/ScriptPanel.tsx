@@ -4,7 +4,9 @@
 // be saved, and diagnostics point at the offending node/port.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Badge, Button, Checkbox, NumberInput, SectionTitle, Select, TextInput } from '@aether/editor-ui';
+import {
+  Badge, Button, Checkbox, NumberInput, SectionTitle, Select, TextInput, t, useI18n,
+} from '@aether/editor-ui';
 import {
   ALL_CAPABILITIES, NODE_DEFS, NODE_DEF_BY_TYPE, parseGraph, persistenceLabel, searchNodes, serializeGraph,
   type GraphDocument, type NodeCategory,
@@ -29,6 +31,7 @@ const NODE_W = 190;
 interface PendingPort { node: string; port: string; kind: 'in' | 'out' }
 
 export function ScriptPanel() {
+  useI18n(); // M35: re-render on locale change
   const mirror = useEditor((s) => s.mirror);
   const mode = useEditor((s) => s.mode);
   const st = useEditor;
@@ -95,11 +98,11 @@ export function ScriptPanel() {
     const r = await st.getState().submit('graph.save', { graphId: draft.graphId, graph: draft });
     if (r.status === 'committed') {
       setDirty(false);
-      setMessage(`已保存（修订 ${r.revision}，计划 ${summary.planHash?.slice(0, 12)}…）`);
+      setMessage(t('ed.scriptpanel.b10f30', { a0: r.revision, a1: summary.planHash?.slice(0, 12) }));
       // M15: saved graphs hot-swap into the running preview (sandbox only).
       previewBus.emitHotReload({ ...savedGraphs, [draft.graphId]: draft }, 'saved');
     } else {
-      setMessage(`保存被拒：${r.code} ${r.message ?? ''}`);
+      setMessage(t('ed.scriptpanel.d987f2', { a0: r.code, a1: r.message ?? '' }));
     }
   };
 
@@ -123,7 +126,7 @@ export function ScriptPanel() {
   const deleteGraph = async () => {
     if (!draft) return;
     const r = await st.getState().submit('graph.delete', { graphId: draft.graphId });
-    setMessage(r.status === 'committed' ? '已删除图' : `删除被拒：${r.code}`);
+    setMessage(r.status === 'committed' ? t('ed.scriptpanel.eccf4b') : t('ed.scriptpanel.9e324d', { a0: r.code }));
     if (r.status === 'committed') { setDraft(null); setDirty(false); }
   };
 
@@ -141,12 +144,12 @@ export function ScriptPanel() {
   const importGraph = () => {
     try {
       const { graph, diagnostics } = parseGraph(JSON.parse(importText));
-      if (!graph) { setMessage(`导入失败：${diagnostics.map((d) => d.message).join('; ')}`); return; }
+      if (!graph) { setMessage(t('ed.scriptpanel.21f6f3', { a0: diagnostics.map((d) => d.message).join('; ') })); return; }
       setDraft(graph); setSavedVersion(savedGraphs[graph.graphId]?.version ?? 0); setDirty(true);
       setImportText('');
-      setMessage('已导入为草稿（保存后生效）');
+      setMessage(t('ed.scriptpanel.352b66'));
     } catch {
-      setMessage('导入失败：JSON 无效');
+      setMessage(t('ed.scriptpanel.9967c0'));
     }
   };
 
@@ -202,34 +205,34 @@ export function ScriptPanel() {
           onChange={(v) => openGraph(v)}
           options={Object.values(savedGraphs).map((g) => ({ value: g.graphId, label: `${g.name} (v${g.version})` }))}
         />
-        {dev && <Button onClick={newGraph}>新建图</Button>}
-        {dev && draft && <Button onClick={duplicateGraph}>复制</Button>}
-        {dev && draft && savedGraphs[draft.graphId] && <Button variant="danger" onClick={() => void deleteGraph()}>删除图</Button>}
-        {draft && <Button onClick={exportGraph}>导出 JSON</Button>}
+        {dev && <Button onClick={newGraph}>{t('ed.scriptpanel.2bf17a')}</Button>}
+        {dev && draft && <Button onClick={duplicateGraph}>{t('ed.scriptpanel.4edd1d')}</Button>}
+        {dev && draft && savedGraphs[draft.graphId] && <Button variant="danger" onClick={() => void deleteGraph()}>{t('ed.scriptpanel.15bfd4')}</Button>}
+        {draft && <Button onClick={exportGraph}>{t('ed.scriptpanel.3b9ec1')}</Button>}
         {dev && draft && (
           <Button disabled={!summary?.ok} onClick={() => previewBus.emitHotReload({ ...savedGraphs, [draft.graphId]: draft }, 'draft')}>
-            热重载草稿到预览
+            {t('ed.scriptpanel.20b606')}
           </Button>
         )}
         {dev && draft && (
           <Button variant="primary" disabled={!summary?.ok || !dirty} onClick={() => void save()}>
-            保存图（M0 命令）
+            {t('ed.scriptpanel.1eb263')}
           </Button>
         )}
-        {draft && <Badge tone={summary?.ok ? 'success' : 'danger'}>{summary?.ok ? `编译通过 ${summary.planHash?.slice(0, 10)}` : `编译错误 ${summary?.errors.length ?? 0}`}</Badge>}
-        {dirty && <Badge tone="warning">未保存更改</Badge>}
-        {draft && <span style={{ color: 'var(--aether-text-muted)', fontSize: 12 }}>{draft.graphId} · v{draft.version} · {draft.nodes.length} 节点 · {draft.edges.length} 连线</span>}
+        {draft && <Badge tone={summary?.ok ? 'success' : 'danger'}>{summary?.ok ? t('ed.scriptpanel.4acc47', { a0: summary.planHash?.slice(0, 10) }) : t('ed.scriptpanel.bbc656', { a0: summary?.errors.length ?? 0 })}</Badge>}
+        {dirty && <Badge tone="warning">{t('ed.scriptpanel.a5a01c')}</Badge>}
+        {draft && <span style={{ color: 'var(--aether-text-muted)', fontSize: 12 }}>{draft.graphId} · v{draft.version} · {draft.nodes.length} {t('ed.scriptpanel.d56943')} {draft.edges.length} {t('ed.scriptpanel.c9f608')}</span>}
       </div>
       {message && <div style={{ marginTop: 8, fontSize: 13 }}>{message}</div>}
       {connectError && <div style={{ marginTop: 8, fontSize: 13, color: 'var(--aether-danger)' }}>{connectError}</div>}
 
       {!draft ? (
-        <div style={{ color: 'var(--aether-text-muted)', marginTop: 12 }}>场景暂无脚本图。点击「新建图」创建。</div>
+        <div style={{ color: 'var(--aether-text-muted)', marginTop: 12 }}>{t('ed.scriptpanel.b0e990')}</div>
       ) : (
         <>
           <div style={{ display: 'flex', gap: 8, marginTop: 10, alignItems: 'center' }}>
-            <TextInput value={draft.name} onChange={(v) => dev && update({ ...draft, name: v })} placeholder="图名称" />
-            <span style={{ fontSize: 12, color: 'var(--aether-text-muted)' }}>点击输出端口再点击输入端口连线；点击连线删除；拖动节点标题移动。</span>
+            <TextInput value={draft.name} onChange={(v) => dev && update({ ...draft, name: v })} placeholder={t('ed.scriptpanel.333319')} />
+            <span style={{ fontSize: 12, color: 'var(--aether-text-muted)' }}>{t('ed.scriptpanel.ce0ecc')}</span>
           </div>
 
           <div
@@ -274,7 +277,7 @@ export function ScriptPanel() {
                     style={{ cursor: dev ? 'pointer' : 'default', pointerEvents: 'stroke' }}
                     onPointerDown={(ev) => { ev.stopPropagation(); if (dev) update(removeEdge(draft, e.id)); }}
                   >
-                    <title>{`${e.from.node}.${e.from.port} → ${e.to.node}.${e.to.port}（点击删除）`}</title>
+                    <title>{t('ed.scriptpanel.e6e783', { a0: e.from.node, a1: e.from.port, a2: e.to.node, a3: e.to.port })}</title>
                   </path>
                 );
               })}
@@ -300,7 +303,7 @@ export function ScriptPanel() {
                   <div style={{ padding: '4px 8px', color: 'var(--aether-text-muted)', fontSize: 11 }}>{n.id} · {n.type}</div>
                   {def?.persistence && (
                     <div style={{ padding: '0 8px 4px', fontSize: 11, color: def.persistence === 'persistent' ? 'var(--aether-success, #859900)' : 'var(--aether-warning, #b58900)' }}>
-                      {persistenceLabel(def)}{def.external ? ' · 外部副作用（不可回滚）' : ''}
+                      {persistenceLabel(def)}{def.external ? t('ed.scriptpanel.742e2a') : ''}
                     </div>
                   )}
                   <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0 4px 6px' }}>
@@ -345,12 +348,12 @@ export function ScriptPanel() {
           {dev && (
             <div style={{ marginTop: 10 }}>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                <span style={{ fontSize: 12 }}>搜索节点</span>
-                <span data-testid="node-search"><TextInput value={nodeQuery} onChange={setNodeQuery} placeholder="名称 / 分类 / 关键词，如 sfx、quest、audio" /></span>
+                <span style={{ fontSize: 12 }}>{t('ed.scriptpanel.91ab9a')}</span>
+                <span data-testid="node-search"><TextInput value={nodeQuery} onChange={setNodeQuery} placeholder={t('ed.scriptpanel.d5e7bf')} /></span>
                 <Select value={addCategory} onChange={(v) => { setAddCategory(v as NodeCategory); setAddType(NODE_DEFS.find((d) => d.category === v)?.type ?? ''); }} options={categories.map((c) => ({ value: c, label: c }))} />
                 <Select value={addType} onChange={setAddType} options={addable.map((d) => ({ value: d.type, label: `${d.title} (${d.type})` }))} />
-                <Button onClick={() => update(addNode(draft, addType))}>添加节点</Button>
-                <Button onClick={() => update(addGroup(draft, `注释组 ${draft.groups.length + 1}`, selectedNode ? [selectedNode] : []))}>添加注释组</Button>
+                <Button onClick={() => update(addNode(draft, addType))}>{t('ed.scriptpanel.56ba92')}</Button>
+                <Button onClick={() => update(addGroup(draft, t('ed.scriptpanel.fb262b', { a0: draft.groups.length + 1 }), selectedNode ? [selectedNode] : []))}>{t('ed.scriptpanel.205d09')}</Button>
               </div>
               {nodeQuery.trim() && (
                 <div data-testid="node-search-results" style={{ marginTop: 6, display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 220, overflowY: 'auto' }}>
@@ -361,19 +364,19 @@ export function ScriptPanel() {
                           let g = addNode(draft, r.def.type);
                           if (!r.permissionOk && r.missingCapability) {
                             g = { ...g, permissions: [...new Set([...g.permissions, r.missingCapability])].sort() };
-                            setMessage(`已插入 ${r.def.title}，并添加所需权限 ${r.missingCapability}（保存时生效）`);
+                            setMessage(t('ed.scriptpanel.34ae09', { a0: r.def.title, a1: r.missingCapability }));
                           }
                           update(g);
                         }}
-                      >插入</Button>
+                      >{t('ed.scriptpanel.022bf3')}</Button>
                       <span>{r.def.title}</span>
                       <span style={{ color: 'var(--aether-text-muted)' }}>{r.def.type} · {r.def.category}</span>
-                      {r.permissionOk ? <Badge>可用</Badge> : <Badge tone="warning">需权限 {r.missingCapability}</Badge>}
+                      {r.permissionOk ? <Badge>{t('ed.scriptpanel.e91365')}</Badge> : <Badge tone="warning">{t('ed.scriptpanel.f48fe0')} {r.missingCapability}</Badge>}
                       {r.def.description && <span style={{ color: 'var(--aether-text-muted)' }}>{r.def.description}</span>}
                     </div>
                   ))}
                   {searchNodes(nodeQuery, { permissions: draft.permissions }).length === 0 && (
-                    <div style={{ fontSize: 12, color: 'var(--aether-text-muted)' }}>无匹配节点（注册表共 {NODE_DEFS.length} 个）</div>
+                    <div style={{ fontSize: 12, color: 'var(--aether-text-muted)' }}>{t('ed.scriptpanel.6ac9a5')} {NODE_DEFS.length} {t('ed.scriptpanel.21c203')}</div>
                   )}
                 </div>
               )}
@@ -385,7 +388,7 @@ export function ScriptPanel() {
               <SectionTitle>{selDef.title}（{selNode.id}）</SectionTitle>
               {selDef.persistence && (
                 <div style={{ fontSize: 12, marginTop: 4, color: selDef.persistence === 'persistent' ? 'var(--aether-success, #859900)' : 'var(--aether-warning, #b58900)' }}>
-                  持久化语义：{persistenceLabel(selDef)}{selDef.external ? '；外部副作用不可回滚，不得进入原子块' : ''}
+                  {t('ed.scriptpanel.60b376')}{persistenceLabel(selDef)}{selDef.external ? t('ed.scriptpanel.1a2c90') : ''}
                 </div>
               )}
               {selDef.description && <div style={{ fontSize: 12, color: 'var(--aether-text-muted)', marginTop: 2 }}>{selDef.description}</div>}
@@ -401,7 +404,7 @@ export function ScriptPanel() {
                     ) : p.type === 'enum' ? (
                       <Select value={String(val ?? '')} onChange={(v) => dev && update(setNodeParam(draft, selNode.id, p.name, v))} options={(p.options ?? []).map((o) => ({ value: o, label: o }))} />
                     ) : p.type === 'entity' ? (
-                      <Select value={String(val ?? '')} onChange={(v) => dev && update(setNodeParam(draft, selNode.id, p.name, v))} options={[{ value: '', label: '(无)' }, ...entities.map((e) => ({ value: e.id, label: `${e.name} (${e.id})` }))]} />
+                      <Select value={String(val ?? '')} onChange={(v) => dev && update(setNodeParam(draft, selNode.id, p.name, v))} options={[{ value: '', label: t('ed.scriptpanel.3f8325') }, ...entities.map((e) => ({ value: e.id, label: `${e.name} (${e.id})` }))]} />
                     ) : p.name === 'variableId' ? (
                       <Select value={String(val ?? '')} onChange={(v) => dev && update(setNodeParam(draft, selNode.id, p.name, v))} options={draft.variables.map((v) => ({ value: v.id, label: `${v.name} (${v.id})` }))} />
                     ) : p.type === 'vec3' ? (
@@ -421,41 +424,41 @@ export function ScriptPanel() {
                 );
               })}
               <div style={{ display: 'flex', gap: 8, marginTop: 8, alignItems: 'center' }}>
-                <span style={{ fontSize: 12 }}>注释组</span>
+                <span style={{ fontSize: 12 }}>{t('ed.scriptpanel.514526')}</span>
                 <Select
                   value={draft.groups.find((gr) => ((gr['nodeIds'] as string[] | undefined) ?? []).includes(selNode.id))?.id ?? ''}
                   onChange={(v) => dev && update(setNodeGroup(draft, selNode.id, v || null))}
-                  options={[{ value: '', label: '(无)' }, ...draft.groups.map((gr) => ({ value: gr.id, label: gr.title }))]}
+                  options={[{ value: '', label: t('ed.scriptpanel.3f8325') }, ...draft.groups.map((gr) => ({ value: gr.id, label: gr.title }))]}
                 />
-                {dev && <Button variant="danger" onClick={() => { update(removeNode(draft, selNode.id)); setSelectedNode(null); }}>删除节点</Button>}
+                {dev && <Button variant="danger" onClick={() => { update(removeNode(draft, selNode.id)); setSelectedNode(null); }}>{t('ed.scriptpanel.ff37dc')}</Button>}
               </div>
             </div>
           )}
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginTop: 12 }}>
             <div style={{ border: '1px solid var(--aether-border)', borderRadius: 6, padding: 10 }}>
-              <SectionTitle>变量</SectionTitle>
+              <SectionTitle>{t('ed.scriptpanel.b418ca')}</SectionTitle>
               {draft.variables.map((v) => (
                 <div key={v.id} style={{ display: 'flex', gap: 6, alignItems: 'center', marginTop: 6, fontSize: 12 }}>
                   <span style={{ flex: 1 }}>{v.name} <span style={{ color: 'var(--aether-text-muted)' }}>({v.id} · {v.type})</span></span>
                   {v.type === 'number' && <NumberInput value={typeof v.initial === 'number' ? v.initial : 0} onChange={(nv) => dev && update(setVariableInitial(draft, v.id, nv))} />}
                   {v.type === 'bool' && <Checkbox checked={v.initial === true} onChange={(nv) => dev && update(setVariableInitial(draft, v.id, nv))} />}
                   {v.type === 'string' && <TextInput value={String(v.initial ?? '')} onChange={(nv) => dev && update(setVariableInitial(draft, v.id, nv))} />}
-                  {dev && <Button variant="danger" onClick={() => update(removeVariable(draft, v.id))}>删</Button>}
+                  {dev && <Button variant="danger" onClick={() => update(removeVariable(draft, v.id))}>{t('ed.scriptpanel.38cadf')}</Button>}
                 </div>
               ))}
               {dev && (
                 <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
-                  <TextInput value={newVarName} onChange={setNewVarName} placeholder="变量名" />
+                  <TextInput value={newVarName} onChange={setNewVarName} placeholder={t('ed.scriptpanel.63d597')} />
                   <Select value={newVarType} onChange={(v) => setNewVarType(v as typeof newVarType)} options={['number', 'bool', 'string', 'vec3', 'entity', 'any'].map((t) => ({ value: t, label: t }))} />
-                  <Button onClick={() => { update(addVariable(draft, newVarName, newVarType)); setNewVarName(''); }}>添加变量</Button>
+                  <Button onClick={() => { update(addVariable(draft, newVarName, newVarType)); setNewVarName(''); }}>{t('ed.scriptpanel.b7ef5a')}</Button>
                 </div>
               )}
             </div>
             <div style={{ border: '1px solid var(--aether-border)', borderRadius: 6, padding: 10 }}>
-              <SectionTitle>权限（能力授予）</SectionTitle>
+              <SectionTitle>{t('ed.scriptpanel.e04420')}</SectionTitle>
               <div style={{ fontSize: 12, color: 'var(--aether-text-muted)' }}>
-                本图节点需要：{required.length ? required.join(', ') : '（无）'}
+                {t('ed.scriptpanel.e4e211')}{required.length ? required.join(', ') : t('ed.scriptpanel.6238bf')}
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
                 {ALL_CAPABILITIES.map((cap) => (
@@ -468,15 +471,15 @@ export function ScriptPanel() {
               </div>
               {dev && required.some((c) => !draft.permissions.includes(c)) && (
                 <Button onClick={() => update({ ...draft, permissions: [...new Set([...draft.permissions, ...required])].sort() })}>
-                  授予全部所需权限
+                  {t('ed.scriptpanel.b853c8')}
                 </Button>
               )}
             </div>
           </div>
 
           <div style={{ marginTop: 12, border: '1px solid var(--aether-border)', borderRadius: 6, padding: 10 }}>
-            <SectionTitle>编译诊断</SectionTitle>
-            {summary?.ok && <div style={{ fontSize: 12 }}>计划哈希 {summary.planHash} · {summary.nodeCount} 节点</div>}
+            <SectionTitle>{t('ed.scriptpanel.5dd5cf')}</SectionTitle>
+            {summary?.ok && <div style={{ fontSize: 12 }}>{t('ed.scriptpanel.577f24')} {summary.planHash} · {summary.nodeCount} {t('ed.scriptpanel.e840cd')}</div>}
             {[...(summary?.errors ?? []), ...(summary?.warnings ?? [])].map((d, i) => (
               <div
                 key={i}
@@ -486,20 +489,20 @@ export function ScriptPanel() {
                 [{d.severity}] {d.code}{d.nodeId ? ` @${d.nodeId}` : ''}{d.port ? `.${d.port}` : ''} — {d.message}
               </div>
             ))}
-            {summary?.ok && summary.warnings.length === 0 && <div style={{ fontSize: 12, color: 'var(--aether-text-muted)' }}>无诊断。</div>}
+            {summary?.ok && summary.warnings.length === 0 && <div style={{ fontSize: 12, color: 'var(--aether-text-muted)' }}>{t('ed.scriptpanel.c28b96')}</div>}
           </div>
 
           {dev && (
             <div style={{ marginTop: 12 }}>
-              <SectionTitle>导入图 JSON</SectionTitle>
+              <SectionTitle>{t('ed.scriptpanel.1da175')}</SectionTitle>
               <textarea
                 value={importText}
                 onChange={(e) => setImportText(e.target.value)}
                 rows={4}
                 style={{ width: '100%', background: 'var(--aether-input-bg)', color: 'var(--aether-text)', border: '1px solid var(--aether-border)', borderRadius: 6 }}
-                placeholder="粘贴 aether-graph JSON…"
+                placeholder={t('ed.scriptpanel.6ecf44')}
               />
-              <Button onClick={importGraph}>导入为草稿</Button>
+              <Button onClick={importGraph}>{t('ed.scriptpanel.a5496b')}</Button>
             </div>
           )}
         </>

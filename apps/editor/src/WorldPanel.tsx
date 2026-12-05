@@ -2,7 +2,9 @@
 // audit. Path tools collect points from viewport clicks (store.worldTool).
 import { buildFixCommands } from './worldFix.js';
 import { useState } from 'react';
-import { Button, NumberInput, SectionTitle, Select, Slider, useToast } from '@aether/editor-ui';
+import {
+  Button, NumberInput, SectionTitle, Select, Slider, useToast, t, useI18n,
+} from '@aether/editor-ui';
 import { auditWorld, type AuditIssue } from '@aether/engine-core';
 import { useEditor, type WorldTool } from './store.js';
 
@@ -16,6 +18,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 }
 
 export function WorldPanel() {
+  useI18n(); // M35: re-render on locale change
   const mirror = useEditor((s) => s.mirror);
   const submit = useEditor((s) => s.submit);
   const worldTool = useEditor((s) => s.worldTool);
@@ -42,7 +45,7 @@ export function WorldPanel() {
     setBusy(true);
     const ok = await finishWorldPath();
     setBusy(false);
-    toast.push(ok ? '已建造' : '建造失败（检查地形与点数）', ok ? 'success' : 'danger');
+    toast.push(ok ? t('ed.worldpanel.ccae20') : t('ed.worldpanel.bf47e3'), ok ? 'success' : 'danger');
   };
 
   const buildTown = async () => {
@@ -51,7 +54,7 @@ export function WorldPanel() {
     const prefix = `town-${Date.now().toString(36)}`;
     const r = await submit('world.generateTown', { prefix, cx: 0, cz: 0, radius: townRadius, seed: townSeed, buildingCount: townCount });
     setBusy(false);
-    toast.push(r.status === 'committed' ? '城镇已生成' : `被拒：${r.code}`, r.status === 'committed' ? 'success' : 'danger');
+    toast.push(r.status === 'committed' ? t('ed.worldpanel.b93738') : t('ed.worldpanel.9d15c2', { a0: r.code }), r.status === 'committed' ? 'success' : 'danger');
   };
 
   const placeBuildingAtCenter = async () => {
@@ -59,7 +62,7 @@ export function WorldPanel() {
     const id = `house-${Date.now().toString(36)}`;
     const r = await submit('world.placeBuilding', { entityId: id, x: 15, z: 15, rotationY: 20, width: 7, depth: 6, height: 3.4 });
     setBusy(false);
-    toast.push(r.status === 'committed' ? '建筑已放置（15,15）' : `被拒：${r.code}`, r.status === 'committed' ? 'success' : 'danger');
+    toast.push(r.status === 'committed' ? t('ed.worldpanel.7b6c5e') : t('ed.worldpanel.9d15c2', { a0: r.code }), r.status === 'committed' ? 'success' : 'danger');
   };
 
   const runAudit = () => {
@@ -67,7 +70,7 @@ export function WorldPanel() {
     const report = auditWorld(mirror);
     setIssues(report.issues);
     const errs = report.issues.filter((i) => i.severity === 'error').length;
-    toast.push(report.issues.length === 0 ? '空间检测：无问题' : `检测到 ${report.issues.length} 个问题（${errs} 个错误）`, errs > 0 ? 'danger' : 'success');
+    toast.push(report.issues.length === 0 ? t('ed.worldpanel.86d92a') : t('ed.worldpanel.021f22', { a0: report.issues.length, a1: errs }), errs > 0 ? 'danger' : 'success');
   };
 
   const fixIssue = async (issue: AuditIssue) => {
@@ -85,40 +88,40 @@ export function WorldPanel() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 10, overflowY: 'auto' }}>
-      <SectionTitle>世界建造</SectionTitle>
-      {!grid && <div style={{ fontSize: 12, opacity: 0.75 }}>先在「地形」页生成地形。</div>}
-      <Field label={`宽度 ${width}m`}><Slider value={width} min={2} max={12} step={0.5} onChange={(v) => { setWidth(v); setWorldTool({ width: v }); }} /></Field>
-      <Field label="路面"><Select value={surface} options={[{ value: 'dirt', label: '土路' }, { value: 'stone', label: '石路' }, { value: 'asphalt', label: '沥青' }]} onChange={(v) => { setSurface(v); setWorldTool({ surface: v }); }} /></Field>
+      <SectionTitle>{t('ed.worldpanel.5a9a80')}</SectionTitle>
+      {!grid && <div style={{ fontSize: 12, opacity: 0.75 }}>{t('ed.worldpanel.bc3961')}</div>}
+      <Field label={t('ed.worldpanel.360ea5', { a0: width })}><Slider value={width} min={2} max={12} step={0.5} onChange={(v) => { setWidth(v); setWorldTool({ width: v }); }} /></Field>
+      <Field label={t('ed.worldpanel.fd7918')}><Select value={surface} options={[{ value: 'dirt', label: t('ed.worldpanel.e41f8f') }, { value: 'stone', label: t('ed.worldpanel.f46472') }, { value: 'asphalt', label: t('ed.worldpanel.b10eb4') }]} onChange={(v) => { setSurface(v); setWorldTool({ surface: v }); }} /></Field>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        <Button variant={tool === 'road' ? 'primary' : 'ghost'} onClick={() => startTool('road')} disabled={!grid}>修路</Button>
-        <Button variant={tool === 'river' ? 'primary' : 'ghost'} onClick={() => startTool('river')} disabled={!grid}>开河</Button>
-        <Button variant={tool === 'bridge' ? 'primary' : 'ghost'} onClick={() => startTool('bridge')} disabled={!grid}>架桥</Button>
-        <Button variant={tool === 'lake' ? 'primary' : 'ghost'} onClick={() => startTool('lake')} disabled={!grid}>挖湖</Button>
+        <Button variant={tool === 'road' ? 'primary' : 'ghost'} onClick={() => startTool('road')} disabled={!grid}>{t('ed.worldpanel.97de3e')}</Button>
+        <Button variant={tool === 'river' ? 'primary' : 'ghost'} onClick={() => startTool('river')} disabled={!grid}>{t('ed.worldpanel.de683a')}</Button>
+        <Button variant={tool === 'bridge' ? 'primary' : 'ghost'} onClick={() => startTool('bridge')} disabled={!grid}>{t('ed.worldpanel.5298b5')}</Button>
+        <Button variant={tool === 'lake' ? 'primary' : 'ghost'} onClick={() => startTool('lake')} disabled={!grid}>{t('ed.worldpanel.264144')}</Button>
       </div>
       {tool && (
         <div style={{ fontSize: 12, opacity: 0.8 }}>
-          {tool === 'bridge' ? '在视口点击桥的两端（2 个点）' : tool === 'lake' ? '在视口点击湖心（1 个点）' : '在视口依次点击路径点'}，已选 {points.length} 点。
+          {tool === 'bridge' ? t('ed.worldpanel.26a344') : tool === 'lake' ? t('ed.worldpanel.366746') : t('ed.worldpanel.27ff28')}{t('ed.worldpanel.8701b4')} {points.length} {t('ed.worldpanel.93f6e8')}
           <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>
-            <Button variant="primary" onClick={finish} disabled={busy || points.length < (tool === 'lake' ? 1 : 2)}>完成建造</Button>
-            <Button onClick={() => setWorldTool({ points: [] })}>清除点</Button>
+            <Button variant="primary" onClick={finish} disabled={busy || points.length < (tool === 'lake' ? 1 : 2)}>{t('ed.worldpanel.f9c7a8')}</Button>
+            <Button onClick={() => setWorldTool({ points: [] })}>{t('ed.worldpanel.12b0b2')}</Button>
           </div>
         </div>
       )}
 
-      <SectionTitle>城镇生成</SectionTitle>
+      <SectionTitle>{t('ed.worldpanel.461167')}</SectionTitle>
       <div style={{ display: 'flex', gap: 8 }}>
-        <Field label="种子"><NumberInput value={townSeed} onChange={setTownSeed} step={1} /></Field>
-        <Field label="半径"><NumberInput value={townRadius} onChange={setTownRadius} step={5} /></Field>
-        <Field label="建筑数"><NumberInput value={townCount} onChange={setTownCount} step={1} /></Field>
+        <Field label={t('ed.worldpanel.49e809')}><NumberInput value={townSeed} onChange={setTownSeed} step={1} /></Field>
+        <Field label={t('ed.worldpanel.b29ee1')}><NumberInput value={townRadius} onChange={setTownRadius} step={5} /></Field>
+        <Field label={t('ed.worldpanel.3df4ef')}><NumberInput value={townCount} onChange={setTownCount} step={1} /></Field>
       </div>
-      <Button variant="primary" onClick={buildTown} disabled={busy || !grid}>生成城镇</Button>
-      <Button onClick={placeBuildingAtCenter} disabled={busy || !grid}>在 (15,15) 放一栋建筑</Button>
+      <Button variant="primary" onClick={buildTown} disabled={busy || !grid}>{t('ed.worldpanel.1f3058')}</Button>
+      <Button onClick={placeBuildingAtCenter} disabled={busy || !grid}>{t('ed.worldpanel.42faa0')}</Button>
 
-      <SectionTitle>空间质量检测</SectionTitle>
-      <Button onClick={runAudit} disabled={!mirror}>运行检测</Button>
+      <SectionTitle>{t('ed.worldpanel.7a072d')}</SectionTitle>
+      <Button onClick={runAudit} disabled={!mirror}>{t('ed.worldpanel.8c97ff')}</Button>
       {issues !== null && (
         issues.length === 0
-          ? <div style={{ fontSize: 12, color: 'var(--aether-success, #4caf50)' }}>无问题：建筑接地、道路贴地、桥端连接、河流不溢出。</div>
+          ? <div style={{ fontSize: 12, color: 'var(--aether-success, #4caf50)' }}>{t('ed.worldpanel.9db047')}</div>
           : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {issues.map((issue, i) => (
@@ -127,8 +130,8 @@ export function WorldPanel() {
                     {issue.type} · {issue.objectId}
                   </div>
                   <div style={{ opacity: 0.8 }}>({issue.x.toFixed(1)}, {issue.z.toFixed(1)}) {issue.evidence}</div>
-                  <div style={{ opacity: 0.65 }}>修复建议：{issue.fix}</div>
-                  <Button onClick={() => void fixIssue(issue)} disabled={busy}>一键修复</Button>
+                  <div style={{ opacity: 0.65 }}>{t('ed.worldpanel.fe5244')}{issue.fix}</div>
+                  <Button onClick={() => void fixIssue(issue)} disabled={busy}>{t('ed.worldpanel.438876')}</Button>
                 </div>
               ))}
             </div>

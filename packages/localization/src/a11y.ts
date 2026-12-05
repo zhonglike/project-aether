@@ -139,7 +139,7 @@ export function validateBindings(bindings: KeyBindingMap): RemapResult {
 }
 
 /** Rebind an action; steals the code from any previous action (reported). */
-export function rebind(bindings: KeyBindingMap, action: string, code: string): { bindings: KeyBindingMap; stolenFrom?: string } {
+export function rebind(bindings: KeyBindingMap, action: string, code: string): { bindings: KeyBindingMap; stolenFrom?: string | undefined } {
   const next = { ...bindings };
   let stolenFrom: string | undefined;
   for (const [a, c] of Object.entries(next)) {

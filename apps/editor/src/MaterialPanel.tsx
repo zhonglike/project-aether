@@ -7,22 +7,24 @@ import {
   exportMaterial, generateMaterialFromDescription, importMaterial,
   type MaterialDef, type ShaderNode, type ShaderNodeType,
 } from '@aether/renderer';
-import { Button, SectionTitle, Select, Slider, TextInput, Badge } from '@aether/editor-ui';
+import {
+  Button, SectionTitle, Select, Slider, TextInput, Badge, t, useI18n,
+} from '@aether/editor-ui';
 import { useEditor } from './store.js';
 import { apiClient } from './api.js';
 
 const NODE_TYPES: { type: ShaderNodeType; label: string; inputs: string[] }[] = [
-  { type: 'constColor', label: '颜色常量', inputs: [] },
-  { type: 'constFloat', label: '数值常量', inputs: [] },
-  { type: 'textureSample', label: '纹理采样', inputs: [] },
-  { type: 'time', label: '时间', inputs: [] },
+  { type: 'constColor', label: t('ed.materialpanel.956e5f'), inputs: [] },
+  { type: 'constFloat', label: t('ed.materialpanel.650043'), inputs: [] },
+  { type: 'textureSample', label: t('ed.materialpanel.6ea546'), inputs: [] },
+  { type: 'time', label: t('ed.materialpanel.89b4aa'), inputs: [] },
   { type: 'sin', label: 'Sin', inputs: ['in'] },
-  { type: 'multiply', label: '相乘', inputs: ['a', 'b'] },
-  { type: 'add', label: '相加', inputs: ['a', 'b'] },
-  { type: 'mix', label: '混合', inputs: ['a', 'b', 't'] },
-  { type: 'fresnel', label: '菲涅尔', inputs: [] },
-  { type: 'uvNoise', label: 'UV 噪声', inputs: [] },
-  { type: 'output', label: '输出', inputs: ['color', 'roughness', 'emissive'] },
+  { type: 'multiply', label: t('ed.materialpanel.96bcfc'), inputs: ['a', 'b'] },
+  { type: 'add', label: t('ed.materialpanel.1bac1c'), inputs: ['a', 'b'] },
+  { type: 'mix', label: t('ed.materialpanel.a4a06e'), inputs: ['a', 'b', 't'] },
+  { type: 'fresnel', label: t('ed.materialpanel.3d9c40'), inputs: [] },
+  { type: 'uvNoise', label: t('ed.materialpanel.2694a6'), inputs: [] },
+  { type: 'output', label: t('ed.materialpanel.ded698'), inputs: ['color', 'roughness', 'emissive'] },
 ];
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
@@ -100,6 +102,7 @@ function MaterialPreview({ def, sceneId }: { def: MaterialDef; sceneId: string }
 }
 
 export function MaterialPanel() {
+  useI18n(); // M35: re-render on locale change
   const s = useEditor();
   const [selected, setSelected] = useState<string>('default');
   const [newName, setNewName] = useState('');
@@ -126,60 +129,60 @@ export function MaterialPanel() {
 
   return (
     <div>
-      <SectionTitle>材质</SectionTitle>
+      <SectionTitle>{t('ed.materialpanel.4e6cca')}</SectionTitle>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <Select
           value={selected}
           onChange={setSelected}
           options={[
-            ...Object.keys(MATERIAL_PRESETS).map((n) => ({ value: n, label: `预设 · ${n}` })),
+            ...Object.keys(MATERIAL_PRESETS).map((n) => ({ value: n, label: t('ed.materialpanel.6fbddf', { a0: n }) })),
             ...Object.keys(materials).filter((n) => !(n in MATERIAL_PRESETS)).map((n) => ({ value: n, label: n })),
           ]}
         />
-        {isSceneMaterial ? <Badge tone="success">场景材质</Badge> : <Badge>预设（编辑后转为场景材质）</Badge>}
+        {isSceneMaterial ? <Badge tone="success">{t('ed.materialpanel.2c815b')}</Badge> : <Badge>{t('ed.materialpanel.91ca81')}</Badge>}
       </div>
       <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
-        <TextInput value={newName} onChange={setNewName} placeholder="新材质名" />
-        <Button onClick={() => { if (newName) { saveDef(defaultMaterialDef(newName)); setSelected(newName); setNewName(''); } }}>新建</Button>
+        <TextInput value={newName} onChange={setNewName} placeholder={t('ed.materialpanel.0dab7c')} />
+        <Button onClick={() => { if (newName) { saveDef(defaultMaterialDef(newName)); setSelected(newName); setNewName(''); } }}>{t('ed.materialpanel.0cda8d')}</Button>
       </div>
 
       <div style={{ display: 'flex', gap: 16, marginTop: 12, flexWrap: 'wrap' }}>
         <div style={{ flex: 1, minWidth: 260 }}>
-          <Row label="基础色">
+          <Row label={t('ed.materialpanel.492150')}>
             <input type="color" value={def.baseColor} onChange={(e) => patch({ baseColor: e.target.value })} style={{ width: 44, height: 26, border: 'none', background: 'none' }} />
             <span style={{ fontFamily: 'ui-monospace, monospace', fontSize: 12 }}>{def.baseColor}</span>
           </Row>
-          <Row label={`金属度 ${def.metalness.toFixed(2)}`}>
+          <Row label={t('ed.materialpanel.b17bed', { a0: def.metalness.toFixed(2) })}>
             <Slider value={def.metalness} min={0} max={1} onChange={(v) => patch({ metalness: v })} />
           </Row>
-          <Row label={`粗糙度 ${def.roughness.toFixed(2)}`}>
+          <Row label={t('ed.materialpanel.e12390', { a0: def.roughness.toFixed(2) })}>
             <Slider value={def.roughness} min={0} max={1} onChange={(v) => patch({ roughness: v })} />
           </Row>
-          <Row label="自发光">
+          <Row label={t('ed.materialpanel.aac623')}>
             <input type="color" value={def.emissive} onChange={(e) => patch({ emissive: e.target.value })} style={{ width: 44, height: 26, border: 'none', background: 'none' }} />
             <Slider value={def.emissiveIntensity} min={0} max={4} onChange={(v) => patch({ emissiveIntensity: v })} />
           </Row>
-          <Row label={`不透明度 ${def.opacity.toFixed(2)}`}>
+          <Row label={t('ed.materialpanel.e73733', { a0: def.opacity.toFixed(2) })}>
             <Slider value={def.opacity} min={0} max={1} onChange={(v) => patch({ opacity: v })} />
           </Row>
-          <Row label="贴图">
+          <Row label={t('ed.materialpanel.0e11b3')}>
             <Select
               value={def.mapAssetId ?? ''}
               onChange={(v) => patch(v ? { mapAssetId: v } : { mapAssetId: '' })}
-              options={[{ value: '', label: '无' }, ...s.assets.filter((a) => a.kind === 'image').map((a) => ({ value: a.assetId, label: a.name }))]}
+              options={[{ value: '', label: t('ed.materialpanel.720777') }, ...s.assets.filter((a) => a.kind === 'image').map((a) => ({ value: a.assetId, label: a.name }))]}
             />
           </Row>
           <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
-            <Button onClick={assignToSelected} disabled={!s.selectedEntityId}>应用到选中实体</Button>
+            <Button onClick={assignToSelected} disabled={!s.selectedEntityId}>{t('ed.materialpanel.989381')}</Button>
             <Button onClick={() => {
               const blob = new Blob([exportMaterial(def)], { type: 'application/json' });
               const a = document.createElement('a');
               a.href = URL.createObjectURL(blob);
               a.download = `${def.name}.aethermat.json`;
               a.click();
-            }}>导出</Button>
+            }}>{t('ed.materialpanel.188896')}</Button>
             <label style={{ display: 'inline-flex' }}>
-              <Button onClick={() => document.getElementById('mat-import')?.click()}>导入</Button>
+              <Button onClick={() => document.getElementById('mat-import')?.click()}>{t('ed.materialpanel.60e2bc')}</Button>
               <input
                 id="mat-import" type="file" accept=".json" style={{ display: 'none' }}
                 onChange={(e) => {
@@ -197,8 +200,8 @@ export function MaterialPanel() {
             </label>
           </div>
           <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
-            <TextInput value={aiDesc} onChange={setAiDesc} placeholder="AI 生成：描述材质，如「锈蚀金属」" />
-            <Button onClick={() => { if (aiDesc) saveDef(generateMaterialFromDescription(aiDesc, selected)); }}>生成</Button>
+            <TextInput value={aiDesc} onChange={setAiDesc} placeholder={t('ed.materialpanel.67384e')} />
+            <Button onClick={() => { if (aiDesc) saveDef(generateMaterialFromDescription(aiDesc, selected)); }}>{t('ed.materialpanel.4aa230')}</Button>
           </div>
         </div>
         {s.sceneId && <MaterialPreview def={def} sceneId={s.sceneId} />}
@@ -207,7 +210,7 @@ export function MaterialPanel() {
       <SectionTitle>Shader Graph</SectionTitle>
       {compiled && compiled.errors.length > 0 && (
         <div style={{ color: 'var(--aether-danger)', fontSize: 12, marginBottom: 8 }}>
-          {compiled.errors.map((e, i) => <div key={i}>节点 {e.nodeId || '—'}：{e.message}</div>)}
+          {compiled.errors.map((e, i) => <div key={i}>{t('ed.materialpanel.e840cd')} {e.nodeId || '—'}：{e.message}</div>)}
         </div>
       )}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -217,33 +220,33 @@ export function MaterialPanel() {
               <Badge>{node.type}</Badge>
               <span style={{ fontFamily: 'ui-monospace, monospace', fontSize: 12 }}>{node.id}</span>
               <span style={{ flex: 1 }} />
-              <Button variant="ghost" onClick={() => setGraph(graph.filter((n) => n.id !== node.id))}>删除</Button>
+              <Button variant="ghost" onClick={() => setGraph(graph.filter((n) => n.id !== node.id))}>{t('ed.materialpanel.3755f5')}</Button>
             </div>
             {node.type === 'constColor' && (
-              <Row label="颜色">
+              <Row label={t('ed.materialpanel.8ef488')}>
                 <input type="color" value={String(node.params['value'] ?? '#ffffff')} onChange={(e) => setGraph(graph.map((n) => n.id === node.id ? { ...n, params: { ...n.params, value: e.target.value } } : n))} style={{ width: 44, height: 26, border: 'none', background: 'none' }} />
               </Row>
             )}
             {node.type === 'constFloat' && (
-              <Row label="数值">
+              <Row label={t('ed.materialpanel.521523')}>
                 <Slider value={typeof node.params['value'] === 'number' ? node.params['value'] : 0} min={0} max={2} onChange={(v) => setGraph(graph.map((n) => n.id === node.id ? { ...n, params: { ...n.params, value: v } } : n))} />
               </Row>
             )}
             {node.type === 'textureSample' && (
-              <Row label="纹理">
+              <Row label={t('ed.materialpanel.458bc3')}>
                 <Select
                   value={String(node.params['assetId'] ?? '')}
                   onChange={(v) => setGraph(graph.map((n) => n.id === node.id ? { ...n, params: { ...n.params, assetId: v } } : n))}
-                  options={[{ value: '', label: '选择图片资产' }, ...s.assets.filter((a) => a.kind === 'image').map((a) => ({ value: a.assetId, label: a.name }))]}
+                  options={[{ value: '', label: t('ed.materialpanel.e4f57f') }, ...s.assets.filter((a) => a.kind === 'image').map((a) => ({ value: a.assetId, label: a.name }))]}
                 />
               </Row>
             )}
             {(NODE_TYPES.find((t) => t.type === node.type)?.inputs ?? []).map((port) => (
-              <Row key={port} label={`输入 ${port}`}>
+              <Row key={port} label={t('ed.materialpanel.b1e064', { a0: port })}>
                 <Select
                   value={node.inputs[port] ?? ''}
                   onChange={(v) => setGraph(graph.map((n) => n.id === node.id ? { ...n, inputs: { ...n.inputs, ...(v ? { [port]: v } : {}) } } : n))}
-                  options={[{ value: '', label: '未连接' }, ...graph.filter((n) => n.id !== node.id && n.type !== 'output').map((n) => ({ value: n.id, label: `${n.id} (${n.type})` }))]}
+                  options={[{ value: '', label: t('ed.materialpanel.f2f3e9') }, ...graph.filter((n) => n.id !== node.id && n.type !== 'output').map((n) => ({ value: n.id, label: `${n.id} (${n.type})` }))]}
                 />
               </Row>
             ))}

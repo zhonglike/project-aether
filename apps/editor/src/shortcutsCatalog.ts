@@ -3,7 +3,9 @@
 // directly (Viewport, PreviewPanel), global commands come from the
 // live editor-ui registry, and the cheatsheet renders this catalog —
 // so a listed shortcut always has a real handler behind it.
-import { listCommands } from '@aether/editor-ui';
+import {
+  listCommands, t, useI18n,
+} from '@aether/editor-ui';
 
 export type ShortcutContext = 'global' | 'viewport' | 'preview' | 'palette' | 'selection';
 
@@ -27,11 +29,11 @@ export const VIEWPORT_KEY_ACTIONS: Record<string, string> = {
 };
 
 export const VIEWPORT_SHORTCUTS: ShortcutEntry[] = [
-  { id: 'gizmo.translate', keys: 'W', label: '移动工具', context: 'viewport' },
-  { id: 'gizmo.rotate', keys: 'E', label: '旋转工具', context: 'viewport' },
-  { id: 'gizmo.scale', keys: 'R', label: '缩放工具', context: 'viewport' },
-  { id: 'viewport.focusSelection', keys: 'F', label: '聚焦所选实体', context: 'viewport' },
-  { id: 'viewport.cancelDrag', keys: 'Esc', label: '取消拖动', context: 'viewport' },
+  { id: 'gizmo.translate', keys: 'W', label: t('ed.shortcutscatalogts.061de3'), context: 'viewport' },
+  { id: 'gizmo.rotate', keys: 'E', label: t('ed.shortcutscatalogts.38ece0'), context: 'viewport' },
+  { id: 'gizmo.scale', keys: 'R', label: t('ed.shortcutscatalogts.57d0ca'), context: 'viewport' },
+  { id: 'viewport.focusSelection', keys: 'F', label: t('ed.shortcutscatalogts.bfba7c'), context: 'viewport' },
+  { id: 'viewport.cancelDrag', keys: 'Esc', label: t('ed.shortcutscatalogts.f66e93'), context: 'viewport' },
 ];
 
 /** Preview game-input bindings (KeyboardEvent.code -> action), consumed by PreviewPanel. */
@@ -45,14 +47,14 @@ export const PREVIEW_BINDINGS: Record<string, string> = {
 };
 
 const PREVIEW_LABELS: Record<string, string> = {
-  moveForward: '前进', moveBack: '后退', moveLeft: '左移', moveRight: '右移',
-  jump: '跳跃', sprint: '疾跑', interact: '互动', cameraToggle: '切换视角',
+  moveForward: t('ed.shortcutscatalogts.320ffe'), moveBack: t('ed.shortcutscatalogts.4cf4c1'), moveLeft: t('ed.shortcutscatalogts.c0d4e9'), moveRight: t('ed.shortcutscatalogts.c16f4a'),
+  jump: t('ed.shortcutscatalogts.cb55b5'), sprint: t('ed.shortcutscatalogts.cc8408'), interact: t('ed.shortcutscatalogts.477f5f'), cameraToggle: t('ed.shortcutscatalogts.c4b800'),
 };
 
 const PREVIEW_KEY_LABELS: Record<string, string> = {
   KeyW: 'W', KeyS: 'S', KeyA: 'A', KeyD: 'D', KeyE: 'E', KeyF: 'F', KeyC: 'C',
   ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→',
-  Space: '空格', ShiftLeft: 'Shift', ShiftRight: 'Shift',
+  Space: t('ed.shortcutscatalogts.816bea'), ShiftLeft: 'Shift', ShiftRight: 'Shift',
 };
 
 export const PREVIEW_SHORTCUTS: ShortcutEntry[] = (() => {
@@ -71,15 +73,15 @@ export const PREVIEW_SHORTCUTS: ShortcutEntry[] = (() => {
 })();
 
 export const PALETTE_SHORTCUTS: ShortcutEntry[] = [
-  { id: 'palette.next', keys: '↓', label: '命令面板：下一条', context: 'palette' },
-  { id: 'palette.prev', keys: '↑', label: '命令面板：上一条', context: 'palette' },
-  { id: 'palette.run', keys: 'Enter', label: '命令面板：执行', context: 'palette' },
-  { id: 'palette.close', keys: 'Esc', label: '命令面板：关闭', context: 'palette' },
+  { id: 'palette.next', keys: '↓', label: t('ed.shortcutscatalogts.2788f6'), context: 'palette' },
+  { id: 'palette.prev', keys: '↑', label: t('ed.shortcutscatalogts.2e336f'), context: 'palette' },
+  { id: 'palette.run', keys: 'Enter', label: t('ed.shortcutscatalogts.6b90e7'), context: 'palette' },
+  { id: 'palette.close', keys: 'Esc', label: t('ed.shortcutscatalogts.628523'), context: 'palette' },
 ];
 
 export const SELECTION_SHORTCUTS: ShortcutEntry[] = [
-  { id: 'selection.additive', keys: 'Ctrl/Cmd+点击', label: '多选（增减）', context: 'selection' },
-  { id: 'selection.box', keys: 'Shift+拖拽', label: '框选', context: 'selection' },
+  { id: 'selection.additive', keys: t('ed.shortcutscatalogts.fee666'), label: t('ed.shortcutscatalogts.4084b1'), context: 'selection' },
+  { id: 'selection.box', keys: t('ed.shortcutscatalogts.744055'), label: t('ed.shortcutscatalogts.849c2e'), context: 'selection' },
 ];
 
 function formatCombo(combo: string): string {
@@ -98,13 +100,13 @@ export interface CheatsheetSection { title: string; entries: ShortcutEntry[] }
 /** Sections available in the given editor mode. */
 export function buildCheatsheet(mode: 'developer' | 'player'): CheatsheetSection[] {
   if (mode === 'player') {
-    return [{ title: '实时预览（游戏输入）', entries: PREVIEW_SHORTCUTS }];
+    return [{ title: t('ed.shortcutscatalogts.c7e75b'), entries: PREVIEW_SHORTCUTS }];
   }
   return [
-    { title: '全局命令', entries: globalShortcuts() },
-    { title: '视口', entries: VIEWPORT_SHORTCUTS },
-    { title: '选择', entries: SELECTION_SHORTCUTS },
-    { title: '命令面板', entries: PALETTE_SHORTCUTS },
-    { title: '实时预览（游戏输入）', entries: PREVIEW_SHORTCUTS },
+    { title: t('ed.shortcutscatalogts.249a0e'), entries: globalShortcuts() },
+    { title: t('ed.shortcutscatalogts.23a42e'), entries: VIEWPORT_SHORTCUTS },
+    { title: t('ed.shortcutscatalogts.70b208'), entries: SELECTION_SHORTCUTS },
+    { title: t('ed.shortcutscatalogts.5c28d8'), entries: PALETTE_SHORTCUTS },
+    { title: t('ed.shortcutscatalogts.c7e75b'), entries: PREVIEW_SHORTCUTS },
   ];
 }

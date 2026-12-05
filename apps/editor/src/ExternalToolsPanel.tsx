@@ -2,24 +2,27 @@
 // outputs, and M0 placement. Tool outputs enter the library only through
 // the M2/M16/M36 governance chain; placement is a normal M0 command.
 import { useEffect, useState } from 'react';
-import { Badge, Button, SectionTitle, TextInput, useToast } from '@aether/editor-ui';
+import {
+  Badge, Button, SectionTitle, TextInput, useToast, t as tr, useI18n,
+} from '@aether/editor-ui';
 import {
   apiClient, type ExternalToolInfo, type LibraryEntryInfo, type ToolTaskInfo,
 } from './api.js';
 import { useEditor } from './store.js';
 
 const STATUS_LABEL: Record<string, string> = {
-  available: '可用', degraded: '降级', unavailable: '不可用', incompatible: '不兼容',
-  queued: '排队中', running: '运行中', succeeded: '已完成', failed: '失败', cancelled: '已取消',
+  available: tr('ed.externaltoolspanel.e91365'), degraded: tr('ed.externaltoolspanel.d85188'), unavailable: tr('ed.externaltoolspanel.beff4a'), incompatible: tr('ed.externaltoolspanel.8d1f21'),
+  queued: tr('ed.externaltoolspanel.4dcbbc'), running: tr('ed.externaltoolspanel.594249'), succeeded: tr('ed.externaltoolspanel.e99b48'), failed: tr('ed.externaltoolspanel.3e3c80'), cancelled: tr('ed.externaltoolspanel.a5ffdc'),
 };
 const MENU_LABEL: Record<string, string> = {
-  commercial: '可商用', noncommercial: '不可商用', unverified: '待核验（隔离区）',
+  commercial: tr('ed.externaltoolspanel.77a83e'), noncommercial: tr('ed.externaltoolspanel.b5f841'), unverified: tr('ed.externaltoolspanel.192fbe'),
 };
 const EVIDENCE_LABEL: Record<string, string> = {
-  'local-real': '本地真实执行', 'remote-real': '远程真实调用', recorded: '录制响应', mock: 'Mock',
+  'local-real': tr('ed.externaltoolspanel.e02f3b'), 'remote-real': tr('ed.externaltoolspanel.9c7c00'), recorded: tr('ed.externaltoolspanel.9983c1'), mock: 'Mock',
 };
 
 export function ExternalToolsPanel() {
+  useI18n(); // M35: re-render on locale change
   const sceneId = useEditor((s) => s.sceneId);
   const submit = useEditor((s) => s.submit);
   const selectedEntityId = useEditor((s) => s.selectedEntityId);
@@ -53,7 +56,7 @@ export function ExternalToolsPanel() {
       setTools(t.tools);
       setTasks(k.tasks);
       setEntries(l.entries);
-      if (t.error) toast.push(`外部工具服务不可用：${t.error}`);
+      if (t.error) toast.push(tr('ed.externaltoolspanel.e10983', { a0: t.error }));
     } catch { /* retry next poll */ }
   };
 
@@ -92,8 +95,8 @@ export function ExternalToolsPanel() {
         inputs: inputAssetId ? [{ assetId: inputAssetId, role: 'input', name: inputName }] : [],
         idempotencyKey: `tools-${toolId}-${operationId}-${inputAssetId}-${outputName}-${normalizeOrigin}-${Date.now()}`,
       });
-      if (!r.ok) { toast.push(`工具任务创建失败：${r.errorCode ?? ''} ${r.error ?? ''}`); return; }
-      toast.push('工具任务已提交（产物将经治理链入库）');
+      if (!r.ok) { toast.push(tr('ed.externaltoolspanel.f27e1a', { a0: r.errorCode ?? '', a1: r.error ?? '' })); return; }
+      toast.push(tr('ed.externaltoolspanel.d85170'));
       const taskId = r.task?.taskId;
       for (let i = 0; i < 60 && taskId; i++) {
         await new Promise((res) => setTimeout(res, 500));
@@ -101,7 +104,7 @@ export function ExternalToolsPanel() {
         const task = t.tasks.find((x) => x.taskId === taskId);
         if (!task) break;
         if (task.status === 'succeeded') {
-          toast.push(`工具任务完成：${task.outputs.length} 个产物已治理入库`);
+          toast.push(tr('ed.externaltoolspanel.9cfbe8', { a0: task.outputs.length }));
           for (const out of task.outputs) {
             try {
               const q = await apiClient.modelingQuality(sceneId, out.assetId);
@@ -112,7 +115,7 @@ export function ExternalToolsPanel() {
           break;
         }
         if (task.status === 'failed' || task.status === 'cancelled') {
-          toast.push(`工具任务${task.status === 'failed' ? '失败' : '已取消'}：${task.errorCode ?? ''} ${task.error ?? ''}`);
+          toast.push(tr('ed.externaltoolspanel.48346e', { a0: task.status === 'failed' ? tr('ed.externaltoolspanel.3e3c80') : tr('ed.externaltoolspanel.a5ffdc'), a1: task.errorCode ?? '', a2: task.error ?? '' }));
           break;
         }
       }
@@ -123,13 +126,13 @@ export function ExternalToolsPanel() {
   };
 
   const place = async (assetId: string, contentHash: string): Promise<void> => {
-    if (!selectedEntityId) { toast.push('先在场景中选中一个实体再放置'); return; }
+    if (!selectedEntityId) { toast.push(tr('ed.externaltoolspanel.c52674')); return; }
     const r = await submit('asset.place', { entityId: selectedEntityId, assetId, contentHash });
-    toast.push(r ? '已通过 M0 放置到选中实体' : '放置失败');
+    toast.push(r ? tr('ed.externaltoolspanel.a0f4ed') : tr('ed.externaltoolspanel.442ff4'));
   };
 
   const registerCustom = async (): Promise<void> => {
-    if (!sceneId || !regId || !regScript) { toast.push('填写工具 ID 与脚本路径'); return; }
+    if (!sceneId || !regId || !regScript) { toast.push(tr('ed.externaltoolspanel.86e0b8')); return; }
     const r = await apiClient.externalToolsRegister(sceneId, {
       id: regId,
       displayName: regName || regId,
@@ -146,22 +149,22 @@ export function ExternalToolsPanel() {
         defaultOutputName: regOutput,
       }],
     });
-    toast.push(r.ok ? `工具 ${regId} 已注册（状态 ${r.tool?.status ?? ''}）` : `注册失败：${r.error ?? ''}`);
+    toast.push(r.ok ? tr('ed.externaltoolspanel.ccd164', { a0: regId, a1: r.tool?.status ?? '' }) : tr('ed.externaltoolspanel.901013', { a0: r.error ?? '' }));
     await refresh();
   };
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10, overflowY: 'auto', height: '100%', paddingRight: 4 }}>
-      <SectionTitle>外部工具（M38）</SectionTitle>
+      <SectionTitle>{tr('ed.externaltoolspanel.880af6')}</SectionTitle>
       <div style={{ color: 'var(--aether-text-muted)', fontSize: 12 }}>
-        外部工具只能提出资产；权威写入、许可登记与发布留在 Aether 治理体系（M2 格式验证 → M36 质量门 → M16 许可 → M0 放置）。工具产物许可默认未核实进入隔离区；工具建议的命令永不自动执行。
+        {tr('ed.externaltoolspanel.3426b0')}
       </div>
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-        <Button onClick={() => { if (sceneId) void apiClient.externalToolsProbe(sceneId).then(() => refresh()); }}>重新探测</Button>
-        <Button variant="ghost" onClick={() => { if (sceneId) void apiClient.externalToolsDiscover(sceneId).then(() => refresh()); }}>发现配置工具</Button>
+        <Button onClick={() => { if (sceneId) void apiClient.externalToolsProbe(sceneId).then(() => refresh()); }}>{tr('ed.externaltoolspanel.6fa268')}</Button>
+        <Button variant="ghost" onClick={() => { if (sceneId) void apiClient.externalToolsDiscover(sceneId).then(() => refresh()); }}>{tr('ed.externaltoolspanel.132e5d')}</Button>
       </div>
 
-      <SectionTitle>工具注册表</SectionTitle>
+      <SectionTitle>{tr('ed.externaltoolspanel.648cf3')}</SectionTitle>
       {tools.map((t) => (
         <div key={t.definition.id} style={{ fontSize: 12, border: '1px solid var(--aether-border)', borderRadius: 6, padding: 6 }}>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -170,86 +173,86 @@ export function ExternalToolsPanel() {
             <Badge>{t.definition.transport}</Badge>
             <Badge>{t.definition.supportLevel}</Badge>
             {t.version && <Badge>v{t.version}</Badge>}
-            {!t.enabled && <Badge>已禁用</Badge>}
+            {!t.enabled && <Badge>{tr('ed.externaltoolspanel.0fe5a9')}</Badge>}
           </div>
           <div style={{ color: 'var(--aether-text-muted)' }}>{t.probeDetail ?? ''}</div>
           {t.definition.notes && <div style={{ color: 'var(--aether-text-muted)' }}>{t.definition.notes}</div>}
-          <div>能力：{t.capabilities.length > 0 ? t.capabilities.join('、') : '（无）'}</div>
+          <div>{tr('ed.externaltoolspanel.c4e69c')}{t.capabilities.length > 0 ? t.capabilities.join('、') : tr('ed.externaltoolspanel.6238bf')}</div>
           <div style={{ display: 'flex', gap: 6, marginTop: 4 }}>
-            <Button onClick={() => { setToolId(t.definition.id); setOperationId(t.definition.operations[0]?.id ?? ''); }}>选择</Button>
-            <Button variant="ghost" onClick={() => { if (sceneId) void apiClient.externalToolsProbe(sceneId, t.definition.id).then(() => refresh()); }}>探测</Button>
-            <Button variant="ghost" onClick={() => { if (sceneId) void apiClient.externalToolsSetEnabled(sceneId, t.definition.id, !t.enabled).then(() => refresh()); }}>{t.enabled ? '禁用' : '启用'}</Button>
+            <Button onClick={() => { setToolId(t.definition.id); setOperationId(t.definition.operations[0]?.id ?? ''); }}>{tr('ed.externaltoolspanel.70b208')}</Button>
+            <Button variant="ghost" onClick={() => { if (sceneId) void apiClient.externalToolsProbe(sceneId, t.definition.id).then(() => refresh()); }}>{tr('ed.externaltoolspanel.b5ef40')}</Button>
+            <Button variant="ghost" onClick={() => { if (sceneId) void apiClient.externalToolsSetEnabled(sceneId, t.definition.id, !t.enabled).then(() => refresh()); }}>{t.enabled ? tr('ed.externaltoolspanel.be70be') : tr('ed.externaltoolspanel.d4e9ca')}</Button>
           </div>
         </div>
       ))}
 
-      <SectionTitle>运行工具任务</SectionTitle>
-      <label style={{ fontSize: 12 }}>工具</label>
+      <SectionTitle>{tr('ed.externaltoolspanel.6eefe4')}</SectionTitle>
+      <label style={{ fontSize: 12 }}>{tr('ed.externaltoolspanel.a72ef1')}</label>
       <select value={toolId} onChange={(e) => { setToolId(e.target.value); const t = tools.find((x) => x.definition.id === e.target.value); setOperationId(t?.definition.operations[0]?.id ?? ''); }}>
         {tools.map((t) => <option key={t.definition.id} value={t.definition.id}>{t.definition.displayName}（{STATUS_LABEL[t.status] ?? t.status}）</option>)}
       </select>
-      <label style={{ fontSize: 12 }}>操作</label>
+      <label style={{ fontSize: 12 }}>{tr('ed.externaltoolspanel.f3ea6d')}</label>
       <select value={operationId} onChange={(e) => setOperationId(e.target.value)}>
         {operations.map((o) => <option key={o.id} value={o.id}>{o.id} — {o.description}</option>)}
       </select>
-      <label style={{ fontSize: 12 }}>输入资产（可选）</label>
+      <label style={{ fontSize: 12 }}>{tr('ed.externaltoolspanel.f90c86')}</label>
       <select value={inputAssetId} onChange={(e) => setInputAssetId(e.target.value)}>
-        <option value="">（无输入）</option>
+        <option value="">{tr('ed.externaltoolspanel.c0b9d6')}</option>
         {entries.map((e) => <option key={e.assetId} value={e.assetId}>{e.name}（{e.format}）</option>)}
       </select>
-      <label style={{ fontSize: 12 }}>输出文件名（可选）</label>
+      <label style={{ fontSize: 12 }}>{tr('ed.externaltoolspanel.5a1826')}</label>
       <TextInput value={outputName} onChange={setOutputName} placeholder={operations.find((o) => o.id === operationId)?.defaultOutputName ?? 'output.bin'} />
       <label style={{ fontSize: 12, display: 'flex', gap: 6, alignItems: 'center' }}>
         <input type="checkbox" checked={normalizeOrigin} onChange={(e) => setNormalizeOrigin(e.target.checked)} />
-        原点规范化（底部中心，显式变换并记录）
+        {tr('ed.externaltoolspanel.dda056')}
       </label>
       <Button variant="primary" disabled={busy || !tool || operations.length === 0} onClick={() => void createTask()}>
-        {busy ? '运行中…' : '运行工具任务'}
+        {busy ? tr('ed.externaltoolspanel.513a35') : tr('ed.externaltoolspanel.6eefe4')}
       </Button>
 
-      <SectionTitle>注册自定义 Node 工具</SectionTitle>
-      <TextInput value={regId} onChange={setRegId} placeholder="工具 ID（如 my-converter）" />
-      <TextInput value={regName} onChange={setRegName} placeholder="显示名" />
-      <TextInput value={regScript} onChange={setRegScript} placeholder="脚本绝对路径（.mjs，argv: 输入 输出）" />
-      <TextInput value={regOutput} onChange={setRegOutput} placeholder="默认输出文件名" />
-      <Button onClick={() => void registerCustom()}>注册工具</Button>
+      <SectionTitle>{tr('ed.externaltoolspanel.a29a2e')}</SectionTitle>
+      <TextInput value={regId} onChange={setRegId} placeholder={tr('ed.externaltoolspanel.54ab87')} />
+      <TextInput value={regName} onChange={setRegName} placeholder={tr('ed.externaltoolspanel.c10bbf')} />
+      <TextInput value={regScript} onChange={setRegScript} placeholder={tr('ed.externaltoolspanel.d8f183')} />
+      <TextInput value={regOutput} onChange={setRegOutput} placeholder={tr('ed.externaltoolspanel.c973f3')} />
+      <Button onClick={() => void registerCustom()}>{tr('ed.externaltoolspanel.55d05f')}</Button>
 
-      <SectionTitle>工具任务</SectionTitle>
+      <SectionTitle>{tr('ed.externaltoolspanel.c3279f')}</SectionTitle>
       {tasks.slice(0, 12).map((t) => (
         <div key={t.taskId} style={{ fontSize: 12, borderBottom: '1px solid var(--aether-border)', paddingBottom: 6 }}>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
             <Badge>{STATUS_LABEL[t.status] ?? t.status}</Badge>
             <span>{t.toolId} / {t.operationId}</span>
             <Badge>{EVIDENCE_LABEL[t.evidenceClass] ?? t.evidenceClass}</Badge>
-            <span>尝试 {t.attempts}/{t.maxAttempts}</span>
+            <span>{tr('ed.externaltoolspanel.31d1e4')} {t.attempts}/{t.maxAttempts}</span>
             {(t.status === 'queued' || t.status === 'running') && (
-              <Button variant="ghost" onClick={() => { if (sceneId) void apiClient.externalToolTaskCancel(sceneId, t.taskId).then(() => refresh()); }}>取消</Button>
+              <Button variant="ghost" onClick={() => { if (sceneId) void apiClient.externalToolTaskCancel(sceneId, t.taskId).then(() => refresh()); }}>{tr('ed.externaltoolspanel.4d0b46')}</Button>
             )}
             {(t.status === 'failed' || t.status === 'cancelled') && (
-              <Button variant="ghost" onClick={() => { if (sceneId) void apiClient.externalToolTaskRetry(sceneId, t.taskId).then(() => refresh()); }}>重试</Button>
+              <Button variant="ghost" onClick={() => { if (sceneId) void apiClient.externalToolTaskRetry(sceneId, t.taskId).then(() => refresh()); }}>{tr('ed.externaltoolspanel.e2d53a')}</Button>
             )}
           </div>
           {t.error && <div style={{ color: 'var(--aether-danger, #e5534b)' }}>{t.errorCode}: {t.error}</div>}
           {t.outputs.map((o) => (
             <div key={o.assetId} style={{ marginTop: 4 }}>
               <Badge>{o.name}</Badge> <Badge>{MENU_LABEL[o.menu] ?? o.menu}</Badge>
-              <Button variant="ghost" onClick={() => void place(o.assetId, o.contentHash)}>放置到选中实体</Button>
+              <Button variant="ghost" onClick={() => void place(o.assetId, o.contentHash)}>{tr('ed.externaltoolspanel.26a87f')}</Button>
               {(qualityWarnings[o.assetId] ?? []).map((w, wi) => (
-                <div key={wi} style={{ color: 'var(--aether-warning, #d29922)' }}>质量警告：{w}</div>
+                <div key={wi} style={{ color: 'var(--aether-warning, #d29922)' }}>{tr('ed.externaltoolspanel.490a51')}{w}</div>
               ))}
             </div>
           ))}
           {t.suggestedCommands.map((s, si) => (
             <div key={si} style={{ marginTop: 4 }}>
-              工具建议命令（未执行）：<code>{s.text}</code>
-              {s.approved ? <Badge>已批准为意图</Badge> : (
-                <Button variant="ghost" onClick={() => { if (sceneId) void apiClient.externalToolApproveSuggestion(sceneId, t.taskId, si).then((r) => { toast.push(r.ok ? '已批准为意图（不会作为 shell 执行）' : `批准失败：${r.error ?? ''}`); void refresh(); }); }}>批准为意图</Button>
+              {tr('ed.externaltoolspanel.d10521')}<code>{s.text}</code>
+              {s.approved ? <Badge>{tr('ed.externaltoolspanel.3e493a')}</Badge> : (
+                <Button variant="ghost" onClick={() => { if (sceneId) void apiClient.externalToolApproveSuggestion(sceneId, t.taskId, si).then((r) => { toast.push(r.ok ? tr('ed.externaltoolspanel.eb5f90') : tr('ed.externaltoolspanel.dbd4c6', { a0: r.error ?? '' })); void refresh(); }); }}>{tr('ed.externaltoolspanel.98dd86')}</Button>
               )}
             </div>
           ))}
           {t.log && (
             <details>
-              <summary>任务日志</summary>
+              <summary>{tr('ed.externaltoolspanel.e29c90')}</summary>
               <pre style={{ whiteSpace: 'pre-wrap', fontSize: 11 }}>{t.log}</pre>
             </details>
           )}

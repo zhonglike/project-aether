@@ -2,11 +2,14 @@
 // catalog for the current editor mode. Global entries come from the
 // live command registry, so everything listed actually works.
 import { useEffect, useState } from 'react';
-import { SectionTitle } from '@aether/editor-ui';
+import {
+  SectionTitle, t, useI18n,
+} from '@aether/editor-ui';
 import { buildCheatsheet, type CheatsheetSection } from './shortcutsCatalog.js';
 import { useEditor } from './store.js';
 
 export function ShortcutsPanel() {
+  useI18n(); // M35: re-render on locale change
   const mode = useEditor((s) => s.mode);
   const [sections, setSections] = useState<CheatsheetSection[]>([]);
 
@@ -19,7 +22,7 @@ export function ShortcutsPanel() {
 
   return (
     <div style={{ marginTop: 12 }} data-testid="shortcut-cheatsheet">
-      <SectionTitle>快捷键速查（{mode === 'developer' ? '开发者模式' : '玩家模式'}）</SectionTitle>
+      <SectionTitle>{t('ed.shortcutspanel.3610b6')}{mode === 'developer' ? t('ed.shortcutspanel.16ab0c') : t('ed.shortcutspanel.a5f7ad')}）</SectionTitle>
       {sections.map((sec) => (
         <div key={sec.title} style={{ marginTop: 10 }}>
           <div style={{ fontSize: 12, color: 'var(--aether-text-muted)', marginBottom: 4 }}>{sec.title}</div>

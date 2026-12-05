@@ -5,24 +5,27 @@
 // generated assets land in License Unverified quarantine until their
 // license layers are verified.
 import { useEffect, useState } from 'react';
-import { Badge, Button, SectionTitle, TextInput, useToast } from '@aether/editor-ui';
+import {
+  Badge, Button, SectionTitle, TextInput, useToast, t as tr, useI18n,
+} from '@aether/editor-ui';
 import { apiClient, type GenerationTaskInfo, type ProviderInfo } from './api.js';
 import { useEditor } from './store.js';
 
 const STATUS_LABEL: Record<string, string> = {
-  queued: '排队中', running: '生成中', succeeded: '已完成', failed: '失败', cancelled: '已取消',
+  queued: tr('ed.generationpanel.4dcbbc'), running: tr('ed.generationpanel.57c08c'), succeeded: tr('ed.generationpanel.e99b48'), failed: tr('ed.generationpanel.3e3c80'), cancelled: tr('ed.generationpanel.a5ffdc'),
 };
 const VERIFICATION_LABEL: Record<string, string> = {
-  TEST_DOUBLE: '测试替身（非真实生成）',
-  PARTIALLY_VERIFIED: '部分验证（Agent 中介）',
-  UNVERIFIED: '未验证（待凭据）',
-  VERIFIED: '已验证',
+  TEST_DOUBLE: tr('ed.generationpanel.bbb59a'),
+  PARTIALLY_VERIFIED: tr('ed.generationpanel.d4d864'),
+  UNVERIFIED: tr('ed.generationpanel.8e5f74'),
+  VERIFIED: tr('ed.generationpanel.b2a8bb'),
 };
 const MENU_LABEL: Record<string, string> = {
-  commercial: '可商用', noncommercial: '不可商用', unverified: '待核验（隔离区）',
+  commercial: tr('ed.generationpanel.77a83e'), noncommercial: tr('ed.generationpanel.b5f841'), unverified: tr('ed.generationpanel.192fbe'),
 };
 
 export function GenerationPanel() {
+  useI18n(); // M35: re-render on locale change
   const sceneId = useEditor((s) => s.sceneId);
   const submit = useEditor((s) => s.submit);
   const selectedEntityId = useEditor((s) => s.selectedEntityId);
@@ -85,63 +88,63 @@ export function GenerationPanel() {
         kind, providerId, modelId, prompt: prompt.trim(),
         params: { seed: Number(seed) || 0 },
       });
-      if (!r.ok) toast.push(`创建失败：${r.errorCode ?? ''} ${r.error ?? ''}`);
-      else toast.push(r.duplicate ? '任务已存在（幂等键命中）' : '生成任务已创建');
+      if (!r.ok) toast.push(tr('ed.generationpanel.7070b4', { a0: r.errorCode ?? '', a1: r.error ?? '' }));
+      else toast.push(r.duplicate ? tr('ed.generationpanel.c2733b') : tr('ed.generationpanel.ea58e1'));
       await refresh();
     } finally { setBusy(false); }
   };
 
   const place = async (assetId: string, contentHash: string): Promise<void> => {
-    if (!selectedEntityId) { toast.push('先在场景中选中一个实体再放置'); return; }
+    if (!selectedEntityId) { toast.push(tr('ed.generationpanel.c52674')); return; }
     const r = await submit('asset.place', { entityId: selectedEntityId, assetId, contentHash });
-    toast.push(r ? '已放置到选中实体' : '放置失败');
+    toast.push(r ? tr('ed.generationpanel.f32735') : tr('ed.generationpanel.442ff4'));
   };
 
-  if (!sceneId) return <div style={{ color: 'var(--aether-text-muted)' }}>先打开一个场景</div>;
+  if (!sceneId) return <div style={{ color: 'var(--aether-text-muted)' }}>{tr('ed.generationpanel.638da0')}</div>;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12, overflowY: 'auto', height: '100%', paddingRight: 4 }}>
-      <SectionTitle>AI 生成（M4）</SectionTitle>
+      <SectionTitle>{tr('ed.generationpanel.1da29b')}</SectionTitle>
       <div style={{ color: 'var(--aether-text-muted)', fontSize: 12 }}>
-        生成资产一律经 staging 治理入库；许可层未核实前进入隔离区，商用导出会被拦截。测试替身产出为程序化夹具，不是真实生成。
+        {tr('ed.generationpanel.a21bf9')}
       </div>
 
       <label style={{ fontSize: 12 }}>Provider
         <select value={providerId} onChange={(e) => setProviderId(e.target.value)} style={{ width: '100%', marginTop: 4 }}>
           {providers.map((p) => (
-            <option key={p.id} value={p.id}>{p.displayName} · {VERIFICATION_LABEL[p.verification] ?? p.verification}{p.credentialRef && !p.credentialConfigured ? ' · 未配置凭据' : ''}</option>
+            <option key={p.id} value={p.id}>{p.displayName} · {VERIFICATION_LABEL[p.verification] ?? p.verification}{p.credentialRef && !p.credentialConfigured ? tr('ed.generationpanel.7abb6f') : ''}</option>
           ))}
         </select>
       </label>
       {provider && (
         <div style={{ fontSize: 12, color: 'var(--aether-text-muted)' }}>
-          模型：{provider.models.map((m) => m.displayName).join('、')}
-          {provider.credentialRef ? ` · 凭据引用 ${provider.credentialRef}（${provider.credentialConfigured ? '已配置' : '未配置，真实调用将报 CREDENTIALS_MISSING'}）` : ' · 无需凭据'}
-          <br />能力：{provider.capabilities.map((c) => `${c.kind}(${c.formats.join('/')})`).join('、')}
+          {tr('ed.generationpanel.7ac64a')}{provider.models.map((m) => m.displayName).join('、')}
+          {provider.credentialRef ? tr('ed.generationpanel.f1cde1', { a0: provider.credentialRef, a1: provider.credentialConfigured ? tr('ed.generationpanel.dc7cd2') : tr('ed.generationpanel.f3f1be') }) : tr('ed.generationpanel.7c9a66')}
+          <br />{tr('ed.generationpanel.c4e69c')}{provider.capabilities.map((c) => `${c.kind}(${c.formats.join('/')})`).join('、')}
         </div>
       )}
-      <label style={{ fontSize: 12 }}>类型
+      <label style={{ fontSize: 12 }}>{tr('ed.generationpanel.e4e46c')}
         <select value={kind} onChange={(e) => setKind(e.target.value)} style={{ width: '100%', marginTop: 4 }}>
           {kinds.map((k) => <option key={k} value={k}>{k}</option>)}
         </select>
       </label>
-      <TextInput value={prompt} onChange={setPrompt} placeholder="生成提示词，如：mossy stone wall texture, tileable" />
-      <label style={{ fontSize: 12 }}>种子
+      <TextInput value={prompt} onChange={setPrompt} placeholder={tr('ed.generationpanel.2a51ed')} />
+      <label style={{ fontSize: 12 }}>{tr('ed.generationpanel.49e809')}
         <TextInput value={seed} onChange={setSeed} placeholder="42" />
       </label>
       <Button variant="primary" disabled={busy || mode !== 'developer' || !prompt.trim()} onClick={() => void create()}>
-        {mode !== 'developer' ? '玩家模式只读' : '创建生成任务'}
+        {mode !== 'developer' ? tr('ed.generationpanel.05255a') : tr('ed.generationpanel.016e63')}
       </Button>
 
-      <SectionTitle>任务队列（{tasks.length}）</SectionTitle>
-      {tasks.length === 0 && <div style={{ color: 'var(--aether-text-muted)', fontSize: 12 }}>暂无生成任务</div>}
+      <SectionTitle>{tr('ed.generationpanel.b17230')}{tasks.length}）</SectionTitle>
+      {tasks.length === 0 && <div style={{ color: 'var(--aether-text-muted)', fontSize: 12 }}>{tr('ed.generationpanel.b766b2')}</div>}
       {[...tasks].reverse().map((t) => (
         <div key={t.taskId} style={{ border: '1px solid var(--aether-border)', borderRadius: 6, padding: 8 }}>
           <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
             <Badge>{STATUS_LABEL[t.status] ?? t.status}</Badge>
             <span style={{ fontSize: 12 }}>{t.kind} · {t.providerId}/{t.modelId}</span>
-            {t.testFixture && <Badge>测试夹具</Badge>}
-            <span style={{ fontSize: 11, color: 'var(--aether-text-muted)' }}>尝试 {t.attempts} · Prompt 版本 {t.snapshot.versionHash.slice(0, 8)}</span>
+            {t.testFixture && <Badge>{tr('ed.generationpanel.ee7cce')}</Badge>}
+            <span style={{ fontSize: 11, color: 'var(--aether-text-muted)' }}>{tr('ed.generationpanel.31d1e4')} {t.attempts} {tr('ed.generationpanel.f7cac4')} {t.snapshot.versionHash.slice(0, 8)}</span>
           </div>
           <div style={{ fontSize: 12, marginTop: 4 }}>{t.snapshot.prompt}</div>
           {t.error && <div style={{ fontSize: 12, color: 'var(--aether-danger, #c0392b)' }}>{t.errorCode}: {t.error}</div>}
@@ -150,15 +153,15 @@ export function GenerationPanel() {
             <div key={o.assetId} style={{ display: 'flex', gap: 6, alignItems: 'center', marginTop: 4, fontSize: 12 }}>
               <Badge>{MENU_LABEL[o.menu] ?? o.menu}</Badge>
               <span>{o.assetId.slice(0, 12)}…</span>
-              <Button disabled={mode !== 'developer'} onClick={() => void place(o.assetId, o.contentHash)}>放置到选中实体</Button>
+              <Button disabled={mode !== 'developer'} onClick={() => void place(o.assetId, o.contentHash)}>{tr('ed.generationpanel.26a87f')}</Button>
             </div>
           ))}
           <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
             {(t.status === 'queued' || t.status === 'running') && (
-              <Button disabled={mode !== 'developer'} onClick={() => void apiClient.generationCancel(sceneId, t.taskId).then(refresh)}>取消</Button>
+              <Button disabled={mode !== 'developer'} onClick={() => void apiClient.generationCancel(sceneId, t.taskId).then(refresh)}>{tr('ed.generationpanel.4d0b46')}</Button>
             )}
             {(t.status === 'failed' || t.status === 'cancelled') && (
-              <Button disabled={mode !== 'developer'} onClick={() => void apiClient.generationRetry(sceneId, t.taskId).then(refresh)}>重试</Button>
+              <Button disabled={mode !== 'developer'} onClick={() => void apiClient.generationRetry(sceneId, t.taskId).then(refresh)}>{tr('ed.generationpanel.e2d53a')}</Button>
             )}
           </div>
         </div>

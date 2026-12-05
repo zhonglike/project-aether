@@ -6,6 +6,7 @@ import {
   NODE_DEF_BY_TYPE, compileGraph, emptyGraph, typesCompatible,
   type GraphDiagnostic, type GraphDocument, type GraphNode,
 } from '@aether/scripting';
+import { t, useI18n } from '@aether/editor-ui';
 
 let idSeq = 0;
 export function newGraphId(existing: string[]): string {
@@ -74,17 +75,17 @@ export function connectPorts(
 ): ConnectResult {
   const fromNode = g.nodes.find((n) => n.id === from.node);
   const toNode = g.nodes.find((n) => n.id === to.node);
-  if (!fromNode || !toNode) return { graph: g, error: '节点不存在' };
+  if (!fromNode || !toNode) return { graph: g, error: t('ed.scriptgraphts.881d75') };
   const fromDef = NODE_DEF_BY_TYPE.get(fromNode.type);
   const toDef = NODE_DEF_BY_TYPE.get(toNode.type);
   const outPort = fromDef?.outputs.find((p) => p.name === from.port);
   const inPort = toDef?.inputs.find((p) => p.name === to.port);
-  if (!outPort) return { graph: g, error: `${from.port} 不是输出端口` };
-  if (!inPort) return { graph: g, error: `${to.port} 不是输入端口` };
+  if (!outPort) return { graph: g, error: t('ed.scriptgraphts.dc8ae5', { a0: from.port }) };
+  if (!inPort) return { graph: g, error: t('ed.scriptgraphts.e63cd4', { a0: to.port }) };
   if (!typesCompatible(outPort.type, inPort.type)) {
-    return { graph: g, error: `类型不兼容：${outPort.type} → ${inPort.type}` };
+    return { graph: g, error: t('ed.scriptgraphts.a74314', { a0: outPort.type, a1: inPort.type }) };
   }
-  if (from.node === to.node) return { graph: g, error: '不能连接节点自身' };
+  if (from.node === to.node) return { graph: g, error: t('ed.scriptgraphts.d77ea6') };
   const taken = new Set(g.edges.map((e) => e.id));
   const edges = g.edges.filter((e) => !(e.to.node === to.node && e.to.port === to.port));
   edges.push({ id: nextId('edge', taken), from, to });

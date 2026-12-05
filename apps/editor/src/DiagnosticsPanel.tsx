@@ -6,7 +6,9 @@
 // exportable as JSON.
 import { useEffect, useMemo, useState } from 'react';
 import { create } from 'zustand';
-import { Badge, Button, Checkbox, SectionTitle, useToast } from '@aether/editor-ui';
+import {
+  Badge, Button, Checkbox, SectionTitle, useToast, t, useI18n,
+} from '@aether/editor-ui';
 import {
   diagnoseScene, diagnoseQa, qaReportAsDiagnosticReport, planBatchFix, templateExplainer,
   type DiagnosticIssue, type DiagnosticReport, type QaReport, type QaAssetIndexEntry, type QaInputs,
@@ -79,37 +81,37 @@ function defaultSelection(report: DiagnosticReport, mirror: { entities: Record<s
 }
 
 const TYPE_LABEL: Record<string, string> = {
-  FLOATING: '悬空',
-  BURIED: '穿地',
-  ROAD_DISCONNECTED: '道路断连',
-  BRIDGE_DISCONNECTED: '桥梁未连接',
-  BRIDGE_END_FLOATING: '桥端悬空',
-  BRIDGE_END_BURIED: '桥端被埋',
-  BRIDGE_BURIED: '桥身被埋',
-  OUT_OF_BOUNDS: '场景越界',
-  COLLISION_INTERPENETRATION: '碰撞穿插',
-  NAV_UNREACHABLE: '导航不可达',
-  ASSET_REF_MISSING: '资产引用缺失',
-  ASSET_LICENSE_BLOCKED: '资产许可受限',
-  FLOW_QUEST_TARGET_MISSING: '任务目标缺失',
-  FLOW_QUEST_CYCLE: '任务自循环',
-  FLOW_SWITCH_TARGET_MISSING: '场景切换目标缺失',
-  FLOW_INTERACT_TARGET_MISSING: '交互目标缺失',
-  RUNTIME_SPAWN_BLOCKED: '出生点被堵',
-  RUNTIME_SPAWN_UNSAFE: '出生点不安全',
-  UI_BINDING_MISSING: '界面绑定缺失',
-  UI_TEXT_OVERFLOW: '界面文本溢出',
-  UI_DUPLICATE_ID: '界面标识重复',
+  FLOATING: t('ed.diagnosticspanel.d9eaf6'),
+  BURIED: t('ed.diagnosticspanel.fc613e'),
+  ROAD_DISCONNECTED: t('ed.diagnosticspanel.bfa985'),
+  BRIDGE_DISCONNECTED: t('ed.diagnosticspanel.12fcf0'),
+  BRIDGE_END_FLOATING: t('ed.diagnosticspanel.a28af7'),
+  BRIDGE_END_BURIED: t('ed.diagnosticspanel.7131a2'),
+  BRIDGE_BURIED: t('ed.diagnosticspanel.c82792'),
+  OUT_OF_BOUNDS: t('ed.diagnosticspanel.b5a09f'),
+  COLLISION_INTERPENETRATION: t('ed.diagnosticspanel.2a2ace'),
+  NAV_UNREACHABLE: t('ed.diagnosticspanel.b60aef'),
+  ASSET_REF_MISSING: t('ed.diagnosticspanel.bd3b8f'),
+  ASSET_LICENSE_BLOCKED: t('ed.diagnosticspanel.84ea53'),
+  FLOW_QUEST_TARGET_MISSING: t('ed.diagnosticspanel.2d675f'),
+  FLOW_QUEST_CYCLE: t('ed.diagnosticspanel.6b6f76'),
+  FLOW_SWITCH_TARGET_MISSING: t('ed.diagnosticspanel.035ecc'),
+  FLOW_INTERACT_TARGET_MISSING: t('ed.diagnosticspanel.f38c33'),
+  RUNTIME_SPAWN_BLOCKED: t('ed.diagnosticspanel.a30ada'),
+  RUNTIME_SPAWN_UNSAFE: t('ed.diagnosticspanel.283f7c'),
+  UI_BINDING_MISSING: t('ed.diagnosticspanel.cd21b1'),
+  UI_TEXT_OVERFLOW: t('ed.diagnosticspanel.3e9dea'),
+  UI_DUPLICATE_ID: t('ed.diagnosticspanel.ee4562'),
 };
 
 const CLASS_LABEL: Record<string, string> = {
-  geometry: '几何（M13）',
-  collision: '碰撞',
-  navigation: '导航',
-  asset: '资产',
-  flow: '流程',
-  runtime: '运行时',
-  ui: '界面',
+  geometry: t('ed.diagnosticspanel.2ec0e9'),
+  collision: t('ed.diagnosticspanel.bb54a4'),
+  navigation: t('ed.diagnosticspanel.c7ed24'),
+  asset: t('ed.diagnosticspanel.713fd9'),
+  flow: t('ed.diagnosticspanel.09d316'),
+  runtime: t('ed.diagnosticspanel.cef815'),
+  ui: t('ed.diagnosticspanel.3c4065'),
 };
 
 function classOf(issue: DiagnosticIssue): string {
@@ -140,6 +142,7 @@ async function fetchAssetIndex(sceneId: string | null): Promise<QaAssetIndexEntr
 }
 
 export function DiagnosticsPanel() {
+  useI18n(); // M35: re-render on locale change
   const mirror = useEditor((s) => s.mirror);
   const revision = useEditor((s) => s.revision);
   const mode = useEditor((s) => s.mode);
@@ -201,7 +204,7 @@ export function DiagnosticsPanel() {
     try {
       const plan = planBatchFix(current, issueIds, st.mirror, st.revision);
       if (plan.commands.length === 0) {
-        toast.push('无可执行修复（见拒绝原因）', 'danger');
+        toast.push(t('ed.diagnosticspanel.0260e3'), 'danger');
         const rec: FixRecord = {
           at: new Date().toISOString(), beforeHash: current.resultHash, afterHash: null,
           accepted: [], rejected: plan.rejected, resolved: [], remaining: current.issues.map((i) => i.issueId),
@@ -234,7 +237,7 @@ export function DiagnosticsPanel() {
           transactionStatus: 'committed',
         };
         useDiagnosticsUi.getState().set({ report: post, qaReport: postQa, selected: defaultSelection(post, after.mirror) });
-        toast.push(`批量修复完成：解决 ${rec.resolved.length}，剩余 ${rec.remaining.length}，新增 ${rec.introduced.length}`, rec.introduced.length > 0 ? 'danger' : 'success');
+        toast.push(t('ed.diagnosticspanel.082ca0', { a0: rec.resolved.length, a1: rec.remaining.length, a2: rec.introduced.length }), rec.introduced.length > 0 ? 'danger' : 'success');
       } else {
         rec = {
           at: new Date().toISOString(), beforeHash: current.resultHash, afterHash: null,
@@ -242,7 +245,7 @@ export function DiagnosticsPanel() {
           resolved: [], remaining: current.issues.map((i) => i.issueId), introduced: [],
           transactionStatus: `rejected:${result.code ?? 'unknown'}`,
         };
-        toast.push(`批量修复被拒（整批回滚）：${result.code ?? ''} ${result.message ?? ''}`, 'danger');
+        toast.push(t('ed.diagnosticspanel.bb2a63', { a0: result.code ?? '', a1: result.message ?? '' }), 'danger');
       }
       useDiagnosticsUi.getState().set({ records: [...useDiagnosticsUi.getState().records, rec], lastComparison: rec });
       setConfirming(false);
@@ -287,55 +290,55 @@ export function DiagnosticsPanel() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 10, overflowY: 'auto' }}>
-      <SectionTitle>AI 诊断（几何 + QA 六类检测）</SectionTitle>
+      <SectionTitle>{t('ed.diagnosticspanel.75e8c9')}</SectionTitle>
       <div style={{ fontSize: 12, opacity: 0.8 }}>
-        确定性检测：几何（悬空/穿地/路网/桥梁/越界）+ QA 六类（碰撞/导航/资产/流程/运行时/界面）。检测只读，不修改场景；修复须明确授权并以单个 M0 事务提交。
+        {t('ed.diagnosticspanel.c1093d')}
       </div>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        <Button variant="primary" onClick={() => { void runDetection().then((r) => { if (r) toast.push(r.issues.length === 0 ? '诊断完成：无问题' : `诊断完成：${r.issues.length} 个问题`, r.issues.length === 0 ? 'success' : 'info'); }); }} disabled={!mirror || busy}>
-          运行诊断
+        <Button variant="primary" onClick={() => { void runDetection().then((r) => { if (r) toast.push(r.issues.length === 0 ? t('ed.diagnosticspanel.5d28f5') : t('ed.diagnosticspanel.331a47', { a0: r.issues.length }), r.issues.length === 0 ? 'success' : 'info'); }); }} disabled={!mirror || busy}>
+          {t('ed.diagnosticspanel.5d9592')}
         </Button>
-        <Button onClick={exportRecords} disabled={!report}>导出诊断记录</Button>
+        <Button onClick={exportRecords} disabled={!report}>{t('ed.diagnosticspanel.2e504a')}</Button>
       </div>
 
       {report && (
         <>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', fontSize: 12 }}>
-            <Badge tone={errors > 0 ? 'danger' : 'success'}>错误 {errors}</Badge>
-            <Badge tone={warnings > 0 ? 'warning' : 'default'}>警告 {warnings}</Badge>
-            <span style={{ opacity: 0.75 }}>修订 {report.sceneRevision} · 结果哈希 {report.resultHash}</span>
-            {stale && <Badge tone="warning">诊断已过期（场景已变更，请重检）</Badge>}
+            <Badge tone={errors > 0 ? 'danger' : 'success'}>{t('ed.diagnosticspanel.b859c7')} {errors}</Badge>
+            <Badge tone={warnings > 0 ? 'warning' : 'default'}>{t('ed.diagnosticspanel.5521e3')} {warnings}</Badge>
+            <span style={{ opacity: 0.75 }}>{t('ed.diagnosticspanel.b977cd')} {report.sceneRevision} {t('ed.diagnosticspanel.761bc3')} {report.resultHash}</span>
+            {stale && <Badge tone="warning">{t('ed.diagnosticspanel.7f7a4e')}</Badge>}
           </div>
           <div style={{ fontSize: 12, opacity: 0.75 }}>
-            已检：物理对象 {report.checked.physical} · 道路 {report.checked.roads} · 桥梁 {report.checked.bridges} · 边界 {report.checked.bounded}
-            {report.skipped.length > 0 && <> · 跳过：{report.skipped.join('；')}</>}
+            {t('ed.diagnosticspanel.0e65d9')}  {report.checked.physical} {t('ed.diagnosticspanel.8dd311')} {report.checked.roads} {t('ed.diagnosticspanel.b8af9f')} {report.checked.bridges} {t('ed.diagnosticspanel.36cd5b')} {report.checked.bounded}
+            {report.skipped.length > 0 && <> {t('ed.diagnosticspanel.5eceba')}{report.skipped.join('；')}</>}
           </div>
           {qaReport && (
             <div style={{ fontSize: 12, opacity: 0.75 }}>
-              QA 已检：碰撞 {qaReport.checked.collision} · 导航 {qaReport.checked.navigation} · 资产 {qaReport.checked.asset} · 流程 {qaReport.checked.flow} · 运行时 {qaReport.checked.runtime} · 界面 {qaReport.checked.ui}
-              {' '}· 报告哈希 {qaReport.reportHash.slice(0, 12)} · 检测器 {qaReport.detectorVersion} / 规则 {qaReport.rulesVersion}
-              {qaReport.skipped.length > 0 && <> · 跳过：{qaReport.skipped.map((s) => `${CLASS_LABEL[s.detectorClass] ?? s.detectorClass}（${s.reason}）`).join('；')}</>}
+              {t('ed.diagnosticspanel.de2535')}  {qaReport.checked.collision} {t('ed.diagnosticspanel.c2f539')} {qaReport.checked.navigation} {t('ed.diagnosticspanel.6d3f43')} {qaReport.checked.asset} {t('ed.diagnosticspanel.467258')} {qaReport.checked.flow} {t('ed.diagnosticspanel.04a263')} {qaReport.checked.runtime} {t('ed.diagnosticspanel.a8ebc5')} {qaReport.checked.ui}
+              {' '}{t('ed.diagnosticspanel.f41711')} {qaReport.reportHash.slice(0, 12)} {t('ed.diagnosticspanel.bf10ba')} {qaReport.detectorVersion} {t('ed.diagnosticspanel.93ac8c')} {qaReport.rulesVersion}
+              {qaReport.skipped.length > 0 && <> {t('ed.diagnosticspanel.5eceba')}{qaReport.skipped.map((s) => `${CLASS_LABEL[s.detectorClass] ?? s.detectorClass}（${s.reason}）`).join('；')}</>}
             </div>
           )}
           {report.issues.length === 0 && (
-            <div style={{ fontSize: 12, color: 'var(--aether-success, #4caf50)' }}>无问题：支撑、路网、桥梁与边界检查全部通过。</div>
+            <div style={{ fontSize: 12, color: 'var(--aether-success, #4caf50)' }}>{t('ed.diagnosticspanel.ec2891')}</div>
           )}
           <div style={{ fontSize: 12, fontWeight: 700, opacity: 0.85, marginTop: 6 }}>
-            脚本图编译诊断（{graphDiagnostics.length}）
+            {t('ed.diagnosticspanel.be94d9')}{graphDiagnostics.length}）
           </div>
           {graphDiagnostics.length === 0 ? (
-            <div style={{ fontSize: 12, opacity: 0.75 }}>脚本图编译无诊断（含警告）。</div>
+            <div style={{ fontSize: 12, opacity: 0.75 }}>{t('ed.diagnosticspanel.a26033')}</div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
               {graphDiagnostics.map((d, i) => (
                 <div key={`${d.graphId}-${d.code}-${d.nodeId ?? ''}-${i}`} data-graph-diagnostic={d.code} style={{ fontSize: 12, border: '1px solid var(--aether-border)', borderRadius: 8, padding: 8 }}>
                   <span style={{ fontWeight: 600, color: d.severity === 'error' ? 'var(--aether-danger, #e57373)' : 'var(--aether-warning, #ffb74d)' }}>
-                    {d.severity === 'error' ? '错误' : '警告'} {d.code}
+                    {d.severity === 'error' ? t('ed.diagnosticspanel.b859c7') : t('ed.diagnosticspanel.5521e3')} {d.code}
                   </span>
-                  <span style={{ opacity: 0.8 }}> · 图 {d.graphId}{d.nodeId ? ` · 节点 ${d.nodeId}` : ''}</span>
+                  <span style={{ opacity: 0.8 }}> {t('ed.diagnosticspanel.975412')} {d.graphId}{d.nodeId ? t('ed.diagnosticspanel.8a54d2', { a0: d.nodeId }) : ''}</span>
                   <div style={{ opacity: 0.85, marginTop: 2 }}>{d.message}</div>
                   {d.code === 'UNREACHABLE' && (
-                    <div style={{ opacity: 0.65, marginTop: 2 }}>该节点从任何事件入口不可达：若它承担任务/开门等关键效果，对应玩法将无法触发（警告不阻断保存与构建，请在脚本图中修复连线）。</div>
+                    <div style={{ opacity: 0.65, marginTop: 2 }}>{t('ed.diagnosticspanel.48292b')}</div>
                   )}
                 </div>
               ))}
@@ -366,21 +369,21 @@ export function DiagnosticsPanel() {
                     <button
                       onClick={() => locate(issue)}
                       style={{ background: 'none', border: 'none', color: 'var(--aether-accent, #7ab8ff)', cursor: 'pointer', padding: 0, fontSize: 12 }}
-                      title="在视口中定位并高亮"
+                      title={t('ed.diagnosticspanel.ab1be9')}
                     >
                       {issue.objectId}
                     </button>
-                    <Badge>{issue.severity === 'error' ? '错误' : '警告'}</Badge>
-                    {locked && <Badge tone="warning">已锁定</Badge>}
-                    {!issue.fix.autoFixable && <Badge>需手动修复</Badge>}
+                    <Badge>{issue.severity === 'error' ? t('ed.diagnosticspanel.b859c7') : t('ed.diagnosticspanel.5521e3')}</Badge>
+                    {locked && <Badge tone="warning">{t('ed.diagnosticspanel.3cc7a5')}</Badge>}
+                    {!issue.fix.autoFixable && <Badge>{t('ed.diagnosticspanel.8c27de')}</Badge>}
                   </div>
                   <div style={{ opacity: 0.85, marginTop: 4 }}>{templateExplainer.explain(issue)}</div>
-                  <div style={{ opacity: 0.65, marginTop: 2 }}>修复：{issue.fix.description}{!issue.fix.autoFixable && issue.fix.reason ? `（${issue.fix.reason}）` : ''}</div>
+                  <div style={{ opacity: 0.65, marginTop: 2 }}>{t('ed.diagnosticspanel.c2eb9c')}{issue.fix.description}{!issue.fix.autoFixable && issue.fix.reason ? `（${issue.fix.reason}）` : ''}</div>
                   <button
                     onClick={() => setExpanded(expanded === issue.issueId ? null : issue.issueId)}
                     style={{ background: 'none', border: 'none', color: 'var(--aether-text-muted)', cursor: 'pointer', padding: 0, fontSize: 12, marginTop: 2 }}
                   >
-                    {expanded === issue.issueId ? '收起证据' : '展开证据'}
+                    {expanded === issue.issueId ? t('ed.diagnosticspanel.3070c9') : t('ed.diagnosticspanel.014c05')}
                   </button>
                   {expanded === issue.issueId && (
                     <pre style={{ background: 'var(--aether-input-bg)', border: '1px solid var(--aether-border)', borderRadius: 6, padding: 8, overflowX: 'auto', fontSize: 11 }}>
@@ -394,7 +397,7 @@ export function DiagnosticsPanel() {
                     </pre>
                   )}
                   {!fixable && issue.fix.autoFixable && (
-                    <div style={{ opacity: 0.6, marginTop: 2 }}>{locked ? '对象已锁定，解锁后可修复' : stale ? '诊断已过期，重检后可修复' : '玩家模式不可修复'}</div>
+                    <div style={{ opacity: 0.6, marginTop: 2 }}>{locked ? t('ed.diagnosticspanel.ba6472') : stale ? t('ed.diagnosticspanel.541903') : t('ed.diagnosticspanel.9efd56')}</div>
                   )}
                 </div>
                 </>
@@ -408,22 +411,22 @@ export function DiagnosticsPanel() {
               disabled={busy || selectedFixable.length === 0 || stale || mode !== 'developer'}
               onClick={() => setConfirming(true)}
             >
-              授权批量修复（已选 {selectedFixable.length} 项）
+              {t('ed.diagnosticspanel.d4558c')}  {selectedFixable.length} {t('ed.diagnosticspanel.5f36ff')}
             </Button>
           )}
           {confirming && (
             <div style={{ border: '1px solid var(--aether-warning, #ffb74d)', borderRadius: 8, padding: 10, fontSize: 12 }}>
-              <div style={{ fontWeight: 600 }}>确认授权批量修复</div>
+              <div style={{ fontWeight: 600 }}>{t('ed.diagnosticspanel.9810ad')}</div>
               <div style={{ opacity: 0.85, marginTop: 4 }}>
-                将把 {selectedFixable.length} 项修复作为<b>单个 M0 原子事务</b>提交：任一命令被拒则整批回滚，可用一次 Undo 恢复。
-                修复前诊断哈希 {report.resultHash}（修订 {report.sceneRevision}）。
+                {t('ed.diagnosticspanel.2b13d9')}  {selectedFixable.length} {t('ed.diagnosticspanel.eecdf9')}<b>{t('ed.diagnosticspanel.581fd9')}</b>{t('ed.diagnosticspanel.e9e8c2')}
+                {t('ed.diagnosticspanel.8701fd')}  {report.resultHash}{t('ed.diagnosticspanel.5aed92')} {report.sceneRevision}）。
               </div>
               <ul style={{ margin: '6px 0', paddingLeft: 18 }}>
                 {selectedFixable.map((i) => <li key={i.issueId}>{TYPE_LABEL[i.type] ?? i.type} · {i.objectId}：{i.fix.description}</li>)}
               </ul>
               <div style={{ display: 'flex', gap: 8 }}>
-                <Button variant="primary" disabled={busy} onClick={() => void executeFix(selectedFixable.map((i) => i.issueId))}>确认授权并执行</Button>
-                <Button disabled={busy} onClick={() => setConfirming(false)}>取消（不修改场景）</Button>
+                <Button variant="primary" disabled={busy} onClick={() => void executeFix(selectedFixable.map((i) => i.issueId))}>{t('ed.diagnosticspanel.fa38f9')}</Button>
+                <Button disabled={busy} onClick={() => setConfirming(false)}>{t('ed.diagnosticspanel.9203af')}</Button>
               </div>
             </div>
           )}
@@ -432,14 +435,14 @@ export function DiagnosticsPanel() {
 
       {lastComparison && (
         <div style={{ border: '1px solid var(--aether-border)', borderRadius: 8, padding: 8, fontSize: 12 }}>
-          <div style={{ fontWeight: 600 }}>修复前后对比</div>
+          <div style={{ fontWeight: 600 }}>{t('ed.diagnosticspanel.550c9a')}</div>
           <div style={{ opacity: 0.85, marginTop: 4 }}>
-            事务：{lastComparison.transactionStatus} · 解决 {lastComparison.resolved.length} · 剩余 {lastComparison.remaining.length} · 新增 {lastComparison.introduced.length}
+            {t('ed.diagnosticspanel.718cc0')}{lastComparison.transactionStatus} {t('ed.diagnosticspanel.cc8115')} {lastComparison.resolved.length} {t('ed.diagnosticspanel.2b1416')} {lastComparison.remaining.length} {t('ed.diagnosticspanel.c2f17d')} {lastComparison.introduced.length}
           </div>
           {lastComparison.rejected.length > 0 && (
-            <div style={{ opacity: 0.75 }}>拒绝：{lastComparison.rejected.map((r) => `${r.issueId}(${r.code})`).join('、')}</div>
+            <div style={{ opacity: 0.75 }}>{t('ed.diagnosticspanel.da560e')}{lastComparison.rejected.map((r) => `${r.issueId}(${r.code})`).join('、')}</div>
           )}
-          <div style={{ opacity: 0.6 }}>诊断记录已保留（共 {records.length} 条，可导出 JSON）</div>
+          <div style={{ opacity: 0.6 }}>{t('ed.diagnosticspanel.340ed3')} {records.length} {t('ed.diagnosticspanel.8f6706')}</div>
         </div>
       )}
     </div>

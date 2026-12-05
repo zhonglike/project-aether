@@ -3,7 +3,9 @@
 // the developer/player mode switch. Player mode cannot reach edit commands
 // (store guard + core permission); its config controls are session-local.
 import { useMemo, useState } from 'react';
-import { Button, TextInput } from '@aether/editor-ui';
+import {
+  Button, TextInput, t, useI18n,
+} from '@aether/editor-ui';
 import { useEditor } from './store.js';
 
 interface PresetView { name: string; settings: Record<string, unknown>; transforms: Record<string, unknown> }
@@ -23,6 +25,7 @@ function NumField({ label, value, onCommit }: { label: string; value: number; on
 }
 
 export function ModePanel() {
+  useI18n(); // M35: re-render on locale change
   const mirror = useEditor((s) => s.mirror);
   const mode = useEditor((s) => s.mode);
   const st = useEditor;
@@ -42,63 +45,63 @@ export function ModePanel() {
   return (
     <div>
       <div style={{ display: 'flex', gap: 6, marginBottom: 12 }}>
-        <Button variant={dev ? 'primary' : 'default'} onClick={() => st.getState().setMode('developer')}>开发者模式</Button>
-        <Button variant={!dev ? 'primary' : 'default'} onClick={() => st.getState().setMode('player')}>玩家模式</Button>
+        <Button variant={dev ? 'primary' : 'default'} onClick={() => st.getState().setMode('developer')}>{t('ed.modepanel.16ab0c')}</Button>
+        <Button variant={!dev ? 'primary' : 'default'} onClick={() => st.getState().setMode('player')}>{t('ed.modepanel.a5f7ad')}</Button>
       </div>
       {!dev && (
         <div style={{ border: '1px solid var(--aether-border)', borderRadius: 8, padding: 10, marginBottom: 10 }}>
-          <div style={{ fontWeight: 600, marginBottom: 6 }}>玩家配置（本地预览，不写场景）</div>
-          <NumField label="视角灵敏度" value={localSensitivity} onCommit={setLocalSensitivity} />
+          <div style={{ fontWeight: 600, marginBottom: 6 }}>{t('ed.modepanel.7d3425')}</div>
+          <NumField label={t('ed.modepanel.13096e')} value={localSensitivity} onCommit={setLocalSensitivity} />
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '2px 0' }}>
-            <span style={{ width: 130, fontSize: 12, color: 'var(--aether-text-muted)' }}>画质</span>
+            <span style={{ width: 130, fontSize: 12, color: 'var(--aether-text-muted)' }}>{t('ed.modepanel.878081')}</span>
             <select value={localQuality} onChange={(e) => setLocalQuality(e.target.value)}
               style={{ flex: 1, background: 'var(--aether-input-bg)', color: 'var(--aether-text)', border: '1px solid var(--aether-border)', borderRadius: 5, padding: '3px 6px' }}>
-              <option value="low">低</option><option value="medium">中</option><option value="high">高</option>
+              <option value="low">{t('ed.modepanel.b9ee25')}</option><option value="medium">{t('ed.modepanel.086907')}</option><option value="high">{t('ed.modepanel.b096b3')}</option>
             </select>
           </div>
           <div style={{ fontSize: 12, color: 'var(--aether-text-muted)', marginTop: 6 }}>
-            玩家模式下编辑命令不可达（提交将被 PLAYER_MODE 拒绝）；场景的玩家默认配置在开发者模式下编写。
+            {t('ed.modepanel.51e657')}
           </div>
         </div>
       )}
       {dev && (
         <>
           <div style={{ border: '1px solid var(--aether-border)', borderRadius: 8, padding: 10, marginBottom: 10 }}>
-            <div style={{ fontWeight: 600, marginBottom: 6 }}>场景预设</div>
+            <div style={{ fontWeight: 600, marginBottom: 6 }}>{t('ed.modepanel.5e2bae')}</div>
             <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
-              <TextInput value={presetName} onChange={setPresetName} placeholder="预设名（快照设置+变换）" />
-              <Button onClick={() => { if (presetName.trim()) void st.getState().savePreset(presetName.trim()); }}>保存预设</Button>
+              <TextInput value={presetName} onChange={setPresetName} placeholder={t('ed.modepanel.82e2ac')} />
+              <Button onClick={() => { if (presetName.trim()) void st.getState().savePreset(presetName.trim()); }}>{t('ed.modepanel.ce1351')}</Button>
             </div>
             {Object.entries(presets).map(([id, p]) => (
               <div key={id} style={{ display: 'flex', gap: 6, alignItems: 'center', padding: '3px 0' }}>
-                <span style={{ flex: 1, fontSize: 13 }}>{p.name} <span style={{ color: 'var(--aether-text-faint)', fontSize: 11 }}>{Object.keys(p.transforms).length} 变换</span></span>
-                <Button onClick={() => void st.getState().applyPreset(id)}>应用</Button>
-                <Button variant="danger" onClick={() => void st.getState().deletePreset(id)}>删除</Button>
+                <span style={{ flex: 1, fontSize: 13 }}>{p.name} <span style={{ color: 'var(--aether-text-faint)', fontSize: 11 }}>{Object.keys(p.transforms).length} {t('ed.modepanel.d94aa9')}</span></span>
+                <Button onClick={() => void st.getState().applyPreset(id)}>{t('ed.modepanel.456202')}</Button>
+                <Button variant="danger" onClick={() => void st.getState().deletePreset(id)}>{t('ed.modepanel.3755f5')}</Button>
               </div>
             ))}
-            {Object.keys(presets).length === 0 && <div style={{ fontSize: 12, color: 'var(--aether-text-muted)' }}>尚无预设</div>}
+            {Object.keys(presets).length === 0 && <div style={{ fontSize: 12, color: 'var(--aether-text-muted)' }}>{t('ed.modepanel.1715e6')}</div>}
           </div>
           <div style={{ border: '1px solid var(--aether-border)', borderRadius: 8, padding: 10, marginBottom: 10 }}>
-            <div style={{ fontWeight: 600, marginBottom: 6 }}>运行时参数（settings.runtime，游戏运行时读取）</div>
-            <NumField label="行走速度 m/s" value={runtime['walkSpeed'] ?? 4.5} onCommit={(n) => setRuntime('walkSpeed', n)} />
-            <NumField label="疾跑倍率" value={runtime['sprintMultiplier'] ?? 1.8} onCommit={(n) => setRuntime('sprintMultiplier', n)} />
-            <NumField label="眼高 m" value={runtime['eyeHeight'] ?? 0.72} onCommit={(n) => setRuntime('eyeHeight', n)} />
-            <NumField label="第三人称距离 m" value={runtime['thirdPersonDistance'] ?? 5.5} onCommit={(n) => setRuntime('thirdPersonDistance', n)} />
+            <div style={{ fontWeight: 600, marginBottom: 6 }}>{t('ed.modepanel.673dbf')}</div>
+            <NumField label={t('ed.modepanel.9a7614')} value={runtime['walkSpeed'] ?? 4.5} onCommit={(n) => setRuntime('walkSpeed', n)} />
+            <NumField label={t('ed.modepanel.e03ad8')} value={runtime['sprintMultiplier'] ?? 1.8} onCommit={(n) => setRuntime('sprintMultiplier', n)} />
+            <NumField label={t('ed.modepanel.1951c2')} value={runtime['eyeHeight'] ?? 0.72} onCommit={(n) => setRuntime('eyeHeight', n)} />
+            <NumField label={t('ed.modepanel.eebba9')} value={runtime['thirdPersonDistance'] ?? 5.5} onCommit={(n) => setRuntime('thirdPersonDistance', n)} />
           </div>
           <div style={{ border: '1px solid var(--aether-border)', borderRadius: 8, padding: 10 }}>
-            <div style={{ fontWeight: 600, marginBottom: 6 }}>玩家默认配置（settings.playerConfig）</div>
-            <NumField label="视角灵敏度" value={typeof playerConfig['sensitivity'] === 'number' ? playerConfig['sensitivity'] : 1}
+            <div style={{ fontWeight: 600, marginBottom: 6 }}>{t('ed.modepanel.a7d766')}</div>
+            <NumField label={t('ed.modepanel.13096e')} value={typeof playerConfig['sensitivity'] === 'number' ? playerConfig['sensitivity'] : 1}
               onCommit={(n) => setPlayerConfig('sensitivity', n)} />
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '2px 0' }}>
-              <span style={{ width: 130, fontSize: 12, color: 'var(--aether-text-muted)' }}>默认画质</span>
+              <span style={{ width: 130, fontSize: 12, color: 'var(--aether-text-muted)' }}>{t('ed.modepanel.6e16df')}</span>
               <select value={typeof playerConfig['quality'] === 'string' ? playerConfig['quality'] : 'high'}
                 onChange={(e) => setPlayerConfig('quality', e.target.value)}
                 style={{ flex: 1, background: 'var(--aether-input-bg)', color: 'var(--aether-text)', border: '1px solid var(--aether-border)', borderRadius: 5, padding: '3px 6px' }}>
-                <option value="low">低</option><option value="medium">中</option><option value="high">高</option>
+                <option value="low">{t('ed.modepanel.b9ee25')}</option><option value="medium">{t('ed.modepanel.086907')}</option><option value="high">{t('ed.modepanel.b096b3')}</option>
               </select>
             </div>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '2px 0' }}>
-              <span style={{ width: 130, fontSize: 12, color: 'var(--aether-text-muted)' }}>显示 HUD</span>
+              <span style={{ width: 130, fontSize: 12, color: 'var(--aether-text-muted)' }}>{t('ed.modepanel.ba617a')}</span>
               <input type="checkbox" checked={playerConfig['showHud'] !== false} onChange={(e) => setPlayerConfig('showHud', e.target.checked)} />
             </div>
           </div>

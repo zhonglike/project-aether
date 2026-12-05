@@ -12,10 +12,10 @@ export interface TranslationProposal {
   key: string;
   locale: LocaleId;
   /** Current formal value (undefined if key untranslated). */
-  current?: StringEntry;
+  current?: StringEntry | undefined;
   proposed: StringEntry;
   source: 'ai' | 'manual';
-  providerId?: string;
+  providerId?: string | undefined;
   status: 'pending' | 'approved' | 'rejected';
   createdAt: string;
   decidedAt?: string;
@@ -52,8 +52,8 @@ export class ReviewQueue {
     locale: LocaleId;
     proposed: StringEntry;
     source: 'ai' | 'manual';
-    providerId?: string;
-    current?: StringEntry;
+    providerId?: string | undefined;
+    current?: StringEntry | undefined;
   }): TranslationProposal {
     const problems: string[] = [];
     const baseEntry = this.base.entries[input.key];

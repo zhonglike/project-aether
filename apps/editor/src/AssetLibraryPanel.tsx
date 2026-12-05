@@ -5,7 +5,9 @@
 // export is gated by the library export check.
 import { useEffect, useState } from 'react';
 import { create } from 'zustand';
-import { Badge, Button, SectionTitle, useToast } from '@aether/editor-ui';
+import {
+  Badge, Button, SectionTitle, useToast, t, useI18n,
+} from '@aether/editor-ui';
 import { layerFromCatalog, unverifiedRecord, LICENSE_CATALOG, type LicenseRecord } from '@aether/engine-core';
 import { apiClient, type LibraryEntryInfo, type ExportCheckInfo, type RemoteAssetInfo, type LibraryReferencesResult, type LibraryDuplicatesResult } from './api.js';
 import { useEditor } from './store.js';
@@ -38,9 +40,9 @@ const useLibraryUi = create<LibraryUiState>((set) => ({
 }));
 
 const MENU_LABEL: Record<Menu, string> = {
-  commercial: '可商用资产',
-  noncommercial: '不可商用资产',
-  unverified: '待核验（隔离区）',
+  commercial: t('ed.assetlibrarypanel.a42f49'),
+  noncommercial: t('ed.assetlibrarypanel.1069d7'),
+  unverified: t('ed.assetlibrarypanel.192fbe'),
 };
 
 function fileToBase64(file: File): Promise<string> {
@@ -53,6 +55,7 @@ function fileToBase64(file: File): Promise<string> {
 }
 
 export function AssetLibraryPanel() {
+  useI18n(); // M35: re-render on locale change
   const sceneId = useEditor((s) => s.sceneId);
   const submit = useEditor((s) => s.submit);
   const selectedEntityId = useEditor((s) => s.selectedEntityId);
@@ -130,22 +133,22 @@ export function AssetLibraryPanel() {
     try {
       const base64 = await fileToBase64(file);
       const r = await apiClient.libraryImport(sceneId, { name: file.name, base64, license: buildLicense() });
-      if (!r.ok) toast.push(`导入失败：${r.error ?? ''} ${(r.validationErrors ?? []).join('; ')}`);
-      else toast.push(r.duplicate ? '内容重复，已返回既有条目' : `已导入 ${file.name}`);
+      if (!r.ok) toast.push(t('ed.assetlibrarypanel.167246', { a0: r.error ?? '', a1: (r.validationErrors ?? []).join('; ') }));
+      else toast.push(r.duplicate ? t('ed.assetlibrarypanel.8bbdff') : t('ed.assetlibrarypanel.e6d452', { a0: file.name }));
       await refresh();
     } catch (e) { toast.push(String(e)); } finally { setBusy(false); }
   };
 
   const onPlace = async (entry: LibraryEntryInfo) => {
-    if (!selectedEntityId) { toast.push('先在场景中选中一个实体'); return; }
+    if (!selectedEntityId) { toast.push(t('ed.assetlibrarypanel.c8cca0')); return; }
     const r = await submit('asset.place', { entityId: selectedEntityId, assetId: entry.assetId, contentHash: entry.contentHash });
-    toast.push(r.status === 'committed' ? `已放置 ${entry.name}` : `放置被拒绝：${r.message ?? r.code ?? ''}`);
+    toast.push(r.status === 'committed' ? t('ed.assetlibrarypanel.d6e79f', { a0: entry.name }) : t('ed.assetlibrarypanel.07f6bd', { a0: r.message ?? r.code ?? '' }));
   };
 
   const onSetLicense = async (entry: LibraryEntryInfo) => {
     if (!sceneId) return;
     const r = await apiClient.librarySetLicense(sceneId, entry.assetId, buildLicense(), 'license verified in editor');
-    toast.push(r.ok ? '许可证已更新' : `更新失败：${r.error ?? ''}`);
+    toast.push(r.ok ? t('ed.assetlibrarypanel.365a14') : t('ed.assetlibrarypanel.88a96e', { a0: r.error ?? '' }));
     await refresh();
   };
 
@@ -153,7 +156,7 @@ export function AssetLibraryPanel() {
     if (!sceneId) return;
     const r = await apiClient.libraryExportCheck(sceneId, commercial);
     ui.set({ exportResult: r });
-    toast.push(r.ok ? '导出检查通过' : `导出被拦截：${r.blocked.length} 项资产不合规`);
+    toast.push(r.ok ? t('ed.assetlibrarypanel.4e72f8') : t('ed.assetlibrarypanel.fadf1f', { a0: r.blocked.length }));
   };
 
   const onSearchRemote = async () => {
@@ -170,7 +173,7 @@ export function AssetLibraryPanel() {
     setBusy(true);
     try {
       const r = await apiClient.libraryDownload(sceneId, provider, remote, remote.license);
-      toast.push(r.ok ? `已下载并入库 ${remote.name}` : `下载入库失败：${r.error ?? ''}`);
+      toast.push(r.ok ? t('ed.assetlibrarypanel.8038cd', { a0: remote.name }) : t('ed.assetlibrarypanel.61be3e', { a0: r.error ?? '' }));
       await refresh();
     } catch (e) { toast.push(String(e)); } finally { setBusy(false); }
   };
@@ -179,7 +182,7 @@ export function AssetLibraryPanel() {
 
   return (
     <div style={{ padding: 12, overflowY: 'auto', height: '100%' }}>
-      <SectionTitle>资产库（M16）</SectionTitle>
+      <SectionTitle>{t('ed.assetlibrarypanel.60c9d4')}</SectionTitle>
       <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
         {(Object.keys(MENU_LABEL) as Menu[]).map((m) => (
           <Button key={m} variant={ui.menu === m ? 'primary' : 'ghost'} onClick={() => ui.set({ menu: m, selectedId: null })}>
@@ -187,18 +190,18 @@ export function AssetLibraryPanel() {
           </Button>
         ))}
       </div>
-      {ui.menu === 'noncommercial' && <div style={{ color: '#e5484d', marginBottom: 6 }}>本菜单资产禁止用于商业游戏和商业发布，除非获得额外授权。</div>}
-      {ui.menu === 'unverified' && <div style={{ color: '#f5a524', marginBottom: 6 }}>待核验资产不得进入商用菜单与商用导出；核实许可证后可移出隔离区。</div>}
+      {ui.menu === 'noncommercial' && <div style={{ color: '#e5484d', marginBottom: 6 }}>{t('ed.assetlibrarypanel.f99e64')}</div>}
+      {ui.menu === 'unverified' && <div style={{ color: '#f5a524', marginBottom: 6 }}>{t('ed.assetlibrarypanel.d09c09')}</div>}
       <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
-        <input value={text} onChange={(e) => setText(e.target.value)} placeholder="搜索名称/作者/标签" style={{ flex: 1 }} />
-        <Button onClick={() => void refresh()}>搜索</Button>
+        <input value={text} onChange={(e) => setText(e.target.value)} placeholder={t('ed.assetlibrarypanel.9c0b6e')} style={{ flex: 1 }} />
+        <Button onClick={() => void refresh()}>{t('ed.assetlibrarypanel.f04090')}</Button>
       </div>
       {ui.staged.length > 0 && (
         <div style={{ border: '1px solid #f5a524', padding: 8, marginBottom: 8 }}>
-          <div>暂存残留 {ui.staged.length} 项（导入中断）：{ui.staged.map((s) => s.originalName ?? s.assetId).join(', ')}</div>
+          <div>{t('ed.assetlibrarypanel.2f444d')} {ui.staged.length} {t('ed.assetlibrarypanel.719262')}{ui.staged.map((s) => s.originalName ?? s.assetId).join(', ')}</div>
           <div style={{ display: 'flex', gap: 6, marginTop: 4 }}>
-            <Button onClick={() => sceneId && void apiClient.libraryRecoverStaging(sceneId, 'adopt').then(refresh)}>采纳（入隔离区）</Button>
-            <Button variant="ghost" onClick={() => sceneId && void apiClient.libraryRecoverStaging(sceneId, 'discard').then(refresh)}>丢弃</Button>
+            <Button onClick={() => sceneId && void apiClient.libraryRecoverStaging(sceneId, 'adopt').then(refresh)}>{t('ed.assetlibrarypanel.8535c8')}</Button>
+            <Button variant="ghost" onClick={() => sceneId && void apiClient.libraryRecoverStaging(sceneId, 'discard').then(refresh)}>{t('ed.assetlibrarypanel.ea4899')}</Button>
           </div>
         </div>
       )}
@@ -210,22 +213,22 @@ export function AssetLibraryPanel() {
               <strong>{e.name}</strong>
               <Badge>{e.license.asset.licenseId}</Badge>
               <Badge>{e.sourceDetail}</Badge>
-              {e.integrityError && <Badge>完整性异常</Badge>}
+              {e.integrityError && <Badge>{t('ed.assetlibrarypanel.db4236')}</Badge>}
               {(() => {
                 const n = ui.references?.report.byAsset[e.assetId]?.length ?? 0;
                 return n > 0
-                  ? <span data-testid={`ref-count-${e.assetId}`}><Badge>被引用 {n} 处</Badge></span>
-                  : <span data-testid={`ref-count-${e.assetId}`}><Badge>未引用</Badge></span>;
+                  ? <span data-testid={`ref-count-${e.assetId}`}><Badge>{t('ed.assetlibrarypanel.96f8d4')} {n} {t('ed.assetlibrarypanel.59e25a')}</Badge></span>
+                  : <span data-testid={`ref-count-${e.assetId}`}><Badge>{t('ed.assetlibrarypanel.2c6270')}</Badge></span>;
               })()}
             </div>
-            <div style={{ fontSize: 12, opacity: 0.8 }}>{e.format} · {(e.byteLength / 1024).toFixed(1)} KB · {e.license.author || '作者未记录'}</div>
+            <div style={{ fontSize: 12, opacity: 0.8 }}>{e.format} · {(e.byteLength / 1024).toFixed(1)} KB · {e.license.author || t('ed.assetlibrarypanel.87e72c')}</div>
           </div>
         ))}
-        {ui.entries.length === 0 && <div style={{ opacity: 0.7 }}>本菜单暂无资产。</div>}
+        {ui.entries.length === 0 && <div style={{ opacity: 0.7 }}>{t('ed.assetlibrarypanel.4ca55b')}</div>}
       </div>
       {ui.references && ui.references.report.dangling.length > 0 && (
         <div data-testid="dangling-refs" style={{ color: '#e5484d', marginTop: 6 }}>
-          悬空引用 {ui.references.report.dangling.length} 处（指向库中不存在的资产）：
+          {t('ed.assetlibrarypanel.445bf6')}  {ui.references.report.dangling.length} {t('ed.assetlibrarypanel.76c7a7')}
           {ui.references.report.dangling.map((r, i) => (
             <div key={i} style={{ fontSize: 12 }}>· {r.assetId}（{r.kind}{r.entityName ? ` · ${r.entityName}` : ''}）</div>
           ))}
@@ -233,29 +236,29 @@ export function AssetLibraryPanel() {
       )}
       {selected && (
         <div style={{ marginTop: 10, borderTop: '1px solid var(--border, #333)', paddingTop: 8 }}>
-          <SectionTitle>资产详情</SectionTitle>
-          <div>许可证：{selected.license.asset.licenseName}（{selected.license.asset.licenseId}）</div>
-          <div>核实状态：{selected.license.asset.verification}{selected.license.asset.verificationNote ? ` — ${selected.license.asset.verificationNote}` : ''}</div>
-          <div>作者：{selected.license.author || '未记录'}</div>
-          <div>来源：{selected.license.sourceUrl || '未记录'}</div>
-          <div>内容哈希：{selected.contentHash.slice(0, 16)}…</div>
+          <SectionTitle>{t('ed.assetlibrarypanel.2d725d')}</SectionTitle>
+          <div>{t('ed.assetlibrarypanel.3d1017')}{selected.license.asset.licenseName}（{selected.license.asset.licenseId}）</div>
+          <div>{t('ed.assetlibrarypanel.182c9b')}{selected.license.asset.verification}{selected.license.asset.verificationNote ? ` — ${selected.license.asset.verificationNote}` : ''}</div>
+          <div>{t('ed.assetlibrarypanel.40deed')}{selected.license.author || t('ed.assetlibrarypanel.f1b46a')}</div>
+          <div>{t('ed.assetlibrarypanel.64b3b5')}{selected.license.sourceUrl || t('ed.assetlibrarypanel.f1b46a')}</div>
+          <div>{t('ed.assetlibrarypanel.4eec32')}{selected.contentHash.slice(0, 16)}…</div>
           {selected.integrityError && <div style={{ color: '#e5484d' }}>{selected.integrityError}</div>}
           <div data-testid="asset-references" style={{ marginTop: 6 }}>
             {(() => {
               const refs = ui.references?.report.byAsset[selected.assetId] ?? [];
-              if (refs.length === 0) return <div>引用情况：未被引用（可安全删除）</div>;
+              if (refs.length === 0) return <div>{t('ed.assetlibrarypanel.477e25')}</div>;
               return (
                 <div>
-                  <div style={{ color: '#f5a524' }}>引用情况：被引用 {refs.length} 处 — 删除前必须先解除引用（删除守卫）</div>
+                  <div style={{ color: '#f5a524' }}>{t('ed.assetlibrarypanel.cdcec6')} {refs.length} {t('ed.assetlibrarypanel.b6a47f')}</div>
                   {refs.map((r, i) => (
                     <div key={i} style={{ fontSize: 12 }}>
-                      · {r.kind === 'scene-entity' && `场景实体 ${r.entityName ?? r.entityId} · ${r.component}.${r.field}`}
-                      {r.kind === 'prefab-template' && `预制体 ${r.prefabId} 模板节点 ${r.localId} · ${r.component}.${r.field}`}
-                      {r.kind === 'prefab-override' && `预制体实例 ${r.entityName ?? r.entityId} 覆盖 ${r.localId ?? ''}`}
-                      {r.kind === 'script-graph' && `脚本图 ${r.graphId} 节点 ${r.nodeId} 参数 ${r.param}`}
-                      {r.kind === 'scene-setting' && `场景设置 ${r.path}`}
-                      {r.kind === 'library-dependency' && `资产依赖（来自 ${r.fromAssetId}）`}
-                      {r.staleHash && <span style={{ color: '#e5484d' }}>（引用哈希已过期）</span>}
+                      · {r.kind === 'scene-entity' && t('ed.assetlibrarypanel.814ec6', { a0: r.entityName ?? r.entityId, a1: r.component, a2: r.field })}
+                      {r.kind === 'prefab-template' && t('ed.assetlibrarypanel.e4e918', { a0: r.prefabId, a1: r.localId, a2: r.component, a3: r.field })}
+                      {r.kind === 'prefab-override' && t('ed.assetlibrarypanel.057de2', { a0: r.entityName ?? r.entityId, a1: r.localId ?? '' })}
+                      {r.kind === 'script-graph' && t('ed.assetlibrarypanel.e2751e', { a0: r.graphId, a1: r.nodeId, a2: r.param })}
+                      {r.kind === 'scene-setting' && t('ed.assetlibrarypanel.e235c3', { a0: r.path })}
+                      {r.kind === 'library-dependency' && t('ed.assetlibrarypanel.e65a4e', { a0: r.fromAssetId })}
+                      {r.staleHash && <span style={{ color: '#e5484d' }}>{t('ed.assetlibrarypanel.a350d9')}</span>}
                     </div>
                   ))}
                 </div>
@@ -263,25 +266,25 @@ export function AssetLibraryPanel() {
             })()}
           </div>
           <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
-            <Button onClick={() => void onPlace(selected)}>放置到选中实体</Button>
-            <Button variant="ghost" onClick={() => void onSetLicense(selected)}>按下方表单更新许可证</Button>
+            <Button onClick={() => void onPlace(selected)}>{t('ed.assetlibrarypanel.26a87f')}</Button>
+            <Button variant="ghost" onClick={() => void onSetLicense(selected)}>{t('ed.assetlibrarypanel.2dd5f7')}</Button>
           </div>
         </div>
       )}
       <div style={{ marginTop: 12, borderTop: '1px solid var(--border, #333)', paddingTop: 8 }}>
-        <SectionTitle>导入资产（许可证表单）</SectionTitle>
+        <SectionTitle>{t('ed.assetlibrarypanel.449519')}</SectionTitle>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <select value={licenseId} onChange={(e) => setLicenseId(e.target.value)}>
-            <option value="unknown">未知（入隔离区）</option>
+            <option value="unknown">{t('ed.assetlibrarypanel.3a5518')}</option>
             {Object.keys(LICENSE_CATALOG).map((id) => <option key={id} value={id}>{id}</option>)}
           </select>
-          <input value={author} onChange={(e) => setAuthor(e.target.value)} placeholder="作者" />
-          <input value={sourceUrl} onChange={(e) => setSourceUrl(e.target.value)} placeholder="来源 URL" />
+          <input value={author} onChange={(e) => setAuthor(e.target.value)} placeholder={t('ed.assetlibrarypanel.698bea')} />
+          <input value={sourceUrl} onChange={(e) => setSourceUrl(e.target.value)} placeholder={t('ed.assetlibrarypanel.4d0cf4')} />
           <input type="file" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; if (f) void onImportFile(f); }} />
         </div>
       </div>
       <div style={{ marginTop: 12, borderTop: '1px solid var(--border, #333)', paddingTop: 8 }}>
-        <SectionTitle>开源资产源</SectionTitle>
+        <SectionTitle>{t('ed.assetlibrarypanel.01257a')}</SectionTitle>
         <div style={{ display: 'flex', gap: 6 }}>
           <select value={provider} onChange={(e) => setProvider(e.target.value)}>
             <option value="polyhaven">Poly Haven</option>
@@ -289,67 +292,67 @@ export function AssetLibraryPanel() {
             <option value="kenney">Kenney</option>
             <option value="quaternius">Quaternius</option>
           </select>
-          <input value={remoteQuery} onChange={(e) => setRemoteQuery(e.target.value)} placeholder="关键词" style={{ flex: 1 }} />
-          <Button disabled={busy} onClick={() => void onSearchRemote()}>搜索</Button>
+          <input value={remoteQuery} onChange={(e) => setRemoteQuery(e.target.value)} placeholder={t('ed.assetlibrarypanel.cc1b21')} style={{ flex: 1 }} />
+          <Button disabled={busy} onClick={() => void onSearchRemote()}>{t('ed.assetlibrarypanel.f04090')}</Button>
         </div>
         {ui.remoteResults.map((r) => (
           <div key={r.remoteId} style={{ padding: 6, borderBottom: '1px solid var(--border, #333)' }}>
             <div><strong>{r.name}</strong> · {r.license.asset.licenseId} · {r.author}</div>
             <div style={{ fontSize: 12, opacity: 0.8 }}>{r.pageUrl}</div>
-            <Button variant="ghost" disabled={busy} onClick={() => void onDownload(r)}>下载入库</Button>
+            <Button variant="ghost" disabled={busy} onClick={() => void onDownload(r)}>{t('ed.assetlibrarypanel.9fdcdc')}</Button>
           </div>
         ))}
       </div>
       <div style={{ marginTop: 12, borderTop: '1px solid var(--border, #333)', paddingTop: 8 }}>
-        <SectionTitle>导出许可门控</SectionTitle>
+        <SectionTitle>{t('ed.assetlibrarypanel.0e4344')}</SectionTitle>
         <div style={{ display: 'flex', gap: 6 }}>
-          <Button onClick={() => void onExportCheck(true)}>商用导出检查</Button>
-          <Button variant="ghost" onClick={() => void onExportCheck(false)}>非商用导出检查</Button>
+          <Button onClick={() => void onExportCheck(true)}>{t('ed.assetlibrarypanel.0573eb')}</Button>
+          <Button variant="ghost" onClick={() => void onExportCheck(false)}>{t('ed.assetlibrarypanel.0e6d14')}</Button>
         </div>
         {ui.exportResult && (
           <div style={{ marginTop: 6 }}>
-            <div>场景引用资产 {ui.exportResult.referencedCount} 项；{ui.exportResult.ok ? '检查通过' : '检查未通过'}</div>
+            <div>{t('ed.assetlibrarypanel.010f73')} {ui.exportResult.referencedCount} {t('ed.assetlibrarypanel.d0ae19')}{ui.exportResult.ok ? t('ed.assetlibrarypanel.97fcbb') : t('ed.assetlibrarypanel.38c80b')}</div>
             {ui.exportResult.blocked.map((b) => (
               <div key={b.assetId} style={{ color: '#e5484d' }}>{b.name}（{b.menu}）：{b.reasons.join('; ')}</div>
             ))}
             {ui.exportResult.missing.map((m) => (
-              <div key={m.assetId} style={{ color: '#f5a524' }}>缺失 {m.assetId}：{m.reason}</div>
+              <div key={m.assetId} style={{ color: '#f5a524' }}>{t('ed.assetlibrarypanel.2fe9b7')} {m.assetId}：{m.reason}</div>
             ))}
             {(ui.exportResult.qualityWarnings ?? []).map((q) => (
               <div key={q.assetId} style={{ color: '#f5a524', marginTop: 4 }}>
-                <div>{q.name} 质量警告{q.reportHash ? `（报告 ${q.reportHash.slice(0, 12)}…）` : ''}</div>
+                <div>{q.name} {t('ed.assetlibrarypanel.793112')}{q.reportHash ? t('ed.assetlibrarypanel.987ea9', { a0: q.reportHash.slice(0, 12) }) : ''}</div>
                 {q.warnings.map((w, wi) => (
                   <div key={wi}>[{w.type}] {w.message}</div>
                 ))}
                 {q.waivers.map((wv) => (
-                  <div key={wv.id}>豁免 {wv.id} [{wv.issueType}]：{wv.reason}</div>
+                  <div key={wv.id}>{t('ed.assetlibrarypanel.b63445')} {wv.id} [{wv.issueType}]：{wv.reason}</div>
                 ))}
               </div>
             ))}
             <details>
-              <summary>LICENSES 清单</summary>
+              <summary>{t('ed.assetlibrarypanel.f8ca1c')}</summary>
               <pre style={{ whiteSpace: 'pre-wrap', fontSize: 11 }}>{ui.exportResult.licensesManifest}</pre>
             </details>
           </div>
         )}
       </div>
       <div style={{ marginTop: 12, borderTop: '1px solid var(--border, #333)', paddingTop: 8 }} data-testid="duplicates-section">
-        <SectionTitle>重复资产（F5）</SectionTitle>
-        <div style={{ fontSize: 12, opacity: 0.8 }}>仅报告与影响分析：不会自动合并或删除任何资产；哈希相同不代表许可相同。</div>
+        <SectionTitle>{t('ed.assetlibrarypanel.a43be4')}</SectionTitle>
+        <div style={{ fontSize: 12, opacity: 0.8 }}>{t('ed.assetlibrarypanel.c9312d')}</div>
         {ui.duplicates && ui.duplicates.duplicates.exactGroups.length === 0 && ui.duplicates.duplicates.nearCandidates.length === 0 && (
-          <div style={{ marginTop: 6 }}>未发现重复或近似重复资产（共 {ui.duplicates.duplicates.totalAssets} 项）。</div>
+          <div style={{ marginTop: 6 }}>{t('ed.assetlibrarypanel.b851b6')} {ui.duplicates.duplicates.totalAssets} {t('ed.assetlibrarypanel.9b5d21')}</div>
         )}
         {ui.duplicates?.duplicates.exactGroups.map((g) => (
           <div key={g.contentHash} style={{ marginTop: 8, border: '1px solid var(--border, #333)', padding: 8 }}>
-            <div>精确重复组（哈希 {g.contentHash.slice(0, 12)}…）{g.licenseConflict && <span style={{ color: '#e5484d' }}> · 许可冲突</span>}</div>
+            <div>{t('ed.assetlibrarypanel.0f7d93')} {g.contentHash.slice(0, 12)}…）{g.licenseConflict && <span style={{ color: '#e5484d' }}> {t('ed.assetlibrarypanel.d80750')}</span>}</div>
             {g.members.map((m) => (
-              <div key={m.assetId} style={{ fontSize: 12 }}>· {m.name} — {m.licenseId} / {m.menu}{m.integrityError ? '（完整性异常）' : ''}</div>
+              <div key={m.assetId} style={{ fontSize: 12 }}>· {m.name} — {m.licenseId} / {m.menu}{m.integrityError ? t('ed.assetlibrarypanel.d0fc03') : ''}</div>
             ))}
             {g.conflictDetail && <div style={{ fontSize: 12, color: '#e5484d' }}>{g.conflictDetail}</div>}
             <div style={{ display: 'flex', gap: 6, marginTop: 4 }}>
               {g.members.map((m) => (
                 <Button key={m.assetId} variant="ghost" onClick={() => sceneId && void apiClient.libraryMergeImpact(sceneId, m.assetId, g.members.map((x) => x.assetId)).then((r) => ui.set({ duplicates: r }))}>
-                  保留 {m.name} 的影响报告
+                  {t('ed.assetlibrarypanel.d046ac')}  {m.name} {t('ed.assetlibrarypanel.521315')}
                 </Button>
               ))}
             </div>
@@ -357,19 +360,19 @@ export function AssetLibraryPanel() {
         ))}
         {ui.duplicates?.duplicates.nearCandidates.map((c, i) => (
           <div key={i} style={{ marginTop: 8, border: '1px dashed var(--border, #333)', padding: 8 }}>
-            <div>近似重复候选{c.licenseConflict && <span style={{ color: '#e5484d' }}> · 许可冲突</span>}</div>
+            <div>{t('ed.assetlibrarypanel.f96a38')}{c.licenseConflict && <span style={{ color: '#e5484d' }}> {t('ed.assetlibrarypanel.d80750')}</span>}</div>
             <div style={{ fontSize: 12 }}>· {c.a.name} — {c.a.licenseId} / {c.a.menu}</div>
             <div style={{ fontSize: 12 }}>· {c.b.name} — {c.b.licenseId} / {c.b.menu}</div>
-            <div style={{ fontSize: 12, opacity: 0.85 }}>理由：{c.reasons.join('；')}</div>
+            <div style={{ fontSize: 12, opacity: 0.85 }}>{t('ed.assetlibrarypanel.f6d9ae')}{c.reasons.join('；')}</div>
           </div>
         ))}
         {ui.duplicates?.impact && (
           <div data-testid="merge-impact" style={{ marginTop: 8, border: '1px solid #f5a524', padding: 8 }}>
-            <div>合并影响报告（仅报告，未执行任何合并）</div>
-            <div style={{ fontSize: 12 }}>保留 {ui.duplicates.impact.keepAssetId}；移除候选 {ui.duplicates.impact.removeAssetIds.join(', ') || '无'}</div>
-            <div style={{ fontSize: 12 }}>需重指向引用 {ui.duplicates.impact.totalRepointReferences} 处</div>
+            <div>{t('ed.assetlibrarypanel.ceca4a')}</div>
+            <div style={{ fontSize: 12 }}>{t('ed.assetlibrarypanel.d046ac')} {ui.duplicates.impact.keepAssetId}{t('ed.assetlibrarypanel.5343b7')} {ui.duplicates.impact.removeAssetIds.join(', ') || t('ed.assetlibrarypanel.720777')}</div>
+            <div style={{ fontSize: 12 }}>{t('ed.assetlibrarypanel.c2b86e')} {ui.duplicates.impact.totalRepointReferences} {t('ed.assetlibrarypanel.59e25a')}</div>
             {ui.duplicates.impact.repoint.map((r) => (
-              <div key={r.fromAssetId} style={{ fontSize: 12 }}>· 来自 {r.fromAssetId}：{r.locations.join('；')}</div>
+              <div key={r.fromAssetId} style={{ fontSize: 12 }}>{t('ed.assetlibrarypanel.688ad1')} {r.fromAssetId}：{r.locations.join('；')}</div>
             ))}
             <div style={{ fontSize: 12, color: ui.duplicates.impact.licenseConflict ? '#e5484d' : undefined }}>{ui.duplicates.impact.licenseConsequence}</div>
             {ui.duplicates.impact.stateNotes.map((n, i) => <div key={i} style={{ fontSize: 12 }}>· {n}</div>)}

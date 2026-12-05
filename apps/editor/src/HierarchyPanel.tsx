@@ -2,11 +2,14 @@
 // rename, grouping, reparenting and layer assignment. All mutations go
 // through the M0 command pipeline via the editor store.
 import { useMemo, useState } from 'react';
-import { Button, Icon, TextInput } from '@aether/editor-ui';
+import {
+  Button, Icon, TextInput, t, useI18n,
+} from '@aether/editor-ui';
 import { useEditor } from './store.js';
 import { filterHierarchy } from './hierarchyFilter.js';
 
 export function HierarchyPanel() {
+  useI18n(); // M35: re-render on locale change
   const mirror = useEditor((s) => s.mirror);
   const selectedIds = useEditor((s) => s.selectedIds);
   const hiddenLayers = useEditor((s) => s.hiddenLayers);
@@ -33,19 +36,19 @@ export function HierarchyPanel() {
     <div>
       <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 6 }}>
         <span data-testid="hierarchy-filter" style={{ flex: 1 }}>
-          <TextInput value={filterQuery} onChange={setFilterQuery} placeholder="过滤：名称 / 组件 / 标签 / 图层" />
+          <TextInput value={filterQuery} onChange={setFilterQuery} placeholder={t('ed.hierarchypanel.621f88')} />
         </span>
         {filterQuery && (
           <>
-            <span style={{ fontSize: 11, color: 'var(--aether-text-muted)' }}>{matchCount} 命中</span>
-            <Button onClick={() => setFilterQuery('')}>清除</Button>
+            <span style={{ fontSize: 11, color: 'var(--aether-text-muted)' }}>{matchCount} {t('ed.hierarchypanel.7a130d')}</span>
+            <Button onClick={() => setFilterQuery('')}>{t('ed.hierarchypanel.7b15e5')}</Button>
           </>
         )}
       </div>
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 6 }}>
         {layers.map((l) => (
           <button key={l} onClick={() => st.getState().toggleLayerView(l)}
-            title="切换图层视图可见性（本地视图，不改场景数据）"
+            title={t('ed.hierarchypanel.e54d9f')}
             style={{
               fontSize: 11, padding: '2px 7px', borderRadius: 10, cursor: 'pointer',
               border: '1px solid var(--aether-border)',
@@ -84,12 +87,12 @@ export function HierarchyPanel() {
               <span style={{ fontSize: 10, color: 'var(--aether-text-faint)' }}>{e.layer ?? 'Default'}</span>
               {dev && (
                 <>
-                  <button title={e.visible === false ? '显示' : '隐藏'}
+                  <button title={e.visible === false ? t('ed.hierarchypanel.71b677') : t('ed.hierarchypanel.bb0e7e')}
                     onClick={(ev) => { ev.stopPropagation(); void st.getState().setEntityFlags([e.id], { visible: e.visible === false }); }}
                     style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--aether-text-muted)', fontSize: 12 }}>
                     {e.visible === false ? '◌' : '◉'}
                   </button>
-                  <button title={e.locked ? '解锁' : '锁定'}
+                  <button title={e.locked ? t('ed.hierarchypanel.eb7cf7') : t('ed.hierarchypanel.0b707d')}
                     onClick={(ev) => { ev.stopPropagation(); void st.getState().setEntityFlags([e.id], { locked: !e.locked }); }}
                     style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--aether-text-muted)', fontSize: 12 }}>
                     {e.locked ? '🔒' : '🔓'}
@@ -103,33 +106,33 @@ export function HierarchyPanel() {
       {dev && selectedIds.length > 0 && (
         <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
           <div style={{ display: 'flex', gap: 6 }}>
-            <Button onClick={() => void st.getState().groupSelected()}>分组所选</Button>
-            <Button onClick={() => void st.getState().ungroupSelected()}>解组</Button>
-            <Button onClick={() => void st.getState().reparentSelected(null)}>移到根级</Button>
+            <Button onClick={() => void st.getState().groupSelected()}>{t('ed.hierarchypanel.d2ea06')}</Button>
+            <Button onClick={() => void st.getState().ungroupSelected()}>{t('ed.hierarchypanel.a82172')}</Button>
+            <Button onClick={() => void st.getState().reparentSelected(null)}>{t('ed.hierarchypanel.edd3fd')}</Button>
           </div>
           <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-            <span style={{ fontSize: 12, color: 'var(--aether-text-muted)' }}>父级</span>
+            <span style={{ fontSize: 12, color: 'var(--aether-text-muted)' }}>{t('ed.hierarchypanel.e2316e')}</span>
             <select
               style={{ flex: 1, background: 'var(--aether-input-bg)', color: 'var(--aether-text)', border: '1px solid var(--aether-border)', borderRadius: 5, padding: '4px 6px' }}
               defaultValue=""
               onChange={(ev) => { void st.getState().reparentSelected(ev.target.value || null); ev.target.value = ''; }}>
-              <option value="">选择父级…</option>
-              <option value="">（根级）</option>
+              <option value="">{t('ed.hierarchypanel.9e2a72')}</option>
+              <option value="">{t('ed.hierarchypanel.f8a6f1')}</option>
               {rows.filter(({ entity: e }) => !selectedIds.includes(e.id)).map(({ entity: e }) => (
                 <option key={e.id} value={e.id}>{e.name}</option>
               ))}
             </select>
           </div>
           <div style={{ display: 'flex', gap: 6 }}>
-            <TextInput value={layerText} onChange={setLayerText} placeholder="图层名"
+            <TextInput value={layerText} onChange={setLayerText} placeholder={t('ed.hierarchypanel.46869f')}
               onEnter={() => { if (layerText.trim()) void st.getState().setEntityFlags(selectedIds, { layer: layerText.trim() }); }} />
-            <Button onClick={() => { if (layerText.trim()) void st.getState().setEntityFlags(selectedIds, { layer: layerText.trim() }); }}>设图层</Button>
+            <Button onClick={() => { if (layerText.trim()) void st.getState().setEntityFlags(selectedIds, { layer: layerText.trim() }); }}>{t('ed.hierarchypanel.4e1f2b')}</Button>
           </div>
           <div style={{ display: 'flex', gap: 6 }}>
-            <Button onClick={() => void st.getState().setEntityFlags(selectedIds, { visible: false })}>隐藏所选</Button>
-            <Button onClick={() => void st.getState().setEntityFlags(selectedIds, { visible: true })}>显示所选</Button>
-            <Button onClick={() => void st.getState().setEntityFlags(selectedIds, { locked: true })}>锁定所选</Button>
-            <Button onClick={() => void st.getState().setEntityFlags(selectedIds, { locked: false })}>解锁所选</Button>
+            <Button onClick={() => void st.getState().setEntityFlags(selectedIds, { visible: false })}>{t('ed.hierarchypanel.c10ca5')}</Button>
+            <Button onClick={() => void st.getState().setEntityFlags(selectedIds, { visible: true })}>{t('ed.hierarchypanel.b80181')}</Button>
+            <Button onClick={() => void st.getState().setEntityFlags(selectedIds, { locked: true })}>{t('ed.hierarchypanel.21e591')}</Button>
+            <Button onClick={() => void st.getState().setEntityFlags(selectedIds, { locked: false })}>{t('ed.hierarchypanel.d0903a')}</Button>
           </div>
         </div>
       )}

@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  Button, CommandPalette, DropdownMenu, Icon, IconButton, Panel, SectionTitle,
-  SplitPane, StatusBar, Tabs, TextInput, TreeView, useI18n, useTheme, useToast,
-  registerCommand, useShortcuts, Badge, type TreeNode,
+  Button, CommandPalette, DropdownMenu, Icon, IconButton, Panel, SectionTitle, SplitPane, StatusBar, Tabs, TextInput, TreeView, useI18n, useTheme, useToast, registerCommand, useShortcuts, Badge, type TreeNode, t,
 } from '@aether/editor-ui';
 import { useEditor } from './store.js';
 import { apiClient, type AssetInfo } from './api.js';
@@ -33,6 +31,7 @@ import { previewBus } from './previewBus.js';
 import type { EntityData } from '@aether/engine-core';
 
 function AssetCard({ asset, sceneId, onPlace }: { asset: AssetInfo; sceneId: string; onPlace: () => void }) {
+  useI18n(); // M35: re-render on locale change
   const [thumb, setThumb] = useState<string>('');
   useEffect(() => {
     let alive = true;
@@ -56,15 +55,15 @@ function AssetCard({ asset, sceneId, onPlace }: { asset: AssetInfo; sceneId: str
         <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
           <span style={{ fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{asset.name}</span>
           <Badge>{asset.format}</Badge>
-          {asset.duplicate && <Badge tone="warning">重复</Badge>}
+          {asset.duplicate && <Badge tone="warning">{t('ed.app.6e708b')}</Badge>}
         </div>
         <div style={{ fontSize: 12, color: 'var(--aether-text-muted)', marginTop: 2 }}>{summary} · {(asset.byteLength / 1024).toFixed(1)} KB</div>
         {asset.missingDependencies.length > 0 && (
-          <div style={{ fontSize: 12, color: 'var(--aether-warning)', marginTop: 2 }}>缺失依赖：{asset.missingDependencies.join(', ')}</div>
+          <div style={{ fontSize: 12, color: 'var(--aether-warning)', marginTop: 2 }}>{t('ed.app.1db2d6')}{asset.missingDependencies.join(', ')}</div>
         )}
         {asset.kind === 'model' && (
           <div style={{ marginTop: 6 }}>
-            <Button onClick={onPlace}>放置到选中实体</Button>
+            <Button onClick={onPlace}>{t('ed.app.26a87f')}</Button>
           </div>
         )}
       </div>
@@ -123,7 +122,7 @@ export function App() {
   useEffect(() => previewBus.onOpenScriptTab(() => setInspectorTab('script')), []);
 
   useEffect(() => {
-    if (s.lastResult) toast.push(s.lastResult, s.lastResult.includes('拒绝') || s.lastResult.includes('Rejected') ? 'danger' : 'info');
+    if (s.lastResult) toast.push(s.lastResult, s.lastResultRejected ? 'danger' : 'info');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s.lastResult]);
 
@@ -139,11 +138,11 @@ export function App() {
         run: () => void useEditor.getState().deleteSelected(),
       }),
       registerCommand({
-        id: 'entity.duplicate', title: '复制所选', shortcut: 'ctrl+d',
+        id: 'entity.duplicate', title: t('ed.app.349bfc'), shortcut: 'ctrl+d',
         run: () => void useEditor.getState().duplicateSelected(),
       }),
       registerCommand({
-        id: 'entity.group', title: '分组所选', shortcut: 'ctrl+g',
+        id: 'entity.group', title: t('ed.app.d2ea06'), shortcut: 'ctrl+g',
         run: () => void useEditor.getState().groupSelected(),
       }),
       registerCommand({ id: 'theme.toggle', title: theme === 'dark' ? t('theme.light') : t('theme.dark'), run: toggle }),
@@ -208,7 +207,7 @@ export function App() {
           <SectionTitle>{t('panel.assets')} ({s.assets.length})</SectionTitle>
           {s.mode === 'developer' && (
           <label style={{ display: 'block', border: '1px dashed var(--aether-border-strong)', borderRadius: 8, padding: 10, textAlign: 'center', cursor: 'pointer', color: 'var(--aether-text-muted)', fontSize: 13 }}>
-            导入资产（GLB / OBJ / STL / PNG / WAV…）
+            {t('ed.app.69833f')}
             <input
               type="file" multiple style={{ display: 'none' }}
               onChange={(e) => {
@@ -247,7 +246,7 @@ export function App() {
           {selected ? (
             <div style={{ marginTop: 16 }}>
               <Tabs
-                tabs={[{ id: 'components', label: t('panel.inspector') }, { id: 'prefab', label: 'Prefab' }, { id: 'mode', label: '预设/模式' }, { id: 'material', label: '材质' }, { id: 'terrain', label: '地形' }, { id: 'world', label: '世界' }, { id: 'diagnostics', label: '诊断' }, { id: 'library', label: '资产库' }, { id: 'generation', label: 'AI 生成' }, { id: 'modeling', label: '3D 生成' }, { id: 'tools', label: '外部工具' }, { id: 'worldbuilder', label: 'AI 世界构建' }, { id: 'perf', label: '性能' }, { id: 'export', label: '构建导出' }, { id: 'multiplayer', label: '联机' }, { id: 'config', label: '配置/MOD' }, { id: 'script', label: '脚本图' }, { id: 'history', label: '历史' }, { id: 'shortcuts', label: '快捷键' }, { id: 'preview', label: '实时预览' }, { id: 'json', label: 'JSON' }]}
+                tabs={[{ id: 'components', label: t('panel.inspector') }, { id: 'prefab', label: 'Prefab' }, { id: 'mode', label: t('ed.app.6359b1') }, { id: 'material', label: t('ed.app.4e6cca') }, { id: 'terrain', label: t('ed.app.2f5646') }, { id: 'world', label: t('ed.app.cf1656') }, { id: 'diagnostics', label: t('ed.app.e0b478') }, { id: 'library', label: t('ed.app.597b70') }, { id: 'generation', label: t('ed.app.a901d9') }, { id: 'modeling', label: t('ed.app.5074be') }, { id: 'tools', label: t('ed.app.1a818f') }, { id: 'worldbuilder', label: t('ed.app.a27d62') }, { id: 'perf', label: t('ed.app.cb1df6') }, { id: 'export', label: t('ed.app.482fb5') }, { id: 'multiplayer', label: t('ed.app.1d5e43') }, { id: 'config', label: t('ed.app.ff396d') }, { id: 'script', label: t('ed.app.064fcd') }, { id: 'history', label: t('ed.app.be78b2') }, { id: 'shortcuts', label: t('ed.app.31e331') }, { id: 'preview', label: t('ed.app.f95aac') }, { id: 'json', label: 'JSON' }]}
                 active={inspectorTab} onChange={setInspectorTab}
               />
               {s.mode === 'developer' && (<div style={{ display: 'flex', gap: 8, maxWidth: 520, marginTop: 12 }}>
@@ -304,7 +303,7 @@ export function App() {
           ) : (
             <div style={{ marginTop: 16 }}>
               <Tabs
-                tabs={[{ id: 'terrain', label: '地形' }, { id: 'world', label: '世界' }, { id: 'diagnostics', label: '诊断' }, { id: 'library', label: '资产库' }, { id: 'generation', label: 'AI 生成' }, { id: 'modeling', label: '3D 生成' }, { id: 'tools', label: '外部工具' }, { id: 'worldbuilder', label: 'AI 世界构建' }, { id: 'perf', label: '性能' }, { id: 'export', label: '构建导出' }, { id: 'multiplayer', label: '联机' }, { id: 'material', label: '材质' }, { id: 'script', label: '脚本图' }, { id: 'history', label: '历史' }, { id: 'shortcuts', label: '快捷键' }, { id: 'preview', label: '实时预览' }]}
+                tabs={[{ id: 'terrain', label: t('ed.app.2f5646') }, { id: 'world', label: t('ed.app.cf1656') }, { id: 'diagnostics', label: t('ed.app.e0b478') }, { id: 'library', label: t('ed.app.597b70') }, { id: 'generation', label: t('ed.app.a901d9') }, { id: 'modeling', label: t('ed.app.5074be') }, { id: 'tools', label: t('ed.app.1a818f') }, { id: 'worldbuilder', label: t('ed.app.a27d62') }, { id: 'perf', label: t('ed.app.cb1df6') }, { id: 'export', label: t('ed.app.482fb5') }, { id: 'multiplayer', label: t('ed.app.1d5e43') }, { id: 'material', label: t('ed.app.4e6cca') }, { id: 'script', label: t('ed.app.064fcd') }, { id: 'history', label: t('ed.app.be78b2') }, { id: 'shortcuts', label: t('ed.app.31e331') }, { id: 'preview', label: t('ed.app.f95aac') }]}
                 active={inspectorTab === 'material' || inspectorTab === 'world' || inspectorTab === 'script' || inspectorTab === 'preview' || inspectorTab === 'diagnostics' || inspectorTab === 'generation' || inspectorTab === 'modeling' || inspectorTab === 'tools' || inspectorTab === 'worldbuilder' || inspectorTab === 'perf' || inspectorTab === 'library' || inspectorTab === 'history' || inspectorTab === 'shortcuts' || inspectorTab === 'multiplayer' || inspectorTab === 'export' ? inspectorTab : 'terrain'} onChange={setInspectorTab}
               />
               {inspectorTab === 'preview' ? <div style={{ height: 520 }}><PreviewPanel /></div> : inspectorTab === 'library' ? <div style={{ height: 620 }}><AssetLibraryPanel /></div> : inspectorTab === 'generation' ? <div style={{ height: 620 }}><GenerationPanel /></div> : inspectorTab === 'modeling' ? <div style={{ height: 620 }}><ModelingPanel /></div> : inspectorTab === 'tools' ? <div style={{ height: 620 }}><ExternalToolsPanel /></div> : inspectorTab === 'worldbuilder' ? <div style={{ height: 620 }}><WorldBuilderPanel /></div> : inspectorTab === 'perf' ? <div style={{ height: 620 }}><PerfPanel /></div> : inspectorTab === 'export' ? <div style={{ height: 620 }}><ExportPanel /></div> : inspectorTab === 'multiplayer' ? <div style={{ height: 620 }}><MultiplayerPanel /></div> : inspectorTab === 'diagnostics' ? <DiagnosticsPanel /> : inspectorTab === 'script' ? <ScriptPanel /> : inspectorTab === 'history' ? <HistoryPanel /> : inspectorTab === 'shortcuts' ? <ShortcutsPanel /> : inspectorTab === 'material' ? <MaterialPanel /> : inspectorTab === 'world' ? <WorldPanel /> : <TerrainPanel />}
@@ -323,14 +322,14 @@ export function App() {
       <UpdateBanner />
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 12px', borderBottom: '1px solid var(--aether-border)', background: 'var(--aether-bg-elevated)' }}>
         <strong style={{ fontSize: 14 }}>{t('app.title')}</strong>
-        <Badge tone={s.mode === 'player' ? 'warning' : 'default'}>{s.mode === 'player' ? '玩家模式' : '开发者模式'}</Badge>
+        <Badge tone={s.mode === 'player' ? 'warning' : 'default'}>{s.mode === 'player' ? t('ed.app.a5f7ad') : t('ed.app.16ab0c')}</Badge>
         <span style={{ flex: 1 }} />
         <IconButton icon="search" title={t('placeholder.searchCommands')} onClick={() => setPaletteOpen(true)} />
         <DropdownMenu
           trigger={<IconButton icon="settings" title="Settings" />}
           items={[
             { id: 'theme', label: theme === 'dark' ? t('theme.light') : t('theme.dark'), icon: theme === 'dark' ? 'sun' : 'moon', onClick: toggle },
-            { id: 'locale', label: locale === 'zh' ? 'English' : '中文', icon: 'globe', onClick: () => setLocale(locale === 'zh' ? 'en' : 'zh') },
+            { id: 'locale', label: locale === 'zh-CN' ? 'English' : t('ed.app.7be2d2'), icon: 'globe', onClick: () => setLocale(locale === 'zh-CN' ? 'en' : 'zh-CN') },
           ]}
         />
       </div>

@@ -4,7 +4,9 @@
 // All scene writes by clients go through M0 on the server; this panel
 // only administers sessions.
 import { useEffect, useState } from 'react';
-import { Badge, Button, Checkbox, SectionTitle, useToast } from '@aether/editor-ui';
+import {
+  Badge, Button, Checkbox, SectionTitle, useToast, t, useI18n,
+} from '@aether/editor-ui';
 import { apiClient, type MpAuditEntry, type MpStatus } from './api.js';
 import { useEditor } from './store.js';
 
@@ -16,6 +18,7 @@ const selectStyle: React.CSSProperties = {
 const inputStyle: React.CSSProperties = { ...selectStyle, width: 160 };
 
 export function MultiplayerPanel(): React.JSX.Element {
+  useI18n(); // M35: re-render on locale change
   const sceneId = useEditor((s) => s.sceneId);
   const toast = useToast();
   const [status, setStatus] = useState<MpStatus | null>(null);
@@ -67,76 +70,76 @@ export function MultiplayerPanel(): React.JSX.Element {
       host: lan ? '0.0.0.0' : '127.0.0.1',
     });
     setStatus(r.status);
-  }, '联机主机已启动');
+  }, t('ed.multiplayerpanel.5b26a6'));
 
   const stop = (): Promise<void> => act(async () => {
     const r = await apiClient.mpStop(sceneId!);
     setStatus(r.status);
     setEntries([]);
-  }, '联机主机已停止');
+  }, t('ed.multiplayerpanel.d08ab7'));
 
-  if (!sceneId) return <div style={{ color: 'var(--aether-text-muted)' }}>先打开一个场景</div>;
+  if (!sceneId) return <div style={{ color: 'var(--aether-text-muted)' }}>{t('ed.multiplayerpanel.638da0')}</div>;
 
   return (
     <div style={{ overflowY: 'auto', height: '100%', paddingRight: 4 }}>
-      <SectionTitle>联机（权威服务器）</SectionTitle>
+      <SectionTitle>{t('ed.multiplayerpanel.2b71ad')}</SectionTitle>
       <div style={{ fontSize: 12, color: 'var(--aether-text-muted)', marginBottom: 8 }}>
-        服务器运行在 Core Host 内，是场景的唯一权威。客户端只提交意图，场景修改一律经 M0 命令管线提交；断线重连、幂等与权限吊销由服务器强制执行。
+        {t('ed.multiplayerpanel.b2beeb')}
       </div>
       {error && <div style={{ color: '#f87171', fontSize: 12, marginBottom: 8 }}>{error}</div>}
 
       {!status?.running ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <label style={{ fontSize: 12 }}>
-            房主玩家名（以此名字加入的客户端获得 host 角色）
+            {t('ed.multiplayerpanel.a281a1')}
             <input style={{ ...inputStyle, marginLeft: 8 }} value={hostName} onChange={(e) => setHostName(e.target.value)} />
           </label>
-          <Checkbox checked={lan} onChange={setLan} label="局域网开放（绑定 0.0.0.0；默认仅本机 127.0.0.1）" />
+          <Checkbox checked={lan} onChange={setLan} label={t('ed.multiplayerpanel.8d6061')} />
           <div>
-            <Button variant="primary" disabled={busy} onClick={() => void start()}>启动联机主机</Button>
+            <Button variant="primary" disabled={busy} onClick={() => void start()}>{t('ed.multiplayerpanel.d98eeb')}</Button>
           </div>
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-            <Badge>运行中</Badge>
+            <Badge>{t('ed.multiplayerpanel.594249')}</Badge>
             <Badge>tick {status.tick ?? 0}</Badge>
             <Badge>revision {status.revision ?? 0}</Badge>
             <Badge>epoch {status.fencingEpoch ?? 0}</Badge>
-            <Badge>意图 {status.intentsApplied ?? 0} 成功 / {status.intentsRejected ?? 0} 拒绝</Badge>
+            <Badge>{t('ed.multiplayerpanel.25e268')} {status.intentsApplied ?? 0} {t('ed.multiplayerpanel.ccc7b3')} {status.intentsRejected ?? 0} {t('ed.multiplayerpanel.03e210')}</Badge>
             <Badge>tick p95 {status.tickMsP95 ?? 0}ms</Badge>
-            {status.win && <Badge>已通关</Badge>}
-            <Button variant="danger" disabled={busy} onClick={() => void stop()}>停止主机</Button>
+            {status.win && <Badge>{t('ed.multiplayerpanel.ddeabb')}</Badge>}
+            <Button variant="danger" disabled={busy} onClick={() => void stop()}>{t('ed.multiplayerpanel.399049')}</Button>
           </div>
           <div style={mono}>
-            {status.addresses?.tcp && <div>TCP（原生/无头客户端）：{status.addresses.tcp}</div>}
-            {status.addresses?.ws && <div>WebSocket（浏览器/导出游戏）：{status.addresses.ws}</div>}
+            {status.addresses?.tcp && <div>{t('ed.multiplayerpanel.2ed814')}{status.addresses.tcp}</div>}
+            {status.addresses?.ws && <div>{t('ed.multiplayerpanel.cf4632')}{status.addresses.ws}</div>}
           </div>
 
-          <SectionTitle>已连接客户端</SectionTitle>
-          {(status.players ?? []).length === 0 && <div style={{ fontSize: 12, color: 'var(--aether-text-muted)' }}>暂无客户端</div>}
+          <SectionTitle>{t('ed.multiplayerpanel.ce3289')}</SectionTitle>
+          {(status.players ?? []).length === 0 && <div style={{ fontSize: 12, color: 'var(--aether-text-muted)' }}>{t('ed.multiplayerpanel.7c956f')}</div>}
           {(status.players ?? []).map((p) => (
             <div key={p.sessionId} style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', fontSize: 12 }}>
               <span style={{ minWidth: 120 }}>{p.name}</span>
-              <Badge>{p.connected ? '在线' : '离线'}</Badge>
+              <Badge>{p.connected ? t('ed.multiplayerpanel.0373ff') : t('ed.multiplayerpanel.211357')}</Badge>
               <select
                 style={selectStyle}
                 value={p.role}
-                onChange={(e) => void act(() => apiClient.mpSetRole(sceneId, p.sessionId, e.target.value), '角色已更新')}
+                onChange={(e) => void act(() => apiClient.mpSetRole(sceneId, p.sessionId, e.target.value), t('ed.multiplayerpanel.b1d552'))}
               >
                 <option value="host">host</option>
                 <option value="player">player</option>
                 <option value="spectator">spectator</option>
               </select>
-              <Button disabled={busy} onClick={() => void act(() => apiClient.mpRevoke(sceneId, p.sessionId), '写权限已吊销')}>吊销写权限</Button>
-              <Button variant="danger" disabled={busy} onClick={() => void act(() => apiClient.mpKick(sceneId, p.sessionId, 'kicked by host'), '已踢出')}>踢出</Button>
+              <Button disabled={busy} onClick={() => void act(() => apiClient.mpRevoke(sceneId, p.sessionId), t('ed.multiplayerpanel.c42e5b'))}>{t('ed.multiplayerpanel.49e6c6')}</Button>
+              <Button variant="danger" disabled={busy} onClick={() => void act(() => apiClient.mpKick(sceneId, p.sessionId, 'kicked by host'), t('ed.multiplayerpanel.017a48'))}>{t('ed.multiplayerpanel.392c60')}</Button>
               <span style={mono}>{p.playerId}</span>
             </div>
           ))}
 
-          <SectionTitle>会话日志（审计）</SectionTitle>
+          <SectionTitle>{t('ed.multiplayerpanel.f18325')}</SectionTitle>
           <div style={{ ...mono, maxHeight: 220, overflowY: 'auto', border: '1px solid var(--aether-border, #333)', borderRadius: 6, padding: 8 }}>
-            {entries.length === 0 && <div>（空）</div>}
+            {entries.length === 0 && <div>{t('ed.multiplayerpanel.c6db27')}</div>}
             {entries.slice().reverse().map((e, i) => (
               <div key={i}>{e.at.slice(11, 19)} [{e.kind}] {e.detail} → {e.result}{e.revision !== undefined ? ` @r${e.revision}` : ''}{e.playerId ? ` (${e.playerId.slice(-6)})` : ''}</div>
             ))}

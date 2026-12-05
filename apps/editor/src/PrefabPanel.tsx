@@ -1,12 +1,15 @@
 // M9 Prefab panel: define from selection, instantiate, inspect overrides,
 // revert overrides, propagate updates, delete (detach).
 import { useMemo, useState } from 'react';
-import { Button, TextInput } from '@aether/editor-ui';
+import {
+  Button, TextInput, t, useI18n,
+} from '@aether/editor-ui';
 import { useEditor } from './store.js';
 
 interface PrefabDefView { name: string; version: number; rootLocalId: string; template: { localId: string; name: string }[] }
 
 export function PrefabPanel() {
+  useI18n(); // M35: re-render on locale change
   const mirror = useEditor((s) => s.mirror);
   const selectedIds = useEditor((s) => s.selectedIds);
   const mode = useEditor((s) => s.mode);
@@ -32,39 +35,39 @@ export function PrefabPanel() {
     <div>
       {dev && primary && (
         <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}>
-          <TextInput value={name} onChange={setName} placeholder={`以「${primary.name}」建 Prefab`} />
-          <Button onClick={() => void st.getState().definePrefab(primary.id, name.trim() || primary.name)}>建 Prefab</Button>
+          <TextInput value={name} onChange={setName} placeholder={t('ed.prefabpanel.710b98', { a0: primary.name })} />
+          <Button onClick={() => void st.getState().definePrefab(primary.id, name.trim() || primary.name)}>{t('ed.prefabpanel.7666f8')}</Button>
         </div>
       )}
       {Object.entries(prefabs).length === 0 && (
-        <div style={{ color: 'var(--aether-text-muted)', fontSize: 13 }}>尚无 Prefab：选中实体后点「建 Prefab」。</div>
+        <div style={{ color: 'var(--aether-text-muted)', fontSize: 13 }}>{t('ed.prefabpanel.0a1bf5')}</div>
       )}
       {Object.entries(prefabs).map(([prefabId, def]) => (
         <div key={prefabId} style={{ border: '1px solid var(--aether-border)', borderRadius: 8, padding: 10, marginBottom: 8 }}>
           <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-            <span style={{ fontWeight: 600, flex: 1 }}>{def.name} <span style={{ color: 'var(--aether-text-faint)', fontSize: 11 }}>v{def.version} · {def.template.length} 节点</span></span>
-            {dev && <Button onClick={() => void st.getState().instantiatePrefab(prefabId)}>实例化</Button>}
-            {dev && primary && <Button onClick={() => void st.getState().updatePrefab(prefabId, primary.id)}>以所选更新</Button>}
-            {dev && <Button variant="danger" onClick={() => void st.getState().deletePrefab(prefabId)}>删除</Button>}
+            <span style={{ fontWeight: 600, flex: 1 }}>{def.name} <span style={{ color: 'var(--aether-text-faint)', fontSize: 11 }}>v{def.version} · {def.template.length} {t('ed.prefabpanel.e840cd')}</span></span>
+            {dev && <Button onClick={() => void st.getState().instantiatePrefab(prefabId)}>{t('ed.prefabpanel.d4c2ab')}</Button>}
+            {dev && primary && <Button onClick={() => void st.getState().updatePrefab(prefabId, primary.id)}>{t('ed.prefabpanel.53316a')}</Button>}
+            {dev && <Button variant="danger" onClick={() => void st.getState().deletePrefab(prefabId)}>{t('ed.prefabpanel.3755f5')}</Button>}
           </div>
           <div style={{ fontSize: 12, color: 'var(--aether-text-muted)', marginTop: 4 }}>
-            实例：{instances.filter((i) => i.components['PrefabInstance']!['prefabId'] === prefabId).map((i) => i.name).join('、') || '无'}
+            {t('ed.prefabpanel.c16164')}{instances.filter((i) => i.components['PrefabInstance']!['prefabId'] === prefabId).map((i) => i.name).join('、') || t('ed.prefabpanel.720777')}
           </div>
         </div>
       ))}
       {primaryInstance && (
         <div style={{ border: '1px solid var(--aether-border)', borderRadius: 8, padding: 10 }}>
-          <div style={{ fontWeight: 600, marginBottom: 6 }}>实例覆写：{primaryInstance.name}</div>
+          <div style={{ fontWeight: 600, marginBottom: 6 }}>{t('ed.prefabpanel.ad6122')}{primaryInstance.name}</div>
           {(() => {
             const overrides = (primaryInstance.components['PrefabInstance']!['overrides'] ?? {}) as Record<string, Record<string, Record<string, unknown>>>;
             const entries = Object.entries(overrides).flatMap(([localId, comps]) =>
               Object.entries(comps).flatMap(([type, fields]) =>
                 Object.entries(fields).map(([field, value]) => ({ localId, type, field, value }))));
-            if (entries.length === 0) return <div style={{ fontSize: 12, color: 'var(--aether-text-muted)' }}>无覆写（Inspector 改成员字段会自动记为覆写）</div>;
+            if (entries.length === 0) return <div style={{ fontSize: 12, color: 'var(--aether-text-muted)' }}>{t('ed.prefabpanel.fb5705')}</div>;
             return entries.map(({ localId, type, field, value }) => (
               <div key={`${localId}-${type}-${field}`} style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 12, padding: '2px 0' }}>
                 <span style={{ flex: 1, fontFamily: 'ui-monospace, monospace' }}>{localId}.{type}.{field} = {JSON.stringify(value)}</span>
-                {dev && <Button onClick={() => void st.getState().revertPrefabOverride(primaryInstance.id, localId, type, field)}>还原</Button>}
+                {dev && <Button onClick={() => void st.getState().revertPrefabOverride(primaryInstance.id, localId, type, field)}>{t('ed.prefabpanel.457d44')}</Button>}
               </div>
             ));
           })()}

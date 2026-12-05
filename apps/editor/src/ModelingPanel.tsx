@@ -6,15 +6,18 @@
 // Honest scope shown in UI: procedural/parametric generation (verified);
 // neural 3D providers are declared slots pending owner credentials.
 import { useEffect, useState } from 'react';
-import { Badge, Button, SectionTitle, TextInput, useToast } from '@aether/editor-ui';
+import {
+  Badge, Button, SectionTitle, TextInput, useToast, t as tr, useI18n,
+} from '@aether/editor-ui';
 import { apiClient, type GenerationTaskInfo, type ModelingGeneratorInfo, type ModelingLodInfo, type ModelingQualityInfo } from './api.js';
 import { useEditor } from './store.js';
 
 const STATUS_LABEL: Record<string, string> = {
-  queued: '排队中', running: '生成中', succeeded: '已完成', failed: '失败', cancelled: '已取消',
+  queued: tr('ed.modelingpanel.4dcbbc'), running: tr('ed.modelingpanel.57c08c'), succeeded: tr('ed.modelingpanel.e99b48'), failed: tr('ed.modelingpanel.3e3c80'), cancelled: tr('ed.modelingpanel.a5ffdc'),
 };
 
 export function ModelingPanel() {
+  useI18n(); // M35: re-render on locale change
   const sceneId = useEditor((s) => s.sceneId);
   const submit = useEditor((s) => s.submit);
   const selectedEntityId = useEditor((s) => s.selectedEntityId);
@@ -88,10 +91,10 @@ export function ModelingPanel() {
         idempotencyKey: `modeling-${gen.id}-${JSON.stringify(params)}`,
       });
       if (!r.ok) {
-        toast.push(`生成任务创建失败：${r.error ?? r.errorCode ?? ''}`);
+        toast.push(tr('ed.modelingpanel.66e4ca', { a0: r.error ?? r.errorCode ?? '' }));
         return;
       }
-      toast.push(r.duplicate ? '相同参数任务已存在（幂等）' : '3D 生成任务已提交');
+      toast.push(r.duplicate ? tr('ed.modelingpanel.3d2425') : tr('ed.modelingpanel.794baa'));
       const taskId = r.task?.taskId;
       // Poll until terminal, then inspect outputs.
       for (let i = 0; i < 40 && taskId; i++) {
@@ -102,11 +105,11 @@ export function ModelingPanel() {
         if (task.status === 'succeeded' && task.outputs.length > 0) {
           setLastAsset(task.outputs[0]!);
           await inspect(task.outputs[0]!.assetId);
-          toast.push('生成完成，已通过质量门入库');
+          toast.push(tr('ed.modelingpanel.674174'));
           break;
         }
         if (task.status === 'failed' || task.status === 'cancelled') {
-          toast.push(`生成失败：${task.errorCode ?? ''} ${task.error ?? ''}`);
+          toast.push(tr('ed.modelingpanel.55142e', { a0: task.errorCode ?? '', a1: task.error ?? '' }));
           break;
         }
       }
@@ -118,18 +121,18 @@ export function ModelingPanel() {
 
   const place = async (): Promise<void> => {
     if (!lastAsset) return;
-    if (!selectedEntityId) { toast.push('先在场景中选中一个实体再放置'); return; }
+    if (!selectedEntityId) { toast.push(tr('ed.modelingpanel.c52674')); return; }
     const r = await submit('asset.place', { entityId: selectedEntityId, assetId: lastAsset.assetId, contentHash: lastAsset.contentHash });
-    toast.push(r ? '已放置到选中实体' : '放置失败');
+    toast.push(r ? tr('ed.modelingpanel.f32735') : tr('ed.modelingpanel.442ff4'));
   };
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10, overflowY: 'auto', height: '100%', paddingRight: 4 }}>
-      <SectionTitle>3D 生成（M36 参数化生成器）</SectionTitle>
+      <SectionTitle>{tr('ed.modelingpanel.e3631f')}</SectionTitle>
       <div style={{ color: 'var(--aether-text-muted)', fontSize: 12 }}>
-        本地参数化/程序化真实生成（确定性），产物经几何质量门（拓扑/法线/UV/自交）后才入库；神经 3D Provider 为待凭据槽位（PARTIALLY VERIFIED）。
+        {tr('ed.modelingpanel.95c9d8')}
       </div>
-      <label style={{ fontSize: 12 }}>生成器</label>
+      <label style={{ fontSize: 12 }}>{tr('ed.modelingpanel.c2b024')}</label>
       <select
         data-testid="modeling-generator"
         value={genId}
@@ -162,37 +165,37 @@ export function ModelingPanel() {
           )}
         </div>
       ))}
-      <label style={{ fontSize: 12 }}>说明（溯源记录，不驱动几何）</label>
-      <TextInput value={prompt} onChange={setPrompt} placeholder="例如：一栋带烟囱的房子" />
+      <label style={{ fontSize: 12 }}>{tr('ed.modelingpanel.ca2122')}</label>
+      <TextInput value={prompt} onChange={setPrompt} placeholder={tr('ed.modelingpanel.bcadcb')} />
       <Button variant="primary" disabled={busy || !gen} onClick={() => void generate()}>
-        {busy ? '生成中…' : '生成 3D 资产'}
+        {busy ? tr('ed.modelingpanel.3a98de') : tr('ed.modelingpanel.a85d52')}
       </Button>
 
       {quality?.report && (
         <div style={{ border: '1px solid var(--aether-border)', borderRadius: 6, padding: 8 }}>
-          <SectionTitle>质量报告</SectionTitle>
+          <SectionTitle>{tr('ed.modelingpanel.9ac234')}</SectionTitle>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            <Badge>{quality.report.verdict === 'pass' ? '质量门通过' : '质量门未通过'}</Badge>
-            <Badge>三角面 {quality.report.metrics.triangles}</Badge>
-            <Badge>顶点 {quality.report.metrics.vertices}</Badge>
-            <Badge>边界边 {quality.report.metrics.boundaryEdges}</Badge>
-            <Badge>自交 {quality.report.metrics.selfIntersections}</Badge>
-            <Badge>部件穿插 {quality.report.metrics.partIntersections ?? 0}</Badge>
-            <Badge>UV 意外重叠 {((quality.report.metrics.uvOverlapAccidentalRatio ?? quality.report.metrics.uvOverlapRatio) * 100).toFixed(1)}%</Badge>
-            <Badge>UV 有意重叠 {((quality.report.metrics.uvOverlapIntentionalRatio ?? 0) * 100).toFixed(1)}%</Badge>
-            <Badge>算法 {quality.report.algorithmVersion ?? 'm36-quality-v1'}</Badge>
-            <Badge>模式 {quality.report.thresholds?.mode ?? 'production'}</Badge>
+            <Badge>{quality.report.verdict === 'pass' ? tr('ed.modelingpanel.257c98') : tr('ed.modelingpanel.4efa81')}</Badge>
+            <Badge>{tr('ed.modelingpanel.579b4f')} {quality.report.metrics.triangles}</Badge>
+            <Badge>{tr('ed.modelingpanel.56e218')} {quality.report.metrics.vertices}</Badge>
+            <Badge>{tr('ed.modelingpanel.bd01fc')} {quality.report.metrics.boundaryEdges}</Badge>
+            <Badge>{tr('ed.modelingpanel.ff7fae')} {quality.report.metrics.selfIntersections}</Badge>
+            <Badge>{tr('ed.modelingpanel.7f491b')} {quality.report.metrics.partIntersections ?? 0}</Badge>
+            <Badge>{tr('ed.modelingpanel.1cc9d3')} {((quality.report.metrics.uvOverlapAccidentalRatio ?? quality.report.metrics.uvOverlapRatio) * 100).toFixed(1)}%</Badge>
+            <Badge>{tr('ed.modelingpanel.635fa5')} {((quality.report.metrics.uvOverlapIntentionalRatio ?? 0) * 100).toFixed(1)}%</Badge>
+            <Badge>{tr('ed.modelingpanel.60f424')} {quality.report.algorithmVersion ?? 'm36-quality-v1'}</Badge>
+            <Badge>{tr('ed.modelingpanel.ed0eea')} {quality.report.thresholds?.mode ?? 'production'}</Badge>
           </div>
           {(quality.report.metrics.uvOverlapDetails ?? []).map((d) => (
             <div key={d.material} style={{ fontSize: 12 }}>
-              UV[{d.material}/{d.mode}/{d.intent}] 总 {(d.totalRatio * 100).toFixed(1)}% · 意外 {(d.accidentalRatio * 100).toFixed(1)}% · 有意 {(d.intentionalRatio * 100).toFixed(1)}%
-              {d.affectedBounds ? ` · 区域 U${d.affectedBounds.minU.toFixed(2)}–${d.affectedBounds.maxU.toFixed(2)} V${d.affectedBounds.minV.toFixed(2)}–${d.affectedBounds.maxV.toFixed(2)}` : ''}
+              UV[{d.material}/{d.mode}/{d.intent}{tr('ed.modelingpanel.54aa88')} {(d.totalRatio * 100).toFixed(1)}{tr('ed.modelingpanel.6452e7')} {(d.accidentalRatio * 100).toFixed(1)}{tr('ed.modelingpanel.dda439')} {(d.intentionalRatio * 100).toFixed(1)}%
+              {d.affectedBounds ? tr('ed.modelingpanel.0145e6', { a0: d.affectedBounds.minU.toFixed(2), a1: d.affectedBounds.maxU.toFixed(2), a2: d.affectedBounds.minV.toFixed(2), a3: d.affectedBounds.maxV.toFixed(2) }) : ''}
               <div style={{ color: 'var(--aether-text-muted)' }}>{d.method}</div>
             </div>
           ))}
           {(quality.report.waivers ?? []).map((w) => (
             <div key={w.id} style={{ fontSize: 12 }}>
-              豁免 {w.id} [{w.issueType}]：{w.reason}{(quality.report?.effectiveWaivers ?? []).includes(w.id) ? '（生效）' : '（未生效）'}
+              {tr('ed.modelingpanel.b63445')}  {w.id} [{w.issueType}]：{w.reason}{(quality.report?.effectiveWaivers ?? []).includes(w.id) ? tr('ed.modelingpanel.38cec4') : tr('ed.modelingpanel.eb6514')}
             </div>
           ))}
           {quality.report.issues.map((i) => (
@@ -204,33 +207,33 @@ export function ModelingPanel() {
       )}
       {lod?.ok && (
         <div style={{ border: '1px solid var(--aether-border)', borderRadius: 6, padding: 8 }}>
-          <SectionTitle>LOD / 碰撞 / 预算</SectionTitle>
+          <SectionTitle>{tr('ed.modelingpanel.64b9b6')}</SectionTitle>
           <div style={{ fontSize: 12 }}>
-            LOD0 {lod.faces} 面；{(lod.lod ?? []).map((l, i) => `LOD${i + 1} ${l.faces} 面（误差 ≤${l.maxError.toFixed(3)}m）`).join('；')}
+            LOD0 {lod.faces} {tr('ed.modelingpanel.3045ce')}{(lod.lod ?? []).map((l, i) => tr('ed.modelingpanel.9d3615', { a0: i + 1, a1: l.faces, a2: l.maxError.toFixed(3) })).join('；')}
           </div>
           <div style={{ fontSize: 12 }}>
-            碰撞：凸包点 {lod.collision?.hullPoints}；简化网格 {lod.collision?.trimeshFaces} 面
+            {tr('ed.modelingpanel.8f0895')}  {lod.collision?.hullPoints}{tr('ed.modelingpanel.b52d38')} {lod.collision?.trimeshFaces} {tr('ed.modelingpanel.4dfa00')}
           </div>
           <div style={{ fontSize: 12 }}>
-            预算：DrawCall {lod.budget?.drawCalls}；纹理内存 {((lod.budget?.textureMemoryBytes ?? 0) / 1048576).toFixed(1)}MB；{lod.budget?.ok ? '预算内' : `超预算：${lod.budget?.violations.join('; ')}`}
+            {tr('ed.modelingpanel.408c03')}  {lod.budget?.drawCalls}{tr('ed.modelingpanel.30dd69')} {((lod.budget?.textureMemoryBytes ?? 0) / 1048576).toFixed(1)}MB；{lod.budget?.ok ? tr('ed.modelingpanel.c32474') : tr('ed.modelingpanel.a87e52', { a0: lod.budget?.violations.join('; ') })}
           </div>
         </div>
       )}
       {lastAsset && (
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-          <Badge>资产 {lastAsset.assetId.slice(0, 8)}…</Badge>
-          <Badge>{lastAsset.menu === 'commercial' ? '可商用' : lastAsset.menu === 'noncommercial' ? '不可商用' : '待核验（隔离区）'}</Badge>
-          <Button onClick={() => void place()}>放置到选中实体</Button>
-          <Button onClick={() => void inspect(lastAsset.assetId)}>复检质量/LOD</Button>
+          <Badge>{tr('ed.modelingpanel.713fd9')} {lastAsset.assetId.slice(0, 8)}…</Badge>
+          <Badge>{lastAsset.menu === 'commercial' ? tr('ed.modelingpanel.77a83e') : lastAsset.menu === 'noncommercial' ? tr('ed.modelingpanel.b5f841') : tr('ed.modelingpanel.192fbe')}</Badge>
+          <Button onClick={() => void place()}>{tr('ed.modelingpanel.26a87f')}</Button>
+          <Button onClick={() => void inspect(lastAsset.assetId)}>{tr('ed.modelingpanel.63a32b')}</Button>
         </div>
       )}
 
-      <SectionTitle>生成任务</SectionTitle>
+      <SectionTitle>{tr('ed.modelingpanel.cafe3d')}</SectionTitle>
       {tasks.slice(0, 8).map((t) => (
         <div key={t.taskId} style={{ fontSize: 12, borderBottom: '1px solid var(--aether-border)', paddingBottom: 4 }}>
           <Badge>{STATUS_LABEL[t.status] ?? t.status}</Badge> {t.modelId}
           {t.outputs.map((o) => (
-            <span key={o.assetId}> · <button onClick={() => { setLastAsset(o); void inspect(o.assetId); }} style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', textDecoration: 'underline' }}>资产 {o.assetId.slice(0, 8)}…</button></span>
+            <span key={o.assetId}> · <button onClick={() => { setLastAsset(o); void inspect(o.assetId); }} style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', textDecoration: 'underline' }}>{tr('ed.modelingpanel.713fd9')} {o.assetId.slice(0, 8)}…</button></span>
           ))}
           {t.error && <span style={{ color: 'var(--aether-danger, #e5534b)' }}> {t.errorCode}: {t.error}</span>}
         </div>

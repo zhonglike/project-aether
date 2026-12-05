@@ -1,3 +1,4 @@
+import { t } from '@aether/editor-ui';
 // Backend API client. Token comes from the dev session endpoint (localhost
 // dev only); actor is bound server-side from the authenticated session.
 export interface Project { id: string; name: string }
@@ -9,7 +10,7 @@ let actor = 'owner';
 
 export async function initSession(): Promise<void> {
   const res = await fetch('/api/dev/session');
-  if (!res.ok) throw new Error('无法获取开发会话（后端未启动？）');
+  if (!res.ok) throw new Error(t('ed.apits.7082eb'));
   const data = (await res.json()) as { token: string; actor: string };
   token = data.token;
   actor = data.actor;
