@@ -87,3 +87,10 @@
 - M8 构建与导出 IMPLEMENTED：提交 0d8f2a6（核心 13/13）、5f5e787（IPC/后端/面板）、8872e9c（E2E 全绿+winlock 入仓）、本批（报告+状态同步）。报告 docs/M8_REPORT.md，证据 docs/evidence/m8/。
 - 待主 Agent：快照推送上述提交；送桥接 #22 裁决（P 检查点，含五道门结果、TD-010 NOT VERIFIED 边界、M32-ACTION-01 仍 OPEN）；PASS 后启动 M17。
 - 未验证：TD-010 真机（tools/winlock/ 待所有者 PC）、Windows 便携版真机、造化宿主兼容、GPU 性能。
+
+## M17 交接（2026-12-05，桥接就绪）
+
+- M17 IMPLEMENTED：提交 6723efc（ACTION-02 硬化）、501c7dc + 06e7a98（FID-01..04 修复）、a856bdb（Web 证据）、477748a（Linux 证据）、35268f8（平台矩阵+README）、本批（报告+状态同步）。报告 docs/M17_REPORT.md。
+- 平台状态：Linux SUPPORTED（GPU NOT VERIFIED）、Web EXPERIMENTAL、Windows EXPERIMENTAL（所有者 PC §10 清单待验）、macOS/Android/iOS UNSUPPORTED。M26-ACTION-02 证据提交待桥接关闭。
+- 待主 Agent：推送上述提交；送桥接 #23（P5 裁决：M17 验收 + ACTION-02 关闭 + FID-03 导出阻断策略 + QA 错误阻断导出的发布策略问题）。未宣称 Phase 5 完成。
+- 未验证：Windows 真机全项、真实 GPU、Firefox/Safari、造化宿主兼容。考试游戏关卡软性 KI-2026-12-05-EXAM-GATE 待指南维护者处理。

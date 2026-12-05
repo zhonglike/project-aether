@@ -1,8 +1,8 @@
 # NEXT_ACTIONS.md
 
-更新：2026-12-05（Phase 5：M32 PASS WITH ACTIONS 审查 #21；M8 构建与导出 IMPLEMENTED 待桥接 #22 裁决）
+更新：2026-12-05（Phase 5：M8 PASS WITH ACTIONS 审查 #22 正式收官；M17 IMPLEMENTED 桥接就绪待 #23）
 
-0. **M8 已完成**：docs/M8_REPORT.md 送桥接 #22 裁决（P 检查点）；PASS 后启动 M17。M32-ACTION-01（安静环境矩阵 VALID 计时）仍 OPEN，主 Agent 排期。TD-010 待所有者 PC 运行 tools/winlock/verify-winlock.mjs。
+0. **M17 已完成**：docs/M17_REPORT.md 送桥接 #23 裁决（P5 检查点 + M26-ACTION-02 关闭 + FID-03 导出策略 + QA 错误阻断导出的发布策略问题）。Windows 待所有者 PC §10 清单（deploy 重跑/场景全链哈希/winlock W1–W6/walLockMechanism/Windows pytest）。Web 升 SUPPORTED 需真机 GPU + 多浏览器证据。考试游戏关卡软性（KI-2026-12-05-EXAM-GATE）待指南维护者后续处理（冻结产物未改）。
 
 1. M26 Perf Lab 已完成：docs/M26_REPORT.md 送桥接 #19 裁决；PASS 后按 Phase 5 序进 M32 QA Lab，并按审查 #18 定序启动 F1–F10 功能增补（F10→F4→F5→F6→F7→F8→F1→F2→F3→F9，docs/FEATURE_ROADMAP.md）；PASS WITH ACTIONS/BLOCKED 按清单整改复审。**裁决前不启动 M32。**
 2. M36 审查 #14 行动项已在前置段闭环（7454e33）：UV 意图/豁免/警告可见/哈希入阈值/TD-025·026·027 回归。

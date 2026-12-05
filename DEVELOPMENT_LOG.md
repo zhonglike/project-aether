@@ -520,3 +520,10 @@
 - Linux evidence (477748a): core-host LOCK suite 41/41, engine-core WAL suites 30/30, preview crash matrix 24/24, backend pytest 17 passed, IT-01 SIGKILL→WAL recovery hash-identical (epoch 1→2), platform-critical typecheck exit 0. Environment fingerprint in summary.json (Ubuntu 24.04.5, Node v24.22.1, pnpm 12.25.1). Preserved failure: backend-pytest attempt 1 ran from repo root → collection ModuleNotFoundError (cwd must be services/backend); runner fixed, full set re-run green, failed log retained. Evidence docs/evidence/m17-linux/. Runner tests/m17-linux-evidence.mts.
 - Platform judgments: Linux SUPPORTED (all 10 domains evidenced; GPU performance NOT VERIFIED boundary explicit; Ubuntu 24.04 x86_64 scope). Web EXPERIMENTAL (full real-browser functional evidence, but headless Chromium + SwiftShader ≠ real GPU hardware per SUPPORTED definition; single browser engine). Windows EXPERIMENTAL unchanged (owner-PC evidence pending). macOS/Android/iOS UNSUPPORTED with reasons. docs/PLATFORM_MATRIX.md rewritten with per-domain tables; README.md + README.zh-CN.md platform-support sections added (plain names).
 - No code bugs found in this workstream; no production code changed. Not pushed, no bridge message sent. docs/M17_REPORT.md left to parent agent.
+## 2026-12-05 M17 收官（桥接就绪）
+
+- M26-ACTION-02 实施（6723efc）：T11 断言分类（A1-A4 功能不变量/A5 性能预算，A5 非正确性断言核查成立）；硬化协议热身 2 + 交错测量 9/路径 + P50 门 + ACTION-01 分类门 + 污染记录 append-only；证据运行 VALID/pass + CONTAMINATED/recorded-contaminated；TECHNICAL_DEBT 状态 EVIDENCE SUBMITTED（关闭待桥接）。
+- 裁判发现修复（501c7dc + 06e7a98）：FID-01 桥面阻挡感知 + 精确足迹；FID-02 objective 持久化（向后兼容）；FID-03 QA 面板脚本诊断区 + 指南零诊断要求 + 导出策略决策记录；FID-04 许可证目录一致性隔离。Ember Vale 复检：检测器与运行时物理一致，考试关卡软性记 KI-2026-12-05-EXAM-GATE（冻结产物未改）。
+- 平台证据（子 Agent B：a856bdb/477748a/35268f8）：Web 真浏览器 26/26（SOFTWARE-RENDERING）；Linux 锁/WAL/崩溃恢复全绿 + IT-01 哈希一致；PLATFORM_MATRIX：Linux SUPPORTED、Web EXPERIMENTAL、Windows EXPERIMENTAL、其余 UNSUPPORTED；README 双语平台节。
+- M17 报告 docs/M17_REPORT.md 完成（未宣称 Phase 5 完成）；全量回归 738 passed/3 skipped + typecheck 0 + pytest 17 + E2E m8/m32/m13 PASS（m8 首跑 OOM 失败记录保留）。
+

@@ -312,3 +312,12 @@
 | `tsx tests/it01-terrain-recovery.mts`（AETHER_DATA_DIR 匹配） | IT01_PASS（SIGKILL→WAL 恢复哈希一致，epoch 1→2） | docs/evidence/m17-linux/it01-terrain-recovery.log |
 | 平台关键包 typecheck（engine-core/core-host/preview/player/editor） | exit 0 | docs/evidence/m17-linux/typecheck-core.log |
 | 失败保留：pytest 首次从仓库根运行 | exit 2 收集失败（ModuleNotFoundError: app；cwd 须为 services/backend）→ 运行器修复后全绿 | docs/evidence/m17-linux/backend-pytest-attempt1-wrong-cwd.log |
+## 2026-12-05 M17 收官回归（本轮）
+
+- `pnpm test` exit 0（两次全量）：738 passed / 3 skipped（asset-library 网络门控）；`pnpm -r exec tsc --noEmit` exit 0；后端 pytest 17 passed。
+- E2E：e2e-m32-qa PASS、e2e-m13-diagnostics PASS、e2e-m8-export PASS（G1–G4 全过）。**首跑失败记录**：e2e-m8-export 首跑 ForgeAX 构建失败（rapier_wasm3d_bg.wasm 缺失）——根因：此前 E2E 残留的 Core Host 进程占用内存致 ForgeAX 构建 OOM（会话 oomKills=1）；清理残留进程后重跑 PASS。非产品缺陷；E2E 残留进程清理列为运行卫生项。
+- M26-ACTION-02 证据运行：安静 VALID/pass（patch P50 42.84 < legacy 90.11，ext 0.096/avail 1.000）；双 burner CONTAMINATED/recorded-contaminated（avail 0.561，不变量全绿）；并行负载高负载复现（P50 133.97 vs 197.10）同分类。记录 docs/evidence/m26/t11-runs.jsonl。
+- FID-01..04 修复回归：qa-detectors 33/33（FID-01a-e）、license+qa 51/51、runtime 54/54（FID-02）；Ember Vale playthrough 60/60 + fid-spotcheck PASS（检测器/运行时一致；门可绕行/河可涉水实测，KI-2026-12-05-EXAM-GATE）。
+- 指南校验：PLATFORM_MATRIX 更新后 manifest 新鲜度失败（预期），重新生成 capability-manifest.json 后 verify-agent-guide OK（46 命令/64 节点/74 路由）。
+- M17 Web 证据 26/26（docs/evidence/m17-web/）、Linux 证据全套件 exit 0（docs/evidence/m17-linux/；含保留的 pytest cwd 错误首跑日志）。
+

@@ -27,3 +27,8 @@
 | P6 高级系统 | M34/M35/M27 | NOT STARTED | — | — |
 | P7 自动化平台 | M18…M25（13 模块） | NOT STARTED | — | — |
 | P8 文档发布 | M37 | NOT STARTED | — | — |
+## P5（Phase 5 检查点）— 待桥接 #23 裁决（2026-12-05 桥接就绪）
+
+- 包含：M26（#19 PASS WITH ACTIONS；ACTION-01 已关 #20；ACTION-02 证据提交待关）、F1–F10（#20 PASS WITH ACTIONS）、M32（#21 PASS WITH ACTIONS；ACTION-01 已关 #22）、M8（#22 PASS WITH ACTIONS 正式收官）、M17（IMPLEMENTED，docs/M17_REPORT.md）。
+- P5 未宣称完成；裁决由桥接 #23 作出。Windows SUPPORTED 与真实 GPU 证据仍待所有者 PC，不阻塞 P5 技术裁决但须在裁决中明示边界。
+

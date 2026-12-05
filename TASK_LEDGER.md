@@ -100,3 +100,11 @@
 | Round2.1 命令管线硬化 | IMPLEMENTED（设计定版+测试规格 T01–T64） | docs/P0_REVIEW_ROUND_2_1.md |
 | Round2.2 最终关闭 | IMPLEMENTED（设计定版+测试规格 T01–T78） | docs/P0_FINAL_REPORT.md |
 | M32 QA Lab（六类检测器+qa-lab 基础设施+TD-011/012/014/016/017+LOCK-T03+M14-T35） | IMPLEMENTED（待桥接 #21） | docs/M32_REPORT.md、docs/evidence/m32/ |
+## M17（2026-12-05 完成，桥接就绪）
+
+- 状态：IMPLEMENTED（待桥接 #23 裁决；未自批 P5）。
+- 平台：Linux SUPPORTED（GPU NOT VERIFIED）、Web EXPERIMENTAL、Windows EXPERIMENTAL（所有者 PC 待验）、macOS/Android/iOS UNSUPPORTED。
+- M26-ACTION-02：EVIDENCE SUBMITTED（关闭待桥接）。
+- FID-01..04：已修复并回归；FID-03 导出阻断策略待桥接裁决。
+- 报告：docs/M17_REPORT.md。
+
