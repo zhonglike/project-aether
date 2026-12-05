@@ -1,0 +1,43 @@
+{
+  "evidenceClass": "local-real",
+  "checks": [
+    "scatter-tool sample listed",
+    "math-plus sample listed",
+    "scatter-tool installed",
+    "installed with zero grants (default-deny)",
+    "activate without grants succeeds (gate still denies API use)",
+    "ungranted invoke denied at gate (PLUGIN_PERMISSION_NOT_GRANTED)",
+    "no entities created while denied",
+    "granted scene.read",
+    "granted scene.transaction",
+    "granted scene.undo-own",
+    "granted storage",
+    "granted ui.panel",
+    "scatter invoke ok ({\"run\":1,\"count\":6,\"result\":{\"status\":\"committed\",\"revision\":1,\"commandId\":\"scatter-tool:run:1\"}})",
+    "6 entities created through M0 transaction",
+    "undo-last removes the ring (own-undo only)",
+    "second scatter committed",
+    "revoked scene.transaction",
+    "post-revocation invoke denied",
+    "scene unchanged after revoked attempt",
+    "upgrade to scatter-tool v2",
+    "version 2.0.0 active after upgrade",
+    "rollback restores v1.0.0",
+    "pure plugin node def served",
+    "effect plugin node def carries game.flags badge",
+    "path-traversal bundle rejected (PLUGIN_MANIFEST_INVALID)",
+    "evil plugin not installed",
+    "audit hash chain verifies (19 entries)",
+    "audit contains install",
+    "audit contains grant",
+    "audit contains revoke",
+    "audit contains activate",
+    "panel invoke scatter ok"
+  ],
+  "screenshots": [
+    "m27-01-plugin-panel.png",
+    "m27-02-plugin-active.png",
+    "m27-03-script-panel.png"
+  ],
+  "rendering": "SwiftShader software WebGL2 (not GPU evidence)"
+}

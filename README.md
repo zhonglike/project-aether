@@ -42,6 +42,7 @@ Most engines assume a human clicks through an editor. Aether assumes an AI agent
 - **AI asset generation** — provider task model with queue/cancel/timeout/retry/recovery, license inheritance on ingest, and an agent-mediated channel where a connected AI agent fulfills generation tasks through a hash-validated file channel.
 - **Professional 3D** — geometry quality suite (manifold / normals / UV / self-intersection detection with defect fixtures), parametric generators, PBR, LOD, Rapier-verified colliders, GLB round-trip.
 - **External tool integration** — CLI / HTTP / file-delivery / MCP channels with sandboxing, mandatory script-hash registration, and governance-chain import; external tools can never write the authoritative scene directly.
+- **Plugins** — local JavaScript plugins run in sandboxed child processes behind a default-deny permission gate: explicit per-permission grants with risk levels, revocation that linearizes against in-flight edits and persists across restarts, and a hash-chained audit log. Plugins edit scenes only through the command pipeline, import assets through the license/quality gates, register script nodes with capability badges, and contribute declarative editor panels. Transactional install/upgrade/rollback with dependency resolution; two sample plugins included. Local only — no marketplace or auto-update.
 - **AI world building** — World Blueprint planning separated from execution, deterministic single-transaction world generation, terrain-aware placement, geometry quality loop, and a complete playable demo world (village + river + bridge + road network + forest + mountains) driven by visual-script gameplay.
 - **Terrain & world builder** — chunked heightfield terrain with LOD, roads/rivers/bridges/buildings, world audit with structured fix suggestions.
 - **Game runtime** — fixed-step simulation, character controller, NPC navigation, quests/interactables, save/load; standalone player shell.
@@ -67,6 +68,8 @@ packages/
   providers        AI generation provider framework & task queue
   modeling         3D quality suite, generators, GLB IO, LOD/colliders
   external-tools   External tool registry & channel isolation
+  plugin-sdk       Plugin manifest, permission catalog, typed API
+  plugin-host      Sandboxed plugin runtime & capability gate
   world-builder    World Blueprint, planning, generation executor
   core-host        Authoritative host process (single-writer, WAL, IPC)
   editor-ui        Design-system components
@@ -147,7 +150,7 @@ Platform states follow a strict rule: a platform is only called supported when i
 Aether is developed in stages with hard review checkpoints; each subsystem ships with test evidence and an explicit verification status. Current state:
 
 - **Core platform complete**: engine core & command pipeline, terrain/world/runtime, editor & visual scripting & live preview & visual debugger, and the full asset ecosystem (library, AI generation, 3D modeling, external tools, AI world building).
-- **Now**: performance lab, ten authoring helpers, the QA lab (six detector classes, fault-injection suite, boundary hardening), and build & export (reproducible transactional builds with license/quality gates, plus a ForgeAX/Tiangong export adapter verified through five equivalence gates) are complete; multi-platform verification is in progress (Linux supported, Web and Windows experimental — see Platform support above).
+- **Now**: performance lab, ten authoring helpers, the QA lab (six detector classes, fault-injection suite, boundary hardening), and build & export (reproducible transactional builds with license/quality gates, plus a ForgeAX/Tiangong export adapter verified through five equivalence gates) are complete; multiplayer (authoritative co-op over LAN), localization & accessibility (zh-CN/en/de with a translation review queue, keyboard navigation, contrast-audited themes), and the plugin SDK (sandboxed local plugins behind a permission gate) are implemented and tested, pending independent review. Multi-platform verification: Linux supported, Web and Windows experimental — see Platform support above.
 - Honest boundaries: real AI-provider end-to-end paths require the user's own provider credentials (interfaces and offline pipelines are verified; live provider calls are PARTIALLY VERIFIED without credentials). GPU performance and Windows-native verification require real hardware and are tracked as open items, not claimed.
 
 Development documents, module reports, and review archives live in `docs/`. Start with `docs/MODULE_MAPPING.md` for the module canon and `PROJECT_STATE.md` for current state.

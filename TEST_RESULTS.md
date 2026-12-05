@@ -332,3 +332,17 @@
 - E2E `tests/e2e-m35-localization.mts` PASS（SwiftShader）：编辑器 zh 面板零缺键/零对比度失败、真实 Tab 焦点 solid 3px、方向键切标签、审核队列提案→批准→新版本生效且 UI 实时更新、AI unavailable、损坏导入 corrupt-resource 且编辑器可用、zh→en 无重启切换、缩放 1.25（25.0→31.5px）、减少动态规则生效；玩家 zh 通关（收集 3 颗水晶/与村民阿福对话/全部任务完成，你赢了！）、en 通关（Collect 3 crystals/All quests complete — you win!）、德语 640×800 无横向溢出（640<=640、任务右缘 398、目标换行不裁剪）、暂停键盘焦点/方向导航、de→en 实时切换、HUD 缩放 1.4、减少动态类、interact→KeyF 重映射+冲突报告+重置、设置持久化、画布 CJK/Latin 字宽>0 且字体链含 Noto Sans CJK SC。证据 docs/evidence/m35/。首跑失败保留：程序化 focus 不匹配 :focus-visible（改真实 Tab）、win 目标在 HUD DOM 而非 runtime.objective（改断言 DOM）、auto 模式自有输入（暂停检查移至非 auto 会话）、语言 select 按 id 寻址。
 - 对比度：`tools/m35-contrast-audit.mts` 生成 docs/evidence/m35/contrast-audit.md/json，深/浅各 20 对全 PASS（最弱 light warning-on-bg 4.69:1）。
 - 全量回归（干净 worktree 91b5d42+单元6 修复）：pnpm test 808 passed/3 skipped（21 套件）；tsc --noEmit exit 0；pytest 17 passed；verify-agent-guide OK；E2E it03-it04/m32/m34 PASS、m8 PASS。失败保留：全并行多轮旧测试撞默认 5s 预算（WB-T01/02/06/08/09、M14-T42b、TER-T15、TER-P01、RT-T06）——单跑均过，按 ACTION-02 先例加显式 30s/60s 预算、断言不变（TER-T15 的 buildMs<5000 仍强制）；M38-T11 污染轮 15786ms>8000ms 记污染样本、单跑 54/54 过、预算未改；asset-pipeline 缩略图首跑 AETHER_CHROME 未设 ENOENT、设对后 19/19；指南校验首跑失败因单元4 manifest 混入潮汐战场未提交方法名，干净树重生成后 OK。
+
+## 2026-12-05 — M27 Plugin SDK (branch m27-plugin-sdk, clean worktree)
+
+| 命令 | 结果 | 证据 |
+|---|---|---|
+| `pnpm --filter @aether/plugin-sdk test` | 7 passed（M27-T01..T07：semver 矩阵、清单校验、恶意语料、节点命名空间/徽章、兼容检查、目录不变量） | packages/plugin-sdk/test/ |
+| `pnpm --filter @aether/plugin-host test` | 28 passed（lifecycle T10..T14、security T20..T32、nodes T40..T44、architecture T50..T54） | packages/plugin-host/test/ |
+| `pnpm test`（全仓并行） | 全部用例通过后 runtime/world-builder 进程被 SIGTERM（1.5 核 VM 并行资源争用；两包单独复跑 exit 0：runtime 54/54、world-builder 36/36）。逐包串行汇总：**843 passed / 3 skipped**（engine-core 249、scripting 52、runtime 54、modeling 54、perf-lab 42、core-host 41、external-tools 38、world-builder 36、asset-library 35+3skip、multiplayer 28、plugin-host 28、preview 24、qa-lab 23、build-export 20、asset-pipeline 19、localization 18、providers 17、cli 16、terrain 15、renderer 13、physics 10、plugin-sdk 7、editor-ui 4） | /tmp/m27-regression.log（本机） |
+| `pnpm typecheck`（全仓） | exit 0 | — |
+| `services/backend pytest` | 17 passed | — |
+| `tests/e2e-m27-plugins.mts` | 32 checks PASS（API 生命周期+默认拒绝+撤销+升级/回滚+节点 defs+恶意包+审计链+浏览器面板） | docs/evidence/m27/ |
+| 回归 E2E | m38 PASS、m14-gameplay PASS、editor-m14 PASS、m32-qa PASS、m5-world PASS | 各 docs/evidence/（截图为复跑产物，未纳入提交） |
+| `tools/generate-capability-manifest.mts` + `tools/verify-agent-guide.mts` | manifest 新增 plugins 段；guide verification OK（15 files、46 commands、64 nodes、97 routes） | docs/ai-authoring/ |
+| 失败记录（保留） | 首轮并行回归 SIGTERM（资源争用，非断言失败，单独复跑全绿）；M27-T40 首轮在并行负载下撞脚本执行时限（显式 maxTimeMs 预算修复，断言不变）；T24/T26/T29/T30 首跑失败均为测试/实现真实问题并已修复（WAL epoch 证明、超时状态标记、Transform vec3 对象形、事务崩溃双侧线性化断言） | 本表 + M27_REPORT §3 |

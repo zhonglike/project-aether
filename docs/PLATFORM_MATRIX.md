@@ -52,3 +52,14 @@ States: **SUPPORTED**（有真机证据：安装/启动/IPC/文件系统/持久�
 | macOS / Android / iOS | UNSUPPORTED | 未实现/未验证（不变）。 |
 
 M34 裁决边界（审查 #24 PASS WITH ACTIONS，2026-12-05，A25-01）：M34 已验证范围仅为 localhost/LAN 权威合作联机。以下未实现/未验证，不得宣传为已支持：公网匹配、NAT 穿透、TLS、竞技模式、FPS 命中回溯、每玩家独立背包（不在原 M34 范围）、Windows 真机联机（TD-010 继续跟踪、不关闭）。20Hz 模拟标记为合作基线，不得沿用为竞技 FPS 结论；竞技扩展另建 M39/M40 设计，不得塞回 M34 冒充已完成。审查存档：`docs/reviews/BR_FPS_REVIEW_BRIDGE_024_025.md`。
+
+## 插件（M27，2026-12-05）
+
+| 平台 | 插件状态 | 证据与边界 |
+|---|---|---|
+| Linux (Ubuntu 24.04 x86_64) | VERIFIED（本地沙箱范围） | 子进程沙箱（Node --permission + 模块白名单守卫）、权限门默认拒绝、撤销线性化（WAL epoch 证明）、安全矩阵 M27-T20..T32 + 架构断言 T50..T54、浏览器 E2E 32 项 PASS。证据 `docs/evidence/m27/`，报告 docs/M27_REPORT.md。沙箱为进程级隔离，非内核/容器隔离（深度加固属 M29）。 |
+| Windows 10/11 x64 | NOT VERIFIED | 沙箱依赖 Node 权限模型与子进程（平台中立设计），但无真实 Windows 运行证据；路径守卫含 Windows 设备名/盘符拒绝（单元测试覆盖），真机验收待所有者 PC。 |
+| Web (browser player) / 导出玩家 | 插件节点 NOT VERIFIED（明确拒绝） | 无宿主桥的运行时（导出玩家、预览 Worker）以 `UNSUPPORTED_NODE` 诊断拒绝插件节点类型；插件节点仅在宿主附着运行时执行（Core Host 服务、带扩展的 GameRuntime）。预览 Worker 桥接为后续工作。 |
+| macOS / Android / iOS | UNSUPPORTED | 未实现/未验证（不变）。 |
+
+M27 范围边界（审查 #26 批准）：仅本地插件——无市场、无托管、无自动更新、无付费服务；原生/二进制插件不支持。审查 #27 待送，M27 未自批。

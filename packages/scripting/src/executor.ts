@@ -105,6 +105,34 @@ export interface ExecutorOptions {
   instanceId?: string;
   /** Called once by dispose() after the disposed flag is set (resource accounting / tests). */
   onDispose?: () => void;
+  /**
+   * M27 external (plugin) nodes. When present, node types present in
+   * `defs` but not implemented by the builtin switch are evaluated by
+   * `handler` (which routes to the owning plugin process through the
+   * capability gate). Outputs are type-validated against the def; effect
+   * intents must carry the def's capability badge and still pass the M14
+   * adapter (graph grants + idempotency) before any sink executes them.
+   * Without this option, plugin node types fail as UNSUPPORTED_NODE.
+   */
+  externalNodes?: {
+    defs: Map<string, import('./graph.js').NodeDef>;
+    handler: (req: ExternalNodeRequest) => Promise<ExternalNodeResult>;
+  };
+}
+
+export interface ExternalNodeRequest {
+  graphId: string;
+  nodeId: string;
+  type: string;
+  kind: 'pure' | 'effect' | 'flow';
+  inputs: Record<string, unknown>;
+  params: Record<string, unknown>;
+  eventId: string;
+}
+
+export interface ExternalNodeResult {
+  outputs: Record<string, unknown>;
+  intents?: { capability: string; type: string; params: Record<string, unknown> }[];
 }
 
 class NodeError extends Error {
@@ -171,6 +199,7 @@ export class ScriptExecutor {
   private readonly maxCallDepth: number;
   private readonly instanceId: string;
   private readonly onDispose: (() => void) | undefined;
+  private readonly externalNodes: ExecutorOptions['externalNodes'];
   private readonly nodeById = new Map<string, CompiledNode>();
   private readonly volatileByPlan = new Map<ExecutionPlan, Set<string>>();
 
@@ -185,6 +214,7 @@ export class ScriptExecutor {
     this.maxCallDepth = opts.maxCallDepth ?? 8;
     this.instanceId = opts.instanceId ?? plan.graphId;
     this.onDispose = opts.onDispose;
+    this.externalNodes = opts.externalNodes;
     for (const n of plan.nodes) this.nodeById.set(n.id, n);
     for (const v of plan.variables) this.vars.set(v.id, structuredClone(v.initial));
   }
@@ -208,7 +238,9 @@ export class ScriptExecutor {
       changed = false;
       for (const n of plan.nodes) {
         if (n.kind !== 'pure' || volatile.has(n.id)) continue;
-        if (volatileTypes.has(n.type)) { volatile.add(n.id); changed = true; continue; }
+        // M27: external (plugin) pure nodes may observe state outside the
+        // plan; never memoize them across reads within a dispatch.
+        if (volatileTypes.has(n.type) || this.externalNodes?.defs.has(n.type)) { volatile.add(n.id); changed = true; continue; }
         for (const b of Object.values(n.inputs)) {
           if (b.kind === 'edge') {
             const src = byId.get(b.node);
@@ -475,6 +507,7 @@ export class ScriptExecutor {
         throw new NodeError('INJECTED_FAILURE', String(node.params['message'] ?? 'injected failure'));
       }
       default: {
+        if (this.externalNodes?.defs.has(node.type)) return this.execExternal(ctx, frame, node);
         if (node.kind === 'effect') return this.execEffect(ctx, frame, node);
         // Pure nodes reached via exec (shouldn't happen): evaluate + continue.
         this.trace(ctx, node.id, node.kind, 'ok', '', '');
@@ -596,6 +629,83 @@ export class ScriptExecutor {
     }
     frame.outputs.set(node.id, result.outputs ?? {});
     this.trace(ctx, node.id, node.kind, 'ok', summarize(intent.params), summarize(result.outputs ?? {}));
+    return node.execOut['out'] ?? [];
+  }
+
+  /**
+   * M27 external (plugin) node execution. Inputs are evaluated through
+   * the normal data path; the handler (capability-gated plugin process)
+   * returns outputs + optional effect intents. Outputs are validated
+   * against the registered def; intents must carry the def's capability
+   * badge and pass the M14 adapter before any sink sees them.
+   */
+  private async callExternal(ctx: DispatchCtx, frame: Frame, node: CompiledNode): Promise<ExternalNodeResult> {
+    const ext = this.externalNodes!;
+    const def = ext.defs.get(node.type)!;
+    const inputs: Record<string, unknown> = {};
+    for (const port of def.inputs) {
+      if (port.type === 'exec') continue;
+      inputs[port.name] = await this.evalInput(ctx, frame, node, port.name);
+    }
+    let result: ExternalNodeResult;
+    try {
+      result = await ext.handler({
+        graphId: this.plan.graphId, nodeId: node.id, type: node.type,
+        kind: def.kind as ExternalNodeRequest['kind'],
+        inputs, params: node.params, eventId: ctx.event.eventId,
+      });
+    } catch (e) {
+      const code = (e as { code?: string }).code ?? 'EXTERNAL_NODE_FAILED';
+      throw new NodeError(code, `external node ${node.type} failed: ${e instanceof Error ? e.message : String(e)}`, 'execute');
+    }
+    if (typeof result !== 'object' || result === null || typeof result.outputs !== 'object' || result.outputs === null) {
+      throw new NodeError('EXTERNAL_NODE_INVALID', `external node ${node.type} returned an invalid result`, 'validate-input');
+    }
+    for (const port of def.outputs) {
+      if (port.type === 'exec') continue;
+      const v = result.outputs[port.name];
+      if (v !== undefined && !valueMatchesType(v, port.type)) {
+        throw new NodeError('TYPE_ERROR', `external node ${node.type} output ${port.name} expects ${port.type}, got ${summarize(v)}`, 'validate-input');
+      }
+    }
+    return result;
+  }
+
+  private async execExternal(ctx: DispatchCtx, frame: Frame, node: CompiledNode): Promise<string[]> {
+    const def = this.externalNodes!.defs.get(node.type)!;
+    const result = await this.callExternal(ctx, frame, node);
+    const intents = result.intents ?? [];
+    if (def.kind === 'pure' && intents.length > 0) {
+      throw new NodeError('EXTERNAL_NODE_INVALID', `pure external node ${node.type} must not emit intents`, 'validate-input');
+    }
+    const occ = (ctx.occurrence.get(node.id) ?? 0) + 1;
+    ctx.occurrence.set(node.id, occ);
+    for (let i = 0; i < intents.length; i++) {
+      const raw = intents[i]!;
+      if (typeof raw.type !== 'string' || raw.type.length === 0 || typeof raw.params !== 'object' || raw.params === null) {
+        throw new NodeError('EXTERNAL_NODE_INVALID', `external node ${node.type} emitted a malformed intent`, 'validate-input');
+      }
+      if (raw.capability !== def.capability) {
+        throw new NodeError('EXTERNAL_NODE_INVALID', `external node ${node.type} intent capability ${raw.capability} does not match badge ${def.capability ?? 'none'}`, 'validate-input');
+      }
+      const intent: CommandIntent = {
+        capability: raw.capability,
+        type: raw.type,
+        params: raw.params,
+        idempotencyKey: `${this.instanceId}:${ctx.event.eventId}:${node.id}:${occ}:${i}`,
+        actor: `script:${this.plan.graphId}`,
+      };
+      const sinkResult = await this.adapter.execute(intent);
+      ctx.report.effects.push({
+        nodeId: node.id, capability: intent.capability, type: intent.type,
+        idempotencyKey: intent.idempotencyKey, deduped: sinkResult.deduped === true,
+      });
+      if (!sinkResult.ok) {
+        throw new NodeError(sinkResult.code ?? 'EFFECT_FAILED', sinkResult.message ?? `effect ${intent.type} failed`, 'effect');
+      }
+    }
+    frame.outputs.set(node.id, result.outputs);
+    this.trace(ctx, node.id, node.kind, 'ok', '', summarize(result.outputs));
     return node.execOut['out'] ?? [];
   }
 
@@ -757,7 +867,17 @@ export class ScriptExecutor {
         outputs = { hit: r?.hit === true, entity: r?.entity ?? '', distance: r?.distance ?? 0 };
         break;
       }
-      default: throw new NodeError('UNSUPPORTED_NODE', `no pure implementation for ${node.type}`);
+      default: {
+        if (this.externalNodes?.defs.has(node.type)) {
+          const result = await this.callExternal(ctx, frame, node);
+          if ((result.intents ?? []).length > 0) {
+            throw new NodeError('EXTERNAL_NODE_INVALID', `pure external node ${node.type} must not emit intents`, 'validate-input');
+          }
+          outputs = result.outputs;
+          break;
+        }
+        throw new NodeError('UNSUPPORTED_NODE', `no pure implementation for ${node.type}`);
+      }
     }
     frame.outputs.set(node.id, outputs);
     this.trace(ctx, node.id, node.kind, 'ok', '', summarize(outputs));

@@ -111,6 +111,18 @@ export interface PreparedScriptSwap {
 }
 
 export class GameRuntime {
+  /**
+   * M27: externally-registered (plugin) script nodes. When set, graphs
+   * compile with the extra defs and executors route evaluations to the
+   * handler (capability-gated plugin processes in Core Host). Runtimes
+   * without extensions (exported player, preview worker) reject plugin
+   * node types at compile time with UNSUPPORTED_NODE diagnostics —
+   * explicit, never silent.
+   */
+  scriptExtensions: {
+    nodeDefs: import('@aether/scripting').NodeDef[];
+    handler: (req: import('@aether/scripting').ExternalNodeRequest) => Promise<import('@aether/scripting').ExternalNodeResult>;
+  } | null = null;
   readonly state = new GameState();
   readonly events: GameEvent[] = [];
   phase: RuntimePhase = 'stopped';
@@ -261,6 +273,14 @@ export class GameRuntime {
     return new ScriptExecutor(plan, adapter, host, {
       instanceId: graphId,
       onDispose: () => { this.scriptDisposedCount++; },
+      ...(this.scriptExtensions
+        ? {
+            externalNodes: {
+              defs: new Map(this.scriptExtensions.nodeDefs.map((d) => [d.type, d])),
+              handler: this.scriptExtensions.handler,
+            },
+          }
+        : {}),
     });
   }
 
@@ -284,7 +304,10 @@ export class GameRuntime {
     }
     const plans = new Map<string, import('@aether/scripting').ExecutionPlan>();
     for (const [graphId, graph] of parsed) {
-      const { plan, diagnostics: diags } = compileGraph(graph, { graphs: Object.fromEntries(parsed) });
+      const { plan, diagnostics: diags } = compileGraph(graph, {
+        graphs: Object.fromEntries(parsed),
+        ...(this.scriptExtensions ? { extraNodeDefs: this.scriptExtensions.nodeDefs } : {}),
+      });
       if (!plan) {
         diagnostics.push({ graphId, diagnostics: diags });
         continue;

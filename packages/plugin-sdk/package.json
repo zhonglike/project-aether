@@ -1,0 +1,1 @@
+{"description":"M27 Plugin SDK: manifest schema, typed plugin API, permission catalog, compatibility checks","devDependencies":{"@types/node":"^24.0.0"},"license":"Apache-2.0","main":"src/index.ts","name":"@aether/plugin-sdk","private":true,"scripts":{"test":"vitest run","typecheck":"tsc --noEmit -p tsconfig.json"},"type":"module","types":"src/index.ts","version":"0.1.0"}

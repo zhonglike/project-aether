@@ -133,6 +133,38 @@ export const apiClient = {
     api<ModelingLodInfo>(`/api/scenes/${sceneId}/modeling/lod/${assetId}`),
   externalTools: (sceneId: string) =>
     api<{ tools: ExternalToolInfo[]; error: string | null }>(`/api/scenes/${sceneId}/external-tools`),
+  pluginsList: (sceneId: string) =>
+    api<PluginsListResult>(`/api/scenes/${sceneId}/plugins`),
+  pluginsSamples: (sceneId: string) =>
+    api<{ samples: PluginSample[] }>(`/api/scenes/${sceneId}/plugins/samples`),
+  pluginsInstall: (sceneId: string, bundle: PluginBundle) =>
+    api<PluginActionResult>(`/api/scenes/${sceneId}/plugins/install`, { method: 'POST', body: JSON.stringify({ bundle }) }),
+  pluginsUpgrade: (sceneId: string, bundle: PluginBundle) =>
+    api<PluginActionResult>(`/api/scenes/${sceneId}/plugins/upgrade`, { method: 'POST', body: JSON.stringify({ bundle }) }),
+  pluginsStatus: (sceneId: string, pluginId: string) =>
+    api<{ ok: boolean; status?: PluginStatusInfo; manifest?: PluginManifestInfo }>(`/api/scenes/${sceneId}/plugins/${pluginId}`),
+  pluginsActivate: (sceneId: string, pluginId: string) =>
+    api<PluginActionResult>(`/api/scenes/${sceneId}/plugins/${pluginId}/activate`, { method: 'POST', body: '{}' }),
+  pluginsDeactivate: (sceneId: string, pluginId: string) =>
+    api<PluginActionResult>(`/api/scenes/${sceneId}/plugins/${pluginId}/deactivate`, { method: 'POST', body: '{}' }),
+  pluginsUnload: (sceneId: string, pluginId: string) =>
+    api<PluginActionResult>(`/api/scenes/${sceneId}/plugins/${pluginId}/unload`, { method: 'POST', body: '{}' }),
+  pluginsRollback: (sceneId: string, pluginId: string) =>
+    api<PluginActionResult>(`/api/scenes/${sceneId}/plugins/${pluginId}/rollback`, { method: 'POST', body: '{}' }),
+  pluginsUninstall: (sceneId: string, pluginId: string) =>
+    api<PluginActionResult>(`/api/scenes/${sceneId}/plugins/${pluginId}/uninstall`, { method: 'POST', body: '{}' }),
+  pluginsGrant: (sceneId: string, pluginId: string, permission: string) =>
+    api<PluginActionResult>(`/api/scenes/${sceneId}/plugins/${pluginId}/grant`, { method: 'POST', body: JSON.stringify({ permission }) }),
+  pluginsRevoke: (sceneId: string, pluginId: string, permission: string) =>
+    api<PluginActionResult>(`/api/scenes/${sceneId}/plugins/${pluginId}/revoke`, { method: 'POST', body: JSON.stringify({ permission }) }),
+  pluginsInvoke: (sceneId: string, pluginId: string, command: string, args: Record<string, unknown> = {}) =>
+    api<{ ok: boolean; result?: unknown; errorCode?: string; error?: string }>(`/api/scenes/${sceneId}/plugins/${pluginId}/invoke`, { method: 'POST', body: JSON.stringify({ command, args }) }),
+  pluginsAudit: (sceneId: string, limit = 100, pluginId?: string) =>
+    api<{ entries: PluginAuditEntry[]; chain: { ok: boolean; entries: number; error?: string } }>(
+      `/api/scenes/${sceneId}/plugins/audit?limit=${limit}${pluginId ? `&plugin_id=${encodeURIComponent(pluginId)}` : ''}`,
+    ),
+  pluginsScriptNodeDefs: (sceneId: string) =>
+    api<{ defs: PluginNodeDef[] }>(`/api/scenes/${sceneId}/plugins/script-nodes`),
   externalToolsDiscover: (sceneId: string) =>
     api<{ ok: boolean; discovered?: string[]; errors?: string[]; tools?: ExternalToolInfo[] }>(`/api/scenes/${sceneId}/external-tools/discover`, { method: 'POST', body: '{}' }),
   externalToolsRegister: (sceneId: string, definition: Record<string, unknown>) =>
@@ -376,6 +408,45 @@ export interface PerfRunResult {
   ok: boolean;
   report?: PerfReportInfo | null;
   error?: string;
+}
+
+// ---- M27 plugins -------------------------------------------------------------
+export interface PluginPermissionInfo { id: string; title: string; description: string; risk: string }
+export interface PluginStatusInfo {
+  id: string; name: string; version: string; state: string;
+  declaredPermissions: string[]; grantedPermissions: string[];
+  compatibility: { status: string; reasons: string[]; disabledFeatures: string[] };
+  blockedReason?: string; license: string; dependencies: Record<string, string>;
+  commands: { name: string; title: string }[];
+  scriptNodeTypes: string[]; panels: { id: string; title: string }[];
+  crashCount: number; error?: { code: string; message: string };
+}
+export interface PluginManifestInfo {
+  id: string; name: string; version: string; sdk: string; entry: string;
+  license?: { spdx?: string; text?: string };
+  permissions: { id: string; reason?: string }[];
+  dependencies?: Record<string, string>;
+  commands?: { name: string; title: string }[];
+  scriptNodes?: { type: string; title: string; kind: string; capability?: string }[];
+  panels?: { id: string; title: string; blocks: ({ kind: 'text'; text: string } | { kind: 'command'; command: string; label: string })[] }[];
+  [key: string]: unknown;
+}
+export interface PluginsListResult {
+  plugins: PluginStatusInfo[]; error: string | null;
+  sdkVersion: string; permissionCatalog: PluginPermissionInfo[];
+}
+export interface PluginBundle { manifest: unknown; files: Record<string, string> }
+export interface PluginSample { dir: string; manifest: PluginManifestInfo; files: Record<string, string> }
+export interface PluginActionResult { ok: boolean; status?: PluginStatusInfo; errorCode?: string; error?: string }
+export interface PluginAuditEntry {
+  seq: number; ts: string; pluginId: string; event: string;
+  detail: Record<string, unknown>; hash: string;
+}
+export interface PluginNodeDef {
+  type: string; category: string; title: string; kind: string;
+  capability?: string; description?: string;
+  inputs: { name: string; type: string }[]; outputs: { name: string; type: string }[];
+  params: { name: string; type: string; default?: unknown }[];
 }
 
 export interface ExternalToolInfo {

@@ -18,7 +18,7 @@ export function createNodePreviewTransport(): PreviewTransport {
   worker.on('message', (m: PreviewHostMessage) => {
     for (const cb of messageCbs) cb(m);
   });
-  worker.on('error', (err) => {
+  worker.on('error', (err: Error) => {
     if (exited) return;
     exited = true;
     for (const cb of exitCbs) cb({ message: err.message });
