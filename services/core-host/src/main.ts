@@ -33,12 +33,14 @@ import {
 } from '@aether/perf-lab';
 import { allocateOutputDir, buildProject, BuildStateStore, convertToForgeax, type BuildAsset } from '@aether/build-export';
 import { fileURLToPath } from 'node:url';
+import * as crypto from 'node:crypto';
 import { AuthorityLock } from './lock.js';
+import { formatTcpEndpoint, resolveTransport, type IpcTransport } from './transport.js';
 
 const PROTOCOL_VERSION = 1;
 const CHECKPOINT_EVERY = 50;
 
-interface Args { sceneDir: string; socketPath: string; tokenFile: string; sceneId?: string | undefined; sceneName?: string | undefined }
+interface Args { sceneDir: string; socketPath: string | undefined; transport: IpcTransport; tokenFile: string; sceneId?: string | undefined; sceneName?: string | undefined }
 
 function parseArgs(): Args {
   const argv = process.argv.slice(2);
@@ -49,11 +51,15 @@ function parseArgs(): Args {
   const sceneDir = get('--scene-dir');
   const socketPath = get('--socket');
   const tokenFile = get('--token-file');
-  if (!sceneDir || !socketPath || !tokenFile) {
-    console.error('usage: core-host --scene-dir <dir> --socket <path> --token-file <path>');
+  // WIN-FIX-3: win32 has no usable AF_UNIX path here (EACCES), so the
+  // transport resolves to TCP on win32; --socket is only required for
+  // the unix transport. AETHER_IPC_TRANSPORT=tcp forces TCP on Linux.
+  const transport = resolveTransport({ arg: get('--transport') });
+  if (!sceneDir || !tokenFile || (transport === 'unix' && !socketPath)) {
+    console.error('usage: core-host --scene-dir <dir> --socket <path> --token-file <path> [--transport unix|tcp]');
     process.exit(2);
   }
-  return { sceneDir, socketPath, tokenFile, sceneId: get('--scene-id'), sceneName: get('--scene-name') };
+  return { sceneDir, socketPath, transport, tokenFile, sceneId: get('--scene-id'), sceneName: get('--scene-name') };
 }
 
 interface IpcRequest {
@@ -99,7 +105,13 @@ class FrameReader {
 async function main(): Promise<void> {
   const args = parseArgs();
   fs.mkdirSync(args.sceneDir, { recursive: true });
-  const expectedToken = fs.readFileSync(args.tokenFile, 'utf8').trim();
+  // WIN-FIX-3: TCP is reachable by any local process that can guess the
+  // port, so it gets a random per-host token published only in the
+  // discovery file (0600 where the platform supports it); the handshake
+  // rejects wrong/missing tokens. The unix transport keeps the
+  // token-file secret (socket itself is 0600).
+  const ipcToken = args.transport === 'tcp' ? crypto.randomBytes(32).toString('hex') : undefined;
+  const expectedToken = ipcToken ?? fs.readFileSync(args.tokenFile, 'utf8').trim();
 
   // Takeover order (review #5): authority flock -> WAL flock -> epoch++
   // -> WAL recovery -> verify -> release WAL section -> accept commands.
@@ -331,6 +343,10 @@ async function main(): Promise<void> {
     }
   };
 
+  // WIN-FIX-4: set by the IPC `shutdown` method; the socket handler
+  // runs the graceful shutdown after the response frame is written.
+  let shutdownRequested = false;
+
   const handleMethod = async (req: IpcRequest, boundActor: string): Promise<unknown> => {
     const method = req.method ?? '';
     const params = req.params ?? {};
@@ -339,7 +355,7 @@ async function main(): Promise<void> {
       throw new AetherError(ERR.IPC_ACTOR, `actor ${req.actor} does not match session-bound actor ${boundActor}`);
     }
     const actor = boundActor;
-    const isWrite = ['submit', 'submitTransaction', 'undo', 'redo', 'grant', 'revoke', 'checkpoint', 'stageAsset', 'publishAsset', 'importAsset', 'libraryImport', 'librarySetLicense', 'libraryRecoverStaging', 'libraryDownload', 'generationCreate', 'generationCancel', 'generationRetry', 'toolsDiscover', 'toolsRegister', 'toolsProbe', 'toolsSetEnabled', 'toolTaskCreate', 'toolTaskCancel', 'toolTaskRetry', 'toolTaskApproveSuggestion', 'toolScriptRegister', 'toolScriptAuthorize', 'worldBlueprintSave', 'worldBlueprintRollback', 'worldGenerate', 'worldRepair', 'worldAgentRequirement', 'perfSetPreset', 'exportBuild', 'exportConvertForgeax'].includes(method);
+    const isWrite = ['submit', 'submitTransaction', 'undo', 'redo', 'grant', 'revoke', 'checkpoint', 'shutdown', 'stageAsset', 'publishAsset', 'importAsset', 'libraryImport', 'librarySetLicense', 'libraryRecoverStaging', 'libraryDownload', 'generationCreate', 'generationCancel', 'generationRetry', 'toolsDiscover', 'toolsRegister', 'toolsProbe', 'toolsSetEnabled', 'toolTaskCreate', 'toolTaskCancel', 'toolTaskRetry', 'toolTaskApproveSuggestion', 'toolScriptRegister', 'toolScriptAuthorize', 'worldBlueprintSave', 'worldBlueprintRollback', 'worldGenerate', 'worldRepair', 'worldAgentRequirement', 'perfSetPreset', 'exportBuild', 'exportConvertForgeax'].includes(method);
     if (isWrite) lock.assertOwned();
     const requireCap = (capability: string): void => {
       if (!executor.permissions.has(actor, capability)) {
@@ -403,6 +419,17 @@ async function main(): Promise<void> {
         const m = store.checkpoint(executor.getState(), executor.currentRevision, executor.permissions.epoch, executor.exportCheckpointState());
         commitsSinceCheckpoint = 0;
         return { generation: m.generation, revision: m.revision };
+      }
+      case 'shutdown': {
+        // WIN-FIX-4: backend close_scene asks the Host to exit itself
+        // (flush WAL via checkpoint, release the authority lock, exit
+        // 0) instead of relying on wrapper-process termination, which
+        // leaked the real Host on Windows. The actual exit runs after
+        // this response is written (see socket handler).
+        requireCap('scene.admin');
+        audits.push({ event: 'host.shutdown-requested', actor });
+        shutdownRequested = true;
+        return { shuttingDown: true, fencingEpoch: lock.info.fencingEpoch, revision: executor.currentRevision };
       }
       case 'stageAsset': {
         const bytes = Buffer.from(String(params['base64'] ?? ''), 'base64');
@@ -1012,6 +1039,10 @@ async function main(): Promise<void> {
     }
   };
 
+  // Assigned once the server is listening (below); the socket handler
+  // only runs after that, so the placeholder is never observed.
+  let gracefulShutdown: () => void = () => process.exit(0);
+
   const server = net.createServer((socket) => {
     const reader = new FrameReader();
     let boundActor: string | null = null;
@@ -1047,6 +1078,11 @@ async function main(): Promise<void> {
           try {
             const result = await handleMethod(req, boundActor);
             socket.write(frame({ id: req.id, ok: true, result }));
+            if (shutdownRequested) {
+              // WIN-FIX-4: response is on the wire; exit gracefully
+              // (checkpoint/WAL flush, lock release, exit 0).
+              setTimeout(() => gracefulShutdown(), 25);
+            }
           } catch (e) {
             const err = e as AetherError;
             socket.write(frame({ id: req.id, ok: false, code: err.code ?? 'INTERNAL', message: err.message }));
@@ -1060,28 +1096,51 @@ async function main(): Promise<void> {
     socket.on('error', () => { /* client went away */ });
   });
 
-  try { fs.unlinkSync(args.socketPath); } catch { /* no stale socket */ }
-  await new Promise<void>((resolve) => server.listen(args.socketPath, resolve));
-  fs.chmodSync(args.socketPath, 0o600);
+  // WIN-FIX-3: listen on the resolved transport. TCP binds loopback
+  // only with an ephemeral port; the endpoint + random per-host token
+  // go to the discovery file (never argv/logs). Unix keeps the 0600
+  // socket + token-file secret.
+  let endpoint: string;
+  if (args.transport === 'tcp') {
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const addr = server.address();
+    if (!addr || typeof addr === 'string') throw new Error('tcp listen did not yield a port');
+    endpoint = formatTcpEndpoint(addr.port);
+  } else {
+    try { fs.unlinkSync(args.socketPath!); } catch { /* no stale socket */ }
+    await new Promise<void>((resolve) => server.listen(args.socketPath!, resolve));
+    fs.chmodSync(args.socketPath!, 0o600);
+    endpoint = args.socketPath!;
+  }
 
   const discoveryPath = path.join(args.sceneDir, 'core-host.json');
   fs.writeFileSync(discoveryPath, JSON.stringify({
     hostInstanceId: lock.info.hostInstanceId, fencingEpoch: lock.info.fencingEpoch, lockMechanism: lock.info.mechanism,
-    pid: process.pid, socketPath: args.socketPath, sceneId, startedAt: new Date().toISOString(),
+    pid: process.pid, transport: args.transport, endpoint,
+    // Back-compat: older readers used socketPath for the unix path.
+    socketPath: endpoint, sceneId, startedAt: new Date().toISOString(),
+    ...(ipcToken ? { ipcToken } : {}),
   }, null, 2));
-  console.log(`core-host ready scene=${sceneId} epoch=${lock.info.fencingEpoch} revision=${executor.currentRevision}`);
+  // The discovery file carries the TCP auth token: restrict it where
+  // the platform supports POSIX modes (best effort on win32 ACLs).
+  try { fs.chmodSync(discoveryPath, 0o600); } catch { /* platform without POSIX modes */ }
+  console.log(`core-host ready scene=${sceneId} epoch=${lock.info.fencingEpoch} revision=${executor.currentRevision} transport=${args.transport}`);
 
-  const shutdown = (): void => {
+  gracefulShutdown = (): void => {
+    // Flush: checkpoint writes a durable snapshot (WAL frames are
+    // already fsynced per commit); then release authority and exit 0.
     try { store.checkpoint(executor.getState(), executor.currentRevision, executor.permissions.epoch, executor.exportCheckpointState()); } catch { /* best effort */ }
     try { fs.unlinkSync(discoveryPath); } catch { /* noop */ }
-    try { fs.unlinkSync(args.socketPath); } catch { /* noop */ }
+    if (args.transport === 'unix' && args.socketPath) {
+      try { fs.unlinkSync(args.socketPath); } catch { /* noop */ }
+    }
     store.close();
     lock.release();
     server.close();
     process.exit(0);
   };
-  process.on('SIGTERM', shutdown);
-  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', gracefulShutdown);
+  process.on('SIGINT', gracefulShutdown);
 }
 
 main().catch((e) => {

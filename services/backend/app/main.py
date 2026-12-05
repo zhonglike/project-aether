@@ -15,7 +15,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from .db import Database
-from .host_manager import HostManager
+from .host_manager import HostCloseError, HostManager
 from .ipc import IpcError
 
 DATA_DIR = Path(os.environ.get("AETHER_DATA_DIR", Path(__file__).resolve().parents[3] / "data"))
@@ -343,7 +343,13 @@ def open_scene(scene_id: str, x_aether_token: str | None = Header(None), x_aethe
 def close_scene(scene_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
     actor = authenticate(x_aether_token, x_aether_actor)
     scene_or_404(scene_id)
-    closed = hosts.close_scene(scene_id)
+    try:
+        closed = hosts.close_scene(scene_id)
+    except HostCloseError as e:
+        # WIN-FIX-4: exit unconfirmed is an explicit error, never a
+        # fake {"closed": true}.
+        db.audit(actor, scene_id, "scene.close-failed", {"error": str(e)})
+        raise HTTPException(status_code=500, detail=f"scene close failed: {e}")
     db.audit(actor, scene_id, "scene.close", {"closed": closed})
     return {"closed": closed}
 

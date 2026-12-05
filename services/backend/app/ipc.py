@@ -1,13 +1,23 @@
-"""IPC client for Core Host: length-prefixed JSON over Unix socket.
+"""IPC client for Core Host: length-prefixed JSON over Unix socket or TCP.
 
-Handshake binds an actor to the authenticated session; the Core Host rejects
-payload actors that do not match. Calls are time-bounded; submit timeouts
-converge by re-querying with the same commandId (idempotent dedupe).
+Transport (WIN-FIX-3): Linux/macOS default is a Unix domain socket;
+Windows uses TCP on 127.0.0.1 (endpoint ``tcp://127.0.0.1:<port>`` in
+the discovery file, plus a random per-host ``ipcToken``). The wire
+protocol and message semantics are identical on both transports —
+transport is only how bytes move; authorization, fencing, idempotency
+and transactions all stay in the Host's M0 pipeline.
+
+Handshake binds an actor to the authenticated session; the Core Host
+rejects wrong/missing tokens and payload actors that do not match.
+Calls are time-bounded; submit timeouts converge by re-querying with
+the same commandId (idempotent dedupe).
 """
 import json
 import socket
 import struct
 import threading
+
+_LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
 
 
 class IpcError(Exception):
@@ -17,10 +27,37 @@ class IpcError(Exception):
         self.message = message
 
 
+def parse_endpoint(endpoint: str) -> tuple[str, str, int | None]:
+    """Parse a discovery endpoint into (kind, host_or_path, port).
+
+    ``tcp://127.0.0.1:51234`` -> ("tcp", "127.0.0.1", 51234);
+    anything else is a Unix socket path -> ("unix", path, None).
+    TCP endpoints must be loopback: the Core Host is a local authority
+    and its token must never be sent to a non-local address.
+    """
+    if endpoint.startswith("tcp://"):
+        rest = endpoint[len("tcp://"):]
+        host, sep, port_s = rest.rpartition(":")
+        if not sep or not host or not port_s.isdigit():
+            raise IpcError("IPC_TRANSPORT", f"malformed tcp endpoint: {endpoint!r}")
+        port = int(port_s)
+        if not (1 <= port <= 65535):
+            raise IpcError("IPC_TRANSPORT", f"tcp endpoint port out of range: {endpoint!r}")
+        if host not in _LOOPBACK_HOSTS:
+            raise IpcError("IPC_TRANSPORT", f"refusing non-loopback tcp endpoint: {endpoint!r}")
+        return ("tcp", host, port)
+    return ("unix", endpoint, None)
+
+
 class IpcClient:
-    def __init__(self, socket_path: str, token: str, scene_id: str, bound_actor: str,
-                 host_instance_id: str | None = None, fencing_epoch: int | None = None):
-        self.socket_path = socket_path
+    def __init__(self, socket_path: str | None = None, token: str = "", scene_id: str = "",
+                 bound_actor: str = "owner",
+                 host_instance_id: str | None = None, fencing_epoch: int | None = None,
+                 endpoint: str | None = None):
+        # `endpoint` is the transport-neutral name; `socket_path` is the
+        # legacy spelling kept for existing callers/tests.
+        self.endpoint = endpoint or socket_path or ""
+        self.socket_path = self.endpoint
         self.token = token
         self.scene_id = scene_id
         self.bound_actor = bound_actor
@@ -33,9 +70,18 @@ class IpcClient:
         self.handshake_info: dict = {}
 
     def connect(self, timeout: float = 5.0) -> dict:
-        self._sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        self._sock.settimeout(timeout)
-        self._sock.connect(self.socket_path)
+        kind, host_or_path, port = parse_endpoint(self.endpoint)
+        if kind == "tcp":
+            family = socket.AF_INET6 if ":" in host_or_path and host_or_path.count(":") > 1 else socket.AF_INET
+            self._sock = socket.socket(family, socket.SOCK_STREAM)
+            self._sock.settimeout(timeout)
+            self._sock.connect((host_or_path, port))
+        else:
+            if not hasattr(socket, "AF_UNIX"):
+                raise IpcError("IPC_TRANSPORT", "AF_UNIX unavailable on this platform; host must use tcp transport")
+            self._sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            self._sock.settimeout(timeout)
+            self._sock.connect(host_or_path)
         hs: dict = {
             "type": "handshake",
             "token": self.token,
