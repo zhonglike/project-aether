@@ -100,6 +100,10 @@ cd services/backend && .venv/bin/python -m pytest tests/ -q
 npx tsx tests/e2e-m5-world.mts             # 端到端（需 CHROME 环境变量指向无头 Chrome）
 ```
 
+## 用 AI Agent 做游戏
+
+用 Aether 做完整游戏的 Agent 请从 [AI 游戏创作指南](docs/AI_GAME_AUTHORING_GUIDE.md) 开始：场景构建、玩法逻辑、诊断与修复、经验证的导出，附可运行示例与由真实注册表生成的能力清单。
+
 ## 在 Ubuntu 服务器上部署
 
 Aether 可在 Ubuntu 上运行（在 Ubuntu 24.04 上开发与验证）：Python 后端 + Node Core Host 作为服务，编辑器与 Player 为静态站点。部署包（安装脚本、systemd 服务、nginx 示例、更新脚本）在 `deploy/ubuntu/`；见 [docs/DEPLOY_UBUNTU.md](docs/DEPLOY_UBUNTU.md)。

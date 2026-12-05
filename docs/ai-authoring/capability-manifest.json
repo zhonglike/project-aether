@@ -4681,6 +4681,14 @@
     ],
     "detectorVersion": "m32-qa-v1",
     "rulesVersion": "m32-rules-v1",
+    "fixRejectCodes": [
+      "STALE_DIAGNOSIS",
+      "STALE_OBJECT",
+      "OBJECT_MISSING",
+      "LOCKED",
+      "NOT_AUTO_FIXABLE",
+      "UNKNOWN_ISSUE"
+    ],
     "defaultConfig": {
       "floatGap": 0.35,
       "contactTol": 0.12,
@@ -5092,6 +5100,11 @@
       "commercial",
       "noncommercial",
       "unverified"
+    ],
+    "licenseDeclarationStates": [
+      "DECLARED",
+      "VERIFIED",
+      "CONFLICTED"
     ],
     "adapters": [
       {

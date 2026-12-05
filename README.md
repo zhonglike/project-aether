@@ -102,6 +102,10 @@ cd services/backend && .venv/bin/python -m pytest tests/ -q
 npx tsx tests/e2e-m5-world.mts             # end-to-end (needs CHROME env for headless Chrome)
 ```
 
+## Building games with an AI agent
+
+Agents building complete games with Aether should start from the [AI Game Authoring Guide](docs/AI_GAME_AUTHORING_GUIDE.md): scene building, gameplay logic, diagnostics and repair, and verified export, with runnable examples and a machine-readable capability manifest generated from the real registries.
+
 ## Deploy on an Ubuntu server
 
 Aether runs on Ubuntu (developed and verified on Ubuntu 24.04): the Python backend + Node Core Host as services, the editor and player as static sites. A deployment package (install script, systemd units, nginx example, update script) lives in `deploy/ubuntu/`; see [docs/DEPLOY_UBUNTU.md](docs/DEPLOY_UBUNTU.md).

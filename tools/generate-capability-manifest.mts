@@ -385,6 +385,7 @@ const manifest = {
     qaTypes: unionMembers('packages/engine-core/src/diagnostics.ts', 'DiagnosticType').filter((t) => t.includes('_') && !['ROAD_DISCONNECTED', 'BRIDGE_DISCONNECTED', 'BRIDGE_END_FLOATING', 'BRIDGE_END_BURIED', 'BRIDGE_BURIED', 'OUT_OF_BOUNDS'].includes(t)),
     detectorVersion: QA_DETECTOR_VERSION,
     rulesVersion: QA_RULES_VERSION,
+    fixRejectCodes: unionMembers('packages/engine-core/src/diagnostics-fix.ts', 'FixRejectCode'),
     defaultConfig: DEFAULT_DIAGNOSTICS_CONFIG,
     qaDefaultConfig: DEFAULT_QA_CONFIG,
     functions: [
@@ -404,6 +405,7 @@ const manifest = {
     })).sort((a, b) => a.id.localeCompare(b.id)),
     licenseCatalog: Object.entries(LICENSE_CATALOG).map(([id, v]) => ({ id, name: v.name, url: v.url, commercialUse: v.terms.commercialUse, attributionRequired: v.terms.attributionRequired })).sort((a, b) => a.id.localeCompare(b.id)),
     licenseMenus: ['commercial', 'noncommercial', 'unverified'],
+    licenseDeclarationStates: unionMembers('packages/engine-core/src/license.ts', 'LicenseDeclarationState'),
     adapters: ALL_ADAPTERS.map((a) => ({ id: a.id })),
     functions: [
       { name: 'detectFormat', module: '@aether/asset-pipeline' },
@@ -611,7 +613,7 @@ function buildApiReference(m: typeof manifest): string {
   lines.push('');
   lines.push('## Diagnostics');
   lines.push('');
-  lines.push(`Geometry types: ${m.diagnostics.m13Types.map((t) => `\`${t}\``).join(', ')}. QA classes: ${m.diagnostics.qaClasses.map((t) => `\`${t}\``).join(', ')}. QA types: ${m.diagnostics.qaTypes.map((t) => `\`${t}\``).join(', ')}. Detector ${m.diagnostics.detectorVersion}, rules ${m.diagnostics.rulesVersion}.`);
+  lines.push(`Geometry types: ${m.diagnostics.m13Types.map((t) => `\`${t}\``).join(', ')}. QA classes: ${m.diagnostics.qaClasses.map((t) => `\`${t}\``).join(', ')}. QA types: ${m.diagnostics.qaTypes.map((t) => `\`${t}\``).join(', ')}. Detector ${m.diagnostics.detectorVersion}, rules ${m.diagnostics.rulesVersion}. Fix-plan reject codes: ${m.diagnostics.fixRejectCodes.map((t) => `\`${t}\``).join(', ')}.`);
   lines.push('');
   lines.push(table(['Function', 'Module', 'Writes scene'], m.diagnostics.functions.map((f) => [`\`${f.name}\``, f.module, f.writesScene ? 'yes' : 'no'])));
   lines.push('');
@@ -623,7 +625,7 @@ function buildApiReference(m: typeof manifest): string {
   lines.push('');
   lines.push(table(['License id', 'Name', 'Commercial use', 'Attribution'], m.assets.licenseCatalog.map((l) => [`\`${l.id}\``, l.name, l.commercialUse, l.attributionRequired ? 'required' : 'not required'])));
   lines.push('');
-  lines.push(`Remote source adapters: ${m.assets.adapters.map((a) => `\`${a.id}\``).join(', ')}. Asset formats: ${m.assets.formats.map((f) => `\`${f.format}\` (${f.level})`).join(', ')}.`);
+  lines.push(`Remote source adapters: ${m.assets.adapters.map((a) => `\`${a.id}\``).join(', ')}. Asset formats: ${m.assets.formats.map((f) => `\`${f.format}\` (${f.level})`).join(', ')}. License declaration states: ${m.assets.licenseDeclarationStates.map((s) => `\`${s}\``).join(', ')}. License menus: ${m.assets.licenseMenus.map((s) => `\`${s}\``).join(', ')}.`);
   lines.push('');
   lines.push('## World building & export');
   lines.push('');

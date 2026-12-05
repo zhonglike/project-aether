@@ -755,7 +755,7 @@ Fixed step: `FIXED_DT = 0.016666666666666666` (60 Hz). Runtime entity ids: playe
 
 ## Diagnostics
 
-Geometry types: `FLOATING`, `BURIED`, `ROAD_DISCONNECTED`, `BRIDGE_DISCONNECTED`, `BRIDGE_END_FLOATING`, `BRIDGE_END_BURIED`, `BRIDGE_BURIED`, `OUT_OF_BOUNDS`. QA classes: `collision`, `navigation`, `asset`, `flow`, `runtime`, `ui`. QA types: `COLLISION_INTERPENETRATION`, `NAV_UNREACHABLE`, `ASSET_REF_MISSING`, `ASSET_LICENSE_BLOCKED`, `FLOW_QUEST_TARGET_MISSING`, `FLOW_QUEST_CYCLE`, `FLOW_SWITCH_TARGET_MISSING`, `FLOW_INTERACT_TARGET_MISSING`, `RUNTIME_SPAWN_BLOCKED`, `RUNTIME_SPAWN_UNSAFE`, `UI_BINDING_MISSING`, `UI_TEXT_OVERFLOW`, `UI_DUPLICATE_ID`. Detector m32-qa-v1, rules m32-rules-v1.
+Geometry types: `FLOATING`, `BURIED`, `ROAD_DISCONNECTED`, `BRIDGE_DISCONNECTED`, `BRIDGE_END_FLOATING`, `BRIDGE_END_BURIED`, `BRIDGE_BURIED`, `OUT_OF_BOUNDS`. QA classes: `collision`, `navigation`, `asset`, `flow`, `runtime`, `ui`. QA types: `COLLISION_INTERPENETRATION`, `NAV_UNREACHABLE`, `ASSET_REF_MISSING`, `ASSET_LICENSE_BLOCKED`, `FLOW_QUEST_TARGET_MISSING`, `FLOW_QUEST_CYCLE`, `FLOW_SWITCH_TARGET_MISSING`, `FLOW_INTERACT_TARGET_MISSING`, `RUNTIME_SPAWN_BLOCKED`, `RUNTIME_SPAWN_UNSAFE`, `UI_BINDING_MISSING`, `UI_TEXT_OVERFLOW`, `UI_DUPLICATE_ID`. Detector m32-qa-v1, rules m32-rules-v1. Fix-plan reject codes: `STALE_DIAGNOSIS`, `STALE_OBJECT`, `OBJECT_MISSING`, `LOCKED`, `NOT_AUTO_FIXABLE`, `UNKNOWN_ISSUE`.
 
 | Function | Module | Writes scene |
 | --- | --- | --- |
@@ -792,7 +792,7 @@ Primitives (no asset file needed): `box (default for empty/unknown primitive)`, 
 | `CC0-1.0` | CC0 1.0 Universal | allowed | not required |
 | `MIT` | MIT License | allowed | required |
 
-Remote source adapters: `polyhaven`, `ambientcg`, `kenney`, `quaternius`. Asset formats: `blend` (convert), `fbx` (convert), `glb` (native), `gltf` (native), `jpeg` (native), `json` (native), `mp3` (native), `obj` (native), `ogg` (native), `png` (native), `stl` (native), `text` (native), `usd` (convert), `wav` (native), `webp` (native).
+Remote source adapters: `polyhaven`, `ambientcg`, `kenney`, `quaternius`. Asset formats: `blend` (convert), `fbx` (convert), `glb` (native), `gltf` (native), `jpeg` (native), `json` (native), `mp3` (native), `obj` (native), `ogg` (native), `png` (native), `stl` (native), `text` (native), `usd` (convert), `wav` (native), `webp` (native). License declaration states: `DECLARED`, `VERIFIED`, `CONFLICTED`. License menus: `commercial`, `noncommercial`, `unverified`.
 
 ## World building & export
 

@@ -1,0 +1,130 @@
+# AI Game Authoring Guide — Project Aether 2.0
+
+This guide is written for AI agents that build complete, playable 3D games
+with Project Aether. It documents only APIs that exist in the code: every
+command, endpoint, node, and payload named here is verified against
+[`capability-manifest.json`](ai-authoring/capability-manifest.json), which is
+generated from the real registries by
+`tools/generate-capability-manifest.mts` and checked by
+`tools/verify-agent-guide.mts`. If this guide and the manifest ever
+disagree, the manifest (and the code) wins — fix the guide.
+
+## What Aether is, in agent terms
+
+Aether is a local-first game engine whose entire authoring surface is
+machine-operable:
+
+- **One write path.** Every scene change goes through the M0 command
+  pipeline (`CommandExecutor.submit` / `submitTransaction`). Commands are
+  validated, permission-checked, footprint-checked, WAL-committed, and
+  undoable as units. There is no second scene-write channel — not the
+  editor, not scripts, not external tools.
+- **Deterministic worlds.** Terrain and world generation are seeded and
+  reproducible: the same blueprint + seed yields the same scene hash, and
+  re-submitting a generation transaction is idempotent.
+- **Script graphs, not code files.** Gameplay logic is a visual-scripting
+  graph (`GraphDocument`) compiled with located diagnostics, executed with
+  budgets and durable-event idempotency, and saved inside the scene.
+- **Diagnostics before repair.** Geometry and QA detectors are read-only.
+  Repairs are planned (`planBatchFix`) and executed only as authorized M0
+  transactions, then re-diagnosed.
+- **License governance.** Assets carry four-layer license records; exports
+  pass a license gate and ship a `LICENSES.txt` manifest. Unverified
+  generated output stays quarantined.
+- **Playable exports.** `buildProject` produces a static web build (and a
+  Windows portable folder) with a verifiable, reproducible manifest.
+
+## First rule: check for updates at every startup
+
+Before any engine work in a session, run:
+
+```bash
+./node_modules/.bin/tsx tools/cli/src/cli.ts update-check --project .
+```
+
+If a newer release exists, tell the user the current version, the latest
+version, and the release link. Never auto-update without approval. If the
+check cannot reach the network it still exits 0 — report it as skipped
+(offline) and continue. Then run the read-only health check:
+
+```bash
+./node_modules/.bin/tsx tools/cli/src/cli.ts doctor --project .
+```
+
+`doctor` never modifies anything; it prints problems with suggested fixes
+for you to apply deliberately.
+
+## How to use this guide
+
+1. Start with [00-quick-start](ai-authoring/00-quick-start.md) and run
+   `ai-authoring/examples/01-hello-scene.mts` until it prints PASS.
+2. Build scenes with [02-scene-building](ai-authoring/02-scene-building.md);
+   add gameplay with [04-gameplay-logic](ai-authoring/04-gameplay-logic.md).
+3. After every generation or edit batch, run the diagnose → plan → repair →
+   re-diagnose loop from
+   [06-debugging-and-qa](ai-authoring/06-debugging-and-qa.md).
+4. Prove the game plays: headless playthrough assertions (move, interact,
+   quest progress, win path, lose path) as in
+   `ai-authoring/examples/03-playthrough.mts`, then export with
+   [08-build-and-export](ai-authoring/08-build-and-export.md).
+5. Look up exact names, params, and routes in the generated
+   [10-api-reference](ai-authoring/10-api-reference.md) or the
+   [capability manifest](ai-authoring/capability-manifest.json).
+
+Each chapter states when to use it, its inputs/outputs, a minimal runnable
+example, common errors, success checks, and recovery steps.
+
+## Capability summary (from the manifest)
+
+| Area | Surface | Verification status |
+| --- | --- | --- |
+| Scene editing | 46 M0 commands, transactions, undo/redo, permissions | VERIFIED (Windows lock path NOT VERIFIED) |
+| Components | 19 built-in component types | VERIFIED |
+| Scripting | 64 graph nodes, compiler diagnostics, budgets | VERIFIED (NL-to-graph PARTIALLY VERIFIED) |
+| Runtime | player, NPC FSM, quests, triggers, saves | VERIFIED (skeletal animation NOT VERIFIED) |
+| Diagnostics/QA | 8 geometry types, 13 QA types in 6 classes | VERIFIED |
+| Assets/license | formats, 7 generators, 10-license catalog, export gate | VERIFIED (remote adapters need network) |
+| World building | blueprints, presets, seeded generation | VERIFIED |
+| Export | web + windows-portable, reproducible manifest | VERIFIED for web (real Windows NOT VERIFIED) |
+| Backend API | 80 routes, token auth, Core Host IPC | VERIFIED on Linux; Windows EXPERIMENTAL |
+| Perf lab | benchmarks, quality presets, evidence classes | VERIFIED (GPU performance NOT VERIFIED) |
+
+Platforms: Linux SUPPORTED; Windows EXPERIMENTAL (degraded lock/IPC paths,
+see [09-troubleshooting](ai-authoring/09-troubleshooting.md)); Web
+EXPERIMENTAL; macOS/Android/iOS UNSUPPORTED. The authoritative table is in
+the manifest `platforms` section.
+
+## Hard rules (do not bypass)
+
+- Scene writes only via M0 commands. Diagnostics never write; repairs go
+  through `planBatchFix` + an authorized transaction.
+- License and quality gates are not optional: unverified assets stay
+  quarantined and cannot enter commercial exports.
+- External-tool output enters through staging → validation → quality gate →
+  license quarantine. Tool-claimed licenses are declarations, not proof.
+- Status words must match evidence: IMPLEMENTED is not VERIFIED. A green
+  local run proves only the checks that ran; name them.
+- Secrets never go in logs, frontend code, or Git. Backend tokens live in
+  the data dir (mode 0600) and travel only in the `X-Aether-Token` header.
+
+## Chapter map
+
+| Chapter | Use it when |
+| --- | --- |
+| [00-quick-start](ai-authoring/00-quick-start.md) | First session: install, update-check, first scene, first run |
+| [01-project-structure](ai-authoring/01-project-structure.md) | You need the data model, file layout, ids and hashes |
+| [02-scene-building](ai-authoring/02-scene-building.md) | Creating terrain, entities, worlds, prefabs via commands |
+| [03-asset-pipeline](ai-authoring/03-asset-pipeline.md) | Importing/generating assets under license governance |
+| [04-gameplay-logic](ai-authoring/04-gameplay-logic.md) | Quests, NPCs, triggers, script graphs, win/lose, saves |
+| [05-ui-audio-animation](ai-authoring/05-ui-audio-animation.md) | HUD/objective, sound, procedural animation |
+| [06-debugging-and-qa](ai-authoring/06-debugging-and-qa.md) | Diagnosing and repairing scenes; fault injection |
+| [07-performance](ai-authoring/07-performance.md) | Budgets, benchmarks, evidence classes |
+| [08-build-and-export](ai-authoring/08-build-and-export.md) | Shipping a playable build and proving it runs |
+| [09-troubleshooting](ai-authoring/09-troubleshooting.md) | Something failed: error codes and recovery |
+| [10-api-reference](ai-authoring/10-api-reference.md) | Exact names/params/routes (generated) |
+
+A complete worked game built by following this guide (the self-scored exam
+dogfood) lives in `ai-authoring/examples/exam-adventure/` with evidence under
+`docs/evidence/agent-guide/`. It is preparation evidence, not an
+independent exam pass: the independent exam (different maker and judge,
+hidden tasks) is future work.

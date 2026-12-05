@@ -15,11 +15,24 @@ const manifest = JSON.parse(readFileSync(join(ROOT, 'docs/ai-authoring/capabilit
 const commands = new Set<string>(manifest.commands.map((c: { type: string }) => c.type));
 const nodes = new Set<string>(manifest.scripting.nodes.map((n: { type: string }) => n.type));
 const routes = new Set<string>(manifest.backend.routes.map((r: { path: string }) => r.path));
+// Capabilities are real API surface too (scene.edit, ui.message, ...).
+const capabilities = new Set<string>([
+  ...manifest.permissions.commandCapabilities,
+  ...manifest.permissions.executorCapabilities.map((c: { capability: string }) => c.capability),
+  ...manifest.permissions.scriptCapabilities,
+]);
+// Documented field references that share the dotted shape (not commands).
+const fieldRefs = new Set<string>(['graph.permissions']);
+const fileExtensions = new Set(['mts', 'ts', 'json', 'md', 'sh', 'html', 'txt', 'js', 'css']);
 const screaming = new Set<string>([
   ...manifest.errors.map((e: { code: string }) => e.code),
+  ...manifest.errors.map((e: { key: string }) => e.key),
   ...manifest.diagnostics.m13Types,
   ...manifest.diagnostics.qaTypes,
+  ...manifest.diagnostics.fixRejectCodes,
+  ...manifest.assets.licenseDeclarationStates,
   ...manifest.scripting.diagnosticCodes,
+  'LICENSES', 'HRTF',
   ...manifest.buildExport.buildStates,
   ...manifest.performance.evidenceClasses,
   'DETERMINISTIC', 'RESULT_RECORDED', 'SUPPORTED', 'EXPERIMENTAL', 'UNSUPPORTED',
@@ -28,6 +41,7 @@ const screaming = new Set<string>([
   'GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'JSON', 'HTTP', 'HTTPS', 'WAL',
   'GLB', 'GLTF', 'PNG', 'JPEG', 'WEBP', 'WAV', 'MP3', 'OGG', 'UUID', 'README',
   'ACTION', 'NOT', 'PARTIALLY_VERIFIED', 'NOT_VERIFIED', 'CHROME',
+  'AABB', 'PASS', 'FAIL', 'CORS',
   // Real exported constant names (import-verified by the manifest generator).
   'PLAYER_ENTITY_ID', 'CAMERA_ENTITY_ID', 'DEFAULT_PLAYER_CONFIG', 'DEFAULT_BINDINGS',
   'BUILTIN_COMMANDS', 'NODE_DEFS', 'ALL_CAPABILITIES', 'LICENSE_CATALOG', 'GENERATORS',
@@ -67,14 +81,18 @@ for (const file of guideFiles) {
     const stripped = raw.replace(/M\d+(-ACTION-\d+)?/g, 'MX');
     for (const span of spans) {
       const s = span.replace(/M\d+(-ACTION-\d+)?/g, 'MX');
-      for (const m of s.matchAll(/\b(entity|component|graph|terrain|world|asset|ai|prefab|preset|mod)\.[a-zA-Z]+\b/g)) {
-        if (!commands.has(m[0])) bad(file, lineNo, `unknown M0 command "${m[0]}"`);
+      const isFileRef = (tok: string) => fileExtensions.has(tok.split('.')[1] ?? '');
+      for (const m of s.matchAll(/\b(entity|component|graph|terrain|world|asset|ai|prefab|preset|mod)\.[a-zA-Z][a-zA-Z-]*\b/g)) {
+        if (isFileRef(m[0]) || fieldRefs.has(m[0])) continue;
+        if (!commands.has(m[0]) && !capabilities.has(m[0])) bad(file, lineNo, `unknown M0 command "${m[0]}"`);
       }
-      for (const m of s.matchAll(/\bscene\.[a-zA-Z]+\b/g)) {
-        if (!commands.has(m[0]) && !nodes.has(m[0])) bad(file, lineNo, `unknown scene command/node "${m[0]}"`);
+      for (const m of s.matchAll(/\bscene\.[a-zA-Z][a-zA-Z-]*\b/g)) {
+        if (isFileRef(m[0])) continue;
+        if (!commands.has(m[0]) && !nodes.has(m[0]) && !capabilities.has(m[0])) bad(file, lineNo, `unknown scene command/node "${m[0]}"`);
       }
-      for (const m of s.matchAll(/\b(event|flow|var|func|math|logic|game|physics|anim|npc|ui|input|audio|net|debug)\.[a-zA-Z]+\b/g)) {
-        if (!nodes.has(m[0])) bad(file, lineNo, `unknown script node "${m[0]}"`);
+      for (const m of s.matchAll(/\b(event|flow|var|func|math|logic|game|physics|anim|npc|ui|input|audio|net|debug)\.[a-zA-Z][a-zA-Z-]*\b/g)) {
+        if (isFileRef(m[0])) continue;
+        if (!nodes.has(m[0]) && !capabilities.has(m[0])) bad(file, lineNo, `unknown script node "${m[0]}"`);
       }
       for (const m of s.matchAll(/\/api\/[A-Za-z0-9_/{}/.-]+/g)) {
         const path = m[0].replace(/[.,;:)]+$/, '');

@@ -6,6 +6,10 @@
 
 Aether 2.0：AI 原生 3D 游戏开发平台。引擎优先，AI 为主要生产力；localhost 网页运行；AI 能做出完整游戏并打包导出。完整规格见 `docs/MASTER_PLAN_SOURCE.md`（原文）与 `docs/MASTER_SPECIFICATION.md`（合并版）。
 
+## AI 创作指南（Agent 入口）
+
+用 Aether 做游戏的 Agent 先读 `docs/AI_GAME_AUTHORING_GUIDE.md`（章节在 `docs/ai-authoring/`，示例在 `docs/ai-authoring/examples/`）。API 以 `docs/ai-authoring/capability-manifest.json` 为准（由 `tools/generate-capability-manifest.mts` 从真实注册表生成）；改动命令/节点/路由后必须重新生成清单并跑 `./node_modules/.bin/tsx tools/verify-agent-guide.mts`，不许在指南里写不存在的 API。指南狗粮考试证据在 `docs/evidence/agent-guide/`（自评分，非独立考试通过）。
+
 ## 铁律（违反即停）
 
 1. **所有等待必须带超时**：shell、构建、服务启动、网络请求、进程等待一律设超时；超时就杀掉、看日志诊断、换路子继续。绝不无限挂起。
