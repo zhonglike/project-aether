@@ -346,6 +346,20 @@ function pidAlive(pid: number): boolean {
 export interface WalLockOptions {
   /** authority.epoch file the helper checks inside APPEND (authority context). */
   epochFile?: string;
+  /** Platform override (tests). Defaults to process.platform. */
+  platform?: string;
+}
+
+/**
+ * Ordered mechanism candidates for a platform (windows-fix item 5).
+ * win32 has no mkfifo/python3-fcntl/flock: those mechanisms are never
+ * attempted there (no mkfifo noise, no retry spam). The win32 list is
+ * the LockFileEx helper (TD-010, item 6) with 'none-degraded' as the
+ * honest fallback when the helper is unavailable.
+ */
+export function walLockMechanismPlan(platform: string): WalLockMechanism[] {
+  if (platform === 'win32') return ['none-degraded'];
+  return ['python-fcntl', 'flock-cli', 'none-degraded'];
 }
 
 export class WalLock {
@@ -374,6 +388,14 @@ export class WalLock {
     const lockPath = path.join(walDir, 'wal.lock');
     fs.closeSync(fs.openSync(lockPath, 'a'));
     const epochFile = opts.epochFile ?? '';
+    const platform = opts.platform ?? process.platform;
+    if (platform === 'win32') {
+      // Windows: mkfifo/python3-fcntl/flock do not exist — never attempt
+      // them (windows-fix item 5). The LockFileEx helper path (item 6,
+      // TD-010) plugs in here; until it is present the mechanism stays
+      // honestly labeled 'none-degraded'.
+      return new WalLock(walDir, 'none-degraded', null, epochFile);
+    }
     // Test-only mechanism forcing (WL-T07 covers the flock-cli fallback).
     const forced = process.env['AETHER_TEST_WAL_LOCK_MECHANISM'];
     if (forced !== 'flock-cli') {

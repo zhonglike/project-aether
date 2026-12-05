@@ -4,7 +4,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { AetherError, ERR, type DecisionRecord } from '../src/index.js';
-import { WalLock, WalWriter, scanWal, GENESIS_HASH, segmentName } from '../src/node.js';
+import { WalLock, WalWriter, scanWal, GENESIS_HASH, segmentName, walLockMechanismPlan } from '../src/node.js';
 
 let dir: string;
 let walDir: string;
@@ -231,5 +231,28 @@ describe('WalLock critical section (review #4 R3)', () => {
     } finally {
       delete process.env['AETHER_TEST_WAL_LOCK_MECHANISM'];
     }
+  });
+
+  it('WL-T08 (windows-fix 5): win32 path never attempts mkfifo mechanisms', () => {
+    // Mechanism plan: win32 excludes every FIFO-based mechanism.
+    const plan = walLockMechanismPlan('win32');
+    expect(plan).not.toContain('python-fcntl');
+    expect(plan).not.toContain('flock-cli');
+    expect(walLockMechanismPlan('linux')).toEqual(['python-fcntl', 'flock-cli', 'none-degraded']);
+    // Platform-stubbed create: no helper spawn, no ctl dir (mkfifo lives
+    // behind ctl-dir creation in trySpawn), honest degraded label.
+    const lock = WalLock.create(walDir, { platform: 'win32' });
+    locks.push(lock);
+    expect(lock.mechanism).toBe('none-degraded');
+    expect(lock.helperPid).toBeNull();
+    const ctlDirs = fs.readdirSync(walDir).filter((n) => n.startsWith('.wal-lockctl-'));
+    expect(ctlDirs).toEqual([]);
+    // Degraded ops still function in-process (labeled, not silent).
+    lock.acquire();
+    const seg = path.join(walDir, segmentName(1));
+    const size = lock.appendFrame(seg, 0, 1, Buffer.from('win32-degraded-frame'));
+    expect(size).toBe('win32-degraded-frame'.length);
+    lock.release();
+    lock.close();
   });
 });
