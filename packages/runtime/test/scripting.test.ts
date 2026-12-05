@@ -392,4 +392,48 @@ describe('M14 runtime scripting', () => {
     expect(rt.state.flags.get('ticked')).toBe(true);
     rt.dispose();
   });
+
+  it('GUIDE-FIX-01: game.getQuestStatus reports real status/progress to scripts', async () => {
+    // Regression: the runtime bridge used to return a bare status string
+    // while the script executor expects {status, progress}, so every
+    // getQuestStatus query read 'unknown'/0 and progress branches never fired.
+    const g: GraphDocument = {
+      format: 'aether-graph', formatVersion: 1, graphId: 'qs-g', name: 'Quest Status', version: 1,
+      permissions: ['game.flags'],
+      variables: [],
+      nodes: [
+        { id: 'ev', type: 'event.onQuestComplete', x: 0, y: 0, params: { questId: 'q1' } },
+        { id: 'qs', type: 'game.getQuestStatus', x: 0, y: 0, params: { questId: 'q1' } },
+        { id: 'one', type: 'math.constNumber', x: 0, y: 0, params: { value: 1 } },
+        { id: 'cmp', type: 'math.compare', x: 0, y: 0, params: { op: '>=' } },
+        { id: 'br', type: 'flow.branch', x: 0, y: 0, params: {} },
+        { id: 'yes', type: 'math.constBool', x: 0, y: 0, params: { value: true } },
+        { id: 'flag', type: 'game.setFlag', x: 0, y: 0, params: { flag: 'saw-complete' } },
+      ],
+      edges: [
+        { id: 'e1', from: { node: 'ev', port: 'out' }, to: { node: 'br', port: 'in' } },
+        { id: 'e2', from: { node: 'qs', port: 'progress' }, to: { node: 'cmp', port: 'a' } },
+        { id: 'e3', from: { node: 'one', port: 'value' }, to: { node: 'cmp', port: 'b' } },
+        { id: 'e4', from: { node: 'cmp', port: 'result' }, to: { node: 'br', port: 'condition' } },
+        { id: 'e5', from: { node: 'br', port: 'true' }, to: { node: 'flag', port: 'in' } },
+        { id: 'e6', from: { node: 'yes', port: 'value' }, to: { node: 'flag', port: 'value' } },
+      ],
+      groups: [],
+    };
+    const rt = new GameRuntime();
+    await rt.load(buildScene({ 'qs-g': g }));
+    settle(rt);
+    expect(walkTo(rt, 0, -4, 60 * 6)).toBe(false); // door still blocks; open via lever first
+    expect(walkTo(rt, 0, 4)).toBe(true);
+    rt.step(FIXED_DT, frame([], ['interact'])); // no door graph loaded: door stays shut
+    await rt.flushScripts();
+    // Reach the crystal around the door (door is 2m wide at x=0; go via x=4).
+    expect(walkTo(rt, 4, -4)).toBe(true);
+    expect(walkTo(rt, 0, -4)).toBe(true);
+    rt.step(FIXED_DT, frame([], ['interact']));
+    await rt.flushScripts();
+    expect(rt.state.quests.get('q1')!.status).toBe('complete');
+    expect(rt.state.flags.get('saw-complete')).toBe(true);
+    rt.dispose();
+  });
 });

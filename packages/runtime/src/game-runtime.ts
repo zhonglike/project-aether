@@ -823,7 +823,10 @@ export class GameRuntime {
       },
       itemCount(itemId) { return rt.state.itemCount(itemId); },
       getFlag(flag) { return rt.state.flags.get(flag) ?? false; },
-      questStatus(questId) { return rt.state.quests.get(questId)?.status ?? 'unknown'; },
+      questStatus(questId) {
+        const q = rt.state.quests.get(questId);
+        return { status: q?.status ?? 'unknown', progress: q?.progress ?? 0 };
+      },
       isPressed(action) { return rt.lastInput?.pressed.has(action as never) ?? false; },
       raycast(origin, direction, maxDistance) {
         const hit = rt.world?.raycast(origin, direction, maxDistance, PLAYER_ENTITY_ID);

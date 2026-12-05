@@ -33,7 +33,8 @@ export interface RuntimeScriptBridge {
   getPosition(entityId: string): Vec3Like | null;
   itemCount(itemId: string): number;
   getFlag(flag: string): boolean;
-  questStatus(questId: string): string;
+  /** Quest status + progress (executor maps both to game.getQuestStatus outputs). */
+  questStatus(questId: string): { status: string; progress: number };
   isPressed(action: string): boolean;
   raycast(origin: Vec3Like, direction: Vec3Like, maxDistance: number): { hit: boolean; entity: string; distance: number };
   // Transaction support

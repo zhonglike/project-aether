@@ -20,6 +20,7 @@
   #prompt b { color: #7fd4ff; }
   #crosshair { left: 50%; top: 50%; transform: translate(-50%,-50%); width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,.85); box-shadow: 0 0 0 2px rgba(0,0,0,.35); }
   #toast { left: 50%; top: 12%; transform: translateX(-50%); background: rgba(10,10,10,.85); border: 1px solid #555; border-radius: 10px; padding: 10px 20px; font-size: 16px; display: none; max-width: 70%; text-align: center; }
+  #objective { left: 50%; top: 64px; transform: translateX(-50%); background: rgba(10,10,10,.72); border: 1px solid #3a5a3a; border-radius: 999px; padding: 7px 18px; font-size: 14px; color: #cfe8cf; display: none; max-width: 80%; text-align: center; }
   #status { top: 16px; right: 16px; text-align: right; font-size: 13px; color: #bbb; background: rgba(10,10,10,.6); border: 1px solid #333; border-radius: 10px; padding: 10px 12px; }
   #help { bottom: 16px; right: 16px; font-size: 12px; color: #999; text-align: right; line-height: 1.7; }
   #pause { inset: 0; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.55); pointer-events: auto; }
@@ -38,6 +39,7 @@
 <div class="hud" id="prompt"></div>
 <div class="hud" id="crosshair"></div>
 <div class="hud" id="toast"></div>
+<div class="hud" id="objective"></div>
 <div class="hud" id="status"></div>
 <div class="hud" id="help">WASD 移动 · Shift 疾跑 · 空格 跳跃<br/>E 交互 · C 视角 · F2 截图 · 鼠标拖动/锁定视角 · Esc 暂停</div>
 <div class="hud" id="pause"><div class="panel">

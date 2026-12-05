@@ -235,11 +235,19 @@ async function main(): Promise<void> {
     } else {
       prompt.style.display = 'none';
     }
+    const objectiveEl = $('objective');
+    if (runtime.objective) {
+      objectiveEl.textContent = runtime.objective;
+      objectiveEl.style.display = 'block';
+    } else {
+      objectiveEl.style.display = 'none';
+    }
     const stats = backend.stats();
     const mins = Math.floor(runtime.state.playTimeSec / 60);
     const secs = Math.floor(runtime.state.playTimeSec % 60);
+    const sceneName = runtime.renderScene?.name || runtime.sceneId;
     $('status').innerHTML =
-      `${runtime.sceneId === 'scene1' ? '河畔小镇' : '对岸'} · ${runtime.player?.cameraMode === 'first' ? '第一人称' : '第三人称'}<br/>` +
+      `${sceneName} · ${runtime.player?.cameraMode === 'first' ? '第一人称' : '第三人称'}<br/>` +
       `${stats.fps} fps · ${stats.drawCalls} draws · ${mins}:${String(secs).padStart(2, '0')}`;
   }
 
