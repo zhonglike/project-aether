@@ -50,3 +50,5 @@ States: **SUPPORTED**（有真机证据：安装/启动/IPC/文件系统/持久�
 | Web (browser player) | EXPERIMENTAL（加入已验证） | 无头 Chromium 加入 WS 会话、服务器任务 HUD、远程化身渲染 PASS（SwiftShader 标注）。浏览器不能做主机（无法监听），主机必须是运行中的 Core Host。真实 GPU/多浏览器证据待补。 |
 | Windows 10/11 x64 | EXPERIMENTAL | TCP/WS 传输基于 Node net（平台中立，遵循 M17 TCP 经验：默认回环、LAN 显式绑定），但无真实 Windows 联机运行证据；TD-010 LockFileEx 仍 NOT VERIFIED，Windows 权威宣称继续受其门控。 |
 | macOS / Android / iOS | UNSUPPORTED | 未实现/未验证（不变）。 |
+
+M34 裁决边界（审查 #24 PASS WITH ACTIONS，2026-12-05，A25-01）：M34 已验证范围仅为 localhost/LAN 权威合作联机。以下未实现/未验证，不得宣传为已支持：公网匹配、NAT 穿透、TLS、竞技模式、FPS 命中回溯、每玩家独立背包（不在原 M34 范围）、Windows 真机联机（TD-010 继续跟踪、不关闭）。20Hz 模拟标记为合作基线，不得沿用为竞技 FPS 结论；竞技扩展另建 M39/M40 设计，不得塞回 M34 冒充已完成。审查存档：`docs/reviews/BR_FPS_REVIEW_BRIDGE_024_025.md`。
