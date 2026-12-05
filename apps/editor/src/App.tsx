@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Button, CommandPalette, DropdownMenu, Icon, IconButton, Panel, SectionTitle, SplitPane, StatusBar, Tabs, TextInput, TreeView, useI18n, useTheme, useToast, registerCommand, useShortcuts, Badge, type TreeNode, t,
+  Button, CommandPalette, DropdownMenu, Icon, IconButton, Panel, SectionTitle, SplitPane, StatusBar, StatusBadge, Tabs, TextInput, TreeView, useI18n, useTheme, useToast, registerCommand, useShortcuts, Badge, type TreeNode, t,
 } from '@aether/editor-ui';
 import { useEditor } from './store.js';
 import { apiClient, type AssetInfo } from './api.js';
@@ -26,6 +26,7 @@ import { ExportPanel } from './ExportPanel.js';
 import { MultiplayerPanel } from './MultiplayerPanel.js';
 import { HistoryPanel } from './HistoryPanel.js';
 import { ShortcutsPanel } from './ShortcutsPanel.js';
+import { LocalizationPanel } from './LocalizationPanel.js';
 import { UpdateBanner } from './UpdateBanner.js';
 import { previewBus } from './previewBus.js';
 import type { EntityData } from '@aether/engine-core';
@@ -55,11 +56,14 @@ function AssetCard({ asset, sceneId, onPlace }: { asset: AssetInfo; sceneId: str
         <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
           <span style={{ fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{asset.name}</span>
           <Badge>{asset.format}</Badge>
-          {asset.duplicate && <Badge tone="warning">{t('ed.app.6e708b')}</Badge>}
+          {asset.duplicate && <StatusBadge status="warning">{t('ed.app.6e708b')}</StatusBadge>}
         </div>
         <div style={{ fontSize: 12, color: 'var(--aether-text-muted)', marginTop: 2 }}>{summary} · {(asset.byteLength / 1024).toFixed(1)} KB</div>
         {asset.missingDependencies.length > 0 && (
-          <div style={{ fontSize: 12, color: 'var(--aether-warning)', marginTop: 2 }}>{t('ed.app.1db2d6')}{asset.missingDependencies.join(', ')}</div>
+          <div style={{ fontSize: 12, marginTop: 2, display: 'flex', gap: 6, alignItems: 'center' }}>
+            <StatusBadge status="warning">{t('ed.app.1db2d6')}</StatusBadge>
+            <span>{asset.missingDependencies.join(', ')}</span>
+          </div>
         )}
         {asset.kind === 'model' && (
           <div style={{ marginTop: 6 }}>
@@ -95,6 +99,7 @@ export function App() {
   const [entityName, setEntityName] = useState('');
   const [rename, setRename] = useState('');
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const uploadRef = useRef<HTMLInputElement>(null);
   const [inspectorTab, setInspectorTab] = useState('components');
 
   useEffect(() => {
@@ -155,18 +160,18 @@ export function App() {
   const entityCount = s.mirror ? Object.keys(s.mirror.entities).length : 0;
 
   const left = (
-    <Panel>
+    <Panel ariaLabel={t('panel.projects')}>
       <div style={{ fontSize: 18, fontWeight: 600 }}>{t('app.title')}</div>
       <div style={{ color: 'var(--aether-text-faint)', fontSize: 12 }}>{t('app.subtitle')}</div>
 
       <SectionTitle>{t('panel.projects')}</SectionTitle>
       {s.projects.map((p) => (
-        <div
-          key={p.id} onClick={() => void s.selectProject(p.id)}
-          style={{ padding: '6px 8px', borderRadius: 6, cursor: 'pointer', background: p.id === s.projectId ? 'var(--aether-bg-active)' : 'transparent', display: 'flex', gap: 6, alignItems: 'center' }}
+        <button
+          key={p.id} type="button" onClick={() => void s.selectProject(p.id)} aria-current={p.id === s.projectId ? 'true' : undefined}
+          style={{ padding: '6px 8px', borderRadius: 6, cursor: 'pointer', background: p.id === s.projectId ? 'var(--aether-bg-active)' : 'transparent', display: 'flex', gap: 6, alignItems: 'center', border: 'none', color: 'inherit', width: '100%', textAlign: 'left', fontSize: 13 }}
         >
           <Icon name="folder" size={14} /> {p.name}
-        </div>
+        </button>
       ))}
       <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
         <TextInput value={projectName} onChange={setProjectName} placeholder={t('placeholder.projectName')} onEnter={() => { if (projectName) void s.createProject(projectName); }} />
@@ -177,12 +182,12 @@ export function App() {
         <>
           <SectionTitle>{t('panel.scenes')}</SectionTitle>
           {s.scenes.map((sc) => (
-            <div
-              key={sc.id} onClick={() => void s.openScene(sc.id)}
-              style={{ padding: '6px 8px', borderRadius: 6, cursor: 'pointer', background: sc.id === s.sceneId ? 'var(--aether-bg-active)' : 'transparent', display: 'flex', gap: 6, alignItems: 'center' }}
+            <button
+              key={sc.id} type="button" onClick={() => void s.openScene(sc.id)} aria-current={sc.id === s.sceneId ? 'true' : undefined}
+              style={{ padding: '6px 8px', borderRadius: 6, cursor: 'pointer', background: sc.id === s.sceneId ? 'var(--aether-bg-active)' : 'transparent', display: 'flex', gap: 6, alignItems: 'center', border: 'none', color: 'inherit', width: '100%', textAlign: 'left', fontSize: 13 }}
             >
               <Icon name="layers" size={14} /> {sc.name}
-            </div>
+            </button>
           ))}
           <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
             <TextInput value={sceneName} onChange={setSceneName} placeholder={t('placeholder.sceneName')} onEnter={() => { if (sceneName) void s.createScene(sceneName); }} />
@@ -206,17 +211,20 @@ export function App() {
 
           <SectionTitle>{t('panel.assets')} ({s.assets.length})</SectionTitle>
           {s.mode === 'developer' && (
-          <label style={{ display: 'block', border: '1px dashed var(--aether-border-strong)', borderRadius: 8, padding: 10, textAlign: 'center', cursor: 'pointer', color: 'var(--aether-text-muted)', fontSize: 13 }}>
+          <>
+          <Button onClick={() => uploadRef.current?.click()} style={{ width: '100%', justifyContent: 'center', borderStyle: 'dashed', padding: 10 }}>
             {t('ed.app.69833f')}
-            <input
-              type="file" multiple style={{ display: 'none' }}
-              onChange={(e) => {
-                const files = e.target.files;
-                if (files) for (const f of Array.from(files)) void s.importAssetFile(f);
-                e.target.value = '';
-              }}
-            />
-          </label>
+          </Button>
+          <input
+            ref={uploadRef}
+            type="file" multiple style={{ display: 'none' }} aria-hidden="true" tabIndex={-1}
+            onChange={(e) => {
+              const files = e.target.files;
+              if (files) for (const f of Array.from(files)) void s.importAssetFile(f);
+              e.target.value = '';
+            }}
+          />
+          </>
           )}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 10 }}>
             {s.assets.map((a) => (
@@ -229,7 +237,7 @@ export function App() {
   );
 
   const right = (
-    <Panel>
+    <Panel ariaLabel={t('panel.inspector')}>
       {s.writeBlocked && (
         <div style={{ background: 'var(--aether-danger-bg)', border: '1px solid var(--aether-danger)', borderRadius: 6, padding: '8px 12px', marginBottom: 12, display: 'flex', gap: 8, alignItems: 'center' }}>
           <Icon name="warning" size={15} /> {t('status.writeBlocked')}：{s.writeBlockedReason}
@@ -246,7 +254,7 @@ export function App() {
           {selected ? (
             <div style={{ marginTop: 16 }}>
               <Tabs
-                tabs={[{ id: 'components', label: t('panel.inspector') }, { id: 'prefab', label: 'Prefab' }, { id: 'mode', label: t('ed.app.6359b1') }, { id: 'material', label: t('ed.app.4e6cca') }, { id: 'terrain', label: t('ed.app.2f5646') }, { id: 'world', label: t('ed.app.cf1656') }, { id: 'diagnostics', label: t('ed.app.e0b478') }, { id: 'library', label: t('ed.app.597b70') }, { id: 'generation', label: t('ed.app.a901d9') }, { id: 'modeling', label: t('ed.app.5074be') }, { id: 'tools', label: t('ed.app.1a818f') }, { id: 'worldbuilder', label: t('ed.app.a27d62') }, { id: 'perf', label: t('ed.app.cb1df6') }, { id: 'export', label: t('ed.app.482fb5') }, { id: 'multiplayer', label: t('ed.app.1d5e43') }, { id: 'config', label: t('ed.app.ff396d') }, { id: 'script', label: t('ed.app.064fcd') }, { id: 'history', label: t('ed.app.be78b2') }, { id: 'shortcuts', label: t('ed.app.31e331') }, { id: 'preview', label: t('ed.app.f95aac') }, { id: 'json', label: 'JSON' }]}
+                tabs={[{ id: 'components', label: t('panel.inspector') }, { id: 'prefab', label: 'Prefab' }, { id: 'mode', label: t('ed.app.6359b1') }, { id: 'material', label: t('ed.app.4e6cca') }, { id: 'terrain', label: t('ed.app.2f5646') }, { id: 'world', label: t('ed.app.cf1656') }, { id: 'diagnostics', label: t('ed.app.e0b478') }, { id: 'library', label: t('ed.app.597b70') }, { id: 'generation', label: t('ed.app.a901d9') }, { id: 'modeling', label: t('ed.app.5074be') }, { id: 'tools', label: t('ed.app.1a818f') }, { id: 'worldbuilder', label: t('ed.app.a27d62') }, { id: 'perf', label: t('ed.app.cb1df6') }, { id: 'export', label: t('ed.app.482fb5') }, { id: 'multiplayer', label: t('ed.app.1d5e43') }, { id: 'config', label: t('ed.app.ff396d') }, { id: 'script', label: t('ed.app.064fcd') }, { id: 'history', label: t('ed.app.be78b2') }, { id: 'shortcuts', label: t('ed.app.31e331') }, { id: 'localization', label: t('panel.localization') }, { id: 'preview', label: t('ed.app.f95aac') }, { id: 'json', label: 'JSON' }]}
                 active={inspectorTab} onChange={setInspectorTab}
               />
               {s.mode === 'developer' && (<div style={{ display: 'flex', gap: 8, maxWidth: 520, marginTop: 12 }}>
@@ -280,6 +288,8 @@ export function App() {
                 <HistoryPanel />
               ) : inspectorTab === 'shortcuts' ? (
                 <ShortcutsPanel />
+              ) : inspectorTab === 'localization' ? (
+                <LocalizationPanel />
               ) : inspectorTab === 'config' ? (
                 <div style={{ marginTop: 12 }}><ConfigPanel /></div>
               ) : inspectorTab === 'mode' ? (
@@ -303,10 +313,10 @@ export function App() {
           ) : (
             <div style={{ marginTop: 16 }}>
               <Tabs
-                tabs={[{ id: 'terrain', label: t('ed.app.2f5646') }, { id: 'world', label: t('ed.app.cf1656') }, { id: 'diagnostics', label: t('ed.app.e0b478') }, { id: 'library', label: t('ed.app.597b70') }, { id: 'generation', label: t('ed.app.a901d9') }, { id: 'modeling', label: t('ed.app.5074be') }, { id: 'tools', label: t('ed.app.1a818f') }, { id: 'worldbuilder', label: t('ed.app.a27d62') }, { id: 'perf', label: t('ed.app.cb1df6') }, { id: 'export', label: t('ed.app.482fb5') }, { id: 'multiplayer', label: t('ed.app.1d5e43') }, { id: 'material', label: t('ed.app.4e6cca') }, { id: 'script', label: t('ed.app.064fcd') }, { id: 'history', label: t('ed.app.be78b2') }, { id: 'shortcuts', label: t('ed.app.31e331') }, { id: 'preview', label: t('ed.app.f95aac') }]}
-                active={inspectorTab === 'material' || inspectorTab === 'world' || inspectorTab === 'script' || inspectorTab === 'preview' || inspectorTab === 'diagnostics' || inspectorTab === 'generation' || inspectorTab === 'modeling' || inspectorTab === 'tools' || inspectorTab === 'worldbuilder' || inspectorTab === 'perf' || inspectorTab === 'library' || inspectorTab === 'history' || inspectorTab === 'shortcuts' || inspectorTab === 'multiplayer' || inspectorTab === 'export' ? inspectorTab : 'terrain'} onChange={setInspectorTab}
+                tabs={[{ id: 'terrain', label: t('ed.app.2f5646') }, { id: 'world', label: t('ed.app.cf1656') }, { id: 'diagnostics', label: t('ed.app.e0b478') }, { id: 'library', label: t('ed.app.597b70') }, { id: 'generation', label: t('ed.app.a901d9') }, { id: 'modeling', label: t('ed.app.5074be') }, { id: 'tools', label: t('ed.app.1a818f') }, { id: 'worldbuilder', label: t('ed.app.a27d62') }, { id: 'perf', label: t('ed.app.cb1df6') }, { id: 'export', label: t('ed.app.482fb5') }, { id: 'multiplayer', label: t('ed.app.1d5e43') }, { id: 'material', label: t('ed.app.4e6cca') }, { id: 'script', label: t('ed.app.064fcd') }, { id: 'history', label: t('ed.app.be78b2') }, { id: 'shortcuts', label: t('ed.app.31e331') }, { id: 'localization', label: t('panel.localization') }, { id: 'preview', label: t('ed.app.f95aac') }]}
+                active={inspectorTab === 'material' || inspectorTab === 'world' || inspectorTab === 'script' || inspectorTab === 'preview' || inspectorTab === 'diagnostics' || inspectorTab === 'generation' || inspectorTab === 'modeling' || inspectorTab === 'tools' || inspectorTab === 'worldbuilder' || inspectorTab === 'perf' || inspectorTab === 'library' || inspectorTab === 'history' || inspectorTab === 'shortcuts' || inspectorTab === 'localization' || inspectorTab === 'multiplayer' || inspectorTab === 'export' ? inspectorTab : 'terrain'} onChange={setInspectorTab}
               />
-              {inspectorTab === 'preview' ? <div style={{ height: 520 }}><PreviewPanel /></div> : inspectorTab === 'library' ? <div style={{ height: 620 }}><AssetLibraryPanel /></div> : inspectorTab === 'generation' ? <div style={{ height: 620 }}><GenerationPanel /></div> : inspectorTab === 'modeling' ? <div style={{ height: 620 }}><ModelingPanel /></div> : inspectorTab === 'tools' ? <div style={{ height: 620 }}><ExternalToolsPanel /></div> : inspectorTab === 'worldbuilder' ? <div style={{ height: 620 }}><WorldBuilderPanel /></div> : inspectorTab === 'perf' ? <div style={{ height: 620 }}><PerfPanel /></div> : inspectorTab === 'export' ? <div style={{ height: 620 }}><ExportPanel /></div> : inspectorTab === 'multiplayer' ? <div style={{ height: 620 }}><MultiplayerPanel /></div> : inspectorTab === 'diagnostics' ? <DiagnosticsPanel /> : inspectorTab === 'script' ? <ScriptPanel /> : inspectorTab === 'history' ? <HistoryPanel /> : inspectorTab === 'shortcuts' ? <ShortcutsPanel /> : inspectorTab === 'material' ? <MaterialPanel /> : inspectorTab === 'world' ? <WorldPanel /> : <TerrainPanel />}
+              {inspectorTab === 'preview' ? <div style={{ height: 520 }}><PreviewPanel /></div> : inspectorTab === 'library' ? <div style={{ height: 620 }}><AssetLibraryPanel /></div> : inspectorTab === 'generation' ? <div style={{ height: 620 }}><GenerationPanel /></div> : inspectorTab === 'modeling' ? <div style={{ height: 620 }}><ModelingPanel /></div> : inspectorTab === 'tools' ? <div style={{ height: 620 }}><ExternalToolsPanel /></div> : inspectorTab === 'worldbuilder' ? <div style={{ height: 620 }}><WorldBuilderPanel /></div> : inspectorTab === 'perf' ? <div style={{ height: 620 }}><PerfPanel /></div> : inspectorTab === 'export' ? <div style={{ height: 620 }}><ExportPanel /></div> : inspectorTab === 'multiplayer' ? <div style={{ height: 620 }}><MultiplayerPanel /></div> : inspectorTab === 'diagnostics' ? <DiagnosticsPanel /> : inspectorTab === 'script' ? <ScriptPanel /> : inspectorTab === 'history' ? <HistoryPanel /> : inspectorTab === 'shortcuts' ? <ShortcutsPanel /> : inspectorTab === 'localization' ? <LocalizationPanel /> : inspectorTab === 'material' ? <MaterialPanel /> : inspectorTab === 'world' ? <WorldPanel /> : <TerrainPanel />}
               <div style={{ color: 'var(--aether-text-muted)', marginTop: 12 }}>{t('status.selectEntity')}</div>
             </div>
           )}
@@ -322,11 +332,11 @@ export function App() {
       <UpdateBanner />
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 12px', borderBottom: '1px solid var(--aether-border)', background: 'var(--aether-bg-elevated)' }}>
         <strong style={{ fontSize: 14 }}>{t('app.title')}</strong>
-        <Badge tone={s.mode === 'player' ? 'warning' : 'default'}>{s.mode === 'player' ? t('ed.app.a5f7ad') : t('ed.app.16ab0c')}</Badge>
+        <StatusBadge status={s.mode === 'player' ? 'warning' : 'info'}>{s.mode === 'player' ? t('ed.app.a5f7ad') : t('ed.app.16ab0c')}</StatusBadge>
         <span style={{ flex: 1 }} />
         <IconButton icon="search" title={t('placeholder.searchCommands')} onClick={() => setPaletteOpen(true)} />
         <DropdownMenu
-          trigger={<IconButton icon="settings" title="Settings" />}
+          trigger={<IconButton icon="settings" title={t('action.settings')} />}
           items={[
             { id: 'theme', label: theme === 'dark' ? t('theme.light') : t('theme.dark'), icon: theme === 'dark' ? 'sun' : 'moon', onClick: toggle },
             { id: 'locale', label: locale === 'zh-CN' ? 'English' : t('ed.app.7be2d2'), icon: 'globe', onClick: () => setLocale(locale === 'zh-CN' ? 'en' : 'zh-CN') },

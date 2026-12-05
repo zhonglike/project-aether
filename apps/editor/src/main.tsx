@@ -1,6 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { I18nProvider, ThemeRoot, ToastProvider } from '@aether/editor-ui';
+import { AccessibilityProvider, I18nProvider, ThemeRoot, ToastProvider } from '@aether/editor-ui';
 import { App } from './App.js';
 import { initSession } from './api.js';
 
@@ -15,9 +15,11 @@ async function boot(): Promise<void> {
     <StrictMode>
       <ThemeRoot>
         <I18nProvider>
-          <ToastProvider>
-            <App />
-          </ToastProvider>
+          <AccessibilityProvider>
+            <ToastProvider>
+              <App />
+            </ToastProvider>
+          </AccessibilityProvider>
         </I18nProvider>
       </ThemeRoot>
     </StrictMode>,

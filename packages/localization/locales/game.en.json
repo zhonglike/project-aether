@@ -11,6 +11,7 @@
     "action.moveRight": "Move right",
     "action.pause": "Pause",
     "action.sprint": "Sprint",
+    "hud.canvasLabel": "Game 3D view (WASD to move, E to interact, Esc to pause)",
     "hud.firstPerson": "First person",
     "hud.help": "WASD move · Shift sprint · Space jump\nE interact · C camera · F2 screenshot · mouse drag/lock look · Esc pause",
     "hud.inventory": "Inventory: {items}",

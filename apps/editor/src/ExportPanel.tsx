@@ -6,8 +6,7 @@
 import { useState } from 'react';
 import { create } from 'zustand';
 import {
-  Badge, Button, Checkbox, SectionTitle, useToast, t, useI18n,
-} from '@aether/editor-ui';
+  Badge, Button, Checkbox, SectionTitle, useToast, t, useI18n, StatusBadge } from '@aether/editor-ui';
 import { apiClient, type DispositionFinding, type ExportBuildResult, type ExportDispositionReport, type ExportForgeaxResult, type ExportWaiverInput } from './api.js';
 import { useEditor } from './store.js';
 
@@ -126,8 +125,8 @@ export function ExportPanel(): React.JSX.Element {
         <div style={{ marginBottom: 12 }}>
           <SectionTitle>{t('ed.exportpanel.8a0884')}</SectionTitle>
           <div style={{ display: 'flex', gap: 6, marginBottom: 6, flexWrap: 'wrap' }}>
-            <Badge>{disposition.verdict === 'pass' ? t('ed.exportpanel.628c69') : t('ed.exportpanel.0f3a55')}</Badge>
-            <Badge>{t('ed.exportpanel.8b8621')} {disposition.blocking.length}</Badge>
+            <StatusBadge status={disposition.verdict === 'pass' ? 'ok' : 'blocked'}>{disposition.verdict === 'pass' ? t('ed.exportpanel.628c69') : t('ed.exportpanel.0f3a55')}</StatusBadge>
+            <StatusBadge status={disposition.blocking.length > 0 ? 'blocked' : 'ok'}>{t('ed.exportpanel.8b8621')} {disposition.blocking.length}</StatusBadge>
             <Badge>{t('ed.exportpanel.5521e3')} {disposition.warnings.length}</Badge>
             <Badge>{t('ed.exportpanel.e15780')} {disposition.waiversApplied.length}</Badge>
           </div>
@@ -136,7 +135,7 @@ export function ExportPanel(): React.JSX.Element {
             const key = waiverKey(f);
             return (
               <div key={key + f.ruleId} style={{ border: '1px solid #333', borderRadius: 6, padding: 8, marginBottom: 6 }}>
-                <div style={{ fontSize: 12, color: '#e06c60' }}>{f.ruleId} · {f.severity}{f.objectId ? ` · ${f.objectId}` : ''}{f.position ? ` @ ${f.position.x},${f.position.y},${f.position.z}` : ''}</div>
+                <div style={{ fontSize: 12, display: 'flex', gap: 6, alignItems: 'center' }}><StatusBadge status="blocked">{f.severity}</StatusBadge><span>{f.ruleId}{f.objectId ? ` · ${f.objectId}` : ''}{f.position ? ` @ ${f.position.x},${f.position.y},${f.position.z}` : ''}</span></div>
                 <div style={{ fontSize: 12 }}>{f.message}</div>
                 {f.core ? (
                   <div style={{ fontSize: 11, color: '#d8a24a' }}>{t('ed.exportpanel.ed1264')}</div>

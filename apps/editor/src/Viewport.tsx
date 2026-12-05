@@ -13,6 +13,7 @@ import { VIEWPORT_KEY_ACTIONS } from './shortcutsCatalog.js';
 
 export function Viewport() {
   useI18n(); // M35: re-render on locale change
+  useI18n();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const backendRef = useRef<ThreeBackend | null>(null);
   const controlsRef = useRef<OrbitControls | null>(null);
@@ -352,6 +353,9 @@ export function Viewport() {
     <div style={{ position: 'relative', flex: 1, minHeight: 240, background: '#101318' }}>
       <canvas
         ref={canvasRef}
+        role="img"
+        aria-label={t('ed.localization.viewportLabel')}
+        tabIndex={0}
         onClick={onClick}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}

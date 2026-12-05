@@ -7,8 +7,7 @@
 // neural 3D providers are declared slots pending owner credentials.
 import { useEffect, useState } from 'react';
 import {
-  Badge, Button, SectionTitle, TextInput, useToast, t as tr, useI18n,
-} from '@aether/editor-ui';
+  Badge, Button, SectionTitle, TextInput, useToast, t as tr, useI18n, StatusBadge } from '@aether/editor-ui';
 import { apiClient, type GenerationTaskInfo, type ModelingGeneratorInfo, type ModelingLodInfo, type ModelingQualityInfo } from './api.js';
 import { useEditor } from './store.js';
 
@@ -175,7 +174,7 @@ export function ModelingPanel() {
         <div style={{ border: '1px solid var(--aether-border)', borderRadius: 6, padding: 8 }}>
           <SectionTitle>{tr('ed.modelingpanel.9ac234')}</SectionTitle>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            <Badge>{quality.report.verdict === 'pass' ? tr('ed.modelingpanel.257c98') : tr('ed.modelingpanel.4efa81')}</Badge>
+            <StatusBadge status={quality.report.verdict === 'pass' ? 'ok' : 'error'}>{quality.report.verdict === 'pass' ? tr('ed.modelingpanel.257c98') : tr('ed.modelingpanel.4efa81')}</StatusBadge>
             <Badge>{tr('ed.modelingpanel.579b4f')} {quality.report.metrics.triangles}</Badge>
             <Badge>{tr('ed.modelingpanel.56e218')} {quality.report.metrics.vertices}</Badge>
             <Badge>{tr('ed.modelingpanel.bd01fc')} {quality.report.metrics.boundaryEdges}</Badge>
@@ -199,8 +198,9 @@ export function ModelingPanel() {
             </div>
           ))}
           {quality.report.issues.map((i) => (
-            <div key={i.id} style={{ fontSize: 12, color: i.severity === 'error' ? 'var(--aether-danger, #e5534b)' : i.severity === 'warning' ? 'var(--aether-warning, #d29922)' : 'var(--aether-text-muted)' }}>
-              [{i.severity}{i.waived ? '/waived' : ''}] {i.type}: {i.message}
+            <div key={i.id} style={{ fontSize: 12, display: 'flex', gap: 6, alignItems: 'center' }}>
+              <StatusBadge status={i.severity === 'error' ? 'error' : i.severity === 'warning' ? 'warning' : 'info'}>{i.severity}{i.waived ? '/waived' : ''}</StatusBadge>
+              <span>{i.type}: {i.message}</span>
             </div>
           ))}
         </div>
@@ -222,7 +222,7 @@ export function ModelingPanel() {
       {lastAsset && (
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
           <Badge>{tr('ed.modelingpanel.713fd9')} {lastAsset.assetId.slice(0, 8)}…</Badge>
-          <Badge>{lastAsset.menu === 'commercial' ? tr('ed.modelingpanel.77a83e') : lastAsset.menu === 'noncommercial' ? tr('ed.modelingpanel.b5f841') : tr('ed.modelingpanel.192fbe')}</Badge>
+          <StatusBadge status={lastAsset.menu === 'commercial' ? 'ok' : lastAsset.menu === 'noncommercial' ? 'warning' : 'quarantined'}>{lastAsset.menu === 'commercial' ? tr('ed.modelingpanel.77a83e') : lastAsset.menu === 'noncommercial' ? tr('ed.modelingpanel.b5f841') : tr('ed.modelingpanel.192fbe')}</StatusBadge>
           <Button onClick={() => void place()}>{tr('ed.modelingpanel.26a87f')}</Button>
           <Button onClick={() => void inspect(lastAsset.assetId)}>{tr('ed.modelingpanel.63a32b')}</Button>
         </div>
@@ -231,7 +231,7 @@ export function ModelingPanel() {
       <SectionTitle>{tr('ed.modelingpanel.cafe3d')}</SectionTitle>
       {tasks.slice(0, 8).map((t) => (
         <div key={t.taskId} style={{ fontSize: 12, borderBottom: '1px solid var(--aether-border)', paddingBottom: 4 }}>
-          <Badge>{STATUS_LABEL[t.status] ?? t.status}</Badge> {t.modelId}
+          <StatusBadge status={t.status === 'succeeded' ? 'ok' : t.status === 'failed' ? 'error' : t.status === 'cancelled' ? 'warning' : 'info'}>{STATUS_LABEL[t.status] ?? t.status}</StatusBadge> {t.modelId}
           {t.outputs.map((o) => (
             <span key={o.assetId}> · <button onClick={() => { setLastAsset(o); void inspect(o.assetId); }} style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', textDecoration: 'underline' }}>{tr('ed.modelingpanel.713fd9')} {o.assetId.slice(0, 8)}…</button></span>
           ))}

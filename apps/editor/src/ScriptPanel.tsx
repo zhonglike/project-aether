@@ -5,8 +5,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Badge, Button, Checkbox, NumberInput, SectionTitle, Select, TextInput, t, useI18n,
-} from '@aether/editor-ui';
+  Badge, Button, Checkbox, NumberInput, SectionTitle, Select, TextInput, t, useI18n, StatusBadge } from '@aether/editor-ui';
 import {
   ALL_CAPABILITIES, NODE_DEFS, NODE_DEF_BY_TYPE, parseGraph, persistenceLabel, searchNodes, serializeGraph,
   type GraphDocument, type NodeCategory,
@@ -219,8 +218,8 @@ export function ScriptPanel() {
             {t('ed.scriptpanel.1eb263')}
           </Button>
         )}
-        {draft && <Badge tone={summary?.ok ? 'success' : 'danger'}>{summary?.ok ? t('ed.scriptpanel.4acc47', { a0: summary.planHash?.slice(0, 10) }) : t('ed.scriptpanel.bbc656', { a0: summary?.errors.length ?? 0 })}</Badge>}
-        {dirty && <Badge tone="warning">{t('ed.scriptpanel.a5a01c')}</Badge>}
+        {draft && <StatusBadge status={summary?.ok ? 'ok' : 'error'}>{summary?.ok ? t('ed.scriptpanel.4acc47', { a0: summary.planHash?.slice(0, 10) }) : t('ed.scriptpanel.bbc656', { a0: summary?.errors.length ?? 0 })}</StatusBadge>}
+        {dirty && <StatusBadge status="warning">{t('ed.scriptpanel.a5a01c')}</StatusBadge>}
         {draft && <span style={{ color: 'var(--aether-text-muted)', fontSize: 12 }}>{draft.graphId} · v{draft.version} · {draft.nodes.length} {t('ed.scriptpanel.d56943')} {draft.edges.length} {t('ed.scriptpanel.c9f608')}</span>}
       </div>
       {message && <div style={{ marginTop: 8, fontSize: 13 }}>{message}</div>}
@@ -481,13 +480,16 @@ export function ScriptPanel() {
             <SectionTitle>{t('ed.scriptpanel.5dd5cf')}</SectionTitle>
             {summary?.ok && <div style={{ fontSize: 12 }}>{t('ed.scriptpanel.577f24')} {summary.planHash} · {summary.nodeCount} {t('ed.scriptpanel.e840cd')}</div>}
             {[...(summary?.errors ?? []), ...(summary?.warnings ?? [])].map((d, i) => (
-              <div
+              <button
                 key={i}
+                type="button"
+                disabled={!d.nodeId}
                 onClick={() => d.nodeId && setSelectedNode(d.nodeId)}
-                style={{ fontSize: 12, marginTop: 4, cursor: d.nodeId ? 'pointer' : 'default', color: d.severity === 'error' ? 'var(--aether-danger)' : 'var(--aether-text-muted)' }}
+                style={{ display: 'flex', gap: 6, alignItems: 'center', width: '100%', textAlign: 'left', background: 'transparent', border: 'none', fontSize: 12, marginTop: 4, cursor: d.nodeId ? 'pointer' : 'default', color: 'inherit' }}
               >
-                [{d.severity}] {d.code}{d.nodeId ? ` @${d.nodeId}` : ''}{d.port ? `.${d.port}` : ''} — {d.message}
-              </div>
+                <StatusBadge status={d.severity === 'error' ? 'error' : 'warning'}>{d.severity}</StatusBadge>
+                <span>{d.code}{d.nodeId ? ` @${d.nodeId}` : ''}{d.port ? `.${d.port}` : ''} — {d.message}</span>
+              </button>
             ))}
             {summary?.ok && summary.warnings.length === 0 && <div style={{ fontSize: 12, color: 'var(--aether-text-muted)' }}>{t('ed.scriptpanel.c28b96')}</div>}
           </div>

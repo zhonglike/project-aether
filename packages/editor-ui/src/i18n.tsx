@@ -21,6 +21,21 @@ const set = new StringTableSet('en');
 set.addTable(editorEn as LocaleTable);
 set.addTable(editorZh as LocaleTable);
 
+const gameSet = new StringTableSet('en');
+gameSet.addTable(gameEn as LocaleTable);
+gameSet.addTable(gameZh as LocaleTable);
+gameSet.addTable(gameDe as LocaleTable);
+
+/** Bidi-safe basics: RTL locales flip document direction. No RTL locale
+ *  ships yet; layout mirroring is PARTIALLY VERIFIED (see M35 report). */
+export function isRtlLocale(locale: string): boolean {
+  return /^(ar|he|fa|ur|ps|sd|yi)(-|$)/.test(locale);
+}
+
+export function localeDir(locale: string): 'rtl' | 'ltr' {
+  return isRtlLocale(locale) ? 'rtl' : 'ltr';
+}
+
 let currentLocale: Locale = 'zh-CN';
 const listeners = new Set<(l: Locale) => void>();
 
@@ -30,16 +45,22 @@ export function getLocaleSet(): StringTableSet {
 
 /** M35: key index for script textKey validation (game tables are what
  *  the player resolves at runtime). */
+export function getGameLocaleSet(): StringTableSet {
+  return gameSet;
+}
+
+/** Apply an edited/imported game table (localization panel). */
+export function applyGameTable(table: LocaleTable): void {
+  gameSet.addTable(table);
+  for (const fn of listeners) fn(currentLocale);
+}
+
 export function getGameLocaleKeyIndex(): { base: string; byLocale: Record<string, ReadonlySet<string>> } {
-  const keysOf = (table: unknown) => new Set(Object.keys((table as LocaleTable).entries));
-  return {
-    base: 'en',
-    byLocale: {
-      en: keysOf(gameEn),
-      'zh-CN': keysOf(gameZh),
-      de: keysOf(gameDe),
-    },
-  };
+  const byLocale: Record<string, ReadonlySet<string>> = {};
+  for (const locale of gameSet.locales()) {
+    byLocale[locale] = new Set(Object.keys(gameSet.getTable(locale)?.entries ?? {}));
+  }
+  return { base: 'en', byLocale };
 }
 
 export function getCurrentLocale(): Locale {
@@ -95,6 +116,7 @@ export function I18nProvider({ children, initial = 'zh-CN' }: { children: ReactN
   currentLocale = locale;
   useEffect(() => {
     document.documentElement.lang = locale;
+    document.documentElement.dir = localeDir(locale);
   }, [locale]);
   const setLocale = (l: Locale) => {
     currentLocale = l;

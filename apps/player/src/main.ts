@@ -204,6 +204,9 @@ async function main(): Promise<void> {
 
   function applyStaticTexts(): void {
     document.documentElement.lang = settings.locale;
+    document.documentElement.dir = /^(ar|he|fa|ur|ps|sd|yi)(-|$)/.test(settings.locale) ? 'rtl' : 'ltr';
+    canvas.setAttribute('role', 'img');
+    canvas.setAttribute('aria-label', t('hud.canvasLabel'));
     $('quests-title').textContent = t('hud.quests');
     $('help').innerHTML = t('hud.help').replace(/\n/g, '<br/>');
     $('pause-title').textContent = t('pause.title');

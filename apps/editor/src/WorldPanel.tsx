@@ -3,8 +3,7 @@
 import { buildFixCommands } from './worldFix.js';
 import { useState } from 'react';
 import {
-  Button, NumberInput, SectionTitle, Select, Slider, useToast, t, useI18n,
-} from '@aether/editor-ui';
+  Button, NumberInput, SectionTitle, Select, Slider, useToast, t, useI18n, StatusBadge } from '@aether/editor-ui';
 import { auditWorld, type AuditIssue } from '@aether/engine-core';
 import { useEditor, type WorldTool } from './store.js';
 
@@ -126,8 +125,9 @@ export function WorldPanel() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {issues.map((issue, i) => (
                 <div key={i} style={{ border: '1px solid var(--aether-border)', borderRadius: 8, padding: 8, fontSize: 12 }}>
-                  <div style={{ fontWeight: 600, color: issue.severity === 'error' ? 'var(--aether-danger, #e57373)' : 'var(--aether-warning, #ffb74d)' }}>
-                    {issue.type} · {issue.objectId}
+                  <div style={{ fontWeight: 600, display: 'flex', gap: 6, alignItems: 'center' }}>
+                    <StatusBadge status={issue.severity === 'error' ? 'error' : 'warning'}>{issue.severity}</StatusBadge>
+                    <span>{issue.type} · {issue.objectId}</span>
                   </div>
                   <div style={{ opacity: 0.8 }}>({issue.x.toFixed(1)}, {issue.z.toFixed(1)}) {issue.evidence}</div>
                   <div style={{ opacity: 0.65 }}>{t('ed.worldpanel.fe5244')}{issue.fix}</div>

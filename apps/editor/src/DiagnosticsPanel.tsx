@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { create } from 'zustand';
 import {
-  Badge, Button, Checkbox, SectionTitle, getGameLocaleKeyIndex, useToast, t, useI18n,
+  Badge, Button, Checkbox, SectionTitle, StatusBadge, getGameLocaleKeyIndex, useToast, t, useI18n,
 } from '@aether/editor-ui';
 import {
   diagnoseScene, diagnoseQa, qaReportAsDiagnosticReport, planBatchFix, templateExplainer,
@@ -304,10 +304,10 @@ export function DiagnosticsPanel() {
       {report && (
         <>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', fontSize: 12 }}>
-            <Badge tone={errors > 0 ? 'danger' : 'success'}>{t('ed.diagnosticspanel.b859c7')} {errors}</Badge>
-            <Badge tone={warnings > 0 ? 'warning' : 'default'}>{t('ed.diagnosticspanel.5521e3')} {warnings}</Badge>
+            <StatusBadge status={errors > 0 ? 'error' : 'ok'}>{t('ed.diagnosticspanel.b859c7')} {errors}</StatusBadge>
+            <StatusBadge status={warnings > 0 ? 'warning' : 'ok'}>{t('ed.diagnosticspanel.5521e3')} {warnings}</StatusBadge>
             <span style={{ opacity: 0.75 }}>{t('ed.diagnosticspanel.b977cd')} {report.sceneRevision} {t('ed.diagnosticspanel.761bc3')} {report.resultHash}</span>
-            {stale && <Badge tone="warning">{t('ed.diagnosticspanel.7f7a4e')}</Badge>}
+            {stale && <StatusBadge status="warning">{t('ed.diagnosticspanel.7f7a4e')}</StatusBadge>}
           </div>
           <div style={{ fontSize: 12, opacity: 0.75 }}>
             {t('ed.diagnosticspanel.0e65d9')}  {report.checked.physical} {t('ed.diagnosticspanel.8dd311')} {report.checked.roads} {t('ed.diagnosticspanel.b8af9f')} {report.checked.bridges} {t('ed.diagnosticspanel.36cd5b')} {report.checked.bounded}
@@ -332,9 +332,9 @@ export function DiagnosticsPanel() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
               {graphDiagnostics.map((d, i) => (
                 <div key={`${d.graphId}-${d.code}-${d.nodeId ?? ''}-${i}`} data-graph-diagnostic={d.code} style={{ fontSize: 12, border: '1px solid var(--aether-border)', borderRadius: 8, padding: 8 }}>
-                  <span style={{ fontWeight: 600, color: d.severity === 'error' ? 'var(--aether-danger, #e57373)' : 'var(--aether-warning, #ffb74d)' }}>
+                  <StatusBadge status={d.severity === 'error' ? 'error' : 'warning'}>
                     {d.severity === 'error' ? t('ed.diagnosticspanel.b859c7') : t('ed.diagnosticspanel.5521e3')} {d.code}
-                  </span>
+                  </StatusBadge>
                   <span style={{ opacity: 0.8 }}> {t('ed.diagnosticspanel.975412')} {d.graphId}{d.nodeId ? t('ed.diagnosticspanel.8a54d2', { a0: d.nodeId }) : ''}</span>
                   <div style={{ opacity: 0.85, marginTop: 2 }}>{d.message}</div>
                   {d.code === 'UNREACHABLE' && (
@@ -373,9 +373,9 @@ export function DiagnosticsPanel() {
                     >
                       {issue.objectId}
                     </button>
-                    <Badge>{issue.severity === 'error' ? t('ed.diagnosticspanel.b859c7') : t('ed.diagnosticspanel.5521e3')}</Badge>
-                    {locked && <Badge tone="warning">{t('ed.diagnosticspanel.3cc7a5')}</Badge>}
-                    {!issue.fix.autoFixable && <Badge>{t('ed.diagnosticspanel.8c27de')}</Badge>}
+                    <StatusBadge status={issue.severity === 'error' ? 'error' : 'warning'}>{issue.severity === 'error' ? t('ed.diagnosticspanel.b859c7') : t('ed.diagnosticspanel.5521e3')}</StatusBadge>
+                    {locked && <StatusBadge status="blocked">{t('ed.diagnosticspanel.3cc7a5')}</StatusBadge>}
+                    {!issue.fix.autoFixable && <StatusBadge status="info">{t('ed.diagnosticspanel.8c27de')}</StatusBadge>}
                   </div>
                   <div style={{ opacity: 0.85, marginTop: 4 }}>{templateExplainer.explain(issue)}</div>
                   <div style={{ opacity: 0.65, marginTop: 2 }}>{t('ed.diagnosticspanel.c2eb9c')}{issue.fix.description}{!issue.fix.autoFixable && issue.fix.reason ? `（${issue.fix.reason}）` : ''}</div>

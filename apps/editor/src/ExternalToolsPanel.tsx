@@ -3,8 +3,7 @@
 // the M2/M16/M36 governance chain; placement is a normal M0 command.
 import { useEffect, useState } from 'react';
 import {
-  Badge, Button, SectionTitle, TextInput, useToast, t as tr, useI18n,
-} from '@aether/editor-ui';
+  Badge, Button, SectionTitle, TextInput, useToast, t as tr, useI18n, StatusBadge } from '@aether/editor-ui';
 import {
   apiClient, type ExternalToolInfo, type LibraryEntryInfo, type ToolTaskInfo,
 } from './api.js';
@@ -169,7 +168,7 @@ export function ExternalToolsPanel() {
         <div key={t.definition.id} style={{ fontSize: 12, border: '1px solid var(--aether-border)', borderRadius: 6, padding: 6 }}>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
             <strong>{t.definition.displayName}</strong>
-            <Badge>{STATUS_LABEL[t.status] ?? t.status}</Badge>
+            <StatusBadge status={t.status === 'succeeded' || t.status === 'available' ? 'ok' : t.status === 'failed' || t.status === 'unavailable' || t.status === 'incompatible' ? 'error' : t.status === 'degraded' || t.status === 'cancelled' ? 'warning' : 'info'}>{STATUS_LABEL[t.status] ?? t.status}</StatusBadge>
             <Badge>{t.definition.transport}</Badge>
             <Badge>{t.definition.supportLevel}</Badge>
             {t.version && <Badge>v{t.version}</Badge>}
@@ -221,7 +220,7 @@ export function ExternalToolsPanel() {
       {tasks.slice(0, 12).map((t) => (
         <div key={t.taskId} style={{ fontSize: 12, borderBottom: '1px solid var(--aether-border)', paddingBottom: 6 }}>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-            <Badge>{STATUS_LABEL[t.status] ?? t.status}</Badge>
+            <StatusBadge status={t.status === 'succeeded' || t.status === 'available' ? 'ok' : t.status === 'failed' || t.status === 'unavailable' || t.status === 'incompatible' ? 'error' : t.status === 'degraded' || t.status === 'cancelled' ? 'warning' : 'info'}>{STATUS_LABEL[t.status] ?? t.status}</StatusBadge>
             <span>{t.toolId} / {t.operationId}</span>
             <Badge>{EVIDENCE_LABEL[t.evidenceClass] ?? t.evidenceClass}</Badge>
             <span>{tr('ed.externaltoolspanel.31d1e4')} {t.attempts}/{t.maxAttempts}</span>

@@ -6,7 +6,7 @@
 import { useEffect, useState } from 'react';
 import { create } from 'zustand';
 import {
-  Badge, Button, SectionTitle, useToast, t, useI18n,
+  Badge, Button, SectionTitle, StatusBadge, useToast, t, useI18n,
 } from '@aether/editor-ui';
 import { layerFromCatalog, unverifiedRecord, LICENSE_CATALOG, type LicenseRecord } from '@aether/engine-core';
 import { apiClient, type LibraryEntryInfo, type ExportCheckInfo, type RemoteAssetInfo, type LibraryReferencesResult, type LibraryDuplicatesResult } from './api.js';
@@ -190,8 +190,8 @@ export function AssetLibraryPanel() {
           </Button>
         ))}
       </div>
-      {ui.menu === 'noncommercial' && <div style={{ color: '#e5484d', marginBottom: 6 }}>{t('ed.assetlibrarypanel.f99e64')}</div>}
-      {ui.menu === 'unverified' && <div style={{ color: '#f5a524', marginBottom: 6 }}>{t('ed.assetlibrarypanel.d09c09')}</div>}
+      {ui.menu === 'noncommercial' && <div style={{ marginBottom: 6 }}><StatusBadge status="warning">{t('ed.assetlibrarypanel.f99e64')}</StatusBadge></div>}
+      {ui.menu === 'unverified' && <div style={{ marginBottom: 6 }}><StatusBadge status="quarantined">{t('ed.assetlibrarypanel.d09c09')}</StatusBadge></div>}
       <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
         <input value={text} onChange={(e) => setText(e.target.value)} placeholder={t('ed.assetlibrarypanel.9c0b6e')} style={{ flex: 1 }} />
         <Button onClick={() => void refresh()}>{t('ed.assetlibrarypanel.f04090')}</Button>
@@ -207,13 +207,14 @@ export function AssetLibraryPanel() {
       )}
       <div>
         {ui.entries.map((e) => (
-          <div key={e.assetId} onClick={() => ui.set({ selectedId: e.assetId })}
-            style={{ padding: 6, borderBottom: '1px solid var(--border, #333)', cursor: 'pointer', background: ui.selectedId === e.assetId ? 'rgba(120,120,255,0.12)' : undefined }}>
+          <button key={e.assetId} type="button" onClick={() => ui.set({ selectedId: e.assetId })} aria-current={ui.selectedId === e.assetId ? 'true' : undefined}
+            style={{ display: 'block', width: '100%', textAlign: 'left', padding: 6, border: 'none', borderBottom: '1px solid var(--border, #333)', cursor: 'pointer', color: 'inherit', background: ui.selectedId === e.assetId ? 'rgba(120,120,255,0.12)' : 'transparent' }}>
             <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
               <strong>{e.name}</strong>
               <Badge>{e.license.asset.licenseId}</Badge>
               <Badge>{e.sourceDetail}</Badge>
-              {e.integrityError && <Badge>{t('ed.assetlibrarypanel.db4236')}</Badge>}
+              <StatusBadge status={e.menu === 'unverified' ? 'quarantined' : e.menu === 'noncommercial' ? 'warning' : 'ok'}>{MENU_LABEL[e.menu]}</StatusBadge>
+              {e.integrityError && <StatusBadge status="error">{t('ed.assetlibrarypanel.db4236')}</StatusBadge>}
               {(() => {
                 const n = ui.references?.report.byAsset[e.assetId]?.length ?? 0;
                 return n > 0
@@ -222,13 +223,14 @@ export function AssetLibraryPanel() {
               })()}
             </div>
             <div style={{ fontSize: 12, opacity: 0.8 }}>{e.format} · {(e.byteLength / 1024).toFixed(1)} KB · {e.license.author || t('ed.assetlibrarypanel.87e72c')}</div>
-          </div>
+          </button>
         ))}
         {ui.entries.length === 0 && <div style={{ opacity: 0.7 }}>{t('ed.assetlibrarypanel.4ca55b')}</div>}
       </div>
       {ui.references && ui.references.report.dangling.length > 0 && (
-        <div data-testid="dangling-refs" style={{ color: '#e5484d', marginTop: 6 }}>
-          {t('ed.assetlibrarypanel.445bf6')}  {ui.references.report.dangling.length} {t('ed.assetlibrarypanel.76c7a7')}
+        <div data-testid="dangling-refs" style={{ marginTop: 6 }}>
+          <StatusBadge status="error">{t('ed.assetlibrarypanel.445bf6')}</StatusBadge>{' '}
+          {ui.references.report.dangling.length} {t('ed.assetlibrarypanel.76c7a7')}
           {ui.references.report.dangling.map((r, i) => (
             <div key={i} style={{ fontSize: 12 }}>· {r.assetId}（{r.kind}{r.entityName ? ` · ${r.entityName}` : ''}）</div>
           ))}
@@ -242,7 +244,7 @@ export function AssetLibraryPanel() {
           <div>{t('ed.assetlibrarypanel.40deed')}{selected.license.author || t('ed.assetlibrarypanel.f1b46a')}</div>
           <div>{t('ed.assetlibrarypanel.64b3b5')}{selected.license.sourceUrl || t('ed.assetlibrarypanel.f1b46a')}</div>
           <div>{t('ed.assetlibrarypanel.4eec32')}{selected.contentHash.slice(0, 16)}…</div>
-          {selected.integrityError && <div style={{ color: '#e5484d' }}>{selected.integrityError}</div>}
+          {selected.integrityError && <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}><StatusBadge status="error">{t('ed.assetlibrarypanel.db4236')}</StatusBadge><span>{selected.integrityError}</span></div>}
           <div data-testid="asset-references" style={{ marginTop: 6 }}>
             {(() => {
               const refs = ui.references?.report.byAsset[selected.assetId] ?? [];
@@ -313,10 +315,10 @@ export function AssetLibraryPanel() {
           <div style={{ marginTop: 6 }}>
             <div>{t('ed.assetlibrarypanel.010f73')} {ui.exportResult.referencedCount} {t('ed.assetlibrarypanel.d0ae19')}{ui.exportResult.ok ? t('ed.assetlibrarypanel.97fcbb') : t('ed.assetlibrarypanel.38c80b')}</div>
             {ui.exportResult.blocked.map((b) => (
-              <div key={b.assetId} style={{ color: '#e5484d' }}>{b.name}（{b.menu}）：{b.reasons.join('; ')}</div>
+              <div key={b.assetId} style={{ display: 'flex', gap: 6, alignItems: 'center' }}><StatusBadge status="blocked">{b.menu}</StatusBadge><span>{b.name}：{b.reasons.join('; ')}</span></div>
             ))}
             {ui.exportResult.missing.map((m) => (
-              <div key={m.assetId} style={{ color: '#f5a524' }}>{t('ed.assetlibrarypanel.2fe9b7')} {m.assetId}：{m.reason}</div>
+              <div key={m.assetId} style={{ display: 'flex', gap: 6, alignItems: 'center' }}><StatusBadge status="warning">{t('ed.assetlibrarypanel.2fe9b7')}</StatusBadge><span>{m.assetId}：{m.reason}</span></div>
             ))}
             {(ui.exportResult.qualityWarnings ?? []).map((q) => (
               <div key={q.assetId} style={{ color: '#f5a524', marginTop: 4 }}>
@@ -344,11 +346,11 @@ export function AssetLibraryPanel() {
         )}
         {ui.duplicates?.duplicates.exactGroups.map((g) => (
           <div key={g.contentHash} style={{ marginTop: 8, border: '1px solid var(--border, #333)', padding: 8 }}>
-            <div>{t('ed.assetlibrarypanel.0f7d93')} {g.contentHash.slice(0, 12)}…）{g.licenseConflict && <span style={{ color: '#e5484d' }}> {t('ed.assetlibrarypanel.d80750')}</span>}</div>
+            <div>{t('ed.assetlibrarypanel.0f7d93')} {g.contentHash.slice(0, 12)}…）{g.licenseConflict && <> <StatusBadge status="error">{t('ed.assetlibrarypanel.d80750')}</StatusBadge></>}</div>
             {g.members.map((m) => (
               <div key={m.assetId} style={{ fontSize: 12 }}>· {m.name} — {m.licenseId} / {m.menu}{m.integrityError ? t('ed.assetlibrarypanel.d0fc03') : ''}</div>
             ))}
-            {g.conflictDetail && <div style={{ fontSize: 12, color: '#e5484d' }}>{g.conflictDetail}</div>}
+            {g.conflictDetail && <div style={{ fontSize: 12, display: 'flex', gap: 6, alignItems: 'center' }}><StatusBadge status="error">{t('ed.assetlibrarypanel.d80750')}</StatusBadge><span>{g.conflictDetail}</span></div>}
             <div style={{ display: 'flex', gap: 6, marginTop: 4 }}>
               {g.members.map((m) => (
                 <Button key={m.assetId} variant="ghost" onClick={() => sceneId && void apiClient.libraryMergeImpact(sceneId, m.assetId, g.members.map((x) => x.assetId)).then((r) => ui.set({ duplicates: r }))}>
@@ -360,7 +362,7 @@ export function AssetLibraryPanel() {
         ))}
         {ui.duplicates?.duplicates.nearCandidates.map((c, i) => (
           <div key={i} style={{ marginTop: 8, border: '1px dashed var(--border, #333)', padding: 8 }}>
-            <div>{t('ed.assetlibrarypanel.f96a38')}{c.licenseConflict && <span style={{ color: '#e5484d' }}> {t('ed.assetlibrarypanel.d80750')}</span>}</div>
+            <div>{t('ed.assetlibrarypanel.f96a38')}{c.licenseConflict && <> <StatusBadge status="error">{t('ed.assetlibrarypanel.d80750')}</StatusBadge></>}</div>
             <div style={{ fontSize: 12 }}>· {c.a.name} — {c.a.licenseId} / {c.a.menu}</div>
             <div style={{ fontSize: 12 }}>· {c.b.name} — {c.b.licenseId} / {c.b.menu}</div>
             <div style={{ fontSize: 12, opacity: 0.85 }}>{t('ed.assetlibrarypanel.f6d9ae')}{c.reasons.join('；')}</div>
@@ -374,7 +376,10 @@ export function AssetLibraryPanel() {
             {ui.duplicates.impact.repoint.map((r) => (
               <div key={r.fromAssetId} style={{ fontSize: 12 }}>{t('ed.assetlibrarypanel.688ad1')} {r.fromAssetId}：{r.locations.join('；')}</div>
             ))}
-            <div style={{ fontSize: 12, color: ui.duplicates.impact.licenseConflict ? '#e5484d' : undefined }}>{ui.duplicates.impact.licenseConsequence}</div>
+            <div style={{ fontSize: 12, display: 'flex', gap: 6, alignItems: 'center' }}>
+              <StatusBadge status={ui.duplicates.impact.licenseConflict ? 'error' : 'ok'}>{ui.duplicates.impact.licenseConflict ? t('ed.assetlibrarypanel.d80750') : t('status.ok')}</StatusBadge>
+              <span>{ui.duplicates.impact.licenseConsequence}</span>
+            </div>
             {ui.duplicates.impact.stateNotes.map((n, i) => <div key={i} style={{ fontSize: 12 }}>· {n}</div>)}
           </div>
         )}

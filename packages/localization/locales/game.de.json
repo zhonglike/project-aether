@@ -11,6 +11,7 @@
     "action.moveRight": "Rechts",
     "action.pause": "Pause",
     "action.sprint": "Sprinten",
+    "hud.canvasLabel": "3D-Spielansicht (WASD bewegen, E interagieren, Esc Pause)",
     "hud.firstPerson": "Erste Person",
     "hud.help": "WASD bewegen · Umschalt sprinten · Leertaste springen\nE interagieren · C Kamera · F2 Screenshot · Maus ziehen/festhalten zum Umsehen · Esc Pause",
     "hud.inventory": "Inventar: {items}",

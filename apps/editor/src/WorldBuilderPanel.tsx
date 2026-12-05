@@ -9,8 +9,7 @@
 // submit blueprints through the same validation gate.
 import { useEffect, useState } from 'react';
 import {
-  Badge, Button, SectionTitle, TextInput, useToast, t, useI18n,
-} from '@aether/editor-ui';
+  Badge, Button, SectionTitle, TextInput, useToast, t, useI18n, StatusBadge } from '@aether/editor-ui';
 import {
   apiClient, type WorldBlueprintInfo, type WorldBlueprintIssue,
   type WorldGenerationReport, type WorldPresetInfo, type WorldQualityResult,
@@ -338,8 +337,9 @@ export function WorldBuilderPanel() {
           <div style={{ fontSize: 12 }}>{t('ed.worldbuilderpanel.d044a7')} {genReport.blueprintHash.slice(0, 16)} {t('ed.worldbuilderpanel.406614')} {genReport.sceneHash.slice(0, 16)} {t('ed.worldbuilderpanel.dc8070')} {genReport.revision}</div>
           <div style={{ fontSize: 12 }}>{t('ed.worldbuilderpanel.485b7b')} {genReport.assetReport.generated.length} {t('ed.worldbuilderpanel.c6536c')} {genReport.assetReport.libraryUsed.length}</div>
           {genReport.assetReport.excluded.map((e) => (
-            <div key={e.assetId} style={{ fontSize: 12, color: 'var(--aether-warning, #d29922)' }}>
-              {t('ed.worldbuilderpanel.ec1b78')}  {e.name}（{e.menu}）：{e.reason}
+            <div key={e.assetId} style={{ fontSize: 12, display: 'flex', gap: 6, alignItems: 'center' }}>
+              <StatusBadge status="quarantined">{e.menu}</StatusBadge>
+              <span>{t('ed.worldbuilderpanel.ec1b78')} {e.name}：{e.reason}</span>
             </div>
           ))}
           {genReport.assetReport.fallbacks.map((f, i) => (
@@ -368,8 +368,9 @@ export function WorldBuilderPanel() {
               <Badge>{t('ed.worldbuilderpanel.f07084')} {quality.config['floatGap']}</Badge>
             </div>
             {quality.issues.map((i) => (
-              <div key={i.issueId} style={{ fontSize: 12, color: i.severity === 'error' ? 'var(--aether-danger, #e5534b)' : 'var(--aether-warning, #d29922)' }}>
-                [{i.type}] {i.objectId}: {i.evidence}
+              <div key={i.issueId} style={{ fontSize: 12, display: 'flex', gap: 6, alignItems: 'center' }}>
+                <StatusBadge status={i.severity === 'error' ? 'error' : 'warning'}>{i.severity}</StatusBadge>
+                <span>[{i.type}] {i.objectId}: {i.evidence}</span>
               </div>
             ))}
           </>

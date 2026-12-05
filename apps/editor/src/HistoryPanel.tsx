@@ -2,15 +2,15 @@
 // command records (WAL). Viewing never mutates scene state.
 import { useEffect, useState } from 'react';
 import {
-  Badge, Button, SectionTitle, t, useI18n,
+  Badge, Button, SectionTitle, StatusBadge, t, useI18n,
 } from '@aether/editor-ui';
 import { apiClient, type HistoryTimelineEntry } from './api.js';
 import { useEditor } from './store.js';
 
 function statusBadge(e: HistoryTimelineEntry) {
-  if (e.status === 'rejected') return <Badge tone="danger">{t('ed.historypanel.4c7c52')}</Badge>;
-  if (e.status === 'undone') return <Badge tone="warning">{t('ed.historypanel.61063b')}</Badge>;
-  return <Badge tone="success">{t('ed.historypanel.612157')}</Badge>;
+  if (e.status === 'rejected') return <StatusBadge status="error">{t('ed.historypanel.4c7c52')}</StatusBadge>;
+  if (e.status === 'undone') return <StatusBadge status="warning">{t('ed.historypanel.61063b')}</StatusBadge>;
+  return <StatusBadge status="ok">{t('ed.historypanel.612157')}</StatusBadge>;
 }
 
 function entryTitle(e: HistoryTimelineEntry): string {

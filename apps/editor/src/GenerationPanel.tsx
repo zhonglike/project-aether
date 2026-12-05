@@ -6,8 +6,7 @@
 // license layers are verified.
 import { useEffect, useState } from 'react';
 import {
-  Badge, Button, SectionTitle, TextInput, useToast, t as tr, useI18n,
-} from '@aether/editor-ui';
+  Badge, Button, SectionTitle, TextInput, useToast, t as tr, useI18n, StatusBadge } from '@aether/editor-ui';
 import { apiClient, type GenerationTaskInfo, type ProviderInfo } from './api.js';
 import { useEditor } from './store.js';
 
@@ -141,7 +140,7 @@ export function GenerationPanel() {
       {[...tasks].reverse().map((t) => (
         <div key={t.taskId} style={{ border: '1px solid var(--aether-border)', borderRadius: 6, padding: 8 }}>
           <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-            <Badge>{STATUS_LABEL[t.status] ?? t.status}</Badge>
+            <StatusBadge status={t.status === 'succeeded' || t.status === 'available' ? 'ok' : t.status === 'failed' || t.status === 'unavailable' || t.status === 'incompatible' ? 'error' : t.status === 'degraded' || t.status === 'cancelled' ? 'warning' : 'info'}>{STATUS_LABEL[t.status] ?? t.status}</StatusBadge>
             <span style={{ fontSize: 12 }}>{t.kind} · {t.providerId}/{t.modelId}</span>
             {t.testFixture && <Badge>{tr('ed.generationpanel.ee7cce')}</Badge>}
             <span style={{ fontSize: 11, color: 'var(--aether-text-muted)' }}>{tr('ed.generationpanel.31d1e4')} {t.attempts} {tr('ed.generationpanel.f7cac4')} {t.snapshot.versionHash.slice(0, 8)}</span>

@@ -1,6 +1,8 @@
 // Core controls (M30). All styling flows from CSS variables set by ThemeRoot.
 import { useState, type CSSProperties, type ReactNode } from 'react';
+import { STATUS_DESCRIPTORS, type StatusKind } from '@aether/localization';
 import { Icon, type IconName } from './icons.js';
+import { t, useI18n } from './i18n.js';
 
 const v = (name: string) => `var(--aether-${name})`;
 
@@ -19,13 +21,14 @@ export function Button({ children, onClick, variant = 'default', disabled, title
     danger: { background: v('danger-bg'), color: v('danger'), borderColor: v('danger') },
     ghost: { background: 'transparent', color: v('text-muted'), borderColor: 'transparent' },
   };
-  return <button style={{ ...base, ...variants[variant] }} onClick={onClick} disabled={disabled} title={title}>{children}</button>;
+  return <button type="button" style={{ ...base, ...variants[variant] }} onClick={onClick} disabled={disabled} title={title}>{children}</button>;
 }
 
 export function IconButton({ icon, onClick, title, active }: { icon: IconName; onClick?: () => void; title?: string; active?: boolean }) {
   return (
     <button
-      onClick={onClick} title={title}
+      type="button"
+      onClick={onClick} title={title} aria-label={title} aria-pressed={active}
       style={{
         background: active ? v('bg-active') : 'transparent', color: v('text-muted'), border: 'none',
         borderRadius: 6, padding: 6, cursor: 'pointer', display: 'inline-flex',
@@ -36,12 +39,13 @@ export function IconButton({ icon, onClick, title, active }: { icon: IconName; o
   );
 }
 
-export function TextInput({ value, onChange, placeholder, onEnter, style }: {
+export function TextInput({ value, onChange, placeholder, onEnter, style, ariaLabel, autoFocus }: {
   value: string; onChange: (v: string) => void; placeholder?: string; onEnter?: () => void; style?: CSSProperties;
+  ariaLabel?: string; autoFocus?: boolean;
 }) {
   return (
     <input
-      value={value} placeholder={placeholder}
+      value={value} placeholder={placeholder} aria-label={ariaLabel ?? placeholder} autoFocus={autoFocus}
       onChange={(e) => onChange(e.target.value)}
       onKeyDown={(e) => { if (e.key === 'Enter') onEnter?.(); }}
       style={{
@@ -74,12 +78,12 @@ export function NumberInput({ value, onChange, min, max, step = 0.1 }: {
   );
 }
 
-export function Select({ value, onChange, options }: {
-  value: string; onChange: (v: string) => void; options: { value: string; label: string }[];
+export function Select({ value, onChange, options, ariaLabel }: {
+  value: string; onChange: (v: string) => void; options: { value: string; label: string }[]; ariaLabel?: string;
 }) {
   return (
     <select
-      value={value} onChange={(e) => onChange(e.target.value)}
+      value={value} onChange={(e) => onChange(e.target.value)} aria-label={ariaLabel}
       style={{
         background: v('input-bg'), color: v('text'), border: `1px solid ${v('border')}`,
         borderRadius: 6, padding: '6px 8px', fontSize: 13,
@@ -93,27 +97,24 @@ export function Select({ value, onChange, options }: {
 export function Checkbox({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label?: string }) {
   return (
     <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontSize: 13 }}>
-      <span
-        onClick={() => onChange(!checked)}
-        style={{
-          width: 16, height: 16, borderRadius: 4, border: `1px solid ${v('border-strong')}`,
-          background: checked ? v('accent') : v('input-bg'), color: v('accent-text'),
-          display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-        }}
-      >
-        {checked && <Icon name="check" size={12} />}
-      </span>
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+        aria-label={label}
+        style={{ width: 16, height: 16, accentColor: v('accent'), cursor: 'pointer', flexShrink: 0 }}
+      />
       {label}
     </label>
   );
 }
 
-export function Slider({ value, onChange, min, max, step = 0.01 }: {
-  value: number; onChange: (v: number) => void; min: number; max: number; step?: number;
+export function Slider({ value, onChange, min, max, step = 0.01, ariaLabel }: {
+  value: number; onChange: (v: number) => void; min: number; max: number; step?: number; ariaLabel?: string;
 }) {
   return (
     <input
-      type="range" value={value} min={min} max={max} step={step}
+      type="range" value={value} min={min} max={max} step={step} aria-label={ariaLabel}
       onChange={(e) => onChange(Number(e.target.value))}
       style={{ accentColor: v('text'), flex: 1 }}
     />
@@ -130,9 +131,22 @@ export function Badge({ children, tone = 'default' }: { children: ReactNode; ton
   );
 }
 
+/** M35 colorblind-safe status: icon + text label, never color-only. */
+export function StatusBadge({ status, children }: { status: StatusKind; children?: ReactNode }) {
+  useI18n();
+  const d = STATUS_DESCRIPTORS[status];
+  const tone = status === 'ok' ? 'success' : status === 'warning' || status === 'quarantined' ? 'warning' : status === 'error' || status === 'blocked' ? 'danger' : 'default';
+  return (
+    <Badge tone={tone}>
+      <span aria-hidden="true">{d.icon}</span>{' '}
+      {children ?? t(d.labelKey)}
+    </Badge>
+  );
+}
+
 export function ProgressBar({ value }: { value: number }) {
   return (
-    <div style={{ height: 6, background: v('bg-active'), borderRadius: 3, overflow: 'hidden' }}>
+    <div role="progressbar" aria-valuenow={Math.round(value)} aria-valuemin={0} aria-valuemax={100} style={{ height: 6, background: v('bg-active'), borderRadius: 3, overflow: 'hidden' }}>
       <div style={{ height: '100%', width: `${Math.max(0, Math.min(100, value))}%`, background: v('accent'), transition: 'width 120ms' }} />
     </div>
   );

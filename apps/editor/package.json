@@ -12,16 +12,17 @@
     "build": "vite build"
   },
   "dependencies": {
+    "@aether/editor-ui": "workspace:*",
+    "@aether/engine-core": "workspace:*",
+    "@aether/localization": "workspace:*",
+    "@aether/preview": "workspace:*",
+    "@aether/renderer": "workspace:*",
+    "@aether/scripting": "workspace:*",
+    "@aether/terrain": "workspace:*",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "zustand": "^5.0.0",
-    "@aether/engine-core": "workspace:*",
-    "@aether/renderer": "workspace:*",
-    "@aether/editor-ui": "workspace:*",
     "three": "^0.187.0",
-    "@aether/terrain": "workspace:*",
-    "@aether/scripting": "workspace:*",
-    "@aether/preview": "workspace:*"
+    "zustand": "^5.0.0"
   },
   "devDependencies": {
     "vite": "^6.0.0",
