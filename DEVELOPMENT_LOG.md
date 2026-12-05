@@ -527,3 +527,5 @@
 - 平台证据（子 Agent B：a856bdb/477748a/35268f8）：Web 真浏览器 26/26（SOFTWARE-RENDERING）；Linux 锁/WAL/崩溃恢复全绿 + IT-01 哈希一致；PLATFORM_MATRIX：Linux SUPPORTED、Web EXPERIMENTAL、Windows EXPERIMENTAL、其余 UNSUPPORTED；README 双语平台节。
 - M17 报告 docs/M17_REPORT.md 完成（未宣称 Phase 5 完成）；全量回归 738 passed/3 skipped + typecheck 0 + pytest 17 + E2E m8/m32/m13 PASS（m8 首跑 OOM 失败记录保留）。
 
+
+- M34 联机完成（Phase 6 首模块）：FID-03 前置段（5ab850d/ae7deea/11b84b9/6e03ebb）导出处置 severity/disposition 分离、核心阻断不可豁免、导出时复验拒陈旧、豁免审计、面板 UI，T01..T10/B01..B06+E2E PASS；M34 核心包 703e886（协议/会话/模拟/服务器/TCP+WS 传输/客户端 SDK，28 测试）；宿主嵌入+后端 c586e70；编辑器面板+玩家加入 48ce6a3；多进程 E2E+压力 fa5c9e7；浏览器 E2E 8e04be3；指南第 11 章+manifest f7a406f。开发期失败记录保留：SDK 移动向量越界致序列停滞、开门 solid 误挡、吊销读到吊销后角色致 M0 能力残留、并发编辑 baseRevision 竞态、TCP 下 join 早于快照——均已修复并有回归覆盖；MP-T30 重言式断言已替换为真实收敛断言（未弱化）。docs/M34_REPORT.md；桥接 #24 待送。

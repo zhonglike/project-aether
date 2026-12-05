@@ -321,3 +321,5 @@
 - 指南校验：PLATFORM_MATRIX 更新后 manifest 新鲜度失败（预期），重新生成 capability-manifest.json 后 verify-agent-guide OK（46 命令/64 节点/74 路由）。
 - M17 Web 证据 26/26（docs/evidence/m17-web/）、Linux 证据全套件 exit 0（docs/evidence/m17-linux/；含保留的 pytest cwd 错误首跑日志）。
 
+
+- M34（2026-12-05）：multiplayer 28/28（MP-T01..T41）、engine-core FID03-T01..T10、build-export FID03-B01..B06、core-host 41/41、后端 pytest 17/17；E2E：e2e-fid03-disposition PASS、e2e-m34-multiplayer PASS（多进程：合作通关/WS 加入/吊销/宿主 SIGKILL 恢复 epoch 1→2/客户端崩溃恰好一次/洪泛遏制）、m34-stress PASS（8 客户端 ack p95 32ms、16 客户端 64ms、0 断线）、e2e-m34-browser PASS（面板+玩家加入+远程化身）。证据 docs/evidence/m34/。

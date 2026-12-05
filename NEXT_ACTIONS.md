@@ -1,8 +1,8 @@
 # NEXT_ACTIONS.md
 
-更新：2026-12-05（Phase 5：M8 PASS WITH ACTIONS 审查 #22 正式收官；M17 IMPLEMENTED 桥接就绪待 #23）
+更新：2026-12-05（Phase 6：P5 PASS WITH ACTIONS 审查 #23 收官；M34 IMPLEMENTED+TESTED 桥接就绪待 #24）
 
-0. **M17 已完成**：docs/M17_REPORT.md 送桥接 #23 裁决（P5 检查点 + M26-ACTION-02 关闭 + FID-03 导出策略 + QA 错误阻断导出的发布策略问题）。Windows 待所有者 PC §10 清单（deploy 重跑/场景全链哈希/winlock W1–W6/walLockMechanism/Windows pytest）。Web 升 SUPPORTED 需真机 GPU + 多浏览器证据。考试游戏关卡软性（KI-2026-12-05-EXAM-GATE）待指南维护者后续处理（冻结产物未改）。
+0. **M34 已完成**：docs/M34_REPORT.md 送桥接 #24 裁决（M34 验收 + FID-03 处置状态）。裁决 PASS 后按批准序进 **M35 本地化/无障碍**（其后 M27 插件 SDK；M27 前 FID-03 已入治理基线）。M34 已知限制：NAT/TLS 不在范围（localhost/LAN）、对话任务进度重启清零、恢复化身重生、Windows 联机待真机（TD-010 门控）、LAN 真实延迟未验证。Windows 待所有者 PC §10 清单（deploy 重跑/场景全链哈希/winlock W1–W6/walLockMechanism/Windows pytest）。Web 升 SUPPORTED 需真机 GPU + 多浏览器证据。考试游戏关卡软性（KI-2026-12-05-EXAM-GATE）待指南维护者后续处理（冻结产物未改）；M34/M35/M27 后需独立 Agent 回归 Ember Vale 或新考试游戏（审查 #23 治理）。
 
 1. M26 Perf Lab 已完成：docs/M26_REPORT.md 送桥接 #19 裁决；PASS 后按 Phase 5 序进 M32 QA Lab，并按审查 #18 定序启动 F1–F10 功能增补（F10→F4→F5→F6→F7→F8→F1→F2→F3→F9，docs/FEATURE_ROADMAP.md）；PASS WITH ACTIONS/BLOCKED 按清单整改复审。**裁决前不启动 M32。**
 2. M36 审查 #14 行动项已在前置段闭环（7454e33）：UV 意图/豁免/警告可见/哈希入阈值/TD-025·026·027 回归。

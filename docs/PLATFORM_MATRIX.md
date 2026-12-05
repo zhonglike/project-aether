@@ -41,3 +41,12 @@ States: **SUPPORTED**（有真机证据：安装/启动/IPC/文件系统/持久�
 | security | PASS | 导出包无后端凭据/URL（模式扫描零命中、相对路径）；游玩期间零外部请求 |
 
 维护规则：状态变更须附证据链接（测试报告/真机记录）；降级模式必须明示，不得以 EXPERIMENTAL 冒充 SUPPORTED。
+
+## 联机（M34，2026-12-05）
+
+| 平台 | 联机状态 | 证据与边界 |
+|---|---|---|
+| Linux (Ubuntu 24.04 x86_64) | VERIFIED（localhost/LAN 范围） | 多进程 E2E（真 Core Host + 2 TCP 客户端进程 + WS 客户端：合作通关、吊销、宿主 SIGKILL 恢复 epoch+1、客户端崩溃恰好一次、洪泛遏制）PASS；压力 8/16 客户端 ack p95 32/64ms、tick p95 1/3ms、0 断线；浏览器 E2E（面板+玩家加入）PASS。证据 `docs/evidence/m34/`，报告 `docs/M34_REPORT.md`。NAT 穿透/TLS 不在范围；LAN 真实延迟/丢包未单独验证。 |
+| Web (browser player) | EXPERIMENTAL（加入已验证） | 无头 Chromium 加入 WS 会话、服务器任务 HUD、远程化身渲染 PASS（SwiftShader 标注）。浏览器不能做主机（无法监听），主机必须是运行中的 Core Host。真实 GPU/多浏览器证据待补。 |
+| Windows 10/11 x64 | EXPERIMENTAL | TCP/WS 传输基于 Node net（平台中立，遵循 M17 TCP 经验：默认回环、LAN 显式绑定），但无真实 Windows 联机运行证据；TD-010 LockFileEx 仍 NOT VERIFIED，Windows 权威宣称继续受其门控。 |
+| macOS / Android / iOS | UNSUPPORTED | 未实现/未验证（不变）。 |

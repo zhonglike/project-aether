@@ -1,15 +1,15 @@
 # PROJECT_STATE.md — 当前项目状态
 
-更新：2026-12-05（**M17 多平台 IMPLEMENTED，桥接就绪待 #23 裁决**：Linux SUPPORTED（十领域证据，GPU NOT VERIFIED）、Web EXPERIMENTAL（真浏览器 26/26，SwiftShader 边界）、Windows EXPERIMENTAL（所有者 PC 待验）；M26-ACTION-02 证据已提交待桥接关闭；裁判发现 FID-01..04 已修复；docs/M17_REPORT.md。M8 已 PASS WITH ACTIONS 正式收官（审查 #22））
+更新：2026-12-05（**M34 联机 IMPLEMENTED+TESTED，桥接就绪待 #24 裁决**：权威联机（意图→M0、会话令牌/防重放/限流、角色与即时吊销、快照+增量同步、崩溃恢复恰好一次）；多进程 E2E + 8/16 压力 + 浏览器 E2E 全 PASS；FID-03 导出处置已闭环（核心阻断不可豁免、导出时复验、豁免审计）；docs/M34_REPORT.md。Phase 5 已 PASS WITH ACTIONS 正式收官（审查 #23），Phase 6 批准序 M34→M35→M27）
 
 ## 当前位置
 
-- 阶段：**Phase 5 进行中**（P4 PASS WITH ACTIONS 审查 #17；M26 PASS WITH ACTIONS 审查 #19）；开源仓库 https://github.com/zhonglike/project-aether（快照 8b53802，恢复验证通过）；**M26 Perf Lab + ACTION-01 污染控制完成**（VALID/CONTAMINATED/INVALID 分类、≥3 独立进程正式运行、暂停感知百分位门；TD-032/020/021 关闭、TD-007 OPEN；GPU NOT VERIFIED；docs/M26_PERF_LAB.md）；**F1–F10 批次完成**（docs/FEATURES_F1_F10_REPORT.md，提交 b228a03..d089ff8）
+- 阶段：**Phase 6 进行中**（P5 PASS WITH ACTIONS 审查 #23；Phase 6 批准序 M34→M35→M27）；开源仓库 https://github.com/zhonglike/project-aether；**M34 联机完成**（@aether/multiplayer：权威服务器内嵌 Core Host、TCP/WS 传输、编辑器联机面板、玩家按地址加入；multiplayer 28/28 + 多进程/压力/浏览器 E2E PASS；docs/M34_REPORT.md）；**FID-03 导出处置闭环**（severity/disposition 分离、核心阻断不可豁免、导出时复验拒陈旧报告、豁免审计、面板 UI；FID03-T01..T10/B01..B06 + E2E PASS）
 - P3 报告：docs/P3_REPORT.md；M13 报告：docs/M13_REPORT.md；M15 报告：docs/M15_REPORT.md；审查 #7–#10：docs/reviews/
 - RC-P1-01：**PASS（Linux python-fcntl 路径，审查 #6 裁决）**——WAL 持锁写入（持锁者==写入者）+ epoch++ 入 WAL 临界区 + 恢复运行最大值判过期 + excision 纵深；LOCK-T17..T20 全过。剩余标注：flock-cli 回退 **NOT VERIFIED**（未同等故障注入，TD-019）；Windows LockFileEx 未验证（TD-010）；全部失败/审查记录保留
 - M38 主体已完成：@aether/external-tools（注册表+真实探测、CLI/HTTP/文件/MCP 四通道、任务可靠性、M2→M36→M16 治理链导入、安全隔离、架构断言无 SceneStore 写路径）+ Core Host IPC/后端 10 路由/编辑器「外部工具」面板 + 真实本地工具 E2E PASS（ffmpeg/python3/Node 真实执行、故障注入零污染、截图 docs/evidence/m38/）；Blender 未装标 PARTIALLY VERIFIED；全量回归 pnpm test exit 0（external-tools 30、modeling 54、engine-core 179 等）、E2E m38/m36/m4/m16 全 PASS
 - M5 已完成（IMPLEMENTED）：@aether/world-builder（Blueprint 模型/两层校验/版本存储、规则规划器、Agent 通道、单事务确定性生成、许可门控资产、M13 质量闭环、演示世界实玩）+ 编辑器「AI 世界构建」面板 + E2E 全链 PASS（138 实体、M13 零问题、重开哈希一致、整世界 Undo/Redo、商用排除、Agent 通道、Runtime 实玩、M15 预览运行）；LLM 规划 PARTIALLY VERIFIED 待凭据；TD-032 生成延迟
-- 下一步：主 Agent 送桥接 #23（M17/P5 裁决 + ACTION-02 关闭 + FID-03 导出阻断策略）；Windows SUPPORTED 待所有者 PC 按 docs/WINDOWS_REMEDIATION_REPORT.md §10 清单验证。M8 已完成：build-export 13/13、E2E m8-export PASS（G1 138/138、G2 6/6、G3 SDK check/build/package pass、G4 非空转 2 关键事件等价、重复转换稳定、SDK 失败零污染）、面板 E2E PASS、全仓回归 680 passed/3 skipped + typecheck 0 + pytest 8
+- 下一步：主 Agent 送桥接 #24（M34 裁决）；裁决通过后按序进 M35（本地化/无障碍）。M34 边界：localhost/LAN 范围，NAT/TLS 不在范围；Windows 联机待真机（TD-010 仍 NOT VERIFIED）；对话任务进度重启清零、恢复化身重生于 PlayerStart（docs/M34_REPORT.md 已知限制）。Phase 5 收官状态：M26/M32/M8/M17 全过（审查 #19/#21/#22/#23），M26-ACTION-01/02 关闭
 
 ## 已完成（有证据）
 

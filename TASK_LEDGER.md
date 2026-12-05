@@ -27,7 +27,7 @@
 | P2 世界与运行时 | PASS WITH ACTIONS（审查 #6 裁决：技术阻塞关闭，建议所有者批准进入 Phase 3，明确非代替签字；批准前不启动 Phase 3） | docs/P2_REPORT.md、docs/reviews/P2_REVIEW_BRIDGE_006.md、docs/P2_FINAL_REPORT_006.md、docs/PHASE3_KICKOFF.md | 所有者批准 |
 | P3 开发环境 | PASS（审查 #11，2026-12-04） | docs/P3_REPORT.md、docs/reviews/ | — |
 | P4 资产生态 | PASS WITH ACTIONS（审查 #17，2026-12-04）；GitHub 开源存储+恢复验证完成（docs/GITHUB_STORAGE_REPORT.md） | docs/P4_REPORT.md、docs/reviews/P4_REVIEW_BRIDGE_017.md | Phase 5 已启动 |
-| P5 QA 与导出 | NOT STARTED | — | — |
+| P5 QA 与导出 | PASS WITH ACTIONS（审查 #23，2026-12-05） | docs/reviews/M17_P5_REVIEW_BRIDGE_023.md | Phase 6 已批准（M34→M35→M27） |
 | P6 高级系统 | NOT STARTED | — | — |
 | P7 自动化平台 | NOT STARTED | — | — |
 | P8 文档与发布 | NOT STARTED | — | — |
@@ -56,10 +56,10 @@
 | M7 One-Prompt Game（复合） | Phase 4–5 | NOT STARTED | — |
 | M26 Perf Lab | Phase 5 | PASS WITH ACTIONS（审查 #19）；ACTION-01 负载污染控制已闭环（b228a03：VALID/CONTAMINATED/INVALID、≥3 独立进程正式运行、暂停感知门控；GPU 与真机 NOT VERIFIED） | docs/M26_REPORT.md、docs/M26_PERF_LAB.md、docs/evidence/m26/ |
 | F1–F10 功能批次 | Phase 5 | IMPLEMENTED+TESTED+VERIFIED（11 项独立提交 dba6ba8..d089ff8，待桥接 #20 复核，未自批） | docs/FEATURES_F1_F10_REPORT.md、docs/evidence/features/ |
-| M32 QA Lab | Phase 5 | NOT STARTED（入口准备 docs/M32_ENTRY_PREP.md 已备，正式实施待桥接 #20 确认） | docs/M32_ENTRY_PREP.md |
-| M8 Export | Phase 5 | IMPLEMENTED（待桥接 #22） | docs/M8_REPORT.md；build-export 13/13；E2E PASS；TD-010 NOT VERIFIED |
-| M17 Multi-Platform | Phase 5 | NOT STARTED | — |
-| M34 Multiplayer | Phase 6 | NOT STARTED | — |
+| M32 QA Lab | Phase 5 | APPROVED（审查 #21 PASS WITH ACTIONS；ACTION-01 已关闭） | docs/M32_REPORT.md |
+| M8 Export | Phase 5 | APPROVED（审查 #22 PASS WITH ACTIONS） | docs/M8_REPORT.md；TD-010 NOT VERIFIED |
+| M17 Multi-Platform | Phase 5 | APPROVED（审查 #23 PASS） | docs/M17_REPORT.md、docs/PLATFORM_MATRIX.md |
+| M34 Multiplayer | Phase 6 | IMPLEMENTED+TESTED（桥接就绪待 #24）：权威联机（意图→M0、会话/令牌/防重放/限流、角色吊销、快照+增量、崩溃恰好一次）、TCP/WS、编辑器面板、玩家加入；multiplayer 28/28、多进程 E2E PASS、压力 8/16 PASS（ack p95 32/64ms、0 断线）、浏览器 E2E PASS；FID-03 导出处置闭环（T01..T10/B01..B06+E2E） | docs/M34_REPORT.md、docs/evidence/m34/ |
 | M35 Localization/A11y | Phase 6 | NOT STARTED | — |
 | M27 Plugin SDK | Phase 6 | NOT STARTED | — |
 | M18 Versioning | Phase 7 | NOT STARTED | — |
