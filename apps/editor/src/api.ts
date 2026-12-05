@@ -158,13 +158,50 @@ export const apiClient = {
     api<PerfRunResult>(`/api/scenes/${sceneId}/perf/run`, { method: 'POST', body: JSON.stringify(body) }),
   perfReport: (sceneId: string) =>
     api<PerfRunResult>(`/api/scenes/${sceneId}/perf/report`),
-  exportBuild: (sceneId: string, body: { target: string; commercial: boolean }) =>
+  exportDisposition: (sceneId: string, body: { commercial: boolean; waivers?: ExportWaiverInput[] }) =>
+    api<{ ok: boolean; disposition: ExportDispositionReport }>(`/api/scenes/${sceneId}/export/disposition`, { method: 'POST', body: JSON.stringify(body) }),
+  exportBuild: (sceneId: string, body: { target: string; commercial: boolean; waivers?: ExportWaiverInput[] }) =>
     api<ExportBuildResult>(`/api/scenes/${sceneId}/export/build`, { method: 'POST', body: JSON.stringify(body) }),
   exportStates: (sceneId: string, buildId: string) =>
     api<{ ok: boolean; states: { state: string; at: string }[] }>(`/api/scenes/${sceneId}/export/states?buildId=${encodeURIComponent(buildId)}`),
-  exportForgeax: (sceneId: string, body: { commercial: boolean; runSdk: boolean }) =>
+  exportForgeax: (sceneId: string, body: { commercial: boolean; runSdk: boolean; waivers?: ExportWaiverInput[] }) =>
     api<ExportForgeaxResult>(`/api/scenes/${sceneId}/export/forgeax`, { method: 'POST', body: JSON.stringify(body) }),
 };
+
+export interface ExportWaiverInput {
+  ruleId: string;
+  issueId?: string;
+  reason: string;
+}
+
+export interface DispositionFinding {
+  ruleId: string;
+  issueType?: string;
+  severity: string;
+  disposition: 'allow' | 'warn' | 'block';
+  core: boolean;
+  category: string;
+  sceneId: string;
+  objectId?: string;
+  issueId?: string;
+  position?: { x: number; y: number; z: number };
+  message: string;
+  waived: boolean;
+  waiver?: { ruleId: string; issueId?: string; operator: string; reason: string; at: string };
+}
+
+export interface ExportDispositionReport {
+  policyVersion: string;
+  rulesVersion: string;
+  commercial: boolean;
+  findings: DispositionFinding[];
+  blocking: DispositionFinding[];
+  warnings: DispositionFinding[];
+  waiversApplied: { ruleId: string; issueId?: string; operator: string; reason: string; at: string }[];
+  waiversRejected: { waiver: { ruleId: string; operator: string; reason: string }; reason: string }[];
+  verdict: 'pass' | 'blocked';
+  reportHash: string;
+}
 
 export interface ExportBuildResult {
   ok: boolean;
@@ -172,7 +209,11 @@ export interface ExportBuildResult {
   stage: string;
   errors: string[];
   outputDir?: string;
-  manifest?: { reproducibilityHash: string; files: number };
+  manifest?: {
+    reproducibilityHash: string; files: number;
+    qaDisposition?: { policyVersion: string; rulesVersion: string; reportHash: string; verdict: string; blockingCount: number; warningCount: number };
+  };
+  disposition?: ExportDispositionReport;
 }
 
 export interface ExportForgeaxResult {

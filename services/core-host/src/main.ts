@@ -31,7 +31,8 @@ import {
   QUALITY_PRESETS, qualityFromSceneSettings, resolveQuality, runBenchmark,
   type PerfReport, type QualityPresetId, type QualitySettings,
 } from '@aether/perf-lab';
-import { allocateOutputDir, buildProject, BuildStateStore, convertToForgeax, type BuildAsset } from '@aether/build-export';
+import { allocateOutputDir, buildProject, BuildStateStore, computeBuildDisposition, convertToForgeax, type BuildAsset, type BuildProject } from '@aether/build-export';
+import type { ExportWaiver } from '@aether/engine-core';
 import { fileURLToPath } from 'node:url';
 import * as crypto from 'node:crypto';
 import { AuthorityLock } from './lock.js';
@@ -361,6 +362,37 @@ async function main(): Promise<void> {
       if (!executor.permissions.has(actor, capability)) {
         throw new AetherError(ERR.PERMISSION_DENIED, `actor ${actor} lacks capability ${capability}`);
       }
+    };
+    // FID-03: assemble the export project exactly as the pipeline sees it
+    // (shared by exportDisposition preview and exportBuild).
+    const assembleBuildProject = (): BuildProject => {
+      const state = executor.getState();
+      const graphsRaw = state.settings['graphs'] ?? {};
+      const graphs = (Array.isArray(graphsRaw) ? graphsRaw : Object.values(graphsRaw as Record<string, unknown>)) as { graphId: string }[];
+      const assets: BuildAsset[] = [];
+      for (const e of library.list({})) {
+        const bytes = store.assets.read(e.assetId);
+        if (bytes) assets.push({ assetId: e.assetId, name: e.name, bytes, ext: e.format, license: e.license, expectedContentHash: e.contentHash });
+      }
+      const playerBundleDir = process.env.AETHER_PLAYER_DIST ?? path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'apps', 'player', 'dist');
+      return { name: state.name, scenes: [state], graphs: graphs.map((g) => ({ graphId: g.graphId, document: g })), assets, playerBundleDir, commitSha: 'host', engineVersion: '0.1.0' };
+    };
+    // Waiver operator is bound to the authenticated actor (never trusted
+    // from payload); timestamps are stamped server-side.
+    const parseWaivers = (raw: unknown, boundActor: string): ExportWaiver[] => {
+      if (!Array.isArray(raw)) return [];
+      const out: ExportWaiver[] = [];
+      for (const w of raw) {
+        if (!w || typeof w !== 'object') continue;
+        const rec = w as Record<string, unknown>;
+        if (typeof rec['ruleId'] !== 'string' || typeof rec['reason'] !== 'string') continue;
+        out.push({
+          ruleId: rec['ruleId'],
+          ...(typeof rec['issueId'] === 'string' ? { issueId: rec['issueId'] } : {}),
+          operator: boundActor, reason: rec['reason'], at: new Date().toISOString(),
+        });
+      }
+      return out;
     };
     const requireTools = (): { registry: ToolRegistry; service: ExternalToolService } => {
       if (!toolRegistry || !toolService) {
@@ -986,28 +1018,40 @@ async function main(): Promise<void> {
       case 'perfReport': {
         return { ok: true, report: lastPerfReport };
       }
+      case 'exportDisposition': {
+        // FID-03: fresh export disposition preview (read-only; the build
+        // pipeline re-validates at export time regardless).
+        requireCap('scene.admin');
+        const commercial = params['commercial'] === true;
+        const waivers = parseWaivers(params['waivers'], actor);
+        const project = assembleBuildProject();
+        const { report } = computeBuildDisposition(project, commercial, {
+          sceneRevisions: { [project.scenes[0]!.sceneId]: executor.currentRevision }, waivers,
+        });
+        return { ok: true, disposition: report };
+      }
       case 'exportBuild': {
         // M8: transactional build of the current scene. Write-gated by
         // scene.admin; output allocated under the scene data dir.
         requireCap('scene.admin');
         const target = params['target'] === 'windows-portable' ? 'windows-portable' : 'web';
         const commercial = params['commercial'] === true;
-        const state = executor.getState();
-        const graphsRaw = state.settings['graphs'] ?? {};
-        const graphs = (Array.isArray(graphsRaw) ? graphsRaw : Object.values(graphsRaw as Record<string, unknown>)) as { graphId: string }[];
-        const assets: BuildAsset[] = [];
-        for (const e of library.list({})) {
-          const bytes = store.assets.read(e.assetId);
-          if (bytes) assets.push({ assetId: e.assetId, name: e.name, bytes, ext: e.format, license: e.license });
-        }
-        const playerBundleDir = process.env.AETHER_PLAYER_DIST ?? path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'apps', 'player', 'dist');
+        const waivers = parseWaivers(params['waivers'], actor);
+        const project = assembleBuildProject();
         const alloc = allocateOutputDir({ root: path.join(path.dirname(args.sceneDir), 'aether-builds'), sourceProjectDir: args.sceneDir }, `export-${Date.now()}`);
         const result = buildProject(
-          { name: state.name, scenes: [state], graphs: graphs.map((g) => ({ graphId: g.graphId, document: g })), assets, playerBundleDir, commitSha: 'host', engineVersion: '0.1.0' },
-          { target, commercial, outputDir: alloc.dir, cacheDir: path.join(args.sceneDir, 'build-cache'), stateDir: path.join(args.sceneDir, 'build-states') },
+          project,
+          {
+            target, commercial, outputDir: alloc.dir, cacheDir: path.join(args.sceneDir, 'build-cache'), stateDir: path.join(args.sceneDir, 'build-states'),
+            qa: { sceneRevisions: { [project.scenes[0]!.sceneId]: executor.currentRevision }, waivers },
+          },
         );
-        audits.push({ event: 'export.build', ok: result.ok, buildId: result.buildId, target });
-        return { ok: result.ok, buildId: result.buildId, stage: result.stage, errors: result.errors, outputDir: result.outputDir, manifest: result.manifest ? { reproducibilityHash: result.manifest.reproducibilityHash, files: result.manifest.files.length } : undefined };
+        audits.push({ event: 'export.build', ok: result.ok, buildId: result.buildId, target, dispositionVerdict: result.disposition?.verdict, waivers: waivers.length });
+        return {
+          ok: result.ok, buildId: result.buildId, stage: result.stage, errors: result.errors, outputDir: result.outputDir,
+          manifest: result.manifest ? { reproducibilityHash: result.manifest.reproducibilityHash, files: result.manifest.files.length, qaDisposition: result.manifest.qaDisposition } : undefined,
+          disposition: result.disposition,
+        };
       }
       case 'exportStates': {
         const store2 = new BuildStateStore(path.join(args.sceneDir, 'build-states'));
@@ -1018,21 +1062,15 @@ async function main(): Promise<void> {
         requireCap('scene.admin');
         const sdkDir = process.env.AETHER_FORGEAX_SDK ?? '';
         if (!sdkDir) throw new AetherError(ERR.VALIDATION, 'ForgeAX SDK not configured (AETHER_FORGEAX_SDK)');
-        const state = executor.getState();
-        const graphsRaw = state.settings['graphs'] ?? {};
-        const graphs = (Array.isArray(graphsRaw) ? graphsRaw : Object.values(graphsRaw as Record<string, unknown>)) as never[];
-        const assets: BuildAsset[] = [];
-        for (const e of library.list({})) {
-          const bytes = store.assets.read(e.assetId);
-          if (bytes) assets.push({ assetId: e.assetId, name: e.name, bytes, ext: e.format, license: e.license });
-        }
+        const project = assembleBuildProject();
         const alloc = allocateOutputDir({ root: path.join(path.dirname(args.sceneDir), 'aether-builds'), sourceProjectDir: args.sceneDir }, `forgeax-${Date.now()}`);
-        const result = convertToForgeax(state, graphs, assets, {
+        const result = convertToForgeax(project.scenes[0]!, project.graphs.map((g) => g.document) as never[], project.assets, {
           sdkDir, stagingDir: alloc.dir + '.staging', publishDir: alloc.dir,
           commercial: params['commercial'] === true, runSdk: params['runSdk'] !== false, sdkTimeoutMs: 1_200_000,
+          sceneRevision: executor.currentRevision, waivers: parseWaivers(params['waivers'], actor),
         });
-        audits.push({ event: 'export.forgeax', ok: result.ok });
-        return { ok: result.ok, stage: result.stage, errors: result.errors, report: result.report, publishDir: result.publishDir };
+        audits.push({ event: 'export.forgeax', ok: result.ok, dispositionVerdict: result.disposition?.verdict });
+        return { ok: result.ok, stage: result.stage, errors: result.errors, report: result.report, publishDir: result.publishDir, disposition: result.disposition };
       }
       default:
         throw new AetherError(ERR.VALIDATION, `unknown method ${method}`);

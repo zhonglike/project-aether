@@ -1,0 +1,19 @@
+{
+  "evidenceClass": "local-real",
+  "checks": [
+    "API disposition verdict blocked",
+    "blocking finding names rule + object, waivable",
+    "build blocked at qa-disposition (qa-disposition)",
+    "build errors carry location",
+    "empty-reason waiver rejected, still blocked",
+    "panel shows blocked verdict + rule",
+    "panel waiver + reason -> build PACKAGE_VERIFIED"
+  ],
+  "apiDisposition": {
+    "verdict": "blocked",
+    "rulesVersion": "fid03-rules-cc47fe2a1199",
+    "blocking": [
+      "qa.FLOW_QUEST_TARGET_MISSING"
+    ]
+  }
+}

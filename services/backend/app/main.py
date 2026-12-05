@@ -229,14 +229,27 @@ class PerfRun(BaseModel):
     scaleTierIds: list[str] | None = None
 
 
+class ExportWaiver(BaseModel):
+    ruleId: str
+    issueId: str | None = None
+    reason: str
+
+
 class ExportBuild(BaseModel):
     target: str = "web"
     commercial: bool = False
+    waivers: list[ExportWaiver] | None = None
+
+
+class ExportDisposition(BaseModel):
+    commercial: bool = False
+    waivers: list[ExportWaiver] | None = None
 
 
 class ExportForgeax(BaseModel):
     commercial: bool = False
     runSdk: bool = True
+    waivers: list[ExportWaiver] | None = None
 
 
 class PerfPreset(BaseModel):
@@ -847,13 +860,23 @@ def perf_report(scene_id: str, x_aether_token: str | None = Header(None), x_aeth
 # ---- M8 Build & Export -------------------------------------------------------
 
 
+@app.post("/api/scenes/{scene_id}/export/disposition")
+def export_disposition(scene_id: str, body: ExportDisposition, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.call("exportDisposition", body.model_dump(exclude_none=True), timeout=300.0))
+    db.audit(actor, scene_id, "export.disposition", {"verdict": (result.get("disposition") or {}).get("verdict"), "waivers": len(body.waivers or [])})
+    return result
+
+
 @app.post("/api/scenes/{scene_id}/export/build")
 def export_build(scene_id: str, body: ExportBuild, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
     actor = authenticate(x_aether_token, x_aether_actor)
     scene = scene_or_404(scene_id)
     client = host_client(scene, actor)
     result = ipc_or_502(lambda: client.call("exportBuild", body.model_dump(exclude_none=True), timeout=600.0))
-    db.audit(actor, scene_id, "export.build", {"buildId": result.get("buildId"), "ok": result.get("ok"), "target": body.target})
+    db.audit(actor, scene_id, "export.build", {"buildId": result.get("buildId"), "ok": result.get("ok"), "target": body.target, "waivers": len(body.waivers or [])})
     return result
 
 
