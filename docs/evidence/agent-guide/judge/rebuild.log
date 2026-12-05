@@ -1,0 +1,20 @@
+  ok: build inputs ready (2 graphs, 7 assets)
+  ok: Stage B commercial web build ok
+  ok: build manifest verifies
+  ok: scene1 alias present
+  ok: LICENSES.txt present
+  ok: browser screenshot captured (SwiftShader) (250381 bytes)
+  CDP DOM poll: quest=true scene=true objective=true
+  ok: browser DOM shows quest + scene name + objective
+  ok: Stage D reopen: state hash matches Stage B (4fe1bd8729a8)
+  ok: Stage D rebuild ok
+  ok: Stage D reproducibility hash matches (01abca4c5568 vs 01abca4c5568)
+  ok: Stage D: walk to elder
+  ok: Stage D: walk to lever
+  ok: Stage D: cross bridge
+  ok: Stage D: walk to 1
+  ok: Stage D: walk to 2
+  ok: Stage D: walk to 3
+  ok: Stage D: walk to beacon
+  ok: Stage D: win reproduced
+PASS rebuild-exam: 18 checks, reproHash=01abca4c5568

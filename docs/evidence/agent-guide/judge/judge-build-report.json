@@ -1,0 +1,133 @@
+{
+  "stage": "B-build",
+  "game": "Ember Vale",
+  "sceneId": "exam-vale",
+  "worldgenMs": 2378,
+  "generation": {
+    "entityCount": 138,
+    "commandCount": 267,
+    "counts": {
+      "buildings": 6,
+      "vegetation": 76,
+      "rocks": 42,
+      "roads": 3,
+      "bridges": 1,
+      "pois": 9
+    },
+    "sceneHash": "acfc99ecd38824c8064ee0d57b10b182236bbd061e3933615afd80aaad12004a",
+    "assetReport": {
+      "generated": [
+        {
+          "assetId": "30b243d3-53a3-4a3b-a42b-ce459008bd56",
+          "generator": "house",
+          "name": "world-house-v1"
+        },
+        {
+          "assetId": "3764ac32-f540-4331-91a5-8c4408755902",
+          "generator": "house",
+          "name": "world-house-v2"
+        },
+        {
+          "assetId": "15623acf-82d8-4a7e-acc2-acdfda53bbf2",
+          "generator": "house",
+          "name": "world-house-v3"
+        },
+        {
+          "assetId": "9688afbb-b834-4b6a-900f-467a82f59ab5",
+          "generator": "vegetation",
+          "name": "world-tree"
+        },
+        {
+          "assetId": "1ced30cb-fee2-49ef-a1fb-431d709ea8b0",
+          "generator": "vegetation",
+          "name": "world-bush"
+        },
+        {
+          "assetId": "69c1b63b-d0f0-46fb-a6b0-2e544a1f3cce",
+          "generator": "rock",
+          "name": "world-rock"
+        }
+      ],
+      "libraryUsed": [],
+      "excluded": [],
+      "fallbacks": [
+        "no eligible library building asset; used M36 generated houses"
+      ],
+      "qualityRejected": []
+    }
+  },
+  "examGraph": {
+    "nodes": 83,
+    "edges": 77,
+    "compileDiagnostics": []
+  },
+  "propAsset": {
+    "assetId": "92663cf9-f4ca-470f-bd2a-df0d78a961b3",
+    "contentHash": "a92f16a437751272b2d56983255b1647fa9fbbf1140c925a45fb794ce4677ba6",
+    "qualityGateOk": true
+  },
+  "wardenPatrolPointsFinal": [
+    {
+      "x": 86,
+      "z": -20
+    },
+    {
+      "x": 91.5,
+      "z": -6.5
+    }
+  ],
+  "revision": 6,
+  "stateHash": "4fe1bd8729a8fd60a7b1a48777c187b164cdc9f819dc8e00524b42a394c8b274",
+  "checks": [
+    {
+      "name": "world generated",
+      "pass": true,
+      "detail": "138 entities in 2378ms"
+    },
+    {
+      "name": "exam graph compiles with zero errors",
+      "pass": true,
+      "detail": "83 nodes, diagnostics: []"
+    },
+    {
+      "name": "extension transaction committed",
+      "pass": true,
+      "detail": "revision 2"
+    },
+    {
+      "name": "prop mesh passes quality gate",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "prop asset imported",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "prop asset placed",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "diagnostics error-clean after repair loop",
+      "pass": true,
+      "detail": "3 repair rounds, 1612ms"
+    },
+    {
+      "name": "crash recovery: hash identical after reopen",
+      "pass": true,
+      "detail": "rev 6"
+    },
+    {
+      "name": "WAL replay past checkpoint recovers probe",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "probe undone, Stage B hash restored",
+      "pass": true,
+      "detail": ""
+    }
+  ]
+}

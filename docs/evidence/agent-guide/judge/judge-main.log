@@ -1,0 +1,48 @@
+  ok: inventory: >=140 entities (143)
+  ok: inventory: >=3 interactables (5)
+  ok: inventory: >=1 NPC (2)
+  ok: inventory: >=3 quests (3)
+  ok: license: library non-empty (7 entries)
+  ok: license: every asset bytes present
+  ok: license: every asset commercial-menu legal (exam-prop.glb:commercial, world-bush:commercial, world-house-v1:commercial, world-house-v2:commercial, world-house-v3:commercial, world-rock:commercial, world-tree:commercial)
+  ok: license gate: NC asset blocks commercial build (stage=license-gate exam-prop.glb (unverified): asset layer (CC-BY-NC-4.0) denies commercial use; declaration claims VERIFIED without matching verification evidence)
+  ok: fault store recovered at Stage B hash (4fe1bd8729a8)
+  ok: fault: walk to elder
+  ok: fault: blessing obtained
+  ok: fault: walk to lever
+  ok: fault EFFECT: gate stays closed despite blessing+lever (gateY=5.53 sceneY=5.53)
+  ok: fault EFFECT: bridge impassable (win unreachable)
+  ok: fault DETECTED by compiler UNREACHABLE warnings (6 unreachable warnings; errors=0 m32=false behavioral=true)
+  ok: repair: QA error-clean
+  ok: repair: walk to elder
+  ok: repair: walk to lever
+  ok: repair: gate opens again (gateY=8.93)
+  ok: save: walk to elder
+  ok: save: walk to lever
+  ok: save: cross bridge
+  ok: save: walk to crystal 1
+  ok: save: crystal 1 collected
+  ok: save: load returns save data
+  ok: save: flags consistent after reopen ({"elderBlessing":true,"gateOpen":true})
+  ok: save: inventory consistent
+  ok: save: player position restored (<=2m) (dx=0.00 dz=0.00)
+  ok: save: continue crystal 2
+  ok: save: objective rewritten by next script event (Gather 3 vale crystals)
+  ok: save: continue crystal 3
+  ok: save: reach beacon
+  ok: save: win after reopen
+  ok: 3min: no NaN player position
+  ok: 3min: player stayed in world bounds ({"x":-46.469153717735026,"y":5.407502831884897,"z":1.03521621638356})
+  ok: 3min: warden alive (moved or chased) (9.29m)
+  ok: 3min: step p99 < 16.7ms (60fps budget, headless CPU) (p99=0.730ms)
+  ok: build1 ok
+  ok: build2 ok
+  ok: reproducibility hash stable across two builds (f2cc172f3c25 vs f2cc172f3c25)
+  ok: verifyManifest b1
+  ok: verifyManifest b2
+  ok: manual sha256: every manifest file verifies (14/14)
+  ok: LICENSES.txt present in export
+  ok: serve: index 200
+  ok: serve: exported scene 200 with beacon
+  ok: serve: path traversal blocked
+PASS judge-main: 47 checks

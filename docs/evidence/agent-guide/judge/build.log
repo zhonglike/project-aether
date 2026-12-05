@@ -1,0 +1,11 @@
+  ok: world generated (138 entities in 2378ms)
+  ok: exam graph compiles with zero errors (83 nodes, diagnostics: [])
+  ok: extension transaction committed (revision 2)
+  ok: prop mesh passes quality gate
+  ok: prop asset imported
+  ok: prop asset placed
+  ok: diagnostics error-clean after repair loop (3 repair rounds, 1612ms)
+  ok: crash recovery: hash identical after reopen (rev 6)
+  ok: WAL replay past checkpoint recovers probe
+  ok: probe undone, Stage B hash restored
+PASS build-exam: 10 checks, revision=6 hash=4fe1bd8729a8

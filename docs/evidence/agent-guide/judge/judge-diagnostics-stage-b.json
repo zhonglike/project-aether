@@ -1,0 +1,241 @@
+{
+  "stage": "B-diagnostics",
+  "initial": {
+    "geometry": {
+      "errors": 0,
+      "warnings": 0,
+      "resultHash": "4f53cda18c2baa0c"
+    },
+    "qa": {
+      "errors": 24,
+      "warnings": 3,
+      "reportHash": "225745ae2efc9f6a",
+      "skipped": []
+    }
+  },
+  "repairRounds": [
+    {
+      "round": 1,
+      "geometryErrors": [],
+      "qaErrors": [
+        {
+          "type": "COLLISION_INTERPENETRATION",
+          "objectId": "wb-9a8ab133-veg-forest-east-27",
+          "evidence": "wb-9a8ab133-veg-forest-east-27 interpenetrates wb-9a8ab133-veg-forest-east-21 by 0.88m (overlap 1.61x0.88x1.60m)"
+        },
+        {
+          "type": "COLLISION_INTERPENETRATION",
+          "objectId": "wb-9a8ab133-veg-forest-east-28",
+          "evidence": "wb-9a8ab133-veg-forest-east-28 interpenetrates wb-9a8ab133-veg-forest-east-14 by 2.22m (overlap 4.06x5.00x2.22m)"
+        },
+        {
+          "type": "COLLISION_INTERPENETRATION",
+          "objectId": "wb-9a8ab133-veg-forest-east-32",
+          "evidence": "wb-9a8ab133-veg-forest-east-32 interpenetrates wb-9a8ab133-veg-forest-east-1 by 0.74m (overlap 0.74x5.91x3.07m)"
+        },
+        {
+          "type": "COLLISION_INTERPENETRATION",
+          "objectId": "wb-9a8ab133-veg-forest-east-33",
+          "evidence": "wb-9a8ab133-veg-forest-east-33 interpenetrates wb-9a8ab133-veg-forest-east-28 by 1.07m (overlap 1.87x1.07x1.08m)"
+        },
+        {
+          "type": "COLLISION_INTERPENETRATION",
+          "objectId": "wb-9a8ab133-veg-forest-east-34",
+          "evidence": "wb-9a8ab133-veg-forest-east-34 interpenetrates wb-9a8ab133-veg-forest-east-26 by 1.80m (overlap 1.80x5.96x3.76m)"
+        },
+        {
+          "type": "COLLISION_INTERPENETRATION",
+          "objectId": "wb-9a8ab133-veg-forest-east-36",
+          "evidence": "wb-9a8ab133-veg-forest-east-36 interpenetrates wb-9a8ab133-veg-forest-east-13 by 1.62m (overlap 2.82x5.16x1.62m)"
+        },
+        {
+          "type": "COLLISION_INTERPENETRATION",
+          "objectId": "wb-9a8ab133-veg-forest-east-38",
+          "evidence": "wb-9a8ab133-veg-forest-east-38 interpenetrates wb-9a8ab133-veg-forest-east-36 by 0.98m (overlap 1.38x0.98x1.17m)"
+        },
+        {
+          "type": "COLLISION_INTERPENETRATION",
+          "objectId": "wb-9a8ab133-veg-forest-east-38",
+          "evidence": "wb-9a8ab133-veg-forest-east-38 interpenetrates wb-9a8ab133-veg-forest-east-13 by 1.06m (overlap 1.38x1.06x1.39m)"
+        },
+        {
+          "type": "COLLISION_INTERPENETRATION",
+          "objectId": "wb-9a8ab133-veg-forest-east-42",
+          "evidence": "wb-9a8ab133-veg-forest-east-42 interpenetrates wb-9a8ab133-veg-forest-east-25 by 0.83m (overlap 0.89x0.83x0.97m)"
+        },
+        {
+          "type": "COLLISION_INTERPENETRATION",
+          "objectId": "wb-9a8ab133-veg-forest-east-46",
+          "evidence": "wb-9a8ab133-veg-forest-east-46 interpenetrates wb-9a8ab133-veg-forest-east-11 by 0.92m (overlap 2.45x6.04x0.92m)"
+        },
+        {
+          "type": "COLLISION_INTERPENETRATION",
+          "objectId": "wb-9a8ab133-veg-forest-east-47",
+          "evidence": "wb-9a8ab133-veg-forest-east-47 interpenetrates wb-9a8ab133-veg-forest-east-42 by 0.67m (overlap 2.04x5.63x0.67m)"
+        },
+        {
+          "type": "COLLISION_INTERPENETRATION",
+          "objectId": "wb-9a8ab133-veg-forest-east-53",
+          "evidence": "wb-9a8ab133-veg-forest-east-53 interpenetrates wb-9a8ab133-veg-forest-east-23 by 1.26m (overlap 1.26x4.57x2.09m)"
+        },
+        {
+          "type": "COLLISION_INTERPENETRATION",
+          "objectId": "wb-9a8ab133-veg-forest-east-57",
+          "evidence": "wb-9a8ab133-veg-forest-east-57 interpenetrates wb-9a8ab133-veg-forest-east-52 by 0.91m (overlap 1.92x4.35x0.91m)"
+        },
+        {
+          "type": "COLLISION_INTERPENETRATION",
+          "objectId": "wb-9a8ab133-veg-forest-east-58",
+          "evidence": "wb-9a8ab133-veg-forest-east-58 interpenetrates wb-9a8ab133-veg-forest-east-15 by 0.59m (overlap 0.59x3.31x1.01m)"
+        },
+        {
+          "type": "COLLISION_INTERPENETRATION",
+          "objectId": "wb-9a8ab133-veg-forest-east-59",
+          "evidence": "wb-9a8ab133-veg-forest-east-59 interpenetrates wb-9a8ab133-veg-forest-east-4 by 0.82m (overlap 2.34x2.94x0.82m)"
+        },
+        {
+          "type": "COLLISION_INTERPENETRATION",
+          "objectId": "wb-9a8ab133-veg-forest-east-65",
+          "evidence": "wb-9a8ab133-veg-forest-east-65 interpenetrates wb-9a8ab133-veg-forest-east-22 by 1.44m (overlap 4.79x6.53x1.44m)"
+        },
+        {
+          "type": "COLLISION_INTERPENETRATION",
+          "objectId": "wb-9a8ab133-veg-forest-east-8",
+          "evidence": "wb-9a8ab133-veg-forest-east-8 interpenetrates wb-9a8ab133-veg-forest-east-1 by 2.82m (overlap 2.82x4.84x3.10m)"
+        },
+        {
+          "type": "COLLISION_INTERPENETRATION",
+          "objectId": "wb-9a8ab133-veg-forest-east-9",
+          "evidence": "wb-9a8ab133-veg-forest-east-9 interpenetrates wb-9a8ab133-veg-forest-east-27 by 0.73m (overlap 1.70x3.22x0.73m)"
+        },
+        {
+          "type": "COLLISION_INTERPENETRATION",
+          "objectId": "wb-9a8ab133-veg-grove-west-8",
+          "evidence": "wb-9a8ab133-veg-grove-west-8 interpenetrates wb-9a8ab133-veg-grove-west-7 by 1.50m (overlap 1.50x1.72x2.49m)"
+        },
+        {
+          "type": "COLLISION_INTERPENETRATION",
+          "objectId": "wb-9a8ab133-veg-rocks-north-27",
+          "evidence": "wb-9a8ab133-veg-rocks-north-27 interpenetrates wb-9a8ab133-veg-rocks-north-16 by 1.57m (overlap 2.35x1.57x1.87m)"
+        },
+        {
+          "type": "COLLISION_INTERPENETRATION",
+          "objectId": "wb-9a8ab133-veg-rocks-north-4",
+          "evidence": "wb-9a8ab133-veg-rocks-north-4 interpenetrates wb-9a8ab133-veg-rocks-north-16 by 1.60m (overlap 2.42x2.69x1.60m)"
+        },
+        {
+          "type": "COLLISION_INTERPENETRATION",
+          "objectId": "wb-9a8ab133-veg-rocks-north-9",
+          "evidence": "wb-9a8ab133-veg-rocks-north-9 interpenetrates wb-9a8ab133-veg-rocks-north-18 by 2.13m (overlap 3.79x2.13x2.87m)"
+        },
+        {
+          "type": "NAV_UNREACHABLE",
+          "objectId": "beacon",
+          "evidence": "quest reach target at (66.0, 0.0) is 2.5m from the nearest reachable cell (reach 2m)"
+        },
+        {
+          "type": "NAV_UNREACHABLE",
+          "objectId": "warden",
+          "evidence": "patrol point 1 at (92.0, -8.0) is 1.6m from the nearest reachable cell (reach 1m)"
+        }
+      ],
+      "commandsApplied": 23,
+      "revisionAfter": 4
+    },
+    {
+      "round": 2,
+      "geometryErrors": [],
+      "qaErrors": [
+        {
+          "type": "COLLISION_INTERPENETRATION",
+          "objectId": "wb-9a8ab133-veg-forest-east-27",
+          "evidence": "wb-9a8ab133-veg-forest-east-27 interpenetrates wb-9a8ab133-veg-forest-east-21 by 0.83m (overlap 1.61x0.88x0.83m)"
+        },
+        {
+          "type": "COLLISION_INTERPENETRATION",
+          "objectId": "wb-9a8ab133-veg-forest-east-33",
+          "evidence": "wb-9a8ab133-veg-forest-east-33 interpenetrates wb-9a8ab133-veg-forest-east-28 by 1.07m (overlap 1.87x1.07x1.87m)"
+        },
+        {
+          "type": "COLLISION_INTERPENETRATION",
+          "objectId": "wb-9a8ab133-veg-forest-east-8",
+          "evidence": "wb-9a8ab133-veg-forest-east-8 interpenetrates wb-9a8ab133-veg-forest-east-32 by 2.05m (overlap 2.54x4.84x2.05m)"
+        },
+        {
+          "type": "COLLISION_INTERPENETRATION",
+          "objectId": "wb-9a8ab133-veg-forest-east-9",
+          "evidence": "wb-9a8ab133-veg-forest-east-9 interpenetrates wb-9a8ab133-veg-forest-east-27 by 1.60m (overlap 1.70x3.22x1.60m)"
+        }
+      ],
+      "commandsApplied": 4,
+      "revisionAfter": 5
+    },
+    {
+      "round": 3,
+      "geometryErrors": [],
+      "qaErrors": [
+        {
+          "type": "COLLISION_INTERPENETRATION",
+          "objectId": "wb-9a8ab133-veg-forest-east-33",
+          "evidence": "wb-9a8ab133-veg-forest-east-33 interpenetrates wb-9a8ab133-veg-forest-east-28 by 1.07m (overlap 1.16x1.07x1.87m)"
+        },
+        {
+          "type": "COLLISION_INTERPENETRATION",
+          "objectId": "wb-9a8ab133-veg-forest-east-9",
+          "evidence": "wb-9a8ab133-veg-forest-east-9 interpenetrates wb-9a8ab133-veg-forest-east-27 by 0.83m (overlap 1.70x3.22x0.83m)"
+        },
+        {
+          "type": "NAV_UNREACHABLE",
+          "objectId": "wb-9a8ab133-poi-crystal-1",
+          "evidence": "item pickup at (64.0, -10.0) is 1.6m from the nearest reachable cell (reach 1.5m)"
+        }
+      ],
+      "commandsApplied": 3,
+      "revisionAfter": 6
+    }
+  ],
+  "final": {
+    "geometry": {
+      "errors": 0,
+      "warnings": [],
+      "resultHash": "4f53cda18c2baa0c"
+    },
+    "qa": {
+      "errors": 0,
+      "warnings": [
+        {
+          "type": "COLLISION_INTERPENETRATION",
+          "objectId": "wb-9a8ab133-veg-forest-east-19",
+          "evidence": "wb-9a8ab133-veg-forest-east-19 interpenetrates wb-9a8ab133-veg-forest-east-16 by 0.38m (overlap 0.38x0.79x0.40m)"
+        },
+        {
+          "type": "COLLISION_INTERPENETRATION",
+          "objectId": "wb-9a8ab133-veg-forest-east-2",
+          "evidence": "wb-9a8ab133-veg-forest-east-2 interpenetrates wb-9a8ab133-veg-forest-east-17 by 0.16m (overlap 0.16x1.15x1.56m)"
+        },
+        {
+          "type": "COLLISION_INTERPENETRATION",
+          "objectId": "wb-9a8ab133-veg-forest-east-34",
+          "evidence": "wb-9a8ab133-veg-forest-east-34 interpenetrates wb-9a8ab133-veg-forest-east-33 by 0.23m (overlap 0.23x1.07x1.87m)"
+        },
+        {
+          "type": "COLLISION_INTERPENETRATION",
+          "objectId": "wb-9a8ab133-veg-forest-east-38",
+          "evidence": "wb-9a8ab133-veg-forest-east-38 interpenetrates wb-9a8ab133-veg-forest-east-13 by 0.33m (overlap 0.33x1.06x1.39m)"
+        },
+        {
+          "type": "COLLISION_INTERPENETRATION",
+          "objectId": "wb-9a8ab133-veg-forest-east-8",
+          "evidence": "wb-9a8ab133-veg-forest-east-8 interpenetrates wb-9a8ab133-veg-forest-east-54 by 0.35m (overlap 1.78x4.71x0.35m)"
+        },
+        {
+          "type": "COLLISION_INTERPENETRATION",
+          "objectId": "wb-9a8ab133-veg-forest-east-8",
+          "evidence": "wb-9a8ab133-veg-forest-east-8 interpenetrates wb-9a8ab133-veg-forest-east-1 by 0.26m (overlap 0.26x4.84x1.03m)"
+        }
+      ],
+      "reportHash": "83fa7d31bd0b026d"
+    }
+  },
+  "diagMs": 1612
+}

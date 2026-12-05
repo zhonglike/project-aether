@@ -1,0 +1,137 @@
+{
+  "stage": "A-environment-backend",
+  "updateCheck": {
+    "checkedAt": "2026-12-05T06:34:09.813Z",
+    "current": "0.1.0",
+    "latest": "0.1.0-p4",
+    "updateAvailable": false,
+    "url": "https://github.com/zhonglike/project-aether/releases/tag/v0.1.0-p4",
+    "source": "release",
+    "currentCommit": "e3e580cf18cdafd69eb9e005366b0958fc69933e",
+    "latestCommit": "e3e580cf18cdafd69eb9e005366b0958fc69933e",
+    "note": null
+  },
+  "doctor": {
+    "exit": 0,
+    "problems": []
+  },
+  "transcript": [
+    {
+      "step": "update-check",
+      "detail": "{\"checkedAt\":\"2026-12-05T06:34:09.813Z\",\"current\":\"0.1.0\",\"latest\":\"0.1.0-p4\",\"updateAvailable\":false,\"url\":\"https://github.com/zhonglike/project-aether/releases/tag/v0.1.0-p4\",\"source\":\"release\",\"currentCommit\":\"e3e580cf18cdafd69eb9e005366b0958fc69933e\",\"latestCommit\":\"e3e580cf18cdafd69eb9e005366b0958fc69933e\",\"note\":null}"
+    },
+    {
+      "step": "doctor",
+      "detail": "exit=0 healthy=undefined"
+    },
+    {
+      "step": "doctor problems",
+      "detail": "none"
+    },
+    {
+      "step": "GET /api/health",
+      "detail": "200"
+    },
+    {
+      "step": "GET /api/dev/session",
+      "detail": "token acquired (value not recorded)"
+    },
+    {
+      "step": "POST /api/projects",
+      "detail": "08c71bcba984"
+    },
+    {
+      "step": "POST /api/projects/{id}/scenes",
+      "detail": "6259ed3a2ba3"
+    },
+    {
+      "step": "POST /api/scenes/{id}/open",
+      "detail": "revision=0"
+    },
+    {
+      "step": "POST /api/scenes/{id}/commands",
+      "detail": "committed"
+    },
+    {
+      "step": "GET /api/scenes/{id}/history",
+      "detail": "2 entries"
+    }
+  ],
+  "checks": [
+    {
+      "name": "update-check ran (exit 0)",
+      "pass": true,
+      "detail": "current=0.1.0 updateAvailable=false"
+    },
+    {
+      "name": "doctor executed",
+      "pass": true,
+      "detail": "exit 0"
+    },
+    {
+      "name": "backend health",
+      "pass": true,
+      "detail": "or application startup.\nINFO:     Application startup complete.\nINFO:     Uvicorn running on http://127.0.0.1:8137 (Press CTRL+C to quit)\nINFO:     127.0.0.1:58332 - \"GET /api/health HTTP/1.1\" 200 OK\n"
+    },
+    {
+      "name": "unauthenticated request rejected",
+      "pass": true,
+      "detail": "status 401"
+    },
+    {
+      "name": "dev session token issued",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "project created",
+      "pass": true,
+      "detail": "08c71bcba984"
+    },
+    {
+      "name": "scene created",
+      "pass": true,
+      "detail": "6259ed3a2ba3"
+    },
+    {
+      "name": "scene opened (Core Host started)",
+      "pass": true,
+      "detail": "{\"hostInstanceId\":\"6fa52b66-c402-4355-874d-8d065441eebe\",\"fencingEpoch\":1,\"lockMechanism\":\"flock\",\"walLockMechanism\":\"python-fcntl\",\"walHelperPid\":82734,\"revisi"
+    },
+    {
+      "name": "state readable with revision",
+      "pass": true,
+      "detail": "rev 0"
+    },
+    {
+      "name": "entity.create committed via API",
+      "pass": true,
+      "detail": "{\"status\":\"committed\",\"revision\":1,\"commandId\":\"stage-a-1\"}"
+    },
+    {
+      "name": "hero visible in state, revision advanced",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "undo committed via API",
+      "pass": true,
+      "detail": "{\"status\":\"committed\",\"revision\":2,\"commandId\":\"21b068e5-ed21-4847-b6fd-506cf7edc725\"}"
+    },
+    {
+      "name": "hero removed by undo",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "history timeline readable",
+      "pass": true,
+      "detail": "2 entries"
+    },
+    {
+      "name": "scene closed",
+      "pass": true,
+      "detail": "{\"closed\":true}"
+    }
+  ]
+}

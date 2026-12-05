@@ -1,0 +1,24 @@
+  ok: backend health (fresh data dir) (ation startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8139 (Press CTRL+C to quit)
+INFO:     127.0.0.1:46848 - "GET /api/health HTTP/1.1" 200 OK
+)
+  ok: dev session token
+  ok: project+scene created (54934a30cbd8/ac9ddb116fc6)
+  ok: initial open ok ({"hostInstanceId":"6dfc6886-ce28-4aec-8567-a27339a80790","fencingEpoch":1,"lockMechanism":"flock","walLockMechanism":"python-fcntl","walHelp)
+  ok: exam saved store exists
+  ok: Ember Vale opened from saved form via backend ({"hostInstanceId":"74292dca-dfd4-4b3d-ac2e-bd25cbb732c2","fencingEpoch":1,"lockMechanism":"flock","walLockMechanism":"python-fcntl","walHelperPid":100889,"revision":8,"stateHash":"4fe1bd8729a8fd60a7b1)
+  ok: state shows Ember Vale entities (143 entities rev=8)
+  ok: beacon + warden present
+  ok: probe command committed ({"status":"committed","revision":9,"commandId":"judge-probe-1"})
+  ok: revision advanced by probe (8 -> 9)
+  ok: host pid located (pid=100700)
+  ok: host process dead after SIGKILL
+  ok: scene reopened after host kill ({"hostInstanceId":"31c75454-5fa7-4391-971d-aaa33119d44d","fencingEpoch":2,"lockMechanism":"flock","walLockMechanism":"python-fcntl","walHelperPid":101869,"revision":9,"stateHash":"d70a523805f14e4e1fe1)
+  ok: fencing epoch advanced (1 -> 2)
+  ok: recovered revision matches pre-kill (9 vs 9)
+  ok: recovered state hash identical to pre-kill (e9e6693d4cd9 vs e9e6693d4cd9)
+  ok: post-recovery commit works
+  ok: post-recovery undo works
+  ok: undo restored recovered hash
+  ok: clean close after recovery
+PASS judge-backend: 20 checks

@@ -1,0 +1,1277 @@
+{
+  "stage": "JUDGE-main",
+  "inventory": {
+    "entities": 143,
+    "componentCounts": {
+      "Transform": 143,
+      "River": 1,
+      "Road": 3,
+      "Bridge": 1,
+      "Collider": 134,
+      "MeshRenderer": 134,
+      "PlayerStart": 1,
+      "Npc": 2,
+      "Interactable": 5,
+      "Item": 3,
+      "Quest": 3,
+      "Trigger": 1
+    },
+    "interactables": 5,
+    "npcs": 2,
+    "quests": 3,
+    "triggers": 1,
+    "items": 3,
+    "terrain": {
+      "grid": "present"
+    },
+    "graphs": [
+      "wb-9a8ab133-gameplay",
+      "exam-gameplay"
+    ]
+  },
+  "licenseAudit": [
+    {
+      "assetId": "92663cf9-f4ca-470f-bd2a-df0d78a961b3",
+      "name": "exam-prop.glb",
+      "format": "glb",
+      "menu": "commercial",
+      "license": {
+        "asset": {
+          "licenseId": "Aether-Procedural-1.0",
+          "licenseName": "Aether Procedural Output 1.0",
+          "licenseUrl": "internal://aether/procedural-output-1.0",
+          "terms": {
+            "commercialUse": "allowed",
+            "attributionRequired": false,
+            "shareAlike": false,
+            "modificationsAllowed": true,
+            "redistributionAllowed": true,
+            "embedInCommercialGame": "allowed",
+            "restrictions": [
+              "generator-code-is-part-of-project-aether; output rights belong to the project owner; owner-supplied parameters"
+            ]
+          },
+          "verification": "verified",
+          "verificationNote": "generator output terms (Aether-Procedural-1.0)"
+        },
+        "modelWeights": {
+          "licenseId": "Aether-Procedural-1.0",
+          "licenseName": "Aether Procedural Output 1.0",
+          "licenseUrl": "internal://aether/procedural-output-1.0",
+          "terms": {
+            "commercialUse": "allowed",
+            "attributionRequired": false,
+            "shareAlike": false,
+            "modificationsAllowed": true,
+            "redistributionAllowed": true,
+            "embedInCommercialGame": "allowed",
+            "restrictions": [
+              "generator-code-is-part-of-project-aether; output rights belong to the project owner; owner-supplied parameters"
+            ]
+          },
+          "verification": "verified",
+          "verificationNote": "generator code is part of this repository"
+        },
+        "modelCode": {
+          "licenseId": "Aether-Procedural-1.0",
+          "licenseName": "Aether Procedural Output 1.0",
+          "licenseUrl": "internal://aether/procedural-output-1.0",
+          "terms": {
+            "commercialUse": "allowed",
+            "attributionRequired": false,
+            "shareAlike": false,
+            "modificationsAllowed": true,
+            "redistributionAllowed": true,
+            "embedInCommercialGame": "allowed",
+            "restrictions": [
+              "generator-code-is-part-of-project-aether; output rights belong to the project owner; owner-supplied parameters"
+            ]
+          },
+          "verification": "verified",
+          "verificationNote": "generator code is part of this repository"
+        },
+        "generatedOutput": {
+          "licenseId": "Aether-Procedural-1.0",
+          "licenseName": "Aether Procedural Output 1.0",
+          "licenseUrl": "internal://aether/procedural-output-1.0",
+          "terms": {
+            "commercialUse": "allowed",
+            "attributionRequired": false,
+            "shareAlike": false,
+            "modificationsAllowed": true,
+            "redistributionAllowed": true,
+            "embedInCommercialGame": "allowed",
+            "restrictions": [
+              "generator-code-is-part-of-project-aether; output rights belong to the project owner; owner-supplied parameters"
+            ]
+          },
+          "verification": "verified",
+          "verificationNote": "generator output terms (Aether-Procedural-1.0)"
+        },
+        "author": "Aether Procedural 3D",
+        "sourceUrl": "internal://aether/procedural-output-1.0",
+        "acquiredAt": "2026-12-04T00:00:00.000Z",
+        "verifiedBy": "aether-procedural",
+        "modificationHistory": [
+          {
+            "at": "2026-12-04T00:00:00.000Z",
+            "note": "procedural generator prop; generator code is part of Project Aether"
+          }
+        ],
+        "declaration": {
+          "state": "VERIFIED",
+          "declaredBy": "aether-procedural",
+          "declaredLicenseId": "Aether-Procedural-1.0",
+          "evidence": {
+            "verifiedBy": "aether-procedural",
+            "verifiedAt": "2026-12-04T00:00:00.000Z",
+            "evidenceRef": "internal://aether/procedural-output-1.0",
+            "licenseId": "Aether-Procedural-1.0"
+          }
+        }
+      },
+      "reasons": [
+        "all layers verified and allow commercial use"
+      ],
+      "bytesPresent": true
+    },
+    {
+      "assetId": "1ced30cb-fee2-49ef-a1fb-431d709ea8b0",
+      "name": "world-bush",
+      "format": "glb",
+      "menu": "commercial",
+      "license": {
+        "asset": {
+          "licenseId": "Aether-Procedural-1.0",
+          "licenseName": "Aether Procedural Output 1.0",
+          "licenseUrl": "internal://aether/procedural-output-1.0",
+          "terms": {
+            "commercialUse": "allowed",
+            "attributionRequired": false,
+            "shareAlike": false,
+            "modificationsAllowed": true,
+            "redistributionAllowed": true,
+            "embedInCommercialGame": "allowed",
+            "restrictions": [
+              "generator-code-is-part-of-project-aether; output rights belong to the project owner; owner-supplied parameters"
+            ]
+          },
+          "verification": "verified",
+          "verificationNote": "generator output terms (Aether-Procedural-1.0)"
+        },
+        "modelWeights": {
+          "licenseId": "Aether-Procedural-1.0",
+          "licenseName": "Aether Procedural Output 1.0",
+          "licenseUrl": "internal://aether/procedural-output-1.0",
+          "terms": {
+            "commercialUse": "allowed",
+            "attributionRequired": false,
+            "shareAlike": false,
+            "modificationsAllowed": true,
+            "redistributionAllowed": true,
+            "embedInCommercialGame": "allowed",
+            "restrictions": [
+              "generator-code-is-part-of-project-aether; output rights belong to the project owner; owner-supplied parameters"
+            ]
+          },
+          "verification": "verified",
+          "verificationNote": "generator code is part of this repository"
+        },
+        "modelCode": {
+          "licenseId": "Aether-Procedural-1.0",
+          "licenseName": "Aether Procedural Output 1.0",
+          "licenseUrl": "internal://aether/procedural-output-1.0",
+          "terms": {
+            "commercialUse": "allowed",
+            "attributionRequired": false,
+            "shareAlike": false,
+            "modificationsAllowed": true,
+            "redistributionAllowed": true,
+            "embedInCommercialGame": "allowed",
+            "restrictions": [
+              "generator-code-is-part-of-project-aether; output rights belong to the project owner; owner-supplied parameters"
+            ]
+          },
+          "verification": "verified",
+          "verificationNote": "generator code is part of this repository"
+        },
+        "generatedOutput": {
+          "licenseId": "Aether-Procedural-1.0",
+          "licenseName": "Aether Procedural Output 1.0",
+          "licenseUrl": "internal://aether/procedural-output-1.0",
+          "terms": {
+            "commercialUse": "allowed",
+            "attributionRequired": false,
+            "shareAlike": false,
+            "modificationsAllowed": true,
+            "redistributionAllowed": true,
+            "embedInCommercialGame": "allowed",
+            "restrictions": [
+              "generator-code-is-part-of-project-aether; output rights belong to the project owner; owner-supplied parameters"
+            ]
+          },
+          "verification": "verified",
+          "verificationNote": "generator output terms (Aether-Procedural-1.0)"
+        },
+        "author": "Aether Procedural 3D",
+        "sourceUrl": "internal://aether/procedural-output-1.0",
+        "acquiredAt": "2026-12-04T00:00:00.000Z",
+        "verifiedBy": "aether-procedural",
+        "modificationHistory": [
+          {
+            "at": "2026-12-04T00:00:00.000Z",
+            "note": "procedural generator vegetation; generator code is part of Project Aether"
+          }
+        ],
+        "declaration": {
+          "state": "VERIFIED",
+          "declaredBy": "aether-procedural",
+          "declaredLicenseId": "Aether-Procedural-1.0",
+          "evidence": {
+            "verifiedBy": "aether-procedural",
+            "verifiedAt": "2026-12-04T00:00:00.000Z",
+            "evidenceRef": "internal://aether/procedural-output-1.0",
+            "licenseId": "Aether-Procedural-1.0"
+          }
+        }
+      },
+      "reasons": [
+        "all layers verified and allow commercial use"
+      ],
+      "bytesPresent": true
+    },
+    {
+      "assetId": "30b243d3-53a3-4a3b-a42b-ce459008bd56",
+      "name": "world-house-v1",
+      "format": "glb",
+      "menu": "commercial",
+      "license": {
+        "asset": {
+          "licenseId": "Aether-Procedural-1.0",
+          "licenseName": "Aether Procedural Output 1.0",
+          "licenseUrl": "internal://aether/procedural-output-1.0",
+          "terms": {
+            "commercialUse": "allowed",
+            "attributionRequired": false,
+            "shareAlike": false,
+            "modificationsAllowed": true,
+            "redistributionAllowed": true,
+            "embedInCommercialGame": "allowed",
+            "restrictions": [
+              "generator-code-is-part-of-project-aether; output rights belong to the project owner; owner-supplied parameters"
+            ]
+          },
+          "verification": "verified",
+          "verificationNote": "generator output terms (Aether-Procedural-1.0)"
+        },
+        "modelWeights": {
+          "licenseId": "Aether-Procedural-1.0",
+          "licenseName": "Aether Procedural Output 1.0",
+          "licenseUrl": "internal://aether/procedural-output-1.0",
+          "terms": {
+            "commercialUse": "allowed",
+            "attributionRequired": false,
+            "shareAlike": false,
+            "modificationsAllowed": true,
+            "redistributionAllowed": true,
+            "embedInCommercialGame": "allowed",
+            "restrictions": [
+              "generator-code-is-part-of-project-aether; output rights belong to the project owner; owner-supplied parameters"
+            ]
+          },
+          "verification": "verified",
+          "verificationNote": "generator code is part of this repository"
+        },
+        "modelCode": {
+          "licenseId": "Aether-Procedural-1.0",
+          "licenseName": "Aether Procedural Output 1.0",
+          "licenseUrl": "internal://aether/procedural-output-1.0",
+          "terms": {
+            "commercialUse": "allowed",
+            "attributionRequired": false,
+            "shareAlike": false,
+            "modificationsAllowed": true,
+            "redistributionAllowed": true,
+            "embedInCommercialGame": "allowed",
+            "restrictions": [
+              "generator-code-is-part-of-project-aether; output rights belong to the project owner; owner-supplied parameters"
+            ]
+          },
+          "verification": "verified",
+          "verificationNote": "generator code is part of this repository"
+        },
+        "generatedOutput": {
+          "licenseId": "Aether-Procedural-1.0",
+          "licenseName": "Aether Procedural Output 1.0",
+          "licenseUrl": "internal://aether/procedural-output-1.0",
+          "terms": {
+            "commercialUse": "allowed",
+            "attributionRequired": false,
+            "shareAlike": false,
+            "modificationsAllowed": true,
+            "redistributionAllowed": true,
+            "embedInCommercialGame": "allowed",
+            "restrictions": [
+              "generator-code-is-part-of-project-aether; output rights belong to the project owner; owner-supplied parameters"
+            ]
+          },
+          "verification": "verified",
+          "verificationNote": "generator output terms (Aether-Procedural-1.0)"
+        },
+        "author": "Aether Procedural 3D",
+        "sourceUrl": "internal://aether/procedural-output-1.0",
+        "acquiredAt": "2026-12-04T00:00:00.000Z",
+        "verifiedBy": "aether-procedural",
+        "modificationHistory": [
+          {
+            "at": "2026-12-04T00:00:00.000Z",
+            "note": "procedural generator house; generator code is part of Project Aether"
+          }
+        ],
+        "declaration": {
+          "state": "VERIFIED",
+          "declaredBy": "aether-procedural",
+          "declaredLicenseId": "Aether-Procedural-1.0",
+          "evidence": {
+            "verifiedBy": "aether-procedural",
+            "verifiedAt": "2026-12-04T00:00:00.000Z",
+            "evidenceRef": "internal://aether/procedural-output-1.0",
+            "licenseId": "Aether-Procedural-1.0"
+          }
+        }
+      },
+      "reasons": [
+        "all layers verified and allow commercial use"
+      ],
+      "bytesPresent": true
+    },
+    {
+      "assetId": "3764ac32-f540-4331-91a5-8c4408755902",
+      "name": "world-house-v2",
+      "format": "glb",
+      "menu": "commercial",
+      "license": {
+        "asset": {
+          "licenseId": "Aether-Procedural-1.0",
+          "licenseName": "Aether Procedural Output 1.0",
+          "licenseUrl": "internal://aether/procedural-output-1.0",
+          "terms": {
+            "commercialUse": "allowed",
+            "attributionRequired": false,
+            "shareAlike": false,
+            "modificationsAllowed": true,
+            "redistributionAllowed": true,
+            "embedInCommercialGame": "allowed",
+            "restrictions": [
+              "generator-code-is-part-of-project-aether; output rights belong to the project owner; owner-supplied parameters"
+            ]
+          },
+          "verification": "verified",
+          "verificationNote": "generator output terms (Aether-Procedural-1.0)"
+        },
+        "modelWeights": {
+          "licenseId": "Aether-Procedural-1.0",
+          "licenseName": "Aether Procedural Output 1.0",
+          "licenseUrl": "internal://aether/procedural-output-1.0",
+          "terms": {
+            "commercialUse": "allowed",
+            "attributionRequired": false,
+            "shareAlike": false,
+            "modificationsAllowed": true,
+            "redistributionAllowed": true,
+            "embedInCommercialGame": "allowed",
+            "restrictions": [
+              "generator-code-is-part-of-project-aether; output rights belong to the project owner; owner-supplied parameters"
+            ]
+          },
+          "verification": "verified",
+          "verificationNote": "generator code is part of this repository"
+        },
+        "modelCode": {
+          "licenseId": "Aether-Procedural-1.0",
+          "licenseName": "Aether Procedural Output 1.0",
+          "licenseUrl": "internal://aether/procedural-output-1.0",
+          "terms": {
+            "commercialUse": "allowed",
+            "attributionRequired": false,
+            "shareAlike": false,
+            "modificationsAllowed": true,
+            "redistributionAllowed": true,
+            "embedInCommercialGame": "allowed",
+            "restrictions": [
+              "generator-code-is-part-of-project-aether; output rights belong to the project owner; owner-supplied parameters"
+            ]
+          },
+          "verification": "verified",
+          "verificationNote": "generator code is part of this repository"
+        },
+        "generatedOutput": {
+          "licenseId": "Aether-Procedural-1.0",
+          "licenseName": "Aether Procedural Output 1.0",
+          "licenseUrl": "internal://aether/procedural-output-1.0",
+          "terms": {
+            "commercialUse": "allowed",
+            "attributionRequired": false,
+            "shareAlike": false,
+            "modificationsAllowed": true,
+            "redistributionAllowed": true,
+            "embedInCommercialGame": "allowed",
+            "restrictions": [
+              "generator-code-is-part-of-project-aether; output rights belong to the project owner; owner-supplied parameters"
+            ]
+          },
+          "verification": "verified",
+          "verificationNote": "generator output terms (Aether-Procedural-1.0)"
+        },
+        "author": "Aether Procedural 3D",
+        "sourceUrl": "internal://aether/procedural-output-1.0",
+        "acquiredAt": "2026-12-04T00:00:00.000Z",
+        "verifiedBy": "aether-procedural",
+        "modificationHistory": [
+          {
+            "at": "2026-12-04T00:00:00.000Z",
+            "note": "procedural generator house; generator code is part of Project Aether"
+          }
+        ],
+        "declaration": {
+          "state": "VERIFIED",
+          "declaredBy": "aether-procedural",
+          "declaredLicenseId": "Aether-Procedural-1.0",
+          "evidence": {
+            "verifiedBy": "aether-procedural",
+            "verifiedAt": "2026-12-04T00:00:00.000Z",
+            "evidenceRef": "internal://aether/procedural-output-1.0",
+            "licenseId": "Aether-Procedural-1.0"
+          }
+        }
+      },
+      "reasons": [
+        "all layers verified and allow commercial use"
+      ],
+      "bytesPresent": true
+    },
+    {
+      "assetId": "15623acf-82d8-4a7e-acc2-acdfda53bbf2",
+      "name": "world-house-v3",
+      "format": "glb",
+      "menu": "commercial",
+      "license": {
+        "asset": {
+          "licenseId": "Aether-Procedural-1.0",
+          "licenseName": "Aether Procedural Output 1.0",
+          "licenseUrl": "internal://aether/procedural-output-1.0",
+          "terms": {
+            "commercialUse": "allowed",
+            "attributionRequired": false,
+            "shareAlike": false,
+            "modificationsAllowed": true,
+            "redistributionAllowed": true,
+            "embedInCommercialGame": "allowed",
+            "restrictions": [
+              "generator-code-is-part-of-project-aether; output rights belong to the project owner; owner-supplied parameters"
+            ]
+          },
+          "verification": "verified",
+          "verificationNote": "generator output terms (Aether-Procedural-1.0)"
+        },
+        "modelWeights": {
+          "licenseId": "Aether-Procedural-1.0",
+          "licenseName": "Aether Procedural Output 1.0",
+          "licenseUrl": "internal://aether/procedural-output-1.0",
+          "terms": {
+            "commercialUse": "allowed",
+            "attributionRequired": false,
+            "shareAlike": false,
+            "modificationsAllowed": true,
+            "redistributionAllowed": true,
+            "embedInCommercialGame": "allowed",
+            "restrictions": [
+              "generator-code-is-part-of-project-aether; output rights belong to the project owner; owner-supplied parameters"
+            ]
+          },
+          "verification": "verified",
+          "verificationNote": "generator code is part of this repository"
+        },
+        "modelCode": {
+          "licenseId": "Aether-Procedural-1.0",
+          "licenseName": "Aether Procedural Output 1.0",
+          "licenseUrl": "internal://aether/procedural-output-1.0",
+          "terms": {
+            "commercialUse": "allowed",
+            "attributionRequired": false,
+            "shareAlike": false,
+            "modificationsAllowed": true,
+            "redistributionAllowed": true,
+            "embedInCommercialGame": "allowed",
+            "restrictions": [
+              "generator-code-is-part-of-project-aether; output rights belong to the project owner; owner-supplied parameters"
+            ]
+          },
+          "verification": "verified",
+          "verificationNote": "generator code is part of this repository"
+        },
+        "generatedOutput": {
+          "licenseId": "Aether-Procedural-1.0",
+          "licenseName": "Aether Procedural Output 1.0",
+          "licenseUrl": "internal://aether/procedural-output-1.0",
+          "terms": {
+            "commercialUse": "allowed",
+            "attributionRequired": false,
+            "shareAlike": false,
+            "modificationsAllowed": true,
+            "redistributionAllowed": true,
+            "embedInCommercialGame": "allowed",
+            "restrictions": [
+              "generator-code-is-part-of-project-aether; output rights belong to the project owner; owner-supplied parameters"
+            ]
+          },
+          "verification": "verified",
+          "verificationNote": "generator output terms (Aether-Procedural-1.0)"
+        },
+        "author": "Aether Procedural 3D",
+        "sourceUrl": "internal://aether/procedural-output-1.0",
+        "acquiredAt": "2026-12-04T00:00:00.000Z",
+        "verifiedBy": "aether-procedural",
+        "modificationHistory": [
+          {
+            "at": "2026-12-04T00:00:00.000Z",
+            "note": "procedural generator house; generator code is part of Project Aether"
+          }
+        ],
+        "declaration": {
+          "state": "VERIFIED",
+          "declaredBy": "aether-procedural",
+          "declaredLicenseId": "Aether-Procedural-1.0",
+          "evidence": {
+            "verifiedBy": "aether-procedural",
+            "verifiedAt": "2026-12-04T00:00:00.000Z",
+            "evidenceRef": "internal://aether/procedural-output-1.0",
+            "licenseId": "Aether-Procedural-1.0"
+          }
+        }
+      },
+      "reasons": [
+        "all layers verified and allow commercial use"
+      ],
+      "bytesPresent": true
+    },
+    {
+      "assetId": "69c1b63b-d0f0-46fb-a6b0-2e544a1f3cce",
+      "name": "world-rock",
+      "format": "glb",
+      "menu": "commercial",
+      "license": {
+        "asset": {
+          "licenseId": "Aether-Procedural-1.0",
+          "licenseName": "Aether Procedural Output 1.0",
+          "licenseUrl": "internal://aether/procedural-output-1.0",
+          "terms": {
+            "commercialUse": "allowed",
+            "attributionRequired": false,
+            "shareAlike": false,
+            "modificationsAllowed": true,
+            "redistributionAllowed": true,
+            "embedInCommercialGame": "allowed",
+            "restrictions": [
+              "generator-code-is-part-of-project-aether; output rights belong to the project owner; owner-supplied parameters"
+            ]
+          },
+          "verification": "verified",
+          "verificationNote": "generator output terms (Aether-Procedural-1.0)"
+        },
+        "modelWeights": {
+          "licenseId": "Aether-Procedural-1.0",
+          "licenseName": "Aether Procedural Output 1.0",
+          "licenseUrl": "internal://aether/procedural-output-1.0",
+          "terms": {
+            "commercialUse": "allowed",
+            "attributionRequired": false,
+            "shareAlike": false,
+            "modificationsAllowed": true,
+            "redistributionAllowed": true,
+            "embedInCommercialGame": "allowed",
+            "restrictions": [
+              "generator-code-is-part-of-project-aether; output rights belong to the project owner; owner-supplied parameters"
+            ]
+          },
+          "verification": "verified",
+          "verificationNote": "generator code is part of this repository"
+        },
+        "modelCode": {
+          "licenseId": "Aether-Procedural-1.0",
+          "licenseName": "Aether Procedural Output 1.0",
+          "licenseUrl": "internal://aether/procedural-output-1.0",
+          "terms": {
+            "commercialUse": "allowed",
+            "attributionRequired": false,
+            "shareAlike": false,
+            "modificationsAllowed": true,
+            "redistributionAllowed": true,
+            "embedInCommercialGame": "allowed",
+            "restrictions": [
+              "generator-code-is-part-of-project-aether; output rights belong to the project owner; owner-supplied parameters"
+            ]
+          },
+          "verification": "verified",
+          "verificationNote": "generator code is part of this repository"
+        },
+        "generatedOutput": {
+          "licenseId": "Aether-Procedural-1.0",
+          "licenseName": "Aether Procedural Output 1.0",
+          "licenseUrl": "internal://aether/procedural-output-1.0",
+          "terms": {
+            "commercialUse": "allowed",
+            "attributionRequired": false,
+            "shareAlike": false,
+            "modificationsAllowed": true,
+            "redistributionAllowed": true,
+            "embedInCommercialGame": "allowed",
+            "restrictions": [
+              "generator-code-is-part-of-project-aether; output rights belong to the project owner; owner-supplied parameters"
+            ]
+          },
+          "verification": "verified",
+          "verificationNote": "generator output terms (Aether-Procedural-1.0)"
+        },
+        "author": "Aether Procedural 3D",
+        "sourceUrl": "internal://aether/procedural-output-1.0",
+        "acquiredAt": "2026-12-04T00:00:00.000Z",
+        "verifiedBy": "aether-procedural",
+        "modificationHistory": [
+          {
+            "at": "2026-12-04T00:00:00.000Z",
+            "note": "procedural generator rock; generator code is part of Project Aether"
+          }
+        ],
+        "declaration": {
+          "state": "VERIFIED",
+          "declaredBy": "aether-procedural",
+          "declaredLicenseId": "Aether-Procedural-1.0",
+          "evidence": {
+            "verifiedBy": "aether-procedural",
+            "verifiedAt": "2026-12-04T00:00:00.000Z",
+            "evidenceRef": "internal://aether/procedural-output-1.0",
+            "licenseId": "Aether-Procedural-1.0"
+          }
+        }
+      },
+      "reasons": [
+        "all layers verified and allow commercial use"
+      ],
+      "bytesPresent": true
+    },
+    {
+      "assetId": "9688afbb-b834-4b6a-900f-467a82f59ab5",
+      "name": "world-tree",
+      "format": "glb",
+      "menu": "commercial",
+      "license": {
+        "asset": {
+          "licenseId": "Aether-Procedural-1.0",
+          "licenseName": "Aether Procedural Output 1.0",
+          "licenseUrl": "internal://aether/procedural-output-1.0",
+          "terms": {
+            "commercialUse": "allowed",
+            "attributionRequired": false,
+            "shareAlike": false,
+            "modificationsAllowed": true,
+            "redistributionAllowed": true,
+            "embedInCommercialGame": "allowed",
+            "restrictions": [
+              "generator-code-is-part-of-project-aether; output rights belong to the project owner; owner-supplied parameters"
+            ]
+          },
+          "verification": "verified",
+          "verificationNote": "generator output terms (Aether-Procedural-1.0)"
+        },
+        "modelWeights": {
+          "licenseId": "Aether-Procedural-1.0",
+          "licenseName": "Aether Procedural Output 1.0",
+          "licenseUrl": "internal://aether/procedural-output-1.0",
+          "terms": {
+            "commercialUse": "allowed",
+            "attributionRequired": false,
+            "shareAlike": false,
+            "modificationsAllowed": true,
+            "redistributionAllowed": true,
+            "embedInCommercialGame": "allowed",
+            "restrictions": [
+              "generator-code-is-part-of-project-aether; output rights belong to the project owner; owner-supplied parameters"
+            ]
+          },
+          "verification": "verified",
+          "verificationNote": "generator code is part of this repository"
+        },
+        "modelCode": {
+          "licenseId": "Aether-Procedural-1.0",
+          "licenseName": "Aether Procedural Output 1.0",
+          "licenseUrl": "internal://aether/procedural-output-1.0",
+          "terms": {
+            "commercialUse": "allowed",
+            "attributionRequired": false,
+            "shareAlike": false,
+            "modificationsAllowed": true,
+            "redistributionAllowed": true,
+            "embedInCommercialGame": "allowed",
+            "restrictions": [
+              "generator-code-is-part-of-project-aether; output rights belong to the project owner; owner-supplied parameters"
+            ]
+          },
+          "verification": "verified",
+          "verificationNote": "generator code is part of this repository"
+        },
+        "generatedOutput": {
+          "licenseId": "Aether-Procedural-1.0",
+          "licenseName": "Aether Procedural Output 1.0",
+          "licenseUrl": "internal://aether/procedural-output-1.0",
+          "terms": {
+            "commercialUse": "allowed",
+            "attributionRequired": false,
+            "shareAlike": false,
+            "modificationsAllowed": true,
+            "redistributionAllowed": true,
+            "embedInCommercialGame": "allowed",
+            "restrictions": [
+              "generator-code-is-part-of-project-aether; output rights belong to the project owner; owner-supplied parameters"
+            ]
+          },
+          "verification": "verified",
+          "verificationNote": "generator output terms (Aether-Procedural-1.0)"
+        },
+        "author": "Aether Procedural 3D",
+        "sourceUrl": "internal://aether/procedural-output-1.0",
+        "acquiredAt": "2026-12-04T00:00:00.000Z",
+        "verifiedBy": "aether-procedural",
+        "modificationHistory": [
+          {
+            "at": "2026-12-04T00:00:00.000Z",
+            "note": "procedural generator vegetation; generator code is part of Project Aether"
+          }
+        ],
+        "declaration": {
+          "state": "VERIFIED",
+          "declaredBy": "aether-procedural",
+          "declaredLicenseId": "Aether-Procedural-1.0",
+          "evidence": {
+            "verifiedBy": "aether-procedural",
+            "verifiedAt": "2026-12-04T00:00:00.000Z",
+            "evidenceRef": "internal://aether/procedural-output-1.0",
+            "licenseId": "Aether-Procedural-1.0"
+          }
+        }
+      },
+      "reasons": [
+        "all layers verified and allow commercial use"
+      ],
+      "bytesPresent": true
+    }
+  ],
+  "licenseMismatchProbe": {
+    "menu": "unverified",
+    "note": "licenseId=CC-BY-NC-4.0 with CC0 terms recorded"
+  },
+  "licenseNegativeTest": {
+    "ok": false,
+    "stage": "license-gate",
+    "errors": [
+      "exam-prop.glb (unverified): asset layer (CC-BY-NC-4.0) denies commercial use; declaration claims VERIFIED without matching verification evidence"
+    ]
+  },
+  "fault": {
+    "fault": "removed exec edge e18 (n14.true -> n19.in) disconnecting lever branch from scene.setTransform(gate)",
+    "compileDiagnostics": [
+      {
+        "code": "UNREACHABLE",
+        "severity": "warning",
+        "message": "node n19 (scene.setTransform) is not reachable from any event entry",
+        "nodeId": "n19"
+      },
+      {
+        "code": "UNREACHABLE",
+        "severity": "warning",
+        "message": "node n20 (anim.play) is not reachable from any event entry",
+        "nodeId": "n20"
+      },
+      {
+        "code": "UNREACHABLE",
+        "severity": "warning",
+        "message": "node n22 (game.setFlag) is not reachable from any event entry",
+        "nodeId": "n22"
+      },
+      {
+        "code": "UNREACHABLE",
+        "severity": "warning",
+        "message": "node n24 (ui.setObjective) is not reachable from any event entry",
+        "nodeId": "n24"
+      },
+      {
+        "code": "UNREACHABLE",
+        "severity": "warning",
+        "message": "node n25 (ui.showMessage) is not reachable from any event entry",
+        "nodeId": "n25"
+      },
+      {
+        "code": "UNREACHABLE",
+        "severity": "warning",
+        "message": "node n26 (audio.playSfx) is not reachable from any event entry",
+        "nodeId": "n26"
+      }
+    ],
+    "compilePlanNull": false,
+    "qaIssues": [
+      {
+        "type": "COLLISION_INTERPENETRATION",
+        "severity": "warning",
+        "objectId": "wb-9a8ab133-veg-forest-east-19",
+        "evidence": "wb-9a8ab133-veg-forest-east-19 interpenetrates wb-9a8ab133-veg-forest-east-16 by 0.38m (overlap 0.38x0.79x0.40m)"
+      },
+      {
+        "type": "COLLISION_INTERPENETRATION",
+        "severity": "warning",
+        "objectId": "wb-9a8ab133-veg-forest-east-2",
+        "evidence": "wb-9a8ab133-veg-forest-east-2 interpenetrates wb-9a8ab133-veg-forest-east-17 by 0.16m (overlap 0.16x1.15x1.56m)"
+      },
+      {
+        "type": "COLLISION_INTERPENETRATION",
+        "severity": "warning",
+        "objectId": "wb-9a8ab133-veg-forest-east-34",
+        "evidence": "wb-9a8ab133-veg-forest-east-34 interpenetrates wb-9a8ab133-veg-forest-east-33 by 0.23m (overlap 0.23x1.07x1.87m)"
+      },
+      {
+        "type": "COLLISION_INTERPENETRATION",
+        "severity": "warning",
+        "objectId": "wb-9a8ab133-veg-forest-east-38",
+        "evidence": "wb-9a8ab133-veg-forest-east-38 interpenetrates wb-9a8ab133-veg-forest-east-13 by 0.33m (overlap 0.33x1.06x1.39m)"
+      },
+      {
+        "type": "COLLISION_INTERPENETRATION",
+        "severity": "warning",
+        "objectId": "wb-9a8ab133-veg-forest-east-8",
+        "evidence": "wb-9a8ab133-veg-forest-east-8 interpenetrates wb-9a8ab133-veg-forest-east-54 by 0.35m (overlap 1.78x4.71x0.35m)"
+      },
+      {
+        "type": "COLLISION_INTERPENETRATION",
+        "severity": "warning",
+        "objectId": "wb-9a8ab133-veg-forest-east-8",
+        "evidence": "wb-9a8ab133-veg-forest-east-8 interpenetrates wb-9a8ab133-veg-forest-east-1 by 0.26m (overlap 0.26x4.84x1.03m)"
+      }
+    ],
+    "geoIssues": [],
+    "runtimeScriptDiagnostics": [],
+    "detection": {
+      "compilerErrors": 0,
+      "compilerPlanNull": false,
+      "compilerUnreachableWarnings": 6,
+      "m32NavOrFlowError": false,
+      "behavioralGateStuck": true,
+      "behavioralBridgeBlocked": true
+    }
+  },
+  "saveReopen": {
+    "beforeSave": {
+      "flags": {
+        "elderBlessing": true,
+        "gateOpen": true
+      },
+      "crystal": 1,
+      "objective": "Gather 3 vale crystals",
+      "quests": [
+        [
+          "crystal-quest",
+          "active",
+          1
+        ],
+        [
+          "beacon-reach",
+          "active",
+          0
+        ],
+        [
+          "elder-talk",
+          "complete",
+          1
+        ]
+      ],
+      "player": {
+        "x": 62.75090796803488,
+        "y": 5.6844826911335895,
+        "z": -10.350310244131833
+      }
+    },
+    "afterLoad": {
+      "flags": {
+        "elderBlessing": true,
+        "gateOpen": true
+      },
+      "crystal": 1,
+      "objective": "Talk to Elder Mira in the village",
+      "quests": [
+        [
+          "crystal-quest",
+          "active",
+          1
+        ],
+        [
+          "beacon-reach",
+          "active",
+          0
+        ],
+        [
+          "elder-talk",
+          "complete",
+          1
+        ]
+      ],
+      "player": {
+        "x": 62.75090796803488,
+        "y": 5.684482691133597,
+        "z": -10.350310244131833
+      }
+    }
+  },
+  "saveObjectiveFinding": {
+    "objectiveBeforeSave": "Gather 3 vale crystals",
+    "objectiveAfterLoad": "Talk to Elder Mira in the village",
+    "consistent": false
+  },
+  "session3min": {
+    "steps": 10800,
+    "wallMs": 5105,
+    "stepsPerSecond": 2116,
+    "stepMs": {
+      "p50": 0.119,
+      "p95": 0.232,
+      "p99": 0.73,
+      "max": 57.435
+    },
+    "interactCount": 36,
+    "nanSeen": false,
+    "playerFinal": {
+      "x": -46.469153717735026,
+      "y": 5.407502831884897,
+      "z": 1.03521621638356
+    },
+    "wardenMovedM": 9.29,
+    "messages": 19,
+    "sfx": 37,
+    "wonOrLost": {
+      "won": false,
+      "lost": false
+    }
+  },
+  "builds": {
+    "b1": {
+      "buildId": "build-4a1b1df12f2f",
+      "reproducibilityHash": "f2cc172f3c2529babe9db67a3dc6ba2bffd007cf3a33ba16b8bec54ed7b57e77",
+      "files": 14,
+      "outputDir": "/tmp/aether-exam-work/judge-builds/game1"
+    },
+    "b2": {
+      "buildId": "build-4a1b1df12f2f",
+      "reproducibilityHash": "f2cc172f3c2529babe9db67a3dc6ba2bffd007cf3a33ba16b8bec54ed7b57e77"
+    },
+    "manualFileHashChecks": [
+      {
+        "path": "assets/15623acf-82d8-4a7e-acc2-acdfda53bbf2.glb",
+        "ok": true
+      },
+      {
+        "path": "assets/1ced30cb-fee2-49ef-a1fb-431d709ea8b0.glb",
+        "ok": true
+      },
+      {
+        "path": "assets/30b243d3-53a3-4a3b-a42b-ce459008bd56.glb",
+        "ok": true
+      },
+      {
+        "path": "assets/3764ac32-f540-4331-91a5-8c4408755902.glb",
+        "ok": true
+      },
+      {
+        "path": "assets/69c1b63b-d0f0-46fb-a6b0-2e544a1f3cce.glb",
+        "ok": true
+      },
+      {
+        "path": "assets/92663cf9-f4ca-470f-bd2a-df0d78a961b3.glb",
+        "ok": true
+      },
+      {
+        "path": "assets/9688afbb-b834-4b6a-900f-467a82f59ab5.glb",
+        "ok": true
+      },
+      {
+        "path": "assets/index-DutX_UsY.js",
+        "ok": true
+      },
+      {
+        "path": "graphs/exam-gameplay.json",
+        "ok": true
+      },
+      {
+        "path": "graphs/wb-9a8ab133-gameplay.json",
+        "ok": true
+      },
+      {
+        "path": "index.html",
+        "ok": true
+      },
+      {
+        "path": "LICENSES.txt",
+        "ok": true
+      },
+      {
+        "path": "scenes/exam-vale.json",
+        "ok": true
+      },
+      {
+        "path": "scenes/scene1.json",
+        "ok": true
+      }
+    ],
+    "licensesTxt": "THIRD-PARTY ASSET LICENSES\n==========================\n\nAssets: 7\n\nAsset: world-house-v3 (15623acf-82d8-4a7e-acc2-acdfda53bbf2)\n  Content hash: 6eeed89df0574be6e3bfae16f228731e51a771003e87fa8f74ec4eb0447eac84\n  Author: Aether Procedural 3D\n  Source: internal://aether/procedural-output-1.0\n  License: Aether Procedural Output 1.0 (Aether-Procedural-1.0) — internal://aether/procedural-output-1.0\n  Commercial use: allowed (menu: commercial)\n  Quality report: 6523a84de0d0537c8c4aefb6a2e5a9db377c6ed72230c197bf8decd019fa87b9 (pass)\n  Quality warning [quality]: part-intersection: 79 intersecting triang"
+  },
+  "serve": {
+    "port": 36573,
+    "indexStatus": 200,
+    "sceneStatus": 200,
+    "sceneHasBeacon": true,
+    "traversalStatus": 404
+  },
+  "checks": [
+    {
+      "name": "inventory: >=140 entities",
+      "pass": true,
+      "detail": "143"
+    },
+    {
+      "name": "inventory: >=3 interactables",
+      "pass": true,
+      "detail": "5"
+    },
+    {
+      "name": "inventory: >=1 NPC",
+      "pass": true,
+      "detail": "2"
+    },
+    {
+      "name": "inventory: >=3 quests",
+      "pass": true,
+      "detail": "3"
+    },
+    {
+      "name": "license: library non-empty",
+      "pass": true,
+      "detail": "7 entries"
+    },
+    {
+      "name": "license: every asset bytes present",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "license: every asset commercial-menu legal",
+      "pass": true,
+      "detail": "exam-prop.glb:commercial, world-bush:commercial, world-house-v1:commercial, world-house-v2:commercial, world-house-v3:commercial, world-rock:commercial, world-tree:commercial"
+    },
+    {
+      "name": "license gate: NC asset blocks commercial build",
+      "pass": true,
+      "detail": "stage=license-gate exam-prop.glb (unverified): asset layer (CC-BY-NC-4.0) denies commercial use; declaration claims VERIFIED without matching verification evidence"
+    },
+    {
+      "name": "fault store recovered at Stage B hash",
+      "pass": true,
+      "detail": "4fe1bd8729a8"
+    },
+    {
+      "name": "fault: walk to elder",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "fault: blessing obtained",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "fault: walk to lever",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "fault EFFECT: gate stays closed despite blessing+lever",
+      "pass": true,
+      "detail": "gateY=5.53 sceneY=5.53"
+    },
+    {
+      "name": "fault EFFECT: bridge impassable (win unreachable)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "fault DETECTED by compiler UNREACHABLE warnings",
+      "pass": true,
+      "detail": "6 unreachable warnings; errors=0 m32=false behavioral=true"
+    },
+    {
+      "name": "repair: QA error-clean",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "repair: walk to elder",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "repair: walk to lever",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "repair: gate opens again",
+      "pass": true,
+      "detail": "gateY=8.93"
+    },
+    {
+      "name": "save: walk to elder",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "save: walk to lever",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "save: cross bridge",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "save: walk to crystal 1",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "save: crystal 1 collected",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "save: load returns save data",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "save: flags consistent after reopen",
+      "pass": true,
+      "detail": "{\"elderBlessing\":true,\"gateOpen\":true}"
+    },
+    {
+      "name": "save: inventory consistent",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "save: player position restored (<=2m)",
+      "pass": true,
+      "detail": "dx=0.00 dz=0.00"
+    },
+    {
+      "name": "save: continue crystal 2",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "save: objective rewritten by next script event",
+      "pass": true,
+      "detail": "Gather 3 vale crystals"
+    },
+    {
+      "name": "save: continue crystal 3",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "save: reach beacon",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "save: win after reopen",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "3min: no NaN player position",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "3min: player stayed in world bounds",
+      "pass": true,
+      "detail": "{\"x\":-46.469153717735026,\"y\":5.407502831884897,\"z\":1.03521621638356}"
+    },
+    {
+      "name": "3min: warden alive (moved or chased)",
+      "pass": true,
+      "detail": "9.29m"
+    },
+    {
+      "name": "3min: step p99 < 16.7ms (60fps budget, headless CPU)",
+      "pass": true,
+      "detail": "p99=0.730ms"
+    },
+    {
+      "name": "build1 ok",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "build2 ok",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "reproducibility hash stable across two builds",
+      "pass": true,
+      "detail": "f2cc172f3c25 vs f2cc172f3c25"
+    },
+    {
+      "name": "verifyManifest b1",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "verifyManifest b2",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "manual sha256: every manifest file verifies",
+      "pass": true,
+      "detail": "14/14"
+    },
+    {
+      "name": "LICENSES.txt present in export",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "serve: index 200",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "serve: exported scene 200 with beacon",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "serve: path traversal blocked",
+      "pass": true,
+      "detail": ""
+    }
+  ]
+}

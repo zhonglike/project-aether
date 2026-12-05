@@ -1,0 +1,30 @@
+  update-check: {"checkedAt":"2026-12-05T06:34:09.813Z","current":"0.1.0","latest":"0.1.0-p4","updateAvailable":false,"url":"https://github.com/zhonglike/project-aether/releases/tag/v0.1.0-p4","source":"release","currentCommit":"e3e580cf18cdafd69eb9e005366b0958fc69933e","latestCommit":"e3e580cf18cdafd69eb9e005366b0958fc69933e","note":null}
+  ok: update-check ran (exit 0) (current=0.1.0 updateAvailable=false)
+  doctor: exit=0 healthy=undefined
+  ok: doctor executed (exit 0)
+  doctor problems: none
+  ok: backend health (or application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8137 (Press CTRL+C to quit)
+INFO:     127.0.0.1:58332 - "GET /api/health HTTP/1.1" 200 OK
+)
+  GET /api/health: 200
+  ok: unauthenticated request rejected (status 401)
+  ok: dev session token issued
+  GET /api/dev/session: token acquired (value not recorded)
+  ok: project created (08c71bcba984)
+  POST /api/projects: 08c71bcba984
+  ok: scene created (6259ed3a2ba3)
+  POST /api/projects/{id}/scenes: 6259ed3a2ba3
+  ok: scene opened (Core Host started) ({"hostInstanceId":"6fa52b66-c402-4355-874d-8d065441eebe","fencingEpoch":1,"lockMechanism":"flock","walLockMechanism":"python-fcntl","walHelperPid":82734,"revisi)
+  POST /api/scenes/{id}/open: revision=0
+  ok: state readable with revision (rev 0)
+  ok: entity.create committed via API ({"status":"committed","revision":1,"commandId":"stage-a-1"})
+  POST /api/scenes/{id}/commands: committed
+  ok: hero visible in state, revision advanced
+  ok: undo committed via API ({"status":"committed","revision":2,"commandId":"21b068e5-ed21-4847-b6fd-506cf7edc725"})
+  ok: hero removed by undo
+  ok: history timeline readable (2 entries)
+  GET /api/scenes/{id}/history: 2 entries
+  ok: scene closed ({"closed":true})
+PASS stage-a-backend: 15 checks

@@ -1,0 +1,166 @@
+{
+  "stage": "JUDGE-backend-crash-recovery",
+  "sceneDir": "/tmp/judge-backend-data/projects/54934a30cbd8/scenes/ac9ddb116fc6",
+  "open1": {
+    "hostInstanceId": "74292dca-dfd4-4b3d-ac2e-bd25cbb732c2",
+    "fencingEpoch": 1,
+    "lockMechanism": "flock",
+    "walLockMechanism": "python-fcntl",
+    "walHelperPid": 100889,
+    "revision": 8,
+    "stateHash": "4fe1bd8729a8fd60a7b1a48777c187b164cdc9f819dc8e00524b42a394c8b274",
+    "writeBlocked": false,
+    "writeBlockedReason": "",
+    "permissions": {
+      "epoch": 0,
+      "grants": {
+        "owner": [
+          "scene.edit",
+          "scene.force-undo",
+          "scene.admin"
+        ]
+      }
+    },
+    "sceneId": "ac9ddb116fc6"
+  },
+  "beforeCrash": {
+    "revision": 8,
+    "entityCount": 143,
+    "stateHash": "4fe1bd8729a8fd60a7b1a48777c187b164cdc9f819dc8e00524b42a394c8b274",
+    "fencingEpoch": 1
+  },
+  "preKill": {
+    "revision": 9,
+    "stateHash": "e9e6693d4cd900d238d4084c52439f597851973f130f1de4eaf98a1a05063ee8"
+  },
+  "killedHostPid": 100700,
+  "open2": {
+    "hostInstanceId": "31c75454-5fa7-4391-971d-aaa33119d44d",
+    "fencingEpoch": 2,
+    "lockMechanism": "flock",
+    "walLockMechanism": "python-fcntl",
+    "walHelperPid": 101869,
+    "revision": 9,
+    "stateHash": "d70a523805f14e4e1fe1726fd1d02442d4c2575c49fdd6170623d92613c0109c",
+    "writeBlocked": false,
+    "writeBlockedReason": "",
+    "permissions": {
+      "epoch": 0,
+      "grants": {
+        "owner": [
+          "scene.edit",
+          "scene.force-undo",
+          "scene.admin"
+        ]
+      }
+    },
+    "sceneId": "ac9ddb116fc6"
+  },
+  "recovered": {
+    "revision": 9,
+    "stateHash": "e9e6693d4cd900d238d4084c52439f597851973f130f1de4eaf98a1a05063ee8",
+    "fencingEpoch": 2
+  },
+  "checks": [
+    {
+      "name": "backend health (fresh data dir)",
+      "pass": true,
+      "detail": "ation startup complete.\nINFO:     Uvicorn running on http://127.0.0.1:8139 (Press CTRL+C to quit)\nINFO:     127.0.0.1:46848 - \"GET /api/health HTTP/1.1\" 200 OK\n"
+    },
+    {
+      "name": "dev session token",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "project+scene created",
+      "pass": true,
+      "detail": "54934a30cbd8/ac9ddb116fc6"
+    },
+    {
+      "name": "initial open ok",
+      "pass": true,
+      "detail": "{\"hostInstanceId\":\"6dfc6886-ce28-4aec-8567-a27339a80790\",\"fencingEpoch\":1,\"lockMechanism\":\"flock\",\"walLockMechanism\":\"python-fcntl\",\"walHelp"
+    },
+    {
+      "name": "exam saved store exists",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Ember Vale opened from saved form via backend",
+      "pass": true,
+      "detail": "{\"hostInstanceId\":\"74292dca-dfd4-4b3d-ac2e-bd25cbb732c2\",\"fencingEpoch\":1,\"lockMechanism\":\"flock\",\"walLockMechanism\":\"python-fcntl\",\"walHelperPid\":100889,\"revision\":8,\"stateHash\":\"4fe1bd8729a8fd60a7b1"
+    },
+    {
+      "name": "state shows Ember Vale entities",
+      "pass": true,
+      "detail": "143 entities rev=8"
+    },
+    {
+      "name": "beacon + warden present",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "probe command committed",
+      "pass": true,
+      "detail": "{\"status\":\"committed\",\"revision\":9,\"commandId\":\"judge-probe-1\"}"
+    },
+    {
+      "name": "revision advanced by probe",
+      "pass": true,
+      "detail": "8 -> 9"
+    },
+    {
+      "name": "host pid located",
+      "pass": true,
+      "detail": "pid=100700"
+    },
+    {
+      "name": "host process dead after SIGKILL",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "scene reopened after host kill",
+      "pass": true,
+      "detail": "{\"hostInstanceId\":\"31c75454-5fa7-4391-971d-aaa33119d44d\",\"fencingEpoch\":2,\"lockMechanism\":\"flock\",\"walLockMechanism\":\"python-fcntl\",\"walHelperPid\":101869,\"revision\":9,\"stateHash\":\"d70a523805f14e4e1fe1"
+    },
+    {
+      "name": "fencing epoch advanced",
+      "pass": true,
+      "detail": "1 -> 2"
+    },
+    {
+      "name": "recovered revision matches pre-kill",
+      "pass": true,
+      "detail": "9 vs 9"
+    },
+    {
+      "name": "recovered state hash identical to pre-kill",
+      "pass": true,
+      "detail": "e9e6693d4cd9 vs e9e6693d4cd9"
+    },
+    {
+      "name": "post-recovery commit works",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "post-recovery undo works",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "undo restored recovered hash",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "clean close after recovery",
+      "pass": true,
+      "detail": ""
+    }
+  ]
+}
