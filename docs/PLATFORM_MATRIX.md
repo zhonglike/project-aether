@@ -1,13 +1,43 @@
 # Platform Matrix — 平台支持矩阵
 
-States: **SUPPORTED**（有真机证据：安装/启动/IPC/持久化/生命周期/编辑器/运行时/构建/安全全过）/ **EXPERIMENTAL**（可运行但证据不全或降级）/ **UNSUPPORTED**（未实现或已知不可用）。编译成功 ≠ SUPPORTED（审查 #22）。
+States: **SUPPORTED**（有真机证据：安装/启动/IPC/文件系统/持久化/生命周期/编辑器/运行时/资产/构建/安全全过）/ **EXPERIMENTAL**（可运行但证据不全或降级）/ **UNSUPPORTED**（未实现或已知不可用）。编译成功 ≠ SUPPORTED（审查 #22）。验收十域：install/start、IPC、filesystem、persistence（WAL/fsync/recovery）、lifecycle、editor、runtime、assets、build、security。
 
 | 平台 | 状态 | 证据与边界 |
 |---|---|---|
-| Linux (Ubuntu 24.04 x86_64) | SUPPORTED（待本轮回归复核） | 开发与全部自动化验证平台：锁（python-fcntl holder==writer）、WAL 恢复、IPC Unix socket、部署包 systemd。GPU 性能 NOT VERIFIED（SwiftShader 软件渲染）。 |
-| Windows 10/11 x64 | EXPERIMENTAL | 所有者 PC 实测可运行但降级（2026-12-05 TRAE CN 报告）：IPC/锁/fsync/close_scene 修复进行中；TD-010 LockFileEx 助手已实现待真机验收（W1–W5 + 故障注入 + 接管）；真实安装/场景全链路/后端 pytest 待所有者 PC 证据。升 SUPPORTED 需真机全项通过。 |
-| Web (browser, static player/editor preview) | EXPERIMENTAL | 在线预览可玩（zhonglike.tech/aether）；完整浏览器验证（多浏览器、真实 GPU、编辑器全功能经后端）待补。 |
-| macOS | UNSUPPORTED | 未验证；代码路径以 POSIX 为主，锁/IPC 需单独验证后方可宣称。 |
-| Android / iOS | UNSUPPORTED | 未实现（导出目标预留，见 M17 后续）。 |
+| Linux (Ubuntu 24.04 x86_64) | **SUPPORTED** | 本轮全域复核通过（2026-12-05，见下表与 docs/evidence/m17-linux/）：单写者锁（python-fcntl holder==writer）、WAL 恢复、IPC Unix socket、部署包 systemd。**GPU 性能 NOT VERIFIED**（SwiftShader 软件渲染）——SUPPORTED 指功能平台行为，不含 GPU 帧率宣称。其他发行版/架构未单独验证。 |
+| Windows 10/11 x64 | EXPERIMENTAL | 所有者 PC 实测可运行但降级（2026-12-05 TRAE CN 报告）：IPC/锁/fsync/close_scene 修复已完成并在 Linux 回归（docs/WINDOWS_REMEDIATION_REPORT.md）；TD-010 LockFileEx 助手已实现待真机验收（W1–W6 + 故障注入 + 接管）；真实安装/场景全链路/后端 pytest 待所有者 PC 证据（报告 §10 清单）。升 SUPPORTED 需真机全项通过。 |
+| Web (browser, static player/editor) | EXPERIMENTAL | 真浏览器功能证据齐全（2026-12-05，见下表与 docs/evidence/m17-web/：生产编辑器加载、哈希校验的撤销/重做、实时预览游玩、导出游戏在无后端静态服务器上完成任务）。**未升 SUPPORTED 的原因**：SUPPORTED 按定义需真机证据；本轮为无头 Chromium + SwiftShader 软件渲染，非真实 GPU 硬件，且仅单一浏览器引擎（Firefox/Safari 未测）。真实 GPU 渲染与帧率 NOT VERIFIED。 |
+| macOS | UNSUPPORTED | 未验证；代码路径以 POSIX 为主，锁/IPC 需在真实 macOS 硬件上单独验证后方可宣称（无 mac 硬件可测）。 |
+| Android / iOS | UNSUPPORTED | 未实现（无移动运行时目标；导出目标仅预留，见 M17 后续）。 |
+
+## Linux 十域证据（2026-12-05 复核，docs/evidence/m17-linux/）
+
+| 域 | 结果 | 证据 |
+|---|---|---|
+| install/start | PASS | 钉版后端启动并服务；生产构建（player/editor）成功；typecheck exit 0；Ubuntu 部署包 `deploy/ubuntu/` |
+| IPC | PASS | Unix socket 默认传输；core-host transport 测试 + 后端 IPC-transport pytest（回环限制、旧令牌拒绝） |
+| filesystem | PASS | LOCK-T06（tmpfs 可用、不可写目录干净失败）、LOCK-T09（写失败拒提交、修订不变） |
+| persistence | PASS | WAL 套件 30/30；fsync 耐久测试；IT-01 真实 SIGKILL → WAL 恢复哈希一致、epoch+1；LOCK-T02/T14–T20 接管/栅栏矩阵 |
+| lifecycle | PASS | 后端重启重连同一权威（无双写者）pytest；预览崩溃矩阵（真实 worker 退出→检查点恢复）24/24 |
+| editor | PASS | 生产编辑器真浏览器驱动（docs/evidence/m17-web/：场景加载、UI 撤销/重做哈希校验） |
+| runtime | PASS | 预览游玩 + 导出游戏游玩（Web 证据）；runtime 包全量回归绿 |
+| assets | PASS | 资产管线/资产库全量回归绿；导出包自包含（Web 证据） |
+| build | PASS | 生产构建 + typecheck exit 0 + 导出 PACKAGE_VERIFIED |
+| security | PASS | 单写者锁 + 栅栏 epoch + 权限撤销跨接管存活（LOCK-T12）；IPC 令牌认证；导出包凭据扫描干净 |
+
+## Web 十域证据（2026-12-05，docs/evidence/m17-web/，全部 SwiftShader 软件渲染）
+
+| 域 | 结果 | 证据 |
+|---|---|---|
+| install/start | PASS | 后端启动；生产编辑器 dist 静态托管加载 |
+| IPC | N/A（已说明） | Web 交付无 IPC 通道：编辑器↔后端为 HTTP/JSON；导出游戏无后端依赖（杀后端后游玩验证） |
+| filesystem | PASS | 浏览器沙箱；玩家存档写 localStorage（实测） |
+| persistence | PASS | 场景关/重开哈希一致；编辑器刷新恢复场景 |
+| lifecycle | PASS | 杀后端后导出游戏仍可加载游玩；编辑器重载恢复 |
+| editor | PASS | 生产编辑器加载场景；entity.create→撤销→重做哈希校验（API 与 UI 按钮双路） |
+| runtime | PASS | 预览 Worker 游玩（拉杆开门、任务完成）；导出游戏键盘输入驱动 + 任务 0/1→1/1 |
+| assets | PASS（范围注明） | 导出包自包含；证据场景为图元网格，外部资产打包见 M8 证据 |
+| build | PASS | API 导出成功，状态达 PACKAGE_VERIFIED |
+| security | PASS | 导出包无后端凭据/URL（模式扫描零命中、相对路径）；游玩期间零外部请求 |
 
 维护规则：状态变更须附证据链接（测试报告/真机记录）；降级模式必须明示，不得以 EXPERIMENTAL 冒充 SUPPORTED。

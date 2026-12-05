@@ -81,3 +81,9 @@ ForgeAX 转换器归 Phase 5 M8 子模块 M8-FX — ForgeAX Export Adapter，顺
 - 8 项修复 + redo 检查点缺陷修复全部完成并 Linux 回归全绿（报告 docs/WINDOWS_REMEDIATION_REPORT.md）；待主 Agent 推送 GitHub。
 - 所有者 PC 清单（报告 §10）：部署复跑、场景全链路、winlock W1–W6 + verify-winlock.mjs 回传、walLockMechanism 报告、Windows pytest 回传。TD-010 关闭需 W1–W6 全绿 + 桥接复核。
 - M17 主体在 Windows 证据后继续（Web 真机证据、平台矩阵升版）；独立考试（制作者≠评审者）为后续阶段。
+
+## M17 平台证据 B 交接（2026-12-05）
+
+- Web/Linux 证据完成并提交（a856bdb、477748a；矩阵+README 见本提交）：Linux SUPPORTED（GPU 性能 NOT VERIFIED 边界明示）、Web EXPERIMENTAL（无头 Chromium+SwiftShader 非真 GPU 硬件、单浏览器引擎）、Windows EXPERIMENTAL 待所有者 PC、macOS/Android/iOS UNSUPPORTED。
+- 所有者 PC 仍待办（Windows 升 SUPPORTED 的全部剩余项）：docs/WINDOWS_REMEDIATION_REPORT.md §10 清单（部署复跑、场景全链路哈希校验、winlock W1–W6 + verify-winlock 回传、walLockMechanism 报告、Windows pytest 回传）；另 Web 真 GPU/多浏览器验证需所有者 PC 或真机浏览器证据。
+- docs/M17_REPORT.md 由主 Agent 在合并 A+B 后撰写；M17 完成送 P 检查点裁决（桥接 #23）。

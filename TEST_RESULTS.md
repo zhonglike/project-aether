@@ -297,3 +297,18 @@
 - Failure found+fixed during regression: e2e-m5 redo REDO_INVALIDATED after checkpoint/close/reopen (absent-value JSON corruption); fix 004110a + 2 regression tests; e2e re-run PASS. First parallel pnpm test run failed on google-chrome ENOENT (env), green after CHROME set — record preserved.
 - Report: docs/WINDOWS_REMEDIATION_REPORT.md. Windows real-machine verification pending owner PC (§10 checklist).
 - 2026-12-05 M26-ACTION-02: perf-lab typecheck exit 0; ACTION-02-T01 5 passed (synthetic windows); M26-T11 first hardened run under parallel load classified CONTAMINATED/recorded-contaminated (patch P50 133.97 vs legacy P50 197.10, invariants green) — correct behavior, retained as high-load reproduction record. Quiet VALID + burner evidence runs pending.
+
+## 2026-12-05 — M17 platform evidence B (Web + Linux)
+
+| 命令 | 结果 | 证据 |
+|---|---|---|
+| `pnpm --filter @aether/player build` | exit 0（dist/index.html + 5.1MB bundle） | docs/evidence/m17-web/README.md |
+| `cd apps/editor && npx vite build --base=./` | exit 0（dist + preview-worker bundle） | docs/evidence/m17-web/README.md |
+| `CHROME=… tsx tests/m17-web-evidence.mts` | PASS 26/26（编辑器哈希撤销/重做、预览游玩、导出 PACKAGE_VERIFIED、无后端导出游玩任务 1/1、包扫描干净；SwiftShader） | docs/evidence/m17-web/summary.json + web-01..06.png |
+| `pnpm --filter @aether/core-host test` | 41/41（LOCK-T01..T20 + fsync + transport） | docs/evidence/m17-linux/core-host-lock.log |
+| `vitest run test/wal-epoch.test.ts test/wal-lock.test.ts test/wal-lock-win32.test.ts`（engine-core） | 30/30 | docs/evidence/m17-linux/engine-core-wal.log |
+| `pnpm --filter @aether/preview test` | 24/24（真实 worker 崩溃矩阵） | docs/evidence/m17-linux/preview-crash-matrix.log |
+| `cd services/backend && .venv/bin/python -m pytest tests/ -q` | 17 passed | docs/evidence/m17-linux/backend-pytest.log |
+| `tsx tests/it01-terrain-recovery.mts`（AETHER_DATA_DIR 匹配） | IT01_PASS（SIGKILL→WAL 恢复哈希一致，epoch 1→2） | docs/evidence/m17-linux/it01-terrain-recovery.log |
+| 平台关键包 typecheck（engine-core/core-host/preview/player/editor） | exit 0 | docs/evidence/m17-linux/typecheck-core.log |
+| 失败保留：pytest 首次从仓库根运行 | exit 2 收集失败（ModuleNotFoundError: app；cwd 须为 services/backend）→ 运行器修复后全绿 | docs/evidence/m17-linux/backend-pytest-attempt1-wrong-cwd.log |

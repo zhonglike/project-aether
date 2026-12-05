@@ -132,12 +132,22 @@ powershell -ExecutionPolicy Bypass -File deploy\windows\install.ps1
 
 Honest status: this is a script package, not an NSIS/MSI installer. A first real-PC deployment ran the engine in degraded mode; the reported issues (dependency pinning, fsync, IPC transport, scene-close process hygiene, lock helper) are fixed and regression-verified on Linux, with a Windows verification checklist in the guide for re-confirmation on your machine. Windows file-lock concurrency stays fail-closed until the lock test suite passes on real hardware. See the remediation report in `docs/WINDOWS_REMEDIATION_REPORT.md`.
 
+## Platform support
+
+Platform states follow a strict rule: a platform is only called supported when install, startup, inter-process communication, filesystem behavior, persistence and crash recovery, lifecycle, the editor, the runtime, assets, building, and security have all been verified with evidence on real hardware or a real browser. Compiling successfully is not support. Full per-domain evidence tables live in [docs/PLATFORM_MATRIX.md](docs/PLATFORM_MATRIX.md).
+
+- **Linux (Ubuntu 24.04, x86_64) — supported.** The development and verification platform: the single-writer lock, write-ahead-log crash recovery, local IPC, editor, preview, and export paths are all covered by automated evidence re-run on 2026-12-05 (see `docs/evidence/m17-linux/`). Boundary: graphics run through software rendering in the verification environment, so real-GPU rendering performance is not yet verified; support covers functional behavior, not frame-rate claims. Other distributions and CPU architectures are not separately verified.
+- **Web (browser) — experimental.** The production editor and exported games were exercised end-to-end in a real browser session on 2026-12-05: scene editing with hash-checked undo/redo, live preview play, and an exported game completing its quest from a plain static server with no backend running (see `docs/evidence/m17-web/`). It stays experimental because that evidence used headless Chromium with software rendering — not real GPU hardware — and only one browser engine; Firefox and Safari are untested.
+- **Windows 10/11 (x64) — experimental.** A first real-PC deployment ran the engine in degraded mode; the reported problems are fixed and regression-verified on Linux, and a verification checklist plus a file-lock test suite are ready to re-run on a real Windows machine. Until that evidence exists, Windows file-lock concurrency stays fail-closed by design.
+- **macOS — unsupported.** Not yet verified; the POSIX-based code paths need testing on real macOS hardware before any claim.
+- **Android / iOS — unsupported.** No mobile runtime target exists yet.
+
 ## Project status
 
 Aether is developed in stages with hard review checkpoints; each subsystem ships with test evidence and an explicit verification status. Current state:
 
 - **Core platform complete**: engine core & command pipeline, terrain/world/runtime, editor & visual scripting & live preview & visual debugger, and the full asset ecosystem (library, AI generation, 3D modeling, external tools, AI world building).
-- **Now**: performance lab, ten authoring helpers, the QA lab (six detector classes, fault-injection suite, boundary hardening), and build & export (reproducible transactional builds with license/quality gates, plus a ForgeAX/Tiangong export adapter verified through five equivalence gates) are complete; multi-platform is next.
+- **Now**: performance lab, ten authoring helpers, the QA lab (six detector classes, fault-injection suite, boundary hardening), and build & export (reproducible transactional builds with license/quality gates, plus a ForgeAX/Tiangong export adapter verified through five equivalence gates) are complete; multi-platform verification is in progress (Linux supported, Web and Windows experimental — see Platform support above).
 - Honest boundaries: real AI-provider end-to-end paths require the user's own provider credentials (interfaces and offline pipelines are verified; live provider calls are PARTIALLY VERIFIED without credentials). GPU performance and Windows-native verification require real hardware and are tracked as open items, not claimed.
 
 Development documents, module reports, and review archives live in `docs/`. Start with `docs/MODULE_MAPPING.md` for the module canon and `PROJECT_STATE.md` for current state.
