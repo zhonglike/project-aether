@@ -296,3 +296,4 @@
 - typecheck all packages exit 0; backend pytest 17 passed; E2E e2e-m8-export PASS, e2e-m5-world PASS.
 - Failure found+fixed during regression: e2e-m5 redo REDO_INVALIDATED after checkpoint/close/reopen (absent-value JSON corruption); fix 004110a + 2 regression tests; e2e re-run PASS. First parallel pnpm test run failed on google-chrome ENOENT (env), green after CHROME set — record preserved.
 - Report: docs/WINDOWS_REMEDIATION_REPORT.md. Windows real-machine verification pending owner PC (§10 checklist).
+- 2026-12-05 M26-ACTION-02: perf-lab typecheck exit 0; ACTION-02-T01 5 passed (synthetic windows); M26-T11 first hardened run under parallel load classified CONTAMINATED/recorded-contaminated (patch P50 133.97 vs legacy P50 197.10, invariants green) — correct behavior, retained as high-load reproduction record. Quiet VALID + burner evidence runs pending.
