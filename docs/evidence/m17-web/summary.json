@@ -1,0 +1,216 @@
+{
+  "evidenceClass": "local-real-browser",
+  "rendering": "SOFTWARE-RENDERING (SwiftShader) — GPU NOT VERIFIED",
+  "environment": {
+    "node": "v24.22.1",
+    "platform": "linux",
+    "arch": "x64",
+    "cpu": "AMD EPYC 9D25 126-Core Processor",
+    "cpuCount": 4,
+    "totalMemBytes": 8319602688,
+    "chrome": "Google Chrome for Testing 159.0.8154.6",
+    "repoHead": "e3e580cf18cdafd69eb9e005366b0958fc69933e",
+    "date": "2026-12-05T06:35:48.580Z"
+  },
+  "creationRoute": "project+scene created via backend API; entity.create/undo/redo exercised via API and via editor UI buttons",
+  "checks": [
+    {
+      "domain": "install/start",
+      "name": "backend starts and serves dev session",
+      "ok": true,
+      "detail": "uvicorn on 127.0.0.1:8000, /api/dev/session 200"
+    },
+    {
+      "domain": "install/start",
+      "name": "production editor dist served statically",
+      "ok": true,
+      "detail": "apps/editor/dist via plain static server (no vite dev server), /api proxied to backend"
+    },
+    {
+      "domain": "editor",
+      "name": "project+scene created (API route)",
+      "ok": true,
+      "detail": "project=ec0e438f082c scene=cff1570081cb seeded revision=32"
+    },
+    {
+      "domain": "editor",
+      "name": "entity.create changes state hash",
+      "ok": true,
+      "detail": "h0=522e1ef438dc h1=7cf4ffe99ea0"
+    },
+    {
+      "domain": "editor",
+      "name": "API undo restores pre-create hash",
+      "ok": true,
+      "detail": "undo status=committed hash=522e1ef438dc"
+    },
+    {
+      "domain": "editor",
+      "name": "API redo restores post-create hash",
+      "ok": true,
+      "detail": "redo status=committed hash=7cf4ffe99ea0"
+    },
+    {
+      "domain": "editor",
+      "name": "production editor loads scene in real browser",
+      "ok": true,
+      "detail": "hierarchy shows M17 Probe (SwiftShader software rendering)"
+    },
+    {
+      "domain": "editor",
+      "name": "editor UI undo button restores pre-create hash",
+      "ok": true,
+      "detail": "hash=522e1ef438dc"
+    },
+    {
+      "domain": "editor",
+      "name": "editor UI redo button restores post-create hash",
+      "ok": true,
+      "detail": "hash=7cf4ffe99ea0"
+    },
+    {
+      "domain": "runtime",
+      "name": "live preview Worker running in production editor",
+      "ok": true,
+      "detail": "preview status running"
+    },
+    {
+      "domain": "runtime",
+      "name": "preview lever interaction opens door",
+      "ok": true,
+      "detail": "door y=4.5"
+    },
+    {
+      "domain": "runtime",
+      "name": "preview quest completes with rewards",
+      "ok": true,
+      "detail": "inventory={\"crystal\":1,\"gem\":1,\"coin\":1,\"star\":1}"
+    },
+    {
+      "domain": "persistence",
+      "name": "scene close/reopen preserves state hash (backend WAL/checkpoint)",
+      "ok": true,
+      "detail": "hash=7cf4ffe99ea0"
+    },
+    {
+      "domain": "lifecycle",
+      "name": "editor page reload recovers open scene",
+      "ok": true,
+      "detail": "fresh navigation reopens scene, probe entity present"
+    },
+    {
+      "domain": "build",
+      "name": "Web export via API succeeds",
+      "ok": true,
+      "detail": "buildId=build-4cc60373e800 stage=done"
+    },
+    {
+      "domain": "build",
+      "name": "export states reach PACKAGE_VERIFIED",
+      "ok": true,
+      "detail": "states=BUILD_GENERATED,PACKAGE_VERIFIED"
+    },
+    {
+      "domain": "security",
+      "name": "exported bundle contains no backend credentials/URLs",
+      "ok": true,
+      "detail": "pattern hits={} indexRelativeAssets=true absoluteBackendUrl=false files=7"
+    },
+    {
+      "domain": "assets",
+      "name": "exported bundle is self-contained (scene JSON + player bundle)",
+      "ok": true,
+      "detail": "files=LICENSES.txt, assets/index-DutX_UsY.js, build-manifest.json, graphs/door-quest.json, index.html, scenes/cff1570081cb.json, scenes/scene1.json"
+    },
+    {
+      "domain": "ipc",
+      "name": "IPC not applicable to static Web delivery",
+      "ok": true,
+      "detail": "editor↔backend uses HTTP/JSON only; exported game has no IPC channel and no backend dependency (proven below by playing with backend killed)"
+    },
+    {
+      "domain": "filesystem",
+      "name": "filesystem access is browser-sandboxed",
+      "ok": true,
+      "detail": "editor/player run in browser sandbox; player saves use localStorage (verified below); no direct FS access from web code"
+    },
+    {
+      "domain": "lifecycle",
+      "name": "backend killed before exported-game run",
+      "ok": true,
+      "detail": "127.0.0.1:8000 unreachable"
+    },
+    {
+      "domain": "runtime",
+      "name": "exported game loads from fresh static server without backend",
+      "ok": true,
+      "detail": "quest HUD shows 0/1"
+    },
+    {
+      "domain": "runtime",
+      "name": "scripted keyboard input drives exported game (frame changes)",
+      "ok": true,
+      "detail": "status=\"M17 Web Scene · 第三人称 14 fps · 14 draws · 0:03\" screenshotHashChanged=true"
+    },
+    {
+      "domain": "filesystem",
+      "name": "player save writes localStorage slot",
+      "ok": true,
+      "detail": "pauseVisible=true localStorageSave=true"
+    },
+    {
+      "domain": "runtime",
+      "name": "scripted input drives quest progress 0/1 -> 1/1 in exported game",
+      "ok": true,
+      "detail": "quest=\"Fetch the crystal\n1/1\" inventory=\"背包：水晶 ×1 · gem ×1 · coin ×1 · star ×1\""
+    },
+    {
+      "domain": "security",
+      "name": "exported game makes no requests outside its static origin",
+      "ok": true,
+      "detail": "totalRequests=7 external=[]"
+    }
+  ],
+  "hashFlow": {
+    "h0": "522e1ef438dcaee08f5e5ed72cc7a47df83510f85c0dafc809cb086641dbe0f2",
+    "h1": "7cf4ffe99ea052ab4b93a214242f6c35a42b2a36763e134ee76fdfde5e9fda45",
+    "hUndo": "522e1ef438dcaee08f5e5ed72cc7a47df83510f85c0dafc809cb086641dbe0f2",
+    "hRedo": "7cf4ffe99ea052ab4b93a214242f6c35a42b2a36763e134ee76fdfde5e9fda45"
+  },
+  "export": {
+    "buildId": "build-4cc60373e800",
+    "outputDir": "/tmp/aether-m17-web-data/projects/ec0e438f082c/scenes/aether-builds/game1",
+    "manifest": {
+      "reproducibilityHash": "da955a1b0f733028e2ef8adabd6a467cae002de34e54d970f3802155540cd6f9",
+      "files": 6
+    },
+    "states": [
+      "BUILD_GENERATED",
+      "PACKAGE_VERIFIED"
+    ]
+  },
+  "securityScan": {
+    "patterns": [
+      "X-Aether-Token",
+      "127.0.0.1:8000",
+      "localhost:8000",
+      "/api/",
+      "AETHER_DEV",
+      "AETHER_DATA_DIR",
+      "sk-ant-",
+      "Bearer "
+    ],
+    "hits": {},
+    "relativeAssets": true,
+    "absoluteBackend": false,
+    "fileCount": 7
+  },
+  "exportedGame": {
+    "questText": "Fetch the crystal\n1/1",
+    "invText": "背包：水晶 ×1 · gem ×1 · coin ×1 · star ×1",
+    "statusText": "M17 Web Scene · 第三人称\n14 fps · 14 draws · 0:03",
+    "requestCount": 7,
+    "externalRequests": []
+  },
+  "result": "PASS"
+}
