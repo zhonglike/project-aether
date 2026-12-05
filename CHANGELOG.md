@@ -1,3 +1,8 @@
+## [Unreleased]
+
+- Windows remediation (owner PC report): FastAPI dependency pin (clean-env 500 fix), fsync handle fix, cross-platform IPC (authenticated loopback TCP on Windows), close-scene process hygiene (IPC shutdown + tree kill + exit confirmation), TD-010 LockFileEx lock-only helper + W1-W6 PC test runner (NOT VERIFIED until owner PC evidence), cross-platform backend tests, THREE.Clock replacement. Fixed a latent checkpoint bug: redo after checkpoint/close/reopen failed with REDO_INVALIDATED (absent values now survive JSON round-trips).
+- AI game authoring guide: entry guide + 11 chapters + registry-generated capability manifest + guide verifier; Ember Vale exam game (self-scored dogfood 85/100, not an independent pass) with fault-repair and clean-rebuild stages.
+
 # Changelog
 
 All notable changes to Project Aether 2.0 are recorded here. Versioning follows development checkpoints (P0–P8) until the first stable release.

@@ -75,3 +75,9 @@ ForgeAX 转换器归 Phase 5 M8 子模块 M8-FX — ForgeAX Export Adapter，顺
 - M8 PASS WITH ACTIONS 正式关闭；M32-ACTION-01 CLOSED；M26-ACTION-02 OPEN（独立跟进）。
 - M17 已批准：Windows 真机修复为第一优先（FastAPI 锁定、fsync、跨平台 IPC+认证、close_scene、TD-010 锁助手），随后平台矩阵与 Web 真机证据；M17 完成送 P 检查点裁决（桥接 #23）。
 - AI 游戏制作指南（docs/AI_GAME_AUTHORING_GUIDE.md + docs/ai-authoring/）与实作考试游戏为 M17 验证项目；独立评审在后续阶段（制作者≠评审者）。
+
+## Windows remediation 交接（2026-12-05）
+
+- 8 项修复 + redo 检查点缺陷修复全部完成并 Linux 回归全绿（报告 docs/WINDOWS_REMEDIATION_REPORT.md）；待主 Agent 推送 GitHub。
+- 所有者 PC 清单（报告 §10）：部署复跑、场景全链路、winlock W1–W6 + verify-winlock.mjs 回传、walLockMechanism 报告、Windows pytest 回传。TD-010 关闭需 W1–W6 全绿 + 桥接复核。
+- M17 主体在 Windows 证据后继续（Web 真机证据、平台矩阵升版）；独立考试（制作者≠评审者）为后续阶段。

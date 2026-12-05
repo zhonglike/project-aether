@@ -67,3 +67,9 @@
 - 现象：`services/backend/pyproject.toml` 原 `fastapi>=0.115` 未钉版，Windows 全新安装解析到 FastAPI 0.165.x，其遥测集成与 opentelemetry-api 1.46 不兼容，全部请求 500。
 - 处置：钉版已验证兼容集 fastapi==0.115.6 / starlette==0.41.3 / uvicorn==0.32.1 / pydantic==2.9.2 / opentelemetry-api==1.29.0（dev：pytest==8.3.4 / httpx==0.27.2）。VM 从零重建 `services/backend/.venv` 后 pytest 8 passed、真实 uvicorn 启动 `/api/health` 200、建项目/场景/open/命令 committed/close 全流程通过，证据 `docs/evidence/windows-fix/fastapi-health-scene-flow.txt`。
 - 规则：升级任一成员须整套重验（全新 venv + pytest + 真实启动），不得单独放宽钉版。Windows 真机复验仍待所有者 PC。
+
+## KI-2026-12-05-REDO-CHECKPOINT — redo invalidated after checkpoint round-trip (FIXED 004110a)
+
+- Symptom: after checkpoint -> close -> reopen, undo worked but redo returned REDO_INVALIDATED on entities.* (e2e-m5-world regression catch, 2026-12-05).
+- Root cause: undo-entry originalValues stored `undefined` for absent entities; JSON checkpoint serialization turned array undefined into null; redo precondition deepEqual(null, undefined) failed.
+- Fix: absent-value sentinel encoding in serializeUndoEntry/decodeValueMap; legacy checkpoints decode null at entity-root paths as absent. Regression tests in executor.test.ts (checkpoint round-trip describe).

@@ -130,7 +130,7 @@ cd project-aether
 powershell -ExecutionPolicy Bypass -File deploy\windows\install.ps1
 ```
 
-Honest status: this is a script package, not an NSIS/MSI installer, and it has not yet been verified on a real Windows PC — the guide includes a verification checklist (including the scene-open gate) to run on your machine. Windows file-lock concurrency stays fail-closed until verified on real hardware.
+Honest status: this is a script package, not an NSIS/MSI installer. A first real-PC deployment ran the engine in degraded mode; the reported issues (dependency pinning, fsync, IPC transport, scene-close process hygiene, lock helper) are fixed and regression-verified on Linux, with a Windows verification checklist in the guide for re-confirmation on your machine. Windows file-lock concurrency stays fail-closed until the lock test suite passes on real hardware. See the remediation report in `docs/WINDOWS_REMEDIATION_REPORT.md`.
 
 ## Project status
 

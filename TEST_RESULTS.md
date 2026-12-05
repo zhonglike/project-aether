@@ -289,3 +289,10 @@
 | `vitest run`（core-host 全套） | 41 passed / 5 files（host 8、lock 6、supplement、fsync 6、transport 5） | test-summary-partA.txt |
 | core-host `tsc --noEmit` / 后端 py_compile | exit 0 / OK | — |
 | engine-core 回归（A 组零改动） | 224 passed；失败 4 = B 组 wal-lock-win32 WL-W08（在制）+ WB-T06/T08/T09 负载超时抖动（隔离跑 world 10/10，WB-T08 1278ms） | test-summary-partA.txt |
+
+## 2026-12-05 Windows remediation full regression (Linux)
+
+- Per-package serial run (CHROME set): engine-core 232, terrain 15, asset-pipeline 19, physics 10, runtime 53, renderer 13, core-host 41, scripting 50, preview 24, asset-library 35 (+3 skipped), providers 17, modeling 54, external-tools 38, world-builder 35, perf-lab 36, qa-lab 23, build-export 13, cli 16 — 764 passed / 3 skipped, exit 0.
+- typecheck all packages exit 0; backend pytest 17 passed; E2E e2e-m8-export PASS, e2e-m5-world PASS.
+- Failure found+fixed during regression: e2e-m5 redo REDO_INVALIDATED after checkpoint/close/reopen (absent-value JSON corruption); fix 004110a + 2 regression tests; e2e re-run PASS. First parallel pnpm test run failed on google-chrome ENOENT (env), green after CHROME set — record preserved.
+- Report: docs/WINDOWS_REMEDIATION_REPORT.md. Windows real-machine verification pending owner PC (§10 checklist).

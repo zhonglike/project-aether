@@ -80,3 +80,8 @@ apps/editor、apps/player、packages/engine-core、packages/renderer、packages/
 | deploy/windows/aether-common.ps1 | 共享助手（环境解析/超时命令/更新检查） |
 | deploy/windows/.env.example | 环境模板 |
 | docs/evidence/deploy-windows/ | 证据（静态检查/serve 实测/update-check 实测） |
+
+- docs/WINDOWS_REMEDIATION_REPORT.md — Windows 真机修复报告（8 项 + redo 缺陷 + PC 清单）
+- docs/PLATFORM_MATRIX.md — 平台支持矩阵（SUPPORTED/EXPERIMENTAL/UNSUPPORTED）
+- docs/AI_GAME_AUTHORING_GUIDE.md + docs/ai-authoring/ — AI 游戏制作指南与能力清单
+- docs/evidence/windows-fix/、docs/evidence/agent-guide/ — 本批证据

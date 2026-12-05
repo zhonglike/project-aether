@@ -128,7 +128,7 @@ cd project-aether
 powershell -ExecutionPolicy Bypass -File deploy\windows\install.ps1
 ```
 
-如实说明：这是脚本包，不是 NSIS/MSI 安装器，且尚未在真实 Windows PC 上验证——指南内含真机验证清单（含打开场景的关键门），请在你的机器上逐项跑。Windows 文件锁并发行为在真机验证通过前保持 fail-closed。
+如实说明：这是脚本包，不是 NSIS/MSI 安装器。首次真机部署已以降级模式跑通引擎；报告的问题（依赖钉版、fsync、IPC 传输、关场景进程清理、锁助手）已修复并在 Linux 回归验证，指南内含 Windows 复核清单请在你的机器上逐项确认。Windows 文件锁并发行为在锁测试套件真机通过前保持 fail-closed。修复报告见 `docs/WINDOWS_REMEDIATION_REPORT.md`。
 
 ## 项目状态
 

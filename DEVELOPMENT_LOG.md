@@ -504,3 +504,11 @@
 - WIN-FIX-4 close_scene 泄漏：npx 包装 terminate 杀不掉真 Host → node+tsx 直启（无 npx）；新增 IPC shutdown（scene.admin 门控，checkpoint 刷 WAL、释锁、exit 0）；close 顺序 IPC shutdown→进程树终止（POSIX killpg/win32 taskkill /T /F）→退出确认+孤儿检查，未确认抛 HostCloseError、API 显式 500 绝不假成功；多场景开/关循环无进程堆积（a69ff2d）。
 - WIN-FIX-7 后端测试跨平台：venv Scripts/bin 解析 + python -m uvicorn 回退、killpg win32 守卫 taskkill、SIGKILL 守卫；平台单测断言（ccdea40）。
 - 验证：后端 17 passed、core-host 41 passed、TCP 真实 API 流（close 后 PID 退出、epoch 推进、令牌轮换）；engine-core 失败为 B 组在制测试与负载超时抖动（隔离全绿），A 组零 engine-core 改动。未验证（待所有者 Windows PC）：taskkill/tasklist 分支、真 Windows FlushFileBuffers、CREATE_NEW_PROCESS_GROUP、钉版集在 Windows 本机解析。未推送、未发桥接。
+
+## 2026-12-05 Windows remediation + AI authoring guide (review #22 follow-through)
+
+- Review #22 recorded: M8 PASS WITH ACTIONS closed, M32-ACTION-01 CLOSED, M26-ACTION-02 registered, M17 approved (Windows first). PLATFORM_MATRIX.md skeleton added.
+- Windows fixes (owner PC/TRAE CN report): FastAPI pin d0fc9e3; fsync a0a1be1; IPC transport+token & close_scene hygiene a69ff2d; backend test portability ccdea40; WAL win32 skip 0065826; TD-010 lock-only helper a48aa1a (GPT #22 design); THREE.Clock 164f56c.
+- Regression catch: redo REDO_INVALIDATED after checkpoint round-trip (absent-value JSON corruption) — fix 004110a + tests, e2e-m5 re-run PASS.
+- Guide: docs/AI_GAME_AUTHORING_GUIDE.md + docs/ai-authoring/ (11 chapters, manifest 46/19/64/80/7, verifier OK); exam game Ember Vale stages A-D all pass, self-scored 85/100 (not independent). GF-01/02/06/07 code fixes.
+- Full regression: 764 passed / 3 skipped, typecheck 0, pytest 17, e2e-m8/m5 PASS. Report docs/WINDOWS_REMEDIATION_REPORT.md. Owner PC checklist §10 pending.
