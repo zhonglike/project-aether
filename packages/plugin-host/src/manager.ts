@@ -343,8 +343,11 @@ export class PluginManager implements GateHost {
     const rt = this.runtime.get(pluginId);
     if (!rt) throw new PluginError(PLUGIN_ERR.NOT_FOUND, `plugin ${pluginId} is not installed`);
     if (rt.process) {
-      await rt.process.stop();
+      // Detach before stopping so the exit handler does not count an
+      // intentional stop as a crash.
+      const proc = rt.process;
       delete rt.process;
+      await proc.stop();
     }
     rt.state = 'installed';
     this.unregisterNodes(pluginId);
@@ -499,7 +502,11 @@ export class PluginManager implements GateHost {
 
   async shutdown(): Promise<void> {
     for (const rt of this.runtime.values()) {
-      if (rt.process) await rt.process.stop();
+      if (rt.process) {
+        const proc = rt.process;
+        delete rt.process;
+        await proc.stop();
+      }
     }
   }
 

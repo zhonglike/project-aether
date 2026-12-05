@@ -91,6 +91,7 @@ describe('M27 sample plugin lifecycle (scatter-tool)', () => {
 
     const rolled = await world.manager.rollback('scatter-tool');
     expect(rolled.version).toBe('1.0.0');
+    expect(rolled.crashCount).toBe(0); // intentional unload during upgrade is not a crash
     await world.manager.activate('scatter-tool');
     const run1 = await world.manager.invokeCommand('scatter-tool', 'scatter', { count: 1 }) as { count: number };
     expect(run1.count).toBe(1);
