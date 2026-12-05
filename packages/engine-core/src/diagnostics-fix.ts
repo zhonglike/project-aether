@@ -120,28 +120,38 @@ export function planBatchFix(
       continue;
     }
     if (positions.length > 0) {
-      const entity = scene.entities[objectId]!;
-      const current = geo.worldPosition(objectId);
-      const merged: Vec3 = { ...current };
-      for (const p of positions) {
-        const t = p.fix.targetPosition;
-        if (!t) continue;
-        if (p.type === 'FLOATING' || p.type === 'BURIED') merged.y = t.y;
-        else if (p.type === 'OUT_OF_BOUNDS') { merged.x = t.x; merged.z = t.z; }
-        // M32 QA position fixes (collision separation, nav relocation,
-        // spawn safety) carry a full target position.
-        else { merged.x = t.x; merged.y = t.y; merged.z = t.z; }
+      // Fixes carrying their own commands but no targetPosition (e.g. the
+      // nav patrol-point rewrite) must pass through verbatim: rebuilding
+      // them as a Transform move would silently drop the real fix.
+      const verbatim = positions.filter((p) => !p.fix.targetPosition && p.fix.commands.length > 0);
+      const mergeable = positions.filter((p) => p.fix.targetPosition);
+      for (const p of verbatim) {
+        commands.push(...p.fix.commands);
+        accepted.push(p.issueId);
       }
-      const local = geo.worldToParentLocal(objectId, merged);
-      const t = entity.components['Transform'] ?? {};
-      const rot = (t['rotation'] ?? { x: 0, y: 0, z: 0 }) as Vec3;
-      const scale = (t['scale'] ?? { x: 1, y: 1, z: 1 }) as Vec3;
-      commands.push({
-        type: 'component.set',
-        params: { entityId: objectId, componentType: 'Transform', fields: { position: local, rotation: rot, scale } },
-      });
-      for (const p of positions) accepted.push(p.issueId);
-      if (positions.length > 1) notes.push(`${objectId}: ${positions.length} position fixes merged into one command`);
+      if (mergeable.length > 0) {
+        const entity = scene.entities[objectId]!;
+        const current = geo.worldPosition(objectId);
+        const merged: Vec3 = { ...current };
+        for (const p of mergeable) {
+          const t = p.fix.targetPosition!;
+          if (p.type === 'FLOATING' || p.type === 'BURIED') merged.y = t.y;
+          else if (p.type === 'OUT_OF_BOUNDS') { merged.x = t.x; merged.z = t.z; }
+          // M32 QA position fixes (collision separation, nav relocation,
+          // spawn safety) carry a full target position.
+          else { merged.x = t.x; merged.y = t.y; merged.z = t.z; }
+        }
+        const local = geo.worldToParentLocal(objectId, merged);
+        const t = entity.components['Transform'] ?? {};
+        const rot = (t['rotation'] ?? { x: 0, y: 0, z: 0 }) as Vec3;
+        const scale = (t['scale'] ?? { x: 1, y: 1, z: 1 }) as Vec3;
+        commands.push({
+          type: 'component.set',
+          params: { entityId: objectId, componentType: 'Transform', fields: { position: local, rotation: rot, scale } },
+        });
+        for (const p of mergeable) accepted.push(p.issueId);
+        if (mergeable.length > 1) notes.push(`${objectId}: ${mergeable.length} position fixes merged into one command`);
+      }
     }
   }
   return { ok: accepted.length > 0, commands, accepted, rejected, notes, sceneRevision: currentRevision };

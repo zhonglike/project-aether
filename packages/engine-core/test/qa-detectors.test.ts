@@ -212,6 +212,47 @@ describe('M32 navigation detector', () => {
     expect(r.skipped.some((s) => s.detectorClass === 'navigation')).toBe(true);
     expect(r.issues.filter((i) => i.detectorClass === 'navigation')).toHaveLength(0);
   });
+
+  it('GUIDE-FIX-03: reach-quest fix moves the target (not the quest holder); patrol-point fix rewrites patrolPoints through the planner', async () => {
+    const entities: EntityData[] = [spawn(-10, 0)];
+    for (let z = -63; z <= 63; z += 3) entities.push(box(`wall${z}`, 0, 1.5, z, 3));
+    entities.push(box('beacon', 10, 0.5, 0));
+    entities.push(entity('beacon-quest', {
+      Transform: T(-5, 0, 0),
+      Quest: { questId: 'beacon-reach', title: 'Reach', objectiveKind: 'reach', targetId: 'beacon', count: 1, rewardItemId: '' },
+    }));
+    entities.push(entity('guard', {
+      Transform: T(-5, 0.9, 5),
+      Npc: { displayName: 'Guard', behavior: 'patrol', speed: 1.7, senseRange: 7, patrolPoints: [{ x: -5, z: 5 }, { x: 10, z: 5 }] },
+      Collider: { shape: 'box', size: { x: 0.7, y: 1.8, z: 0.7 }, offset: { x: 0, y: 0.9, z: 0 }, isTrigger: false },
+    }));
+    const scene = flatScene(entities);
+    const { exec, submitTx } = await makeExecutor(scene);
+    const qa = diagnoseQa(exec.getState(), exec.revision, { assetIndex: [] });
+    const nav = qa.issues.filter((i) => i.type === 'NAV_UNREACHABLE');
+    expect(nav).toHaveLength(2);
+    const reachIssue = nav.find((i) => i.objectId === 'beacon')!;
+    expect(reachIssue).toBeDefined();
+    expect(reachIssue.relatedIds).toContain('beacon-quest');
+    const patrolIssue = nav.find((i) => i.objectId === 'guard')!;
+    expect(patrolIssue).toBeDefined();
+
+    const plan = planBatchFix(qaReportAsDiagnosticReport(qa), nav.map((i) => i.issueId), exec.getState(), exec.revision);
+    expect(plan.ok).toBe(true);
+    const tx = await submitTx(plan.commands);
+    expect(tx.status).toBe('committed');
+
+    const after = exec.getState();
+    const beaconPos = after.entities['beacon']!.components['Transform']!['position'] as { x: number };
+    expect(beaconPos.x).toBeLessThan(0); // target relocated to the reachable side
+    const questPos = after.entities['beacon-quest']!.components['Transform']!['position'] as { x: number };
+    expect(questPos.x).toBe(-5); // quest holder untouched
+    const pts = after.entities['guard']!.components['Npc']!['patrolPoints'] as { x: number; z: number }[];
+    expect(pts[1]!.x).toBeLessThan(0); // patrol point rewritten, not dropped
+
+    const qaAfter = diagnoseQa(after, exec.revision, { assetIndex: [] });
+    expect(qaAfter.issues.filter((i) => i.type === 'NAV_UNREACHABLE')).toHaveLength(0);
+  });
 });
 
 describe('M32 asset detector', () => {

@@ -348,7 +348,7 @@ function detectNavigation(ctx: QaCtx, issues: QaIssue[], skipped: QaReport['skip
   const starts = Object.values(ctx.scene.entities).filter((e) => e.components['PlayerStart']);
   if (starts.length === 0) { skipped.push({ detectorClass: 'navigation', reason: 'no PlayerStart: reachability origin undefined' }); return 0; }
   const nav = buildNavField(ctx)!;
-  interface Poi { e: EntityData; x: number; z: number; reach: number; label: string; patrolIndex?: number }
+  interface Poi { e: EntityData; x: number; z: number; reach: number; label: string; patrolIndex?: number; relatedIds?: string[] }
   const pois: Poi[] = [];
   for (const e of Object.values(ctx.scene.entities)) {
     const pos = ctx.geo.worldPosition(e.id);
@@ -366,7 +366,10 @@ function detectNavigation(ctx: QaCtx, issues: QaIssue[], skipped: QaReport['skip
       const target = ctx.scene.entities[String(quest['targetId'] ?? '')];
       if (target) {
         const tp = ctx.geo.worldPosition(target.id);
-        pois.push({ e, x: tp.x, z: tp.z, reach: 2, label: 'quest reach target' });
+        // The fix relocates the TARGET entity, so the issue's object is
+        // the target (planner merge + staleness must track the moved
+        // object); the quest holder rides along as a related id.
+        pois.push({ e: target, x: tp.x, z: tp.z, reach: 2, label: 'quest reach target', relatedIds: [e.id] });
       }
     }
   }
@@ -393,7 +396,7 @@ function detectNavigation(ctx: QaCtx, issues: QaIssue[], skipped: QaReport['skip
     } else {
       fix = noFix('no reachable cell exists (spawn area fully enclosed)', '手动打开通路或调整出生点');
     }
-    issues.push(baseIssue(ctx, 'navigation', 'NAV_UNREACHABLE', 'error', poi.e, [],
+    issues.push(baseIssue(ctx, 'navigation', 'NAV_UNREACHABLE', 'error', poi.e, poi.relatedIds ?? [],
       { x: poi.x, y: Number.isFinite(groundHere) ? groundHere : pos.y, z: poi.z },
       { min: { x: poi.x - 0.5, y: pos.y, z: poi.z - 0.5 }, max: { x: poi.x + 0.5, y: pos.y + 1, z: poi.z + 0.5 } },
       'nearestReachableDistance > reachRadius',
