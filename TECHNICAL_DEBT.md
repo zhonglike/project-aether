@@ -13,7 +13,7 @@
 | TD-007 | 地形全图常驻内存；M26 已测 65²→513² 基线（网格 84.5KB→5.26MB、块构建 20→222ms、高度场 1→51ms、加载 56→565ms、帧 P95<0.1ms；docs/evidence/m26/perf-report.json terrainScale），流式进出未实现 | M1 | 大地图内存增长 | 明确标注实测边界（513² 实测可用） | 流式加载排期（基线供定容） | MEDIUM | OPEN（M26 基线已测，流式仍开放） |
 | TD-008 | 地形色彩偏淡（雪线过低+环境光） | M1 | 视觉质量 | — | 调色：雪线按高度比例、splat 权重调优 | LOW | OPEN |
 | TD-009 | M3 建筑为程序化盒体、道路无贴图、桥无拱形结构 | M3 | 视觉真实感 | 程序化生成 | M16 资产库接入后替换；道路贴图 M33 材质扩展 | LOW | OPEN |
-| TD-010 | Windows 单写者 LockFileEx 未真机验证 | M0/M8 | Windows 并发保证未证 | M8 已交付 LockFileEx 持有器+验证夹具（tools/winlock/，W1–W5）+ fail-closed（未验证时并发分配拒绝）；Linux 路径已验证 | 所有者 PC 运行 verify-winlock.mjs 回传 winlock-results.json | HIGH | OPEN（NOT VERIFIED） |
+| TD-010 | Windows 单写者 LockFileEx 未真机验证 | M0/M8 | Windows 并发保证未证 | M8 已交付 LockFileEx 持有器+验证夹具（tools/winlock/，W1–W5）+ fail-closed（未验证时并发分配拒绝）；Linux 路径已验证。**2026-12-05 windows-fix 5/6**：win32 永不尝试 mkfifo/python3-fcntl/flock（WL-T08）；WAL 持锁写入等价物已实现——`tools/winlock/winlock-helper.ps1`（PowerShell + .NET FileStream.Lock，stdin/stdout 协议与 Linux 辅助进程同形：epoch 锁内复核、STALE_EPOCH 零字节、Flush(true) 后回 OK+newSize），wal-lock.ts win32 路径经 powershell 探活 spawn、机制 `win32-lockfile`，不可用时 `none-degraded` 且并发分配继续 fail-closed（build-export 门未动）；Linux 侧 mock 协议测试 WL-W01..W05 + LOCK 套件全绿（证据 docs/evidence/windows-fix/）。PowerShell 脚本仅静态检查（本 VM 无 pwsh），真实管道同步 IO 与 LockFileEx 语义未证 | 所有者 PC 验证步骤：① `cd tools\winlock` ② `powershell -NoProfile -ExecutionPolicy Bypass -File .\run-winlock-tests.ps1`（W1 互斥/W2 崩溃释放/W3 双进程分配不重号/W4 强杀接管/W5 fencing），回传 winlock-results.json ③ `node verify-winlock.mjs`（M8 分配持有器夹具）回传其结果（同名文件先改名保存）④ Windows 启动引擎后查 status `walLockMechanism` 应为 `win32-lockfile` 并回报；W1–W5 全绿+复审后才可关闭 | HIGH | OPEN（NOT VERIFIED；辅助进程 IMPLEMENTED，真机证据待所有者 PC） |
 | TD-011 | M3 极端地形测试未补：陡坡/急弯/窄路/跨 LOD 分块道路、河流汇湖/穿路/穿桥/分块边缘、桥两端高差/坡面桥墩/连接角异常（桥接审查 #3 M3 行动项） | M3 | 边界地形下审计漏检/误检 | 现有 WB-T01..T10 常规地形覆盖 | 补极端地形 WB 测试集 | MEDIUM | CLOSED（M32：极端地形夹具 T80–T84；湖岸河道豁免修复真实 FP，阳性对照保留） |
 | TD-012 | M3 空间审计器合法接触误报未专项测（桥墩-地面、建筑地基-地形、道路-桥梁合法接触不得判重叠）；大规模实体审计复杂度未测（现基线 318 实体） | M3 | 误报噪声/大世界审计变慢 | OBB SAT + 接近区豁免（桥引道 4m） | 补合法接触误报测试 + 实体规模性能测量 | MEDIUM | CLOSED（M32：合法接触零 FP T85；散布基底改世界 AABB 修 FP；支撑查找空间哈希，diagnoseScene 55.8s→1.1s@20k；规模证据 audit-scale.json） |
 | TD-013 | M3 自动修复事务原子性 | M3 | 修复中途失败留半成品 | 一键修复改单事务（WorldPanel fixIssue→submitTransaction）；M9-T07 失败注入全回滚、M9-T08 Undo 恢复修复前状态逐字节 | 已闭环（M9 U5，2026-12-04） | MEDIUM | CLOSED |
@@ -47,3 +47,9 @@
 - 内容：安静环境重跑七套件矩阵取 VALID 计时：每套件独立有效计时；环境指纹/CPU 可用率/内存/并行任务/执行时间/报告哈希齐全；正确性与计时分开记录；仍污染标 CONTAMINATED 不强行升级；不得靠提高超时/删测试/放宽断言过关；重跑出现正确性失败必须重开相关问题。
 - 关闭条件：VALID 计时证据提交并经桥接确认（证据已提交，待 #22）。
 - 附带发现：perf-lab M26-T11 单样本计时断言（patchMs<legacyReloadMs，~70ms 量级）在污染环境下失败一次、VALID 环境三次全过——判定负载敏感抖动非正确性回归；断言硬化（中位数采样）属 perf-lab 范围，已在标定文档 §6 标记待 #22 定夺，未在本行动项内改动。
+
+## M26-ACTION-02 — Performance Assertion Hardening for M26-T11（审查 #22 新增，2026-12-05）
+
+- 状态：OPEN（非阻塞 M17；M26-T11 性能结论在关闭前为条件可信）。
+- 内容：区分功能不变量（污染下也必须成立）与性能预算（仅 VALID 环境裁决；污染结果保留但不入基线）。固定预热/采样窗口；报告 P50/P95/P99/max/样本数。禁止无限重试、剔除离群、放宽容差、降低目标。先核查 M26-T11 原断言是否实为正确性断言——若是，不得以污染为由豁免。
+- 关闭条件：硬化方案实施 + VALID 环境证据 + 桥接确认。本任务不实施（独立跟进项）。

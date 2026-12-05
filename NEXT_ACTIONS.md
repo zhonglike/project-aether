@@ -69,3 +69,9 @@ ForgeAX 转换器归 Phase 5 M8 子模块 M8-FX — ForgeAX Export Adapter，顺
 - 证据已提交：docs/evidence/m32/action01-calibration.md + matrix-report.json（7/7 VALID，15% 门）+ matrix-report-burner-control.json（7/7 CONTAMINATED）+ 标定运行与 v1 污染报告全保留。
 - 主 Agent 送桥接 #22 时一并提交 ACTION-01 关闭确认；GPT 另需定夺 perf-lab M26-T11 计时断言硬化（单样本 ~70ms 比较，负载抖动已证）。
 - 本地提交 1f93784/ce4b6ac/5f41149 及证据提交待主 Agent 快照推送 GitHub。
+
+## 审查 #22 交接（2026-12-05）
+
+- M8 PASS WITH ACTIONS 正式关闭；M32-ACTION-01 CLOSED；M26-ACTION-02 OPEN（独立跟进）。
+- M17 已批准：Windows 真机修复为第一优先（FastAPI 锁定、fsync、跨平台 IPC+认证、close_scene、TD-010 锁助手），随后平台矩阵与 Web 真机证据；M17 完成送 P 检查点裁决（桥接 #23）。
+- AI 游戏制作指南（docs/AI_GAME_AUTHORING_GUIDE.md + docs/ai-authoring/）与实作考试游戏为 M17 验证项目；独立评审在后续阶段（制作者≠评审者）。
