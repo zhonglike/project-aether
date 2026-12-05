@@ -3797,6 +3797,26 @@
           }
         ]
       },
+      "ExportWaiver": {
+        "fields": [
+          {
+            "name": "ruleId",
+            "type": "str",
+            "required": true
+          },
+          {
+            "name": "issueId",
+            "type": "str | None",
+            "required": false,
+            "default": "None"
+          },
+          {
+            "name": "reason",
+            "type": "str",
+            "required": true
+          }
+        ]
+      },
       "ExportBuild": {
         "fields": [
           {
@@ -3810,6 +3830,28 @@
             "type": "bool",
             "required": false,
             "default": "False"
+          },
+          {
+            "name": "waivers",
+            "type": "list[ExportWaiver] | None",
+            "required": false,
+            "default": "None"
+          }
+        ]
+      },
+      "ExportDisposition": {
+        "fields": [
+          {
+            "name": "commercial",
+            "type": "bool",
+            "required": false,
+            "default": "False"
+          },
+          {
+            "name": "waivers",
+            "type": "list[ExportWaiver] | None",
+            "required": false,
+            "default": "None"
           }
         ]
       },
@@ -3826,6 +3868,90 @@
             "type": "bool",
             "required": false,
             "default": "True"
+          },
+          {
+            "name": "waivers",
+            "type": "list[ExportWaiver] | None",
+            "required": false,
+            "default": "None"
+          }
+        ]
+      },
+      "MpStart": {
+        "fields": [
+          {
+            "name": "tcpPort",
+            "type": "int | None",
+            "required": false,
+            "default": "None"
+          },
+          {
+            "name": "wsPort",
+            "type": "int | None",
+            "required": false,
+            "default": "None"
+          },
+          {
+            "name": "host",
+            "type": "str | None",
+            "required": false,
+            "default": "None"
+          },
+          {
+            "name": "maxPlayers",
+            "type": "int | None",
+            "required": false,
+            "default": "None"
+          },
+          {
+            "name": "hostPlayerName",
+            "type": "str | None",
+            "required": false,
+            "default": "None"
+          },
+          {
+            "name": "transports",
+            "type": "list[str] | None",
+            "required": false,
+            "default": "None"
+          }
+        ]
+      },
+      "MpKick": {
+        "fields": [
+          {
+            "name": "sessionId",
+            "type": "str",
+            "required": true
+          },
+          {
+            "name": "reason",
+            "type": "str | None",
+            "required": false,
+            "default": "None"
+          }
+        ]
+      },
+      "MpRole": {
+        "fields": [
+          {
+            "name": "sessionId",
+            "type": "str",
+            "required": true
+          },
+          {
+            "name": "role",
+            "type": "str",
+            "required": true
+          }
+        ]
+      },
+      "MpRevoke": {
+        "fields": [
+          {
+            "name": "sessionId",
+            "type": "str",
+            "required": true
           }
         ]
       },
@@ -4311,6 +4437,13 @@
       },
       {
         "method": "POST",
+        "path": "/api/scenes/{scene_id}/export/disposition",
+        "handler": "export_disposition",
+        "auth": "token",
+        "requestModel": "ExportDisposition"
+      },
+      {
+        "method": "POST",
         "path": "/api/scenes/{scene_id}/export/build",
         "handler": "export_build",
         "auth": "token",
@@ -4328,6 +4461,52 @@
         "handler": "export_forgeax",
         "auth": "token",
         "requestModel": "ExportForgeax"
+      },
+      {
+        "method": "POST",
+        "path": "/api/scenes/{scene_id}/multiplayer/start",
+        "handler": "mp_start",
+        "auth": "token",
+        "requestModel": "MpStart"
+      },
+      {
+        "method": "POST",
+        "path": "/api/scenes/{scene_id}/multiplayer/stop",
+        "handler": "mp_stop",
+        "auth": "token"
+      },
+      {
+        "method": "GET",
+        "path": "/api/scenes/{scene_id}/multiplayer/status",
+        "handler": "mp_status",
+        "auth": "token"
+      },
+      {
+        "method": "POST",
+        "path": "/api/scenes/{scene_id}/multiplayer/kick",
+        "handler": "mp_kick",
+        "auth": "token",
+        "requestModel": "MpKick"
+      },
+      {
+        "method": "POST",
+        "path": "/api/scenes/{scene_id}/multiplayer/role",
+        "handler": "mp_role",
+        "auth": "token",
+        "requestModel": "MpRole"
+      },
+      {
+        "method": "POST",
+        "path": "/api/scenes/{scene_id}/multiplayer/revoke",
+        "handler": "mp_revoke",
+        "auth": "token",
+        "requestModel": "MpRevoke"
+      },
+      {
+        "method": "GET",
+        "path": "/api/scenes/{scene_id}/multiplayer/log",
+        "handler": "mp_log",
+        "auth": "token"
       },
       {
         "method": "GET",
@@ -5368,14 +5547,204 @@
       "preflight",
       "license-gate",
       "quality-gate",
+      "qa-disposition",
       "staging",
       "verify",
       "publish"
     ],
+    "exportDisposition": {
+      "policyVersion": "fid03-policy-v1",
+      "rulesVersion": "fid03-rules-cc47fe2a1199",
+      "rules": [
+        {
+          "severity": "critical",
+          "disposition": "block",
+          "core": true,
+          "category": "resource"
+        },
+        {
+          "severity": "critical",
+          "disposition": "block",
+          "core": true,
+          "category": "license"
+        },
+        {
+          "severity": "critical",
+          "disposition": "block",
+          "core": true,
+          "category": "compile"
+        },
+        {
+          "severity": "critical",
+          "disposition": "block",
+          "core": true,
+          "category": "resource"
+        },
+        {
+          "severity": "critical",
+          "disposition": "block",
+          "core": true,
+          "category": "resource"
+        },
+        {
+          "severity": "critical",
+          "disposition": "block",
+          "core": true,
+          "category": "resource"
+        },
+        {
+          "severity": "critical",
+          "disposition": "block",
+          "core": true,
+          "category": "structure"
+        },
+        {
+          "severity": "critical",
+          "disposition": "block",
+          "core": true,
+          "category": "license"
+        },
+        {
+          "severity": "critical",
+          "disposition": "block",
+          "core": true,
+          "category": "quality"
+        },
+        {
+          "severity": "critical",
+          "disposition": "block",
+          "core": true,
+          "category": "security"
+        },
+        {
+          "severity": "error",
+          "disposition": "block",
+          "core": false,
+          "category": "gameplay"
+        },
+        {
+          "severity": "error",
+          "disposition": "block",
+          "core": false,
+          "category": "gameplay"
+        },
+        {
+          "severity": "error",
+          "disposition": "block",
+          "core": false,
+          "category": "gameplay"
+        },
+        {
+          "severity": "error",
+          "disposition": "block",
+          "core": false,
+          "category": "gameplay"
+        },
+        {
+          "severity": "error",
+          "disposition": "block",
+          "core": false,
+          "category": "gameplay"
+        },
+        {
+          "severity": "error",
+          "disposition": "block",
+          "core": false,
+          "category": "gameplay"
+        },
+        {
+          "severity": "error",
+          "disposition": "block",
+          "core": false,
+          "category": "gameplay"
+        },
+        {
+          "severity": "error",
+          "disposition": "block",
+          "core": false,
+          "category": "gameplay"
+        },
+        {
+          "severity": "warning",
+          "disposition": "warn",
+          "core": false,
+          "category": "gameplay"
+        },
+        {
+          "severity": "warning",
+          "disposition": "warn",
+          "core": false,
+          "category": "visual"
+        },
+        {
+          "severity": "warning",
+          "disposition": "warn",
+          "core": false,
+          "category": "visual"
+        },
+        {
+          "severity": "warning",
+          "disposition": "warn",
+          "core": false,
+          "category": "visual"
+        },
+        {
+          "severity": "warning",
+          "disposition": "warn",
+          "core": false,
+          "category": "visual"
+        },
+        {
+          "severity": "warning",
+          "disposition": "warn",
+          "core": false,
+          "category": "visual"
+        },
+        {
+          "severity": "warning",
+          "disposition": "warn",
+          "core": false,
+          "category": "visual"
+        },
+        {
+          "severity": "warning",
+          "disposition": "warn",
+          "core": false,
+          "category": "visual"
+        },
+        {
+          "severity": "warning",
+          "disposition": "warn",
+          "core": false,
+          "category": "visual"
+        },
+        {
+          "severity": "warning",
+          "disposition": "warn",
+          "core": false,
+          "category": "visual"
+        },
+        {
+          "severity": "warning",
+          "disposition": "warn",
+          "core": false,
+          "category": "visual"
+        }
+      ],
+      "notes": "Severity and export disposition are separate. The qa-disposition stage re-validates at export time (fresh QA bound to sceneRevision + object versions + rules version + report hash); stale reports are rejected and recomputed. Core blocks (license/security/structure/compile/resource/M36-mandatory) cannot be waived; non-core waivers record operator/reason/rule/time and are audited into the manifest (qaDisposition) and qa-disposition.json."
+    },
     "functions": [
       {
         "name": "buildProject",
         "module": "@aether/build-export (pipeline.ts)"
+      },
+      {
+        "name": "computeBuildDisposition",
+        "module": "@aether/build-export (pipeline.ts)"
+      },
+      {
+        "name": "computeExportDisposition",
+        "module": "@aether/engine-core (export-disposition.ts)"
       },
       {
         "name": "verifyManifest",
@@ -5394,6 +5763,202 @@
         "module": "@aether/build-export (behavior.ts)"
       }
     ]
+  },
+  "multiplayer": {
+    "protocolVersion": 1,
+    "tickRate": 20,
+    "errorCodes": [
+      "MP_MALFORMED",
+      "MP_UNAUTHENTICATED",
+      "MP_BAD_TOKEN",
+      "MP_SEQ_GAP",
+      "MP_SEQ_REPLAY",
+      "MP_RATE_LIMITED",
+      "MP_PERMISSION_DENIED",
+      "MP_PERMISSION_REVOKED",
+      "MP_VALIDATION",
+      "MP_OUT_OF_RANGE",
+      "MP_NOT_FOUND",
+      "MP_SESSION_FULL",
+      "MP_VERSION",
+      "MP_INTERNAL"
+    ],
+    "roles": [
+      "host",
+      "player",
+      "spectator"
+    ],
+    "roleCapabilities": {
+      "host": [
+        "scene.edit",
+        "mp.host"
+      ],
+      "player": [
+        "scene.edit"
+      ],
+      "spectator": []
+    },
+    "intentKinds": [
+      "move",
+      "interact",
+      "edit",
+      "rpc"
+    ],
+    "transports": [
+      "tcp (length-prefixed JSON)",
+      "websocket (RFC6455)",
+      "in-process fault shim (simulated, tests only)"
+    ],
+    "envVars": [
+      "AETHER_MP_AUTOSTART",
+      "AETHER_MP_TCP_PORT",
+      "AETHER_MP_WS_PORT",
+      "AETHER_MP_HOST",
+      "AETHER_MP_HOST_PLAYER"
+    ],
+    "classes": {
+      "MultiplayerServer": {
+        "methods": [
+          "applyIntent",
+          "applyIntentQueued",
+          "attach",
+          "auditLog",
+          "buildFrame",
+          "editGate",
+          "grantCapabilities",
+          "kick",
+          "logAudit",
+          "onHello",
+          "onIntent",
+          "onMessage",
+          "persistSessions",
+          "playerInfos",
+          "refreshSimFromScene",
+          "revoke",
+          "revokeCapabilities",
+          "send",
+          "sendSnapshot",
+          "setRole",
+          "snapshot",
+          "start",
+          "status",
+          "stop",
+          "tick"
+        ],
+        "getters": []
+      },
+      "MultiplayerClient": {
+        "methods": [
+          "bindSocket",
+          "close",
+          "edit",
+          "interact",
+          "interpolatedAvatars",
+          "maybeResend",
+          "move",
+          "nextIdem",
+          "onClose",
+          "onEvent",
+          "onFrame",
+          "onFrameMsg",
+          "onMessage",
+          "ping",
+          "predictedSelfPos",
+          "reconnect",
+          "recordAvatars",
+          "requestResync",
+          "rpc",
+          "sceneHash",
+          "sendIntent",
+          "transmit"
+        ],
+        "getters": [
+          "isClosed",
+          "npcs",
+          "playerId",
+          "players",
+          "quests",
+          "resumeToken",
+          "role",
+          "win"
+        ]
+      },
+      "SessionManager": {
+        "methods": [
+          "acceptSeq",
+          "all",
+          "allowRate",
+          "connectedCount",
+          "disconnect",
+          "get",
+          "isFlooding",
+          "join",
+          "persist",
+          "recordOutcome",
+          "remove",
+          "restore",
+          "resyncSequence",
+          "revoke",
+          "setRole"
+        ],
+        "getters": [
+          "size"
+        ]
+      },
+      "AuthoritativeSim": {
+        "methods": [
+          "addPlayer",
+          "applyInteractEffect",
+          "avatarOf",
+          "avatarState",
+          "avatarStates",
+          "checkInteract",
+          "collide",
+          "evaluateQuests",
+          "groundY",
+          "hasPlayer",
+          "inventoryState",
+          "lastSeqOf",
+          "npcStates",
+          "questProgress",
+          "questStates",
+          "rebuildFromScene",
+          "recomputeEconomy",
+          "removePlayer",
+          "setInput",
+          "stateHash",
+          "step"
+        ],
+        "getters": []
+      }
+    },
+    "functions": [
+      {
+        "name": "parseClientMessage",
+        "module": "@aether/multiplayer (protocol.ts)"
+      },
+      {
+        "name": "listenTcp",
+        "module": "@aether/multiplayer (tcp-transport.ts)"
+      },
+      {
+        "name": "listenWs",
+        "module": "@aether/multiplayer (ws-transport.ts)"
+      },
+      {
+        "name": "connectTcp",
+        "module": "@aether/multiplayer (tcp-transport.ts)"
+      },
+      {
+        "name": "connectWs",
+        "module": "@aether/multiplayer (ws-transport.ts)"
+      },
+      {
+        "name": "createInProcessPair",
+        "module": "@aether/multiplayer (transport.ts, simulated)"
+      }
+    ],
+    "notes": "Authoritative model: clients submit intents; the Core Host validates and commits scene changes only as M0 commands (clients never write scene state directly). Session tokens are hashed at rest; intents carry seq + idempotency keys with anti-replay and bounded reorder; revocation blocks writes at session and M0 layers immediately. Scope: localhost/LAN. Internet NAT traversal and TLS termination are out of scope. Exported static web builds cannot host (browsers cannot listen); hosting requires a running Core Host, browser players join over WebSocket."
   },
   "performance": {
     "qualityPresets": {
@@ -5607,6 +6172,9 @@
         "@aether/engine-core",
         "@aether/providers"
       ],
+      "@aether/multiplayer": [
+        "@aether/engine-core"
+      ],
       "@aether/perf-lab": [
         "@aether/engine-core",
         "@aether/physics",
@@ -5671,6 +6239,7 @@
       ],
       "@aether/player": [
         "@aether/engine-core",
+        "@aether/multiplayer",
         "@aether/renderer",
         "@aether/runtime"
       ]
@@ -5761,6 +6330,18 @@
         "status": "VERIFIED",
         "evidence": "review #11 P3 (M9 editor); e2e editor suites",
         "limits": "Editor is a read-only mirror; Core Host holds authoritative state."
+      },
+      {
+        "area": "export disposition (severity/disposition separation, waivers)",
+        "status": "VERIFIED",
+        "evidence": "packages/engine-core/test/export-disposition.test.ts; packages/build-export FID03-B tests; tests/e2e-fid03-disposition.mts; review #23 FID-03 ruling",
+        "limits": "Core blocks are not waivable by design. Unknown issue types default to warn, never silent allow."
+      },
+      {
+        "area": "multiplayer (authoritative sessions, intents, sync)",
+        "status": "VERIFIED",
+        "evidence": "packages/multiplayer/test/ (28 tests); tests/e2e-m34-multiplayer.mts multi-process PASS; tests/m34-stress.mts 8/16 clients; tests/e2e-m34-browser.mts panel+player PASS",
+        "limits": "Localhost/LAN scope. NAT traversal/TLS out of scope. Gameplay collision is AABB approximation, not Rapier. Talk-quest progress is session-only. Windows multiplayer NOT real-device verified (Node net is platform-neutral; evidence is Linux)."
       }
     ]
   },
@@ -5815,7 +6396,7 @@
     "commands": 46,
     "components": 19,
     "scriptNodes": 64,
-    "backendRoutes": 80,
+    "backendRoutes": 88,
     "generators": 7
   }
 }

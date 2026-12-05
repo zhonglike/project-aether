@@ -30,8 +30,9 @@ const build = buildProject(
 ```
 
 Pipeline stages, in order: **preflight** (closure check: every referenced
-asset/graph/scene present, player `index.html` exists) → **quality gate**
-(GLB geometry) → **license gate** (`checkExport`) → **staging** (player
+asset/graph/scene present, player `index.html` exists) → **license gate**
+(`checkExport`) → **quality gate** (GLB geometry) → **qa-disposition**
+(export disposition, below) → **staging** (player
 bundle minus its demo scenes, your `scenes/`, `graphs/`, `assets/`,
 `LICENSES.txt`) → **manifest** (`build-manifest.json` with
 `reproducibilityHash` over payload files) → **verify** (`verifyManifest`)
@@ -53,6 +54,39 @@ There is no macOS/mobile target.
 Backend equivalent: `POST /api/scenes/{scene_id}/export/build` with
 `{"target": "web", "commercial": true}`, states via
 `GET /api/scenes/{scene_id}/export/states`.
+
+## Export disposition (severity ≠ disposition)
+
+QA/diagnostic **severity** (`info`/`warning`/`error`/`critical`) and
+**export disposition** (`allow`/`warn`/`block`) are separate axes. The
+detector rule registry (`EXPORT_DISPOSITION_RULES`, policy
+`fid03-policy-v1`, rules version is a content hash of the registry)
+declares each rule's disposition. **Core blocks** — compile failure,
+missing resources, unloadable scene structure, license
+non-compliance/unknown (commercial), M36 mandatory-gate violations,
+asset hash mismatch — can never be waived. Gameplay blocks (unreachable
+quest targets, disconnected roads/bridges, blocked spawns, …) are
+waivable with an audited waiver `{ruleId, issueId?, reason}`; the
+operator is bound to the authenticated actor and the timestamp is
+server-stamped. Warnings never block. Unknown issue types default to
+`warn`, never silent `allow`.
+
+The **qa-disposition** stage re-validates at export time: it runs fresh
+QA bound to scene revision + object versions + rules version + report
+hash. A precomputed report whose binding no longer validates is
+rejected as stale (reasons returned) and recomputed — never trusted.
+A blocked build fails at `qa-disposition` with blocking reasons and
+locations, and publishes nothing (zero pollution: the previous build
+stays byte-identical). Successful builds record the disposition in the
+manifest (`qaDisposition`: verdict, counts, applied waivers) and ship
+`qa-disposition.json`.
+
+Preview without building: `POST /api/scenes/{scene_id}/export/disposition`
+with `{"commercial": bool, "waivers": [...]}` (editor: the export
+panel's disposition section; core findings show no waiver control).
+Programmatic: `computeBuildDisposition(project, commercial, qa)` from
+`@aether/build-export`, or `computeExportDisposition(...)` from
+`@aether/engine-core` for scene-level reports.
 
 ## Prove it runs (do not skip)
 

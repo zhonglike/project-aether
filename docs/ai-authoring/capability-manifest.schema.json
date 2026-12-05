@@ -852,6 +852,9 @@
         "functions"
       ],
       "type": "object"
+    },
+    "multiplayer": {
+      "type": "object"
     }
   },
   "required": [
@@ -875,7 +878,8 @@
     "packages",
     "verification",
     "autoVerificationHooks",
-    "counts"
+    "counts",
+    "multiplayer"
   ],
   "title": "Aether capability manifest",
   "type": "object"

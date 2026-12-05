@@ -25,6 +25,7 @@ import {
   planBatchFix, auditWorld,
   DEFAULT_DIAGNOSTICS_CONFIG, DEFAULT_QA_CONFIG, QA_DETECTOR_VERSION, QA_RULES_VERSION,
   judgeLicense, checkExport, emptyScene,
+  computeExportDisposition, EXPORT_POLICY_VERSION, EXPORT_RULES_VERSION, EXPORT_DISPOSITION_RULES,
 } from '../packages/engine-core/src/index.js';
 import {
   NODE_DEFS, ALL_CAPABILITIES, GRAPH_FORMAT_VERSION, compileGraph, parseGraph, emptyGraph,
@@ -38,8 +39,13 @@ import {
 } from '../packages/runtime/src/index.js';
 import {
   buildProject, verifyManifest, allocateOutputDir, convertToForgeax, compareBehavior,
-  BUILD_MANIFEST_VERSION,
+  computeBuildDisposition, BUILD_MANIFEST_VERSION,
 } from '../packages/build-export/src/index.js';
+import {
+  MultiplayerServer, MultiplayerClient, SessionManager, AuthoritativeSim,
+  MP_PROTOCOL_VERSION, MP_ERR, parseClientMessage, listenTcp, listenWs,
+  connectTcp, connectWs, createInProcessPair, ROLE_CAPABILITIES, SIM_TICK_RATE,
+} from '../packages/multiplayer/src/index.js';
 import {
   generateWorld, demoBlueprint, PRESET_TEMPLATES, buildPresetBlueprint,
   planFromRequirement, parseBlueprint, BLUEPRINT_FORMAT_VERSION,
@@ -71,8 +77,10 @@ for (const [n, v] of Object.entries({
   generateWorld, demoBlueprint, buildPresetBlueprint, planFromRequirement,
   parseBlueprint, gateGlbBytes, writeGlb, detectFormat, validateAsset,
   runBenchmark, runFormalBenchmark, runDoctor, checkForUpdate,
+  computeExportDisposition, computeBuildDisposition, parseClientMessage,
+  listenTcp, listenWs, connectTcp, connectWs, createInProcessPair,
 })) mustFn(n, v);
-for (const [n, v] of Object.entries({ GameRuntime, GameState, PlayerController, NpcAgent, AudioEngine, GameUi, InputSource, ScriptedInput, MemorySaveStorage, LibraryStore })) {
+for (const [n, v] of Object.entries({ GameRuntime, GameState, PlayerController, NpcAgent, AudioEngine, GameUi, InputSource, ScriptedInput, MemorySaveStorage, LibraryStore, MultiplayerServer, MultiplayerClient, SessionManager, AuthoritativeSim })) {
   if (typeof v !== 'function') fail(`expected class export ${n}`);
 }
 
@@ -277,7 +285,7 @@ function parsePlatforms(): { platform: string; state: string; evidence: string }
 
 // ---- package dependencies ---------------------------------------------------------
 function parsePackageDeps(): Record<string, string[]> {
-  const dirs = ['packages/agent-tools', 'packages/asset-library', 'packages/asset-pipeline', 'packages/build-export', 'packages/editor-ui', 'packages/engine-core', 'packages/external-tools', 'packages/modeling', 'packages/perf-lab', 'packages/physics', 'packages/preview', 'packages/providers', 'packages/qa-lab', 'packages/renderer', 'packages/runtime', 'packages/scripting', 'packages/terrain', 'packages/world-builder', 'apps/editor', 'apps/player'];
+  const dirs = ['packages/agent-tools', 'packages/asset-library', 'packages/asset-pipeline', 'packages/build-export', 'packages/editor-ui', 'packages/engine-core', 'packages/external-tools', 'packages/modeling', 'packages/multiplayer', 'packages/perf-lab', 'packages/physics', 'packages/preview', 'packages/providers', 'packages/qa-lab', 'packages/renderer', 'packages/runtime', 'packages/scripting', 'packages/terrain', 'packages/world-builder', 'apps/editor', 'apps/player'];
   const out: Record<string, string[]> = {};
   for (const d of dirs) {
     const p = join(ROOT, d, 'package.json');
@@ -432,14 +440,47 @@ const manifest = {
   buildExport: {
     targets: [targetMatch[1]!, targetMatch[2]!],
     buildStates,
-    pipelineStages: ['preflight', 'license-gate', 'quality-gate', 'staging', 'verify', 'publish'],
+    pipelineStages: ['preflight', 'license-gate', 'quality-gate', 'qa-disposition', 'staging', 'verify', 'publish'],
+    exportDisposition: {
+      policyVersion: EXPORT_POLICY_VERSION,
+      rulesVersion: EXPORT_RULES_VERSION,
+      rules: EXPORT_DISPOSITION_RULES.map((r) => ({ id: r.id, severity: r.severity, disposition: r.disposition, core: r.core, category: r.category })),
+      notes: 'Severity and export disposition are separate. The qa-disposition stage re-validates at export time (fresh QA bound to sceneRevision + object versions + rules version + report hash); stale reports are rejected and recomputed. Core blocks (license/security/structure/compile/resource/M36-mandatory) cannot be waived; non-core waivers record operator/reason/rule/time and are audited into the manifest (qaDisposition) and qa-disposition.json.',
+    },
     functions: [
       { name: 'buildProject', module: '@aether/build-export (pipeline.ts)' },
+      { name: 'computeBuildDisposition', module: '@aether/build-export (pipeline.ts)' },
+      { name: 'computeExportDisposition', module: '@aether/engine-core (export-disposition.ts)' },
       { name: 'verifyManifest', module: '@aether/build-export (manifest.ts)' },
       { name: 'allocateOutputDir', module: '@aether/build-export (outdir.ts)' },
       { name: 'convertToForgeax', module: '@aether/build-export (forgeax.ts)' },
       { name: 'compareBehavior', module: '@aether/build-export (behavior.ts)' },
     ],
+  },
+  multiplayer: {
+    protocolVersion: MP_PROTOCOL_VERSION,
+    tickRate: SIM_TICK_RATE,
+    errorCodes: Object.values(MP_ERR),
+    roles: Object.keys(ROLE_CAPABILITIES),
+    roleCapabilities: ROLE_CAPABILITIES,
+    intentKinds: ['move', 'interact', 'edit', 'rpc'],
+    transports: ['tcp (length-prefixed JSON)', 'websocket (RFC6455)', 'in-process fault shim (simulated, tests only)'],
+    envVars: ['AETHER_MP_AUTOSTART', 'AETHER_MP_TCP_PORT', 'AETHER_MP_WS_PORT', 'AETHER_MP_HOST', 'AETHER_MP_HOST_PLAYER'],
+    classes: {
+      MultiplayerServer: protoSurface(MultiplayerServer),
+      MultiplayerClient: protoSurface(MultiplayerClient),
+      SessionManager: protoSurface(SessionManager),
+      AuthoritativeSim: protoSurface(AuthoritativeSim),
+    },
+    functions: [
+      { name: 'parseClientMessage', module: '@aether/multiplayer (protocol.ts)' },
+      { name: 'listenTcp', module: '@aether/multiplayer (tcp-transport.ts)' },
+      { name: 'listenWs', module: '@aether/multiplayer (ws-transport.ts)' },
+      { name: 'connectTcp', module: '@aether/multiplayer (tcp-transport.ts)' },
+      { name: 'connectWs', module: '@aether/multiplayer (ws-transport.ts)' },
+      { name: 'createInProcessPair', module: '@aether/multiplayer (transport.ts, simulated)' },
+    ],
+    notes: 'Authoritative model: clients submit intents; the Core Host validates and commits scene changes only as M0 commands (clients never write scene state directly). Session tokens are hashed at rest; intents carry seq + idempotency keys with anti-replay and bounded reorder; revocation blocks writes at session and M0 layers immediately. Scope: localhost/LAN. Internet NAT traversal and TLS termination are out of scope. Exported static web builds cannot host (browsers cannot listen); hosting requires a running Core Host, browser players join over WebSocket.',
   },
   performance: {
     qualityPresets: QUALITY_PRESETS,
@@ -468,6 +509,8 @@ const manifest = {
       { area: 'performance lab', status: 'VERIFIED', evidence: 'packages/perf-lab/test/; review #19/#21', limits: 'M26-ACTION-02 open. Large-terrain streaming retained as tracked debt.' },
       { area: 'external tools (CLI/HTTP/file/MCP channels)', status: 'PARTIALLY VERIFIED', evidence: 'packages/external-tools/test/; review #17', limits: 'Real Blender execution PARTIALLY VERIFIED. Tool products must pass staging -> quality gate -> license quarantine; no direct scene writes.' },
       { area: 'editor', status: 'VERIFIED', evidence: 'review #11 P3 (M9 editor); e2e editor suites', limits: 'Editor is a read-only mirror; Core Host holds authoritative state.' },
+      { area: 'export disposition (severity/disposition separation, waivers)', status: 'VERIFIED', evidence: 'packages/engine-core/test/export-disposition.test.ts; packages/build-export FID03-B tests; tests/e2e-fid03-disposition.mts; review #23 FID-03 ruling', limits: 'Core blocks are not waivable by design. Unknown issue types default to warn, never silent allow.' },
+      { area: 'multiplayer (authoritative sessions, intents, sync)', status: 'VERIFIED', evidence: 'packages/multiplayer/test/ (28 tests); tests/e2e-m34-multiplayer.mts multi-process PASS; tests/m34-stress.mts 8/16 clients; tests/e2e-m34-browser.mts panel+player PASS', limits: 'Localhost/LAN scope. NAT traversal/TLS out of scope. Gameplay collision is AABB approximation, not Rapier. Talk-quest progress is session-only. Windows multiplayer NOT real-device verified (Node net is platform-neutral; evidence is Linux).' },
     ],
   },
   autoVerificationHooks: [

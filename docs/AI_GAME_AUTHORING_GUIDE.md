@@ -85,8 +85,9 @@ example, common errors, success checks, and recovery steps.
 | Diagnostics/QA | 8 geometry types, 13 QA types in 6 classes | VERIFIED |
 | Assets/license | formats, 7 generators, 10-license catalog, export gate | VERIFIED (remote adapters need network) |
 | World building | blueprints, presets, seeded generation | VERIFIED |
-| Export | web + windows-portable, reproducible manifest | VERIFIED for web (real Windows NOT VERIFIED) |
-| Backend API | 80 routes, token auth, Core Host IPC | VERIFIED on Linux; Windows EXPERIMENTAL |
+| Export | web + windows-portable, reproducible manifest, export disposition (core blocks + audited waivers) | VERIFIED for web (real Windows NOT VERIFIED) |
+| Multiplayer | authoritative sessions, intents via M0, TCP/WebSocket, resume/replay protection | VERIFIED on Linux localhost/LAN (NAT/TLS out of scope; Windows NOT real-device verified) |
+| Backend API | 88 routes, token auth, Core Host IPC | VERIFIED on Linux; Windows EXPERIMENTAL |
 | Perf lab | benchmarks, quality presets, evidence classes | VERIFIED (GPU performance NOT VERIFIED) |
 
 Platforms: Linux SUPPORTED; Windows EXPERIMENTAL (degraded lock/IPC paths,
@@ -97,7 +98,8 @@ the manifest `platforms` section.
 ## Hard rules (do not bypass)
 
 - Scene writes only via M0 commands. Diagnostics never write; repairs go
-  through `planBatchFix` + an authorized transaction.
+  through `planBatchFix` + an authorized transaction. Multiplayer clients
+  likewise only submit intents; the server commits M0 commands.
 - License and quality gates are not optional: unverified assets stay
   quarantined and cannot enter commercial exports.
 - External-tool output enters through staging → validation → quality gate →
@@ -122,6 +124,7 @@ the manifest `platforms` section.
 | [08-build-and-export](ai-authoring/08-build-and-export.md) | Shipping a playable build and proving it runs |
 | [09-troubleshooting](ai-authoring/09-troubleshooting.md) | Something failed: error codes and recovery |
 | [10-api-reference](ai-authoring/10-api-reference.md) | Exact names/params/routes (generated) |
+| [11-multiplayer](ai-authoring/11-multiplayer.md) | Authoritative multiplayer: host a session, join by address, coop design |
 
 A complete worked game built by following this guide (the self-scored exam
 dogfood) lives in `ai-authoring/examples/exam-adventure/` with evidence under
