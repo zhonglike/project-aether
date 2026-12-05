@@ -1,0 +1,8 @@
+{
+  "authoredGateNavFindings": [],
+  "onDeckGateNavFindings": [],
+  "authoredGateDetourWalkable": true,
+  "riverWadeWalkable": true,
+  "objectiveAfterLoad": "Gather 3 vale crystals",
+  "pass": true
+}

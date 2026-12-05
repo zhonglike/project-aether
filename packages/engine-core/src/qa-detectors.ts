@@ -288,15 +288,25 @@ function buildNavField(ctx: QaCtx): NavField | null {
     const from = bridge['from'] as { x: number; z: number }, to = bridge['to'] as { x: number; z: number };
     const w = numOf(bridge['width'], 4) / 2;
     const deckY = numOf(bridge['deckHeight'], 0);
-    const steps = Math.max(2, Math.ceil(Math.hypot(to.x - from.x, to.z - from.z) / (cs / 2)));
-    for (let i = 0; i <= steps; i++) {
-      const x = from.x + ((to.x - from.x) * i) / steps, z = from.z + ((to.z - from.z) * i) / steps;
-      const cx = Math.floor((x - g.originX) / cs), cz = Math.floor((z - g.originZ) / cs);
-      const span = Math.ceil(w / cs);
-      for (let dz = -span; dz <= span; dz++) for (let dx = -span; dx <= span; dx++) {
-        const nx = cx + dx, nz = cz + dz;
-        if (nx >= 0 && nz >= 0 && nx < cols && nz < rows) {
-          const idx = nz * cols + nx;
+    // Exact deck footprint (FID-01 follow-up): a cell is deck iff its
+    // center lies within the bridge half-width of the from->to segment
+    // (plus half a cell so diagonal decks stay continuous). The prior
+    // square-span dilation made the deck up to ~2m wider than physical
+    // on each side, creating phantom walkable margins beside gates.
+    const segDx = to.x - from.x, segDz = to.z - from.z;
+    const segLen2 = segDx * segDx + segDz * segDz;
+    const reach = w + cs * 0.5;
+    const minCx = Math.max(0, Math.floor((Math.min(from.x, to.x) - reach - g.originX) / cs));
+    const maxCx = Math.min(cols - 1, Math.floor((Math.max(from.x, to.x) + reach - g.originX) / cs));
+    const minCz = Math.max(0, Math.floor((Math.min(from.z, to.z) - reach - g.originZ) / cs));
+    const maxCz = Math.min(rows - 1, Math.floor((Math.max(from.z, to.z) + reach - g.originZ) / cs));
+    for (let cz = minCz; cz <= maxCz; cz++) {
+      for (let cx = minCx; cx <= maxCx; cx++) {
+        const c = center(cx, cz);
+        const t = segLen2 > 0 ? Math.max(0, Math.min(1, ((c.x - from.x) * segDx + (c.z - from.z) * segDz) / segLen2)) : 0;
+        const px = from.x + segDx * t, pz = from.z + segDz * t;
+        if (Math.hypot(c.x - px, c.z - pz) <= reach) {
+          const idx = cz * cols + cx;
           deckCells.add(idx);
           deckHeightAt.set(idx, Math.max(deckHeightAt.get(idx) ?? -Infinity, deckY));
         }

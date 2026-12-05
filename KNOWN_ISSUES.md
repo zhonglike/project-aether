@@ -73,3 +73,12 @@
 - Symptom: after checkpoint -> close -> reopen, undo worked but redo returned REDO_INVALIDATED on entities.* (e2e-m5-world regression catch, 2026-12-05).
 - Root cause: undo-entry originalValues stored `undefined` for absent entities; JSON checkpoint serialization turned array undefined into null; redo precondition deepEqual(null, undefined) failed.
 - Fix: absent-value sentinel encoding in serializeUndoEntry/decodeValueMap; legacy checkpoints decode null at entity-root paths as absent. Regression tests in executor.test.ts (checkpoint round-trip describe).
+
+## KI-2026-12-05-EXAM-GATE — Ember Vale exam gate does not physically seal the crossing (level-design softness, detector accurate)
+
+- Finding (M17 FID-01 spot-check, 2026-12-05): the exam game's bridge gate (x=31, bridge exit, 5.2m wide) can be walked around on the flat east bank, and the river (bed ≈2.0, waterLevel ≈2.17) is wadeable in the runtime. The scripted playthrough path is blocked by the closed gate, but a free player can detour/wade past it. Post-FID-01-fix detector verdicts agree with runtime physics in all tested configurations (docs/evidence/m17-judge-fixes/fid-spotcheck.json).
+- Disposition: exam game is a judged artifact (80/100 PASS, evidence hash-frozen) — not modified in M17. Follow-up for the guide owner: reposition the gate onto the deck mid-span and deepen/steepen the channel (or add bank barriers) so the gating pattern is physically sealed, then re-run judge spot-checks. Detector-side FID-01 fix (deck obstacles respected, exact deck footprint) is covered by unit tests FID-01a-e on an isolated-crossing scene.
+
+## KI-2026-12-05-FID03-EXPORT — graph UNREACHABLE warnings do not block save/export (decision recorded)
+
+- FID-03 disposition (M17): compiler UNREACHABLE warnings now surface in the editor QA panel （诊断） alongside geometry/QA findings, and guide ch.06 requires zero diagnostics (incl. warnings) before graph.save. Warnings still do not block save/build/export by design: warning severity means "likely dead code", and hard-blocking on warnings would break legitimate work-in-progress graphs. NAV_UNREACHABLE (error severity) surfaces in the same panel. Making QA error findings block export is a release-policy change reserved for bridge decision; not implemented in M17.
