@@ -449,6 +449,31 @@ importers:
         specifier: ^24.0.0
         version: 24.19.4
 
+  packages/plugin-host:
+    dependencies:
+      '@aether/asset-library':
+        specifier: workspace:*
+        version: link:../asset-library
+      '@aether/engine-core':
+        specifier: workspace:*
+        version: link:../engine-core
+      '@aether/modeling':
+        specifier: workspace:*
+        version: link:../modeling
+      '@aether/plugin-sdk':
+        specifier: workspace:*
+        version: link:../plugin-sdk
+      '@aether/preview':
+        specifier: workspace:*
+        version: link:../preview
+      '@aether/scripting':
+        specifier: workspace:*
+        version: link:../scripting
+    devDependencies:
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.19.4
+
   packages/plugin-sdk:
     devDependencies:
       '@types/node':
