@@ -3,10 +3,27 @@
 // graph.save M0 command (undoable). Compile checks run before save.
 
 import {
-  NODE_DEF_BY_TYPE, compileGraph, emptyGraph, typesCompatible,
-  type GraphDiagnostic, type GraphDocument, type GraphNode,
+  NODE_DEFS, NODE_DEF_BY_TYPE, compileGraph, emptyGraph, typesCompatible,
+  type GraphDiagnostic, type GraphDocument, type GraphNode, type NodeDef,
 } from '@aether/scripting';
 import { getGameLocaleKeyIndex, t, useI18n } from '@aether/editor-ui';
+
+// M27: plugin-provided node defs, fetched from the host (active + granted
+// owners only). Builtin types always win; plugin defs extend the palette
+// and compile checks but never shadow builtins.
+let pluginNodeDefs: NodeDef[] = [];
+export function setPluginNodeDefs(defs: NodeDef[]): void {
+  pluginNodeDefs = defs.filter((d) => !NODE_DEF_BY_TYPE.has(d.type));
+}
+export function getPluginNodeDefs(): NodeDef[] {
+  return pluginNodeDefs;
+}
+export function nodeDefOf(type: string): NodeDef | undefined {
+  return NODE_DEF_BY_TYPE.get(type) ?? pluginNodeDefs.find((d) => d.type === type);
+}
+export function allNodeDefs(): NodeDef[] {
+  return [...NODE_DEFS, ...pluginNodeDefs];
+}
 
 let idSeq = 0;
 export function newGraphId(existing: string[]): string {
@@ -29,7 +46,7 @@ export function createDraftGraph(existingIds: string[]): GraphDocument {
 }
 
 export function addNode(g: GraphDocument, type: string): GraphDocument {
-  const def = NODE_DEF_BY_TYPE.get(type);
+  const def = nodeDefOf(type);
   if (!def) return g;
   const taken = new Set(g.nodes.map((n) => n.id));
   const params: Record<string, unknown> = {};
@@ -76,8 +93,8 @@ export function connectPorts(
   const fromNode = g.nodes.find((n) => n.id === from.node);
   const toNode = g.nodes.find((n) => n.id === to.node);
   if (!fromNode || !toNode) return { graph: g, error: t('ed.scriptgraphts.881d75') };
-  const fromDef = NODE_DEF_BY_TYPE.get(fromNode.type);
-  const toDef = NODE_DEF_BY_TYPE.get(toNode.type);
+  const fromDef = nodeDefOf(fromNode.type);
+  const toDef = nodeDefOf(toNode.type);
   const outPort = fromDef?.outputs.find((p) => p.name === from.port);
   const inPort = toDef?.inputs.find((p) => p.name === to.port);
   if (!outPort) return { graph: g, error: t('ed.scriptgraphts.dc8ae5', { a0: from.port }) };
@@ -122,7 +139,7 @@ export function togglePermission(g: GraphDocument, capability: string, granted: 
 export function requiredCapabilities(g: GraphDocument): string[] {
   const caps = new Set<string>();
   for (const n of g.nodes) {
-    const cap = NODE_DEF_BY_TYPE.get(n.type)?.capability;
+    const cap = nodeDefOf(n.type)?.capability;
     if (cap) caps.add(cap);
   }
   return [...caps].sort();
@@ -152,7 +169,7 @@ export interface CompileSummary {
 }
 
 export function compileSummary(g: GraphDocument, all: Record<string, GraphDocument>): CompileSummary {
-  const { plan, diagnostics } = compileGraph(g, { graphs: all, localeKeys: getGameLocaleKeyIndex() });
+  const { plan, diagnostics } = compileGraph(g, { graphs: all, localeKeys: getGameLocaleKeyIndex(), extraNodeDefs: pluginNodeDefs });
   const errors = diagnostics.filter((d) => d.severity === 'error');
   const warnings = diagnostics.filter((d) => d.severity === 'warning');
   return {

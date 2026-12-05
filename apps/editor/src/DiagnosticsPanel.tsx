@@ -16,6 +16,7 @@ import {
 import { parseGraph, compileGraph, type GraphDiagnostic, type GraphDocument } from '@aether/scripting';
 import { useEditor } from './store.js';
 import { apiClient } from './api.js';
+import { getPluginNodeDefs } from './scriptGraph.js';
 
 /** FID-03 (judge finding 2026-12-05): script-graph compile diagnostics
  * (incl. UNREACHABLE warnings) surfaced in the QA panel next to the
@@ -36,7 +37,7 @@ function collectGraphDiagnostics(mirror: { settings: Record<string, unknown> }):
   }
   const all = Object.fromEntries(parsed);
   for (const [graphId, graph] of parsed) {
-    const { diagnostics } = compileGraph(graph, { graphs: all, localeKeys: getGameLocaleKeyIndex() });
+    const { diagnostics } = compileGraph(graph, { graphs: all, localeKeys: getGameLocaleKeyIndex(), extraNodeDefs: getPluginNodeDefs() });
     for (const d of diagnostics) out.push({ ...d, graphId });
   }
   return out;
