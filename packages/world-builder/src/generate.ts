@@ -419,7 +419,7 @@ export async function generateWorld(deps: WorldGenerationDeps, input: WorldBluep
         cmds.push({ type: 'entity.create', params: { ...base, components: {
           Transform: { position: { x: poi.position.x, y, z: poi.position.z } },
           Item: { itemId: bp.gameplay?.collectItem ?? 'crystal' },
-          Interactable: { kind: 'pickup', itemId: bp.gameplay?.collectItem ?? 'crystal', prompt: 'Collect crystal', range: 3.2, once: true },
+          Interactable: { kind: 'pickup', itemId: bp.gameplay?.collectItem ?? 'crystal', prompt: 'Collect crystal', promptKey: 'prompt.pickupCrystal', range: 3.2, once: true },
           MeshRenderer: { mesh: { assetId: '' }, primitive: 'cone', material: 'default' },
           Collider: { shape: 'box', size: { x: 0.7, y: 1.2, z: 0.7 }, offset: { x: 0, y: 0.6, z: 0 }, isTrigger: true },
         } } });
@@ -427,7 +427,7 @@ export async function generateWorld(deps: WorldGenerationDeps, input: WorldBluep
       case 'lever':
         cmds.push({ type: 'entity.create', params: { ...base, components: {
           Transform: { position: { x: poi.position.x, y, z: poi.position.z } },
-          Interactable: { kind: 'lever', prompt: 'Pull lever', range: 3.2, once: false },
+          Interactable: { kind: 'lever', prompt: 'Pull lever', promptKey: 'prompt.pullLever', range: 3.2, once: false },
           MeshRenderer: { mesh: { assetId: '' }, primitive: 'box', material: 'default' },
           Collider: { shape: 'box', size: { x: 0.6, y: 1.4, z: 0.6 }, offset: { x: 0, y: 0.7, z: 0 }, isTrigger: false },
         } } });
@@ -442,7 +442,7 @@ export async function generateWorld(deps: WorldGenerationDeps, input: WorldBluep
       case 'npc':
         cmds.push({ type: 'entity.create', params: { ...base, components: {
           Transform: { position: { x: poi.position.x, y, z: poi.position.z } },
-          Npc: { displayName: poi.name ?? 'Villager', behavior: 'idle' },
+          Npc: { displayName: poi.name ?? 'Villager', ...(poi.nameKey ? { displayNameKey: poi.nameKey } : {}), behavior: 'idle' },
           MeshRenderer: { mesh: { assetId: '' }, primitive: 'box', material: 'default' },
           Collider: { shape: 'box', size: { x: 0.7, y: 1.8, z: 0.7 }, offset: { x: 0, y: 0.9, z: 0 }, isTrigger: false },
         } } });
@@ -450,7 +450,7 @@ export async function generateWorld(deps: WorldGenerationDeps, input: WorldBluep
       case 'quest':
         cmds.push({ type: 'entity.create', params: { ...base, components: {
           Transform: { position: { x: poi.position.x, y, z: poi.position.z } },
-          Quest: { questId: bp.gameplay?.questId ?? 'world-quest', title: bp.gameplay?.title ?? 'World quest', objectiveKind: 'collect', targetId: bp.gameplay?.collectItem ?? 'crystal', count: bp.gameplay?.collectCount ?? 1, rewardItemId: '' },
+          Quest: { questId: bp.gameplay?.questId ?? 'world-quest', title: bp.gameplay?.title ?? 'World quest', ...(bp.gameplay?.titleKey ? { titleKey: bp.gameplay.titleKey } : {}), objectiveKind: 'collect', targetId: bp.gameplay?.collectItem ?? 'crystal', count: bp.gameplay?.collectCount ?? 1, rewardItemId: '' },
         } } });
         break;
       case 'signpost':
@@ -475,7 +475,7 @@ export async function generateWorld(deps: WorldGenerationDeps, input: WorldBluep
         entityId, name: bp.gameplay.title, tags: ['world-builder', 'poi'],
         components: {
           Transform: { position: { x: start.position.x, y: groundY(start.position.x, start.position.z), z: start.position.z } },
-          Quest: { questId: bp.gameplay.questId, title: bp.gameplay.title, objectiveKind: 'collect', targetId: bp.gameplay.collectItem, count: bp.gameplay.collectCount, rewardItemId: '' },
+          Quest: { questId: bp.gameplay.questId, title: bp.gameplay.title, ...(bp.gameplay.titleKey ? { titleKey: bp.gameplay.titleKey } : {}), objectiveKind: 'collect', targetId: bp.gameplay.collectItem, count: bp.gameplay.collectCount, rewardItemId: '' },
         },
       } });
       counts.pois++;
@@ -503,7 +503,7 @@ export async function generateWorld(deps: WorldGenerationDeps, input: WorldBluep
     }
     const onQuest = node('event.onQuestComplete', { questId: bp.gameplay.questId });
     const give = node('game.giveItem', { itemId: bp.gameplay.rewardItem });
-    const msg = node('ui.showMessage', { text: `Quest complete: ${bp.gameplay.title}` });
+    const msg = node('ui.showMessage', { text: `Quest complete: ${bp.gameplay.title}`, ...(bp.gameplay.completeTextKey ? { textKey: bp.gameplay.completeTextKey } : {}) });
     edge(onQuest, 'out', give, 'in');
     edge(give, 'out', msg, 'in');
     cmds.push({

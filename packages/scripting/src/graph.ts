@@ -220,8 +220,8 @@ export const NODE_DEFS: NodeDef[] = [
   def({ type: 'npc.moveTo', category: 'npc', title: 'NPC Move To', kind: 'effect', capability: 'npc.control', persistence: 'transient', inputs: [execIn, { name: 'target', type: 'vec3', required: true }], outputs: [execOut], params: [{ name: 'entityId', type: 'entity', required: true }] }),
 
   // --- UI ----------------------------------------------------------------------------------------
-  def({ type: 'ui.showMessage', category: 'ui', title: 'Show Message', kind: 'effect', capability: 'ui.message', persistence: 'transient', external: true, inputs: [execIn, { name: 'text', type: 'string' }], outputs: [execOut], params: [{ name: 'text', type: 'string', default: '' }] }),
-  def({ type: 'ui.setObjective', category: 'ui', title: 'Set Objective Text', kind: 'effect', capability: 'ui.message', persistence: 'transient', inputs: [execIn, { name: 'text', type: 'string', required: true }], outputs: [execOut], params: [] }),
+  def({ type: 'ui.showMessage', category: 'ui', title: 'Show Message', kind: 'effect', capability: 'ui.message', persistence: 'transient', external: true, inputs: [execIn, { name: 'text', type: 'string' }], outputs: [execOut], params: [{ name: 'text', type: 'string', default: '' }, { name: 'textKey', type: 'string', default: '' }] }),
+  def({ type: 'ui.setObjective', category: 'ui', title: 'Set Objective Text', kind: 'effect', capability: 'ui.message', persistence: 'transient', inputs: [execIn, { name: 'text', type: 'string', required: true }], outputs: [execOut], params: [{ name: 'textKey', type: 'string', default: '' }] }),
 
   // --- input ----------------------------------------------------------------------------------------
   def({ type: 'input.isPressed', category: 'input', title: 'Is Input Pressed', kind: 'pure', inputs: [], outputs: [{ name: 'pressed', type: 'bool' }], params: [{ name: 'action', type: 'string', required: true, default: 'interact' }] }),

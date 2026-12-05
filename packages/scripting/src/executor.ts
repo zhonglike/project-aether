@@ -629,9 +629,9 @@ export class ScriptExecutor {
       case 'npc.moveTo': return { ...base, capability: 'npc.control', type: 'npc.moveTo', params: { entityId: p['entityId'], target: await inp('target') } };
       case 'ui.showMessage': {
         const text = await inp('text');
-        return { ...base, capability: 'ui.message', type: 'ui.showMessage', params: { text: typeof text === 'string' && text.length > 0 ? text : String(p['text'] ?? '') } };
+        return { ...base, capability: 'ui.message', type: 'ui.showMessage', params: { text: typeof text === 'string' && text.length > 0 ? text : String(p['text'] ?? ''), textKey: String(p['textKey'] ?? '') } };
       }
-      case 'ui.setObjective': return { ...base, capability: 'ui.message', type: 'ui.setObjective', params: { text: await inp('text') } };
+      case 'ui.setObjective': return { ...base, capability: 'ui.message', type: 'ui.setObjective', params: { text: await inp('text'), textKey: String(p['textKey'] ?? '') } };
       case 'audio.playSfx': return { ...base, capability: 'audio.play', type: 'audio.playSfx', params: { name: p['name'] } };
       case 'net.sendLocal': return { ...base, capability: 'net.local', type: 'net.sendLocal', params: { channel: p['channel'], payload: await inp('payload') } };
       default: throw new NodeError('UNSUPPORTED_NODE', `no effect implementation for ${node.type}`);

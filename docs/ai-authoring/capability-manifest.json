@@ -150,6 +150,26 @@
       "platform": "security",
       "state": "PASS",
       "evidence": "导出包无后端凭据/URL（模式扫描零命中、相对路径）；游玩期间零外部请求"
+    },
+    {
+      "platform": "Linux (Ubuntu 24.04 x86_64)",
+      "state": "VERIFIED（localhost/LAN 范围）",
+      "evidence": "多进程 E2E（真 Core Host + 2 TCP 客户端进程 + WS 客户端：合作通关、吊销、宿主 SIGKILL 恢复 epoch+1、客户端崩溃恰好一次、洪泛遏制）PASS；压力 8/16 客户端 ack p95 32/64ms、tick p95 1/3ms、0 断线；浏览器 E2E（面板+玩家加入）PASS。证据 `docs/evidence/m34/`，报告 docs/M34_REPORT.md。NAT 穿透/TLS 不在范围；LAN 真实延迟/丢包未单独验证。"
+    },
+    {
+      "platform": "Web (browser player)",
+      "state": "EXPERIMENTAL（加入已验证）",
+      "evidence": "无头 Chromium 加入 WS 会话、服务器任务 HUD、远程化身渲染 PASS（SwiftShader 标注）。浏览器不能做主机（无法监听），主机必须是运行中的 Core Host。真实 GPU/多浏览器证据待补。"
+    },
+    {
+      "platform": "Windows 10/11 x64",
+      "state": "EXPERIMENTAL",
+      "evidence": "TCP/WS 传输基于 Node net（平台中立，遵循 M17 TCP 经验：默认回环、LAN 显式绑定），但无真实 Windows 联机运行证据；TD-010 LockFileEx 仍 NOT VERIFIED，Windows 权威宣称继续受其门控。"
+    },
+    {
+      "platform": "macOS / Android / iOS",
+      "state": "UNSUPPORTED",
+      "evidence": "未实现/未验证（不变）。"
     }
   ],
   "permissions": {
@@ -3157,7 +3177,13 @@
             "type": "exec"
           }
         ],
-        "params": []
+        "params": [
+          {
+            "name": "textKey",
+            "type": "string",
+            "default": ""
+          }
+        ]
       },
       {
         "type": "ui.showMessage",
@@ -3186,6 +3212,11 @@
         "params": [
           {
             "name": "text",
+            "type": "string",
+            "default": ""
+          },
+          {
+            "name": "textKey",
             "type": "string",
             "default": ""
           }
@@ -3298,6 +3329,8 @@
       "GRAPH_NOT_OBJECT",
       "GRAPH_TOO_LARGE",
       "GRAPH_VARIABLES",
+      "LOCALE_KEY_MISSING",
+      "LOCALE_KEY_MISSING_BASE",
       "LOOP_BUDGET",
       "MISSING_INPUT",
       "MISSING_PARAM",
@@ -4830,11 +4863,14 @@
           "cameraTransform",
           "forward",
           "lookDirection",
+          "setMovementHints",
+          "syncMirror",
           "teleport",
           "update"
         ],
         "getters": [
           "grounded",
+          "movementState",
           "position"
         ]
       },
@@ -4892,10 +4928,12 @@
       "InputSource": {
         "methods": [
           "addLook",
+          "getMap",
           "keyDown",
           "keyUp",
           "poll",
-          "releaseAll"
+          "releaseAll",
+          "setMap"
         ],
         "getters": []
       },
@@ -5908,26 +5946,33 @@
       "AuthoritativeSim": {
         "methods": [
           "addPlayer",
+          "allDecks",
           "applyInteractEffect",
+          "avatarMovementSnapshot",
           "avatarOf",
           "avatarState",
           "avatarStates",
           "checkInteract",
-          "collide",
           "evaluateQuests",
-          "groundY",
           "hasPlayer",
           "inventoryState",
           "lastSeqOf",
+          "npcGroundY",
           "npcStates",
           "questProgress",
           "questStates",
           "rebuildFromScene",
           "recomputeEconomy",
+          "refreshColliders",
+          "registerDeckSurface",
+          "registerZipline",
           "removePlayer",
+          "restoreAvatarMovement",
           "setInput",
           "stateHash",
-          "step"
+          "step",
+          "surfacesAt",
+          "terrainY"
         ],
         "getters": []
       }
@@ -6158,6 +6203,7 @@
         "@aether/world-builder"
       ],
       "@aether/editor-ui": [
+        "@aether/localization",
         "react"
       ],
       "@aether/engine-core": [],
@@ -6173,7 +6219,8 @@
         "@aether/providers"
       ],
       "@aether/multiplayer": [
-        "@aether/engine-core"
+        "@aether/engine-core",
+        "@aether/movement-core"
       ],
       "@aether/perf-lab": [
         "@aether/engine-core",
@@ -6209,6 +6256,7 @@
       ],
       "@aether/runtime": [
         "@aether/engine-core",
+        "@aether/movement-core",
         "@aether/physics",
         "@aether/renderer",
         "@aether/scripting"
@@ -6239,6 +6287,7 @@
       ],
       "@aether/player": [
         "@aether/engine-core",
+        "@aether/localization",
         "@aether/multiplayer",
         "@aether/renderer",
         "@aether/runtime"

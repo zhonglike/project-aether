@@ -35,6 +35,10 @@ Engine 0.1.0 · scene format v2 · graph format v1 · blueprint format v1 · bui
 | assets | PASS（范围注明） | 导出包自包含；证据场景为图元网格，外部资产打包见 M8 证据 |
 | build | PASS | API 导出成功，状态达 PACKAGE_VERIFIED |
 | security | PASS | 导出包无后端凭据/URL（模式扫描零命中、相对路径）；游玩期间零外部请求 |
+| Linux (Ubuntu 24.04 x86_64) | VERIFIED（localhost/LAN 范围） | 多进程 E2E（真 Core Host + 2 TCP 客户端进程 + WS 客户端：合作通关、吊销、宿主 SIGKILL 恢复 epoch+1、客户端崩溃恰好一次、洪泛遏制）PASS；压力 8/16 客户端 ack p95 32/64ms、tick p95 1/3ms、0 断线；浏览器 E2E（面板+玩家加入）PASS。证据 `docs/evidence/m34/`，报告 docs/M34_REPORT.md。NAT 穿透/TLS 不在范围；LAN 真实延迟/丢包未单独验证。 |
+| Web (browser player) | EXPERIMENTAL（加入已验证） | 无头 Chromium 加入 WS 会话、服务器任务 HUD、远程化身渲染 PASS（SwiftShader 标注）。浏览器不能做主机（无法监听），主机必须是运行中的 Core Host。真实 GPU/多浏览器证据待补。 |
+| Windows 10/11 x64 | EXPERIMENTAL | TCP/WS 传输基于 Node net（平台中立，遵循 M17 TCP 经验：默认回环、LAN 显式绑定），但无真实 Windows 联机运行证据；TD-010 LockFileEx 仍 NOT VERIFIED，Windows 权威宣称继续受其门控。 |
+| macOS / Android / iOS | UNSUPPORTED | 未实现/未验证（不变）。 |
 
 ## M0 commands
 
@@ -403,7 +407,7 @@ Every command requires capability `scene.edit` unless noted, is submitted as a `
 | `var.increment` | Increment Variable | effect | — | persistent |
 | `var.set` | Set Variable | effect | — | persistent |
 
-Script diagnostic codes: `DATA_CYCLE`, `EDGE_DUPLICATE_ID`, `EDGE_FROM_NODE`, `EDGE_PORT`, `EDGE_SHAPE`, `EDGE_TO_NODE`, `EXEC_CYCLE`, `EXTERNAL_IN_ATOMIC`, `FUNCTION_CYCLE`, `FUNCTION_NO_ENTRY`, `GRAPH_EDGES`, `GRAPH_FORMAT`, `GRAPH_FORMAT_VERSION`, `GRAPH_ID`, `GRAPH_NAME`, `GRAPH_NODES`, `GRAPH_NOT_OBJECT`, `GRAPH_TOO_LARGE`, `GRAPH_VARIABLES`, `LOOP_BUDGET`, `MISSING_INPUT`, `MISSING_PARAM`, `MULTIPLE_INPUT`, `NESTED_ATOMIC`, `NODE_DUPLICATE_ID`, `NODE_PARAMS`, `NODE_SHAPE`, `PARAM_TYPE`, `PERMISSION_NOT_GRANTED`, `TYPE_MISMATCH`, `UNKNOWN_FUNCTION_GRAPH`, `UNKNOWN_PORT`, `UNKNOWN_VARIABLE`, `UNREACHABLE`, `UNSUPPORTED_NODE`, `VARIABLE_DUPLICATE_ID`, `VARIABLE_SHAPE`.
+Script diagnostic codes: `DATA_CYCLE`, `EDGE_DUPLICATE_ID`, `EDGE_FROM_NODE`, `EDGE_PORT`, `EDGE_SHAPE`, `EDGE_TO_NODE`, `EXEC_CYCLE`, `EXTERNAL_IN_ATOMIC`, `FUNCTION_CYCLE`, `FUNCTION_NO_ENTRY`, `GRAPH_EDGES`, `GRAPH_FORMAT`, `GRAPH_FORMAT_VERSION`, `GRAPH_ID`, `GRAPH_NAME`, `GRAPH_NODES`, `GRAPH_NOT_OBJECT`, `GRAPH_TOO_LARGE`, `GRAPH_VARIABLES`, `LOCALE_KEY_MISSING`, `LOCALE_KEY_MISSING_BASE`, `LOOP_BUDGET`, `MISSING_INPUT`, `MISSING_PARAM`, `MULTIPLE_INPUT`, `NESTED_ATOMIC`, `NODE_DUPLICATE_ID`, `NODE_PARAMS`, `NODE_SHAPE`, `PARAM_TYPE`, `PERMISSION_NOT_GRANTED`, `TYPE_MISMATCH`, `UNKNOWN_FUNCTION_GRAPH`, `UNKNOWN_PORT`, `UNKNOWN_VARIABLE`, `UNREACHABLE`, `UNSUPPORTED_NODE`, `VARIABLE_DUPLICATE_ID`, `VARIABLE_SHAPE`.
 
 Durable event types (never evicted): `pickup`, `questComplete`. External intent types (cannot run inside atomic blocks): `audio.playSfx`, `game.switchScene`, `net.sendLocal`, `npc.talk`, `physics.applyImpulse`, `ui.showMessage`.
 
@@ -800,8 +804,8 @@ Methods: `activeQuests`, `addItem`, `advanceObjective`, `forceCompleteQuest`, `i
 
 ### `PlayerController`
 
-Methods: `avatarBob`, `cameraTransform`, `forward`, `lookDirection`, `teleport`, `update`.
-Getters: `grounded`, `position`.
+Methods: `avatarBob`, `cameraTransform`, `forward`, `lookDirection`, `setMovementHints`, `syncMirror`, `teleport`, `update`.
+Getters: `grounded`, `movementState`, `position`.
 
 ### `NpcAgent`
 
@@ -818,7 +822,7 @@ Methods: `add`, `click`, `emit`, `get`, `list`, `onChange`, `setText`, `setValue
 
 ### `InputSource`
 
-Methods: `addLook`, `keyDown`, `keyUp`, `poll`, `releaseAll`.
+Methods: `addLook`, `getMap`, `keyDown`, `keyUp`, `poll`, `releaseAll`, `setMap`.
 
 ### `ScriptedInput`
 

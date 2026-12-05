@@ -363,3 +363,21 @@ describe('FID-03 export disposition in pipeline', () => {
     expect(r.disposition!.waiversRejected[0]!.reason).toContain('core rule');
   });
 });
+
+describe('M35 locale export', () => {
+  it('M35-T21: export includes locale resources; license manifest unchanged', () => {
+    const dir = tmp('m35t21');
+    const out = join(dir, 'game1');
+    const result = buildProject(makeProject(dir), { target: 'web', commercial: false, outputDir: out, cacheDir: join(dir, 'cache'), stateDir: join(dir, 'states') });
+    expect(result.ok, JSON.stringify(result.errors)).toBe(true);
+    const manifest = JSON.parse(readFileSync(join(out, 'build-manifest.json'), 'utf8')) as { files: Array<{ path: string; kind: string }> };
+    const localeFiles = manifest.files.filter((f) => f.kind === 'locale').map((f) => f.path).sort();
+    expect(localeFiles).toEqual(['locales/game.de.json', 'locales/game.en.json', 'locales/game.zh-CN.json']);
+    for (const p of localeFiles) {
+      const table = JSON.parse(readFileSync(join(out, p), 'utf8')) as { locale: string; entries: Record<string, unknown> };
+      expect(Object.keys(table.entries).length).toBeGreaterThan(50);
+    }
+    expect(existsSync(join(out, 'LICENSES.txt'))).toBe(true);
+    rmSync(dir, { recursive: true, force: true });
+  });
+});

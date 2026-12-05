@@ -6,7 +6,7 @@ import {
   NODE_DEF_BY_TYPE, compileGraph, emptyGraph, typesCompatible,
   type GraphDiagnostic, type GraphDocument, type GraphNode,
 } from '@aether/scripting';
-import { t, useI18n } from '@aether/editor-ui';
+import { getGameLocaleKeyIndex, t, useI18n } from '@aether/editor-ui';
 
 let idSeq = 0;
 export function newGraphId(existing: string[]): string {
@@ -152,7 +152,7 @@ export interface CompileSummary {
 }
 
 export function compileSummary(g: GraphDocument, all: Record<string, GraphDocument>): CompileSummary {
-  const { plan, diagnostics } = compileGraph(g, { graphs: all });
+  const { plan, diagnostics } = compileGraph(g, { graphs: all, localeKeys: getGameLocaleKeyIndex() });
   const errors = diagnostics.filter((d) => d.severity === 'error');
   const warnings = diagnostics.filter((d) => d.severity === 'warning');
   return {

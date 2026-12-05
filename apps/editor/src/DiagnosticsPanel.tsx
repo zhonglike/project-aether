@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { create } from 'zustand';
 import {
-  Badge, Button, Checkbox, SectionTitle, useToast, t, useI18n,
+  Badge, Button, Checkbox, SectionTitle, getGameLocaleKeyIndex, useToast, t, useI18n,
 } from '@aether/editor-ui';
 import {
   diagnoseScene, diagnoseQa, qaReportAsDiagnosticReport, planBatchFix, templateExplainer,
@@ -36,7 +36,7 @@ function collectGraphDiagnostics(mirror: { settings: Record<string, unknown> }):
   }
   const all = Object.fromEntries(parsed);
   for (const [graphId, graph] of parsed) {
-    const { diagnostics } = compileGraph(graph, { graphs: all });
+    const { diagnostics } = compileGraph(graph, { graphs: all, localeKeys: getGameLocaleKeyIndex() });
     for (const d of diagnostics) out.push({ ...d, graphId });
   }
   return out;

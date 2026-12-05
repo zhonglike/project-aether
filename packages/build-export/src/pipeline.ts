@@ -30,6 +30,10 @@ export interface BuildAsset {
 
 export interface BuildProject {
   name: string;
+  /** M35: locale resource files to ship (file name -> JSON text). When
+   *  omitted, the bundled game tables from @aether/localization are
+   *  included; pass [] to ship none. License manifest is unaffected. */
+  locales?: Array<{ fileName: string; json: string }>;
   scenes: SceneData[];
   graphs: { graphId: string; document: unknown }[];
   assets: BuildAsset[];
@@ -287,6 +291,13 @@ export function buildProject(project: BuildProject, opts: BuildOptions): BuildRe
       writeOut(`assets/${a.assetId}.${a.ext}`, bytes, 'asset');
     }
     writeOut('LICENSES.txt', new TextEncoder().encode(lic.licensesManifest), 'license');
+    // M35: locale resources ship with the game (game tables; the player
+    // bundle also embeds them, but loose files let authors patch text
+    // without rebuilding). License manifest is unchanged by design.
+    const localeFiles = project.locales ?? loadBundledGameLocales();
+    for (const lf of localeFiles) {
+      writeOut(`locales/${lf.fileName}`, new TextEncoder().encode(lf.json), 'locale');
+    }
     // FID-03 disposition report ships with the build. Timestamps stripped
     // so identical inputs produce byte-identical outputs (reproducibility);
     // the audit copy with times lives in the manifest + build states.
@@ -369,4 +380,25 @@ export function buildProject(project: BuildProject, opts: BuildOptions): BuildRe
   } catch (e) {
     return fail('staging', [e instanceof Error ? e.message : String(e)]);
   }
+}
+
+/** Load the bundled game locale tables from the localization package.
+ *  Returns [] when unavailable (export still succeeds; the manifest file
+ *  list simply has no locale entries — never a silent fake). */
+export function loadBundledGameLocales(): Array<{ fileName: string; json: string }> {
+  const candidates = [
+    join(process.cwd(), 'packages/localization/locales'),
+    join(dirname(new URL(import.meta.url).pathname), '../../localization/locales'),
+  ];
+  for (const dir of candidates) {
+    if (!existsSync(dir)) continue;
+    const out: Array<{ fileName: string; json: string }> = [];
+    for (const name of readdirSync(dir).sort()) {
+      if (/^game\.[\w-]+\.json$/.test(name)) {
+        out.push({ fileName: name, json: readFileSync(join(dir, name), 'utf8') });
+      }
+    }
+    if (out.length) return out;
+  }
+  return [];
 }

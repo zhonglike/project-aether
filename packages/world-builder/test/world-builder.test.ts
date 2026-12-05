@@ -384,3 +384,43 @@ describe('M5-T06 quality loop', () => {
     expect(stale.rejected.some((r) => r.code === 'STALE_DIAGNOSIS')).toBe(true);
   });
 });
+
+describe('M35 world text keys', () => {
+  it('M35-T22: demo world carries quest/NPC/prompt/script localization keys that exist in every game locale', async () => {
+    const bad = cloneDemo();
+    bad.gameplay!.titleKey = '';
+    const rejected = parseBlueprint(bad);
+    expect(rejected.ok).toBe(false);
+    expect(rejected.errors.some((e) => e.includes('gameplay.titleKey'))).toBe(true);
+
+    const ex = makeExecutor();
+    await generateWorld(deps(ex), demoBlueprint());
+    const entities = Object.values(ex.getState().entities);
+    const quest = entities.map((e) => e.components['Quest']).find(Boolean)!;
+    expect(quest['titleKey']).toBe('quest.eastCrystals.title');
+    const npc = entities.map((e) => e.components['Npc']).find(Boolean)!;
+    expect(npc['displayNameKey']).toBe('npc.elder.name');
+    const promptKeys = entities.map((e) => e.components['Interactable']?.['promptKey']).filter(Boolean);
+    expect(promptKeys).toContain('prompt.pickupCrystal');
+    expect(promptKeys).toContain('prompt.pullLever');
+
+    const graphs = ex.getState().settings['graphs'] as Record<string, unknown>;
+    const graphId = Object.keys(graphs).find((k) => k.endsWith('-gameplay'))!;
+    const parsed = parseGraph(graphs[graphId]);
+    expect(parsed.graph).not.toBeNull();
+    const message = parsed.graph!.nodes.find((n) => n.type === 'ui.showMessage')!;
+    expect(message.params['textKey']).toBe('quest.eastCrystals.complete');
+
+    const localeKeys: Record<string, Set<string>> = {};
+    for (const locale of ['en', 'zh-CN', 'de']) {
+      const table = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), `../localization/locales/game.${locale}.json`), 'utf8')) as { entries: Record<string, unknown> };
+      localeKeys[locale] = new Set(Object.keys(table.entries));
+      for (const key of ['quest.eastCrystals.title', 'quest.eastCrystals.complete', 'npc.elder.name', 'prompt.pickupCrystal', 'prompt.pullLever']) {
+        expect(localeKeys[locale].has(key), `${locale}:${key}`).toBe(true);
+      }
+    }
+    const compiled = compileGraph(parsed.graph!, { localeKeys: { base: 'en', byLocale: localeKeys } });
+    expect(compiled.plan).not.toBeNull();
+    expect(compiled.diagnostics.some((d) => d.code.startsWith('LOCALE_KEY'))).toBe(false);
+  });
+});

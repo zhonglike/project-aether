@@ -11,6 +11,9 @@ import {
 } from '@aether/localization';
 import editorZh from '@aether/localization/locales/editor.zh-CN.json';
 import editorEn from '@aether/localization/locales/editor.en.json';
+import gameZh from '@aether/localization/locales/game.zh-CN.json';
+import gameEn from '@aether/localization/locales/game.en.json';
+import gameDe from '@aether/localization/locales/game.de.json';
 
 export type Locale = 'zh-CN' | 'en';
 
@@ -23,6 +26,20 @@ const listeners = new Set<(l: Locale) => void>();
 
 export function getLocaleSet(): StringTableSet {
   return set;
+}
+
+/** M35: key index for script textKey validation (game tables are what
+ *  the player resolves at runtime). */
+export function getGameLocaleKeyIndex(): { base: string; byLocale: Record<string, ReadonlySet<string>> } {
+  const keysOf = (table: unknown) => new Set(Object.keys((table as LocaleTable).entries));
+  return {
+    base: 'en',
+    byLocale: {
+      en: keysOf(gameEn),
+      'zh-CN': keysOf(gameZh),
+      de: keysOf(gameDe),
+    },
+  };
 }
 
 export function getCurrentLocale(): Locale {

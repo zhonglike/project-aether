@@ -53,6 +53,14 @@ export interface CompileResult {
 export interface CompileOptions {
   /** All graphs in scope (for func.call resolution), keyed by graphId. */
   graphs?: Record<string, GraphDocument>;
+  /** M35: localization key index. When provided, ui textKey params are
+   *  validated: a key absent from the base locale or missing in any
+   *  locale produces a WARNING (never an error — the runtime fallback
+   *  chain still resolves, but authors should know). */
+  localeKeys?: {
+    base: string;
+    byLocale: Record<string, ReadonlySet<string>>;
+  };
 }
 
 function canonical(value: unknown): string {
@@ -78,6 +86,27 @@ export function compileGraph(graph: GraphDocument, opts: CompileOptions = {}): C
 
   const nodeById = new Map(graph.nodes.map((n) => [n.id, n]));
   const defOf = (n: GraphNode): NodeDef | undefined => NODE_DEF_BY_TYPE.get(n.type);
+
+  // M35: localization key validation (warnings only).
+  if (opts.localeKeys) {
+    const { base, byLocale } = opts.localeKeys;
+    const baseKeys = byLocale[base];
+    for (const n of graph.nodes) {
+      if (n.type !== 'ui.showMessage' && n.type !== 'ui.setObjective') continue;
+      const key = n.params?.['textKey'];
+      if (typeof key !== 'string' || key.length === 0) continue;
+      if (baseKeys && !baseKeys.has(key)) {
+        warn('LOCALE_KEY_MISSING_BASE', `textKey '${key}' is not defined in base locale '${base}'`, n.id);
+        continue;
+      }
+      const missingIn = Object.entries(byLocale)
+        .filter(([locale, keys]) => locale !== base && !keys.has(key))
+        .map(([locale]) => locale);
+      if (missingIn.length) {
+        warn('LOCALE_KEY_MISSING', `textKey '${key}' is missing in locale(s): ${missingIn.join(', ')} (fallback chain will apply)`, n.id);
+      }
+    }
+  }
 
   // Node types + params.
   for (const n of graph.nodes) {

@@ -128,7 +128,7 @@ function riverLayout(bp: WorldBlueprint, rng: () => number, opts: { settlementSt
   bp.vegetation.push({ id: 'veg-village-edge', kind: 'grove', center: { x: village.x - 30, z: village.z + 24 }, radius: 20, density: 0.35, minWaterDistance: 6 });
 
   bp.pois.push({ id: 'poi-start', kind: 'playerStart', position: { x: village.x + 4, z: village.z }, yawDeg: 90, name: 'Start' });
-  bp.pois.push({ id: 'poi-npc', kind: 'npc', position: snapToValidGround(grid, { x: village.x + 8, z: village.z + 6 }, waterLevel, 0.6), name: 'Elder' });
+  bp.pois.push({ id: 'poi-npc', kind: 'npc', position: snapToValidGround(grid, { x: village.x + 8, z: village.z + 6 }, waterLevel, 0.6), name: 'Elder', nameKey: 'npc.elder.name' });
   const crystalOffsets = [{ x: 0, z: 0 }, { x: 14, z: 10 }, { x: -10, z: 16 }];
   crystalOffsets.forEach((o, i) => {
     bp.pois.push({ id: `poi-crystal-${i + 1}`, kind: 'crystal', position: snapToValidGround(grid, { x: farBank.x + o.x, z: farBank.z + o.z }, waterLevel, 0.8), name: `Crystal ${i + 1}` });
@@ -139,7 +139,7 @@ function riverLayout(bp: WorldBlueprint, rng: () => number, opts: { settlementSt
   }
   if (opts.quest) {
     bp.gameplay = {
-      questId: 'quest-crystals', title: 'Gather the east crystals', collectItem: 'crystal', collectCount: 3, rewardItem: 'gate-key',
+      questId: 'quest-crystals', title: 'Gather the east crystals', titleKey: 'quest.eastCrystals.title', completeTextKey: 'quest.eastCrystals.complete', collectItem: 'crystal', collectCount: 3, rewardItem: 'gate-key',
       ...(opts.gate ? { leverPoiId: 'poi-lever', gatePoiId: 'poi-gate' } : {}),
     };
     bp.pois.push({ id: 'poi-quest', kind: 'quest', position: { x: village.x + 6, z: village.z - 4 }, name: 'Quest' });
@@ -171,12 +171,12 @@ function harborLayout(bp: WorldBlueprint, rng: () => number): void {
   bp.vegetation.push({ id: 'veg-west', kind: 'forest', center: { x: village.x - 34, z: village.z - 20 }, radius: 26, density: 0.45, minWaterDistance: 6 });
 
   bp.pois.push({ id: 'poi-start', kind: 'playerStart', position: { x: village.x + 4, z: village.z }, yawDeg: 90, name: 'Start' });
-  bp.pois.push({ id: 'poi-npc', kind: 'npc', position: snapToValidGround(grid, { x: village.x + 8, z: village.z + 6 }, waterLevel, 0.6), name: 'Harbor Master' });
+  bp.pois.push({ id: 'poi-npc', kind: 'npc', position: snapToValidGround(grid, { x: village.x + 8, z: village.z + 6 }, waterLevel, 0.6), name: 'Harbor Master', nameKey: 'npc.harborMaster.name' });
   bp.pois.push({ id: 'poi-signpost', kind: 'signpost', position: shorePoint, name: 'Shore Sign' });
   bp.pois.push({ id: 'poi-crystal-1', kind: 'crystal', position: northShore, name: 'Crystal 1' });
   bp.pois.push({ id: 'poi-crystal-2', kind: 'crystal', position: southShore, name: 'Crystal 2' });
   bp.pois.push({ id: 'poi-crystal-3', kind: 'crystal', position: snapToValidGround(grid, { x: shorePoint.x - 4, z: shorePoint.z + 12 }, waterLevel, 0.8), name: 'Crystal 3' });
-  bp.gameplay = { questId: 'quest-crystals', title: 'Crystals of the shore', collectItem: 'crystal', collectCount: 3, rewardItem: 'harbor-badge' };
+  bp.gameplay = { questId: 'quest-crystals', title: 'Crystals of the shore', titleKey: 'quest.shoreCrystals.title', completeTextKey: 'quest.shoreCrystals.complete', collectItem: 'crystal', collectCount: 3, rewardItem: 'harbor-badge' };
   bp.pois.push({ id: 'poi-quest', kind: 'quest', position: { x: village.x + 6, z: village.z - 4 }, name: 'Quest' });
 }
 
@@ -199,11 +199,11 @@ function plainsLayout(bp: WorldBlueprint, rng: () => number): void {
   bp.vegetation.push({ id: 'veg-east', kind: 'grove', center: east, radius: 20, density: 0.35 });
 
   bp.pois.push({ id: 'poi-start', kind: 'playerStart', position: { x: town.x + 4, z: town.z }, yawDeg: 0, name: 'Start' });
-  bp.pois.push({ id: 'poi-npc', kind: 'npc', position: snapToValidGround(grid, { x: town.x + 8, z: town.z + 6 }, waterLevel, 0.6), name: 'Mayor' });
+  bp.pois.push({ id: 'poi-npc', kind: 'npc', position: snapToValidGround(grid, { x: town.x + 8, z: town.z + 6 }, waterLevel, 0.6), name: 'Mayor', nameKey: 'npc.mayor.name' });
   bp.pois.push({ id: 'poi-crystal-1', kind: 'crystal', position: north, name: 'Crystal 1' });
   bp.pois.push({ id: 'poi-crystal-2', kind: 'crystal', position: east, name: 'Crystal 2' });
   bp.pois.push({ id: 'poi-crystal-3', kind: 'crystal', position: west, name: 'Crystal 3' });
-  bp.gameplay = { questId: 'quest-crystals', title: 'Crystals of the crossroads', collectItem: 'crystal', collectCount: 3, rewardItem: 'town-medal' };
+  bp.gameplay = { questId: 'quest-crystals', title: 'Crystals of the crossroads', titleKey: 'quest.crossroadsCrystals.title', completeTextKey: 'quest.crossroadsCrystals.complete', collectItem: 'crystal', collectCount: 3, rewardItem: 'town-medal' };
   bp.pois.push({ id: 'poi-quest', kind: 'quest', position: { x: town.x + 6, z: town.z - 4 }, name: 'Quest' });
 }
 

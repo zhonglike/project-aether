@@ -88,12 +88,18 @@ export interface BlueprintPoi {
   position: BlueprintPoint;
   yawDeg?: number;
   name?: string;
+  /** M35: localization key for an NPC display name (literal name is fallback). */
+  nameKey?: string;
   [unknown: string]: unknown;
 }
 
 export interface BlueprintGameplay {
   questId: string;
   title: string;
+  /** M35: localization key for the quest title (literal title is fallback). */
+  titleKey?: string;
+  /** M35: localization key for the quest-complete script message. */
+  completeTextKey?: string;
   collectItem: string;
   collectCount: number;
   rewardItem: string;
@@ -280,6 +286,8 @@ export function parseBlueprint(input: unknown): ParseBlueprintResult {
     if (!isObj(gameplay)) errors.push('gameplay must be an object');
     else {
       if (typeof gameplay['questId'] !== 'string' || !gameplay['questId']) errors.push('gameplay.questId required');
+      if (gameplay['titleKey'] !== undefined && (typeof gameplay['titleKey'] !== 'string' || !gameplay['titleKey'])) errors.push('gameplay.titleKey must be a non-empty string');
+      if (gameplay['completeTextKey'] !== undefined && (typeof gameplay['completeTextKey'] !== 'string' || !gameplay['completeTextKey'])) errors.push('gameplay.completeTextKey must be a non-empty string');
       if (!isFiniteNum(gameplay['collectCount']) || (gameplay['collectCount'] as number) < 1) errors.push('gameplay.collectCount must be >= 1');
     }
   }

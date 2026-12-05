@@ -52,7 +52,7 @@ export function demoBlueprint(): WorldBlueprint {
     ],
     pois: [
       { id: 'player-start', kind: 'playerStart', position: { x: -41, z: 6 }, yawDeg: 90 },
-      { id: 'elder', kind: 'npc', position: { x: -45, z: -3 }, name: 'Elder' },
+      { id: 'elder', kind: 'npc', position: { x: -45, z: -3 }, name: 'Elder', nameKey: 'npc.elder.name' },
       { id: 'signpost-bridge', kind: 'signpost', position: { x: 2, z: 3 }, name: 'To the east forest' },
       { id: 'lever-bridge', kind: 'lever', position: { x: 9, z: -3 } },
       { id: 'gate-bridge', kind: 'gate', position: { x: 31, z: -1 } },
@@ -61,7 +61,7 @@ export function demoBlueprint(): WorldBlueprint {
       { id: 'crystal-3', kind: 'crystal', position: { x: 60, z: 8 } },
     ],
     gameplay: {
-      questId: 'crystal-quest', title: 'Gather the east crystals',
+      questId: 'crystal-quest', title: 'Gather the east crystals', titleKey: 'quest.eastCrystals.title', completeTextKey: 'quest.eastCrystals.complete',
       collectItem: 'crystal', collectCount: 3, rewardItem: 'star',
       leverPoiId: 'lever-bridge', gatePoiId: 'gate-bridge',
     },

@@ -125,6 +125,7 @@ the manifest `platforms` section.
 | [09-troubleshooting](ai-authoring/09-troubleshooting.md) | Something failed: error codes and recovery |
 | [10-api-reference](ai-authoring/10-api-reference.md) | Exact names/params/routes (generated) |
 | [11-multiplayer](ai-authoring/11-multiplayer.md) | Authoritative multiplayer: host a session, join by address, coop design |
+| [12-localization-accessibility](ai-authoring/12-localization-accessibility.md) | String tables, script text keys, player language/accessibility settings, review-gated translation |
 
 A complete worked game built by following this guide (the self-scored exam
 dogfood) lives in `ai-authoring/examples/exam-adventure/` with evidence under

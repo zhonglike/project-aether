@@ -174,7 +174,7 @@ export function planFromRequirement(text: string, opts: PlanOptions = {}): PlanR
 
   const pois: BlueprintPoi[] = [
     { id: 'player-start', kind: 'playerStart', position: { x: village.x + 4, z: village.z + 6 }, yawDeg: 90 },
-    { id: 'elder', kind: 'npc', position: { x: village.x, z: village.z - 3 }, name: 'Elder' },
+    { id: 'elder', kind: 'npc', position: { x: village.x, z: village.z - 3 }, name: 'Elder', nameKey: 'npc.elder.name' },
     { id: 'signpost-bridge', kind: 'signpost', position: { x: riverX - 14, z: village.z + 3 }, name: 'To the east forest' },
   ];
   if (wantQuest) {
@@ -185,7 +185,7 @@ export function planFromRequirement(text: string, opts: PlanOptions = {}): PlanR
     ];
     spots.forEach((p, i) => pois.push({ id: `crystal-${i + 1}`, kind: 'crystal', position: p }));
     bp.gameplay = {
-      questId: 'crystal-quest', title: 'Gather the east crystals',
+      questId: 'crystal-quest', title: 'Gather the east crystals', titleKey: 'quest.eastCrystals.title', completeTextKey: 'quest.eastCrystals.complete',
       collectItem: 'crystal', collectCount: 3, rewardItem: 'star',
       ...(wantGate ? { leverPoiId: 'lever-bridge', gatePoiId: 'gate-bridge' } : {}),
     };
@@ -196,7 +196,7 @@ export function planFromRequirement(text: string, opts: PlanOptions = {}): PlanR
     pois.push({ id: 'gate-bridge', kind: 'gate', position: { x: riverX + 10, z: village.z + (farBank.z - village.z) * 0.6 } });
     if (!bp.gameplay) {
       bp.gameplay = {
-        questId: 'crystal-quest', title: 'Gather the east crystals',
+        questId: 'crystal-quest', title: 'Gather the east crystals', titleKey: 'quest.eastCrystals.title', completeTextKey: 'quest.eastCrystals.complete',
         collectItem: 'crystal', collectCount: 3, rewardItem: 'star',
         leverPoiId: 'lever-bridge', gatePoiId: 'gate-bridge',
       };
