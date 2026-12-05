@@ -53,13 +53,6 @@ export interface CompileResult {
 export interface CompileOptions {
   /** All graphs in scope (for func.call resolution), keyed by graphId. */
   graphs?: Record<string, GraphDocument>;
-  /**
-   * M27: externally-registered node definitions (plugin nodes). Types must
-   * be namespaced (`plugin.<id>.<name>`); a collision with a builtin type
-   * is a compile error, never a shadow. Registration grants nothing: the
-   * capability-badge check below applies to external defs identically.
-   */
-  extraNodeDefs?: NodeDef[];
   /** M35: localization key index. When provided, ui textKey params are
    *  validated: a key absent from the base locale or missing in any
    *  locale produces a WARNING (never an error — the runtime fallback
@@ -92,21 +85,7 @@ export function compileGraph(graph: GraphDocument, opts: CompileOptions = {}): C
   };
 
   const nodeById = new Map(graph.nodes.map((n) => [n.id, n]));
-  // M27 external (plugin) node defs: builtin types always win; an external
-  // def colliding with a builtin is rejected, never shadowing it.
-  const extraByType = new Map<string, NodeDef>();
-  for (const d of opts.extraNodeDefs ?? []) {
-    if (NODE_DEF_BY_TYPE.has(d.type)) {
-      err('NODE_TYPE_COLLISION', `external node type "${d.type}" collides with a builtin node type`);
-      continue;
-    }
-    if (extraByType.has(d.type)) {
-      err('NODE_TYPE_COLLISION', `duplicate external node type "${d.type}"`);
-      continue;
-    }
-    extraByType.set(d.type, d);
-  }
-  const defOf = (n: GraphNode): NodeDef | undefined => NODE_DEF_BY_TYPE.get(n.type) ?? extraByType.get(n.type);
+  const defOf = (n: GraphNode): NodeDef | undefined => NODE_DEF_BY_TYPE.get(n.type);
 
   // M35: localization key validation (warnings only).
   if (opts.localeKeys) {
@@ -252,8 +231,7 @@ export function compileGraph(graph: GraphDocument, opts: CompileOptions = {}): C
     const tAdj = new Map<string, string[]>();
     const tById = new Map(target.nodes.map((n) => [n.id, n]));
     for (const e of target.edges) {
-      const fromNode = tById.get(e.from.node);
-      const fd = fromNode ? defOf(fromNode) : undefined;
+      const fd = NODE_DEF_BY_TYPE.get(tById.get(e.from.node)?.type ?? '');
       const out = fd?.outputs.find((p) => p.name === e.from.port);
       if (out?.type !== 'exec') continue;
       const arr = tAdj.get(e.from.node) ?? [];
@@ -266,8 +244,7 @@ export function compileGraph(graph: GraphDocument, opts: CompileOptions = {}): C
       const id = queue.pop()!;
       if (seen.has(id)) continue;
       seen.add(id);
-      const seenNode = tById.get(id);
-      const d = seenNode ? defOf(seenNode) : undefined;
+      const d = NODE_DEF_BY_TYPE.get(tById.get(id)?.type ?? '');
       if (d?.external) return id;
       for (const t of tAdj.get(id) ?? []) queue.push(t);
     }

@@ -19,9 +19,7 @@
     "@aether/multiplayer": "workspace:*",
     "@aether/perf-lab": "workspace:*",
     "@aether/providers": "workspace:*",
-    "@aether/world-builder": "workspace:*",
-    "@aether/plugin-host": "workspace:*",
-    "@aether/plugin-sdk": "workspace:*"
+    "@aether/world-builder": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^26.6.11"

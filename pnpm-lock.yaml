@@ -449,40 +449,6 @@ importers:
         specifier: ^24.0.0
         version: 24.19.4
 
-  packages/plugin-host:
-    dependencies:
-      '@aether/asset-library':
-        specifier: workspace:*
-        version: link:../asset-library
-      '@aether/engine-core':
-        specifier: workspace:*
-        version: link:../engine-core
-      '@aether/modeling':
-        specifier: workspace:*
-        version: link:../modeling
-      '@aether/plugin-sdk':
-        specifier: workspace:*
-        version: link:../plugin-sdk
-      '@aether/preview':
-        specifier: workspace:*
-        version: link:../preview
-      '@aether/scripting':
-        specifier: workspace:*
-        version: link:../scripting
-    devDependencies:
-      '@aether/runtime':
-        specifier: workspace:*
-        version: link:../runtime
-      '@types/node':
-        specifier: ^24.0.0
-        version: 24.19.4
-
-  packages/plugin-sdk:
-    devDependencies:
-      '@types/node':
-        specifier: ^24.0.0
-        version: 24.19.4
-
   packages/preview:
     dependencies:
       '@aether/engine-core':
@@ -634,12 +600,6 @@ importers:
       '@aether/perf-lab':
         specifier: workspace:*
         version: link:../../packages/perf-lab
-      '@aether/plugin-host':
-        specifier: workspace:*
-        version: link:../../packages/plugin-host
-      '@aether/plugin-sdk':
-        specifier: workspace:*
-        version: link:../../packages/plugin-sdk
       '@aether/providers':
         specifier: workspace:*
         version: link:../../packages/providers

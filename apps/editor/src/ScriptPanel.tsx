@@ -7,16 +7,15 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Badge, Button, Checkbox, NumberInput, SectionTitle, Select, TextInput, t, useI18n, StatusBadge } from '@aether/editor-ui';
 import {
-  ALL_CAPABILITIES, parseGraph, persistenceLabel, searchNodes, serializeGraph,
+  ALL_CAPABILITIES, NODE_DEFS, NODE_DEF_BY_TYPE, parseGraph, persistenceLabel, searchNodes, serializeGraph,
   type GraphDocument, type NodeCategory,
 } from '@aether/scripting';
 import { useEditor } from './store.js';
-import { apiClient } from './api.js';
 import { previewBus } from './previewBus.js';
 import {
-  addGroup, addNode, addVariable, allNodeDefs, compileSummary, connectPorts, createDraftGraph,
-  getPluginNodeDefs, moveNode, nodeDefOf, removeEdge, removeNode, removeVariable, requiredCapabilities,
-  setNodeGroup, setNodeParam, setPluginNodeDefs, setVariableInitial, togglePermission,
+  addGroup, addNode, addVariable, compileSummary, connectPorts, createDraftGraph,
+  moveNode, removeEdge, removeNode, removeVariable, requiredCapabilities,
+  setNodeGroup, setNodeParam, setVariableInitial, togglePermission,
 } from './scriptGraph.js';
 
 const CATEGORY_COLORS: Record<string, string> = {
@@ -62,23 +61,6 @@ export function ScriptPanel() {
   const [message, setMessage] = useState('');
   const dragRef = useRef<{ nodeId: string; startX: number; startY: number; nodeX: number; nodeY: number } | null>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
-  const sceneId = useEditor((s) => s.sceneId);
-  const [pluginDefsVersion, setPluginDefsVersion] = useState(0);
-
-  // M27: load plugin node defs from the host so the palette and compile
-  // checks include active+granted plugin nodes.
-  useEffect(() => {
-    if (!sceneId) return;
-    let cancelled = false;
-    void apiClient.pluginsScriptNodeDefs(sceneId)
-      .then((r) => {
-        if (cancelled) return;
-        setPluginNodeDefs(r.defs as never[]);
-        setPluginDefsVersion((v) => v + 1);
-      })
-      .catch(() => { /* plugins unavailable: builtin palette only */ });
-    return () => { cancelled = true; };
-  }, [sceneId]);
 
   // Load the first saved graph (or resync after external changes when clean).
   useEffect(() => {
@@ -96,7 +78,7 @@ export function ScriptPanel() {
 
   const summary = useMemo(
     () => (draft ? compileSummary(draft, { ...savedGraphs, [draft.graphId]: draft }) : null),
-    [draft, savedGraphs, pluginDefsVersion],
+    [draft, savedGraphs],
   );
   const required = useMemo(() => (draft ? requiredCapabilities(draft) : []), [draft]);
 
@@ -202,16 +184,16 @@ export function ScriptPanel() {
   const nodePos = (id: string) => draft?.nodes.find((n) => n.id === id) ?? { x: 0, y: 0 };
   const portY = (nodeId: string, port: string, kind: 'in' | 'out'): number => {
     const node = draft?.nodes.find((n) => n.id === nodeId);
-    const def = node ? nodeDefOf(node.type) : undefined;
+    const def = node ? NODE_DEF_BY_TYPE.get(node.type) : undefined;
     const ports = kind === 'in' ? def?.inputs ?? [] : def?.outputs ?? [];
     const idx = Math.max(0, ports.findIndex((p) => p.name === port));
     return (node?.y ?? 0) + 34 + idx * 20;
   };
 
-  const categories = [...new Set(allNodeDefs().map((d) => d.category))];
-  const addable = allNodeDefs().filter((d) => d.category === addCategory);
+  const categories = [...new Set(NODE_DEFS.map((d) => d.category))];
+  const addable = NODE_DEFS.filter((d) => d.category === addCategory);
   const selNode = draft?.nodes.find((n) => n.id === selectedNode) ?? null;
-  const selDef = selNode ? nodeDefOf(selNode.type) : undefined;
+  const selDef = selNode ? NODE_DEF_BY_TYPE.get(selNode.type) : undefined;
   const entities = Object.values(mirror.entities);
 
   return (
@@ -300,7 +282,7 @@ export function ScriptPanel() {
               })}
             </svg>
             {draft.nodes.map((n) => {
-              const def = nodeDefOf(n.type);
+              const def = NODE_DEF_BY_TYPE.get(n.type);
               const color = CATEGORY_COLORS[def?.category ?? ''] ?? '#888';
               const hasError = summary?.errors.some((d) => d.nodeId === n.id);
               return (
@@ -367,7 +349,7 @@ export function ScriptPanel() {
               <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                 <span style={{ fontSize: 12 }}>{t('ed.scriptpanel.91ab9a')}</span>
                 <span data-testid="node-search"><TextInput value={nodeQuery} onChange={setNodeQuery} placeholder={t('ed.scriptpanel.d5e7bf')} /></span>
-                <Select value={addCategory} onChange={(v) => { setAddCategory(v as NodeCategory); setAddType(allNodeDefs().find((d) => d.category === v)?.type ?? ''); }} options={categories.map((c) => ({ value: c, label: c }))} />
+                <Select value={addCategory} onChange={(v) => { setAddCategory(v as NodeCategory); setAddType(NODE_DEFS.find((d) => d.category === v)?.type ?? ''); }} options={categories.map((c) => ({ value: c, label: c }))} />
                 <Select value={addType} onChange={setAddType} options={addable.map((d) => ({ value: d.type, label: `${d.title} (${d.type})` }))} />
                 <Button onClick={() => update(addNode(draft, addType))}>{t('ed.scriptpanel.56ba92')}</Button>
                 <Button onClick={() => update(addGroup(draft, t('ed.scriptpanel.fb262b', { a0: draft.groups.length + 1 }), selectedNode ? [selectedNode] : []))}>{t('ed.scriptpanel.205d09')}</Button>
@@ -392,33 +374,8 @@ export function ScriptPanel() {
                       {r.def.description && <span style={{ color: 'var(--aether-text-muted)' }}>{r.def.description}</span>}
                     </div>
                   ))}
-                  {getPluginNodeDefs()
-                    .filter((d) => `${d.type} ${d.title}`.toLowerCase().includes(nodeQuery.trim().toLowerCase()))
-                    .slice(0, 6)
-                    .map((d) => {
-                      const missing = d.capability && !draft.permissions.includes(d.capability) ? d.capability : undefined;
-                      return (
-                        <div key={d.type} style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 12 }}>
-                          <Button
-                            onClick={() => {
-                              let g = addNode(draft, d.type);
-                              if (missing) {
-                                g = { ...g, permissions: [...new Set([...g.permissions, missing])].sort() };
-                                setMessage(t('ed.scriptpanel.34ae09', { a0: d.title, a1: missing }));
-                              }
-                              update(g);
-                            }}
-                          >{t('ed.scriptpanel.022bf3')}</Button>
-                          <span>{d.title}</span>
-                          <span style={{ color: 'var(--aether-text-muted)' }}>{d.type} · {d.category}</span>
-                          <Badge>{t('ed.pluginpanel.nodeBadge')}</Badge>
-                          {missing ? <Badge tone="warning">{t('ed.scriptpanel.f48fe0')} {missing}</Badge> : <Badge>{t('ed.scriptpanel.e91365')}</Badge>}
-                          {d.description && <span style={{ color: 'var(--aether-text-muted)' }}>{d.description}</span>}
-                        </div>
-                      );
-                    })}
-                  {searchNodes(nodeQuery, { permissions: draft.permissions }).length === 0 && getPluginNodeDefs().length === 0 && (
-                    <div style={{ fontSize: 12, color: 'var(--aether-text-muted)' }}>{t('ed.scriptpanel.6ac9a5')} {allNodeDefs().length} {t('ed.scriptpanel.21c203')}</div>
+                  {searchNodes(nodeQuery, { permissions: draft.permissions }).length === 0 && (
+                    <div style={{ fontSize: 12, color: 'var(--aether-text-muted)' }}>{t('ed.scriptpanel.6ac9a5')} {NODE_DEFS.length} {t('ed.scriptpanel.21c203')}</div>
                   )}
                 </div>
               )}

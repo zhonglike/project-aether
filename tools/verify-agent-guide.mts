@@ -16,14 +16,10 @@ const commands = new Set<string>(manifest.commands.map((c: { type: string }) => 
 const nodes = new Set<string>(manifest.scripting.nodes.map((n: { type: string }) => n.type));
 const routes = new Set<string>(manifest.backend.routes.map((r: { path: string }) => r.path));
 // Capabilities are real API surface too (scene.edit, ui.message, ...).
-// Plugin permissions and wire methods are capability-shaped API surface
-// generated from the real SDK registries.
 const capabilities = new Set<string>([
   ...manifest.permissions.commandCapabilities,
   ...manifest.permissions.executorCapabilities.map((c: { capability: string }) => c.capability),
   ...manifest.permissions.scriptCapabilities,
-  ...(manifest.plugins?.permissions ?? []).map((p: { id: string }) => p.id),
-  ...(manifest.plugins?.apiMethods ?? []).map((m: { method: string }) => m.method),
 ]);
 // Documented field references that share the dotted shape (not commands).
 const fieldRefs = new Set<string>(['graph.permissions']);
@@ -36,8 +32,6 @@ const screaming = new Set<string>([
   ...manifest.diagnostics.fixRejectCodes,
   ...manifest.assets.licenseDeclarationStates,
   ...manifest.scripting.diagnosticCodes,
-  ...(manifest.plugins?.errorCodes ?? []),
-  'PLUGIN_SDK', // docs/PLUGIN_SDK.md (real file name)
   'LICENSES', 'HRTF',
   ...manifest.buildExport.buildStates,
   ...manifest.performance.evidenceClasses,

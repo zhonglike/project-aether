@@ -37,9 +37,6 @@
 | AI_3D_GENERATION.md | AI 生成（M4/M36） |
 | EXTERNAL_TOOLS.md | 外部工具（M38） |
 | M35_REPORT.md | 本地化/无障碍报告（证据 docs/evidence/m35/） |
-| M27_REPORT.md | 插件 SDK 报告（证据 docs/evidence/m27/） |
-| PLUGIN_SDK.md | 插件 API 参考/权限指南/迁移说明 |
-| ai-authoring/13-plugins.md | 指南：插件章节 |
 | ai-authoring/12-localization-accessibility.md | 指南：本地化与无障碍章节 |
 | PERMISSIONS.md / SANDBOX.md / HOST_BRIDGE.md | 安全三件套 |
 | TESTING.md / ACCEPTANCE_CRITERIA.md / PERFORMANCE_TARGETS.md | 测试/验收/性能 |

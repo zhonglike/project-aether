@@ -32,8 +32,6 @@ import {
   type PerfReport, type QualityPresetId, type QualitySettings,
 } from '@aether/perf-lab';
 import { allocateOutputDir, buildProject, BuildStateStore, computeBuildDisposition, convertToForgeax, type BuildAsset, type BuildProject } from '@aether/build-export';
-import { PluginManager, type PluginBundle } from '@aether/plugin-host';
-import { PERMISSION_CATALOG, PluginError, SDK_VERSION } from '@aether/plugin-sdk';
 import type { ExportWaiver } from '@aether/engine-core';
 import { fileURLToPath } from 'node:url';
 import * as crypto from 'node:crypto';
@@ -352,28 +350,6 @@ async function main(): Promise<void> {
   // runs the graceful shutdown after the response frame is written.
   let shutdownRequested = false;
 
-  // M27 plugin host: sandboxed local plugins behind the capability gate.
-  // Init failure degrades to an explicit error surface (M38 pattern);
-  // the authority path never depends on plugins being available.
-  let pluginManager: PluginManager | undefined;
-  let pluginManagerError: string | undefined;
-  try {
-    pluginManager = new PluginManager(args.sceneDir, {
-      authority: executor,
-      library,
-      onCommitted: (result) => {
-        maybeCheckpoint();
-        exitIfAuthorityLost(result);
-      },
-      onAudit: (event) => audits.push(event),
-    });
-    await pluginManager.init();
-  } catch (e) {
-    pluginManagerError = e instanceof Error ? e.message : String(e);
-    audits.push({ event: 'plugins.init-failed', error: pluginManagerError });
-    pluginManager = undefined;
-  }
-
   // M34: multiplayer server embedded in this authority process. Scene
   // writes from network intents go through executor.submit (M0) with
   // the same checkpoint/authority-loss handling as IPC submits.
@@ -398,7 +374,7 @@ async function main(): Promise<void> {
       throw new AetherError(ERR.IPC_ACTOR, `actor ${req.actor} does not match session-bound actor ${boundActor}`);
     }
     const actor = boundActor;
-    const isWrite = ['submit', 'submitTransaction', 'undo', 'redo', 'grant', 'revoke', 'checkpoint', 'shutdown', 'stageAsset', 'publishAsset', 'importAsset', 'libraryImport', 'librarySetLicense', 'libraryRecoverStaging', 'libraryDownload', 'generationCreate', 'generationCancel', 'generationRetry', 'toolsDiscover', 'toolsRegister', 'toolsProbe', 'toolsSetEnabled', 'toolTaskCreate', 'toolTaskCancel', 'toolTaskRetry', 'toolTaskApproveSuggestion', 'toolScriptRegister', 'toolScriptAuthorize', 'worldBlueprintSave', 'worldBlueprintRollback', 'worldGenerate', 'worldRepair', 'worldAgentRequirement', 'perfSetPreset', 'exportBuild', 'exportConvertForgeax', 'mpStart', 'mpStop', 'mpKick', 'mpSetRole', 'mpRevoke', 'pluginsInstall', 'pluginsUpgrade', 'pluginsRollback', 'pluginsUninstall', 'pluginsActivate', 'pluginsDeactivate', 'pluginsUnload', 'pluginsGrant', 'pluginsRevoke', 'pluginsInvoke'].includes(method);
+    const isWrite = ['submit', 'submitTransaction', 'undo', 'redo', 'grant', 'revoke', 'checkpoint', 'shutdown', 'stageAsset', 'publishAsset', 'importAsset', 'libraryImport', 'librarySetLicense', 'libraryRecoverStaging', 'libraryDownload', 'generationCreate', 'generationCancel', 'generationRetry', 'toolsDiscover', 'toolsRegister', 'toolsProbe', 'toolsSetEnabled', 'toolTaskCreate', 'toolTaskCancel', 'toolTaskRetry', 'toolTaskApproveSuggestion', 'toolScriptRegister', 'toolScriptAuthorize', 'worldBlueprintSave', 'worldBlueprintRollback', 'worldGenerate', 'worldRepair', 'worldAgentRequirement', 'perfSetPreset', 'exportBuild', 'exportConvertForgeax', 'mpStart', 'mpStop', 'mpKick', 'mpSetRole', 'mpRevoke'].includes(method);
     if (isWrite) lock.assertOwned();
     const requireCap = (capability: string): void => {
       if (!executor.permissions.has(actor, capability)) {
@@ -441,20 +417,6 @@ async function main(): Promise<void> {
         throw new AetherError(ERR.VALIDATION, `external tools unavailable: ${toolServiceError ?? 'not initialized'}`);
       }
       return { registry: toolRegistry, service: toolService };
-    };
-    const requirePlugins = (): PluginManager => {
-      if (!pluginManager) {
-        throw new AetherError(ERR.VALIDATION, `plugins unavailable: ${pluginManagerError ?? 'not initialized'}`);
-      }
-      return pluginManager;
-    };
-    const pluginResult = async (fn: () => Promise<unknown> | unknown): Promise<unknown> => {
-      try {
-        return await fn();
-      } catch (e) {
-        if (e instanceof PluginError) return { ok: false, errorCode: e.code, error: e.message };
-        throw e;
-      }
     };
     switch (method) {
       case 'status':
@@ -890,116 +852,6 @@ async function main(): Promise<void> {
           throw e;
         }
       }
-      case 'pluginsList': {
-        requireCap('scene.edit');
-        return {
-          plugins: pluginManager?.listStatuses() ?? [],
-          error: pluginManagerError ?? null,
-          sdkVersion: SDK_VERSION,
-          permissionCatalog: PERMISSION_CATALOG,
-        };
-      }
-      case 'pluginsStatus': {
-        requireCap('scene.edit');
-        const pm = requirePlugins();
-        return pluginResult(() => ({ ok: true, status: pm.status(String(params['pluginId'])) }));
-      }
-      case 'pluginsManifest': {
-        requireCap('scene.edit');
-        const pm = requirePlugins();
-        return pluginResult(() => ({ ok: true, manifest: pm.manifest(String(params['pluginId'])) }));
-      }
-      case 'pluginsInstall': {
-        requireCap('scene.admin');
-        const pm = requirePlugins();
-        return pluginResult(() => {
-          const status = pm.install(params['bundle'] as PluginBundle);
-          audits.push({ event: 'plugins.install', pluginId: status.id, version: status.version, actor });
-          return { ok: true, status };
-        });
-      }
-      case 'pluginsUpgrade': {
-        requireCap('scene.admin');
-        const pm = requirePlugins();
-        return pluginResult(async () => {
-          const status = await pm.upgrade(params['bundle'] as PluginBundle);
-          audits.push({ event: 'plugins.upgrade', pluginId: status.id, version: status.version, actor });
-          return { ok: true, status };
-        });
-      }
-      case 'pluginsRollback': {
-        requireCap('scene.admin');
-        const pm = requirePlugins();
-        return pluginResult(async () => {
-          const status = await pm.rollback(String(params['pluginId']));
-          audits.push({ event: 'plugins.rollback', pluginId: status.id, version: status.version, actor });
-          return { ok: true, status };
-        });
-      }
-      case 'pluginsUninstall': {
-        requireCap('scene.admin');
-        const pm = requirePlugins();
-        return pluginResult(async () => {
-          const pluginId = String(params['pluginId']);
-          await pm.uninstall(pluginId);
-          audits.push({ event: 'plugins.uninstall', pluginId, actor });
-          return { ok: true };
-        });
-      }
-      case 'pluginsActivate': {
-        requireCap('scene.admin');
-        const pm = requirePlugins();
-        return pluginResult(async () => ({ ok: true, status: await pm.activate(String(params['pluginId'])) }));
-      }
-      case 'pluginsDeactivate': {
-        requireCap('scene.admin');
-        const pm = requirePlugins();
-        return pluginResult(async () => ({ ok: true, status: await pm.deactivate(String(params['pluginId'])) }));
-      }
-      case 'pluginsUnload': {
-        requireCap('scene.admin');
-        const pm = requirePlugins();
-        return pluginResult(async () => ({ ok: true, status: await pm.unload(String(params['pluginId'])) }));
-      }
-      case 'pluginsGrant': {
-        requireCap('scene.admin');
-        const pm = requirePlugins();
-        return pluginResult(async () => ({
-          ok: true,
-          status: await pm.grant(String(params['pluginId']), String(params['permission']), actor),
-        }));
-      }
-      case 'pluginsRevoke': {
-        requireCap('scene.admin');
-        const pm = requirePlugins();
-        return pluginResult(async () => ({
-          ok: true,
-          status: await pm.revoke(String(params['pluginId']), String(params['permission']), actor),
-        }));
-      }
-      case 'pluginsInvoke': {
-        requireCap('scene.edit');
-        const pm = requirePlugins();
-        return pluginResult(async () => ({
-          ok: true,
-          result: await pm.invokeCommand(
-            String(params['pluginId']),
-            String(params['command']),
-            (params['args'] as Record<string, unknown> | undefined) ?? {},
-          ),
-        }));
-      }
-      case 'pluginsAudit': {
-        requireCap('scene.edit');
-        const pm = requirePlugins();
-        const limit = typeof params['limit'] === 'number' ? Math.min(500, Math.max(1, Math.floor(params['limit']))) : 100;
-        const pluginId = typeof params['pluginId'] === 'string' ? params['pluginId'] : undefined;
-        return { entries: pm.auditTail(limit, pluginId), chain: pm.verifyAuditChain() };
-      }
-      case 'pluginsScriptNodeDefs': {
-        requireCap('scene.edit');
-        return { defs: pluginManager?.scriptNodeDefs() ?? [] };
-      }
       case 'worldPlan': {
         try {
           const plan = planFromRequirement(String(params['text'] ?? ''), {
@@ -1386,8 +1238,6 @@ async function main(): Promise<void> {
 
   gracefulShutdown = (): void => {
     void mpHost.shutdown();
-    // Stop plugin child processes so no sandbox outlives the authority.
-    void pluginManager?.shutdown().catch(() => undefined);
     // Flush: checkpoint writes a durable snapshot (WAL frames are
     // already fsynced per commit); then release authority and exit 0.
     try { store.checkpoint(executor.getState(), executor.currentRevision, executor.permissions.epoch, executor.exportCheckpointState()); } catch { /* best effort */ }

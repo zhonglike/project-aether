@@ -54,10 +54,6 @@ import { GENERATORS, gateGlbBytes, writeGlb } from '../packages/modeling/src/ind
 import { FORMAT_SUPPORT, detectFormat, validateAsset } from '../packages/asset-pipeline/src/index.js';
 import { ALL_ADAPTERS, LibraryStore } from '../packages/asset-library/src/index.js';
 import { QUALITY_PRESETS, runBenchmark, runFormalBenchmark } from '../packages/perf-lab/src/index.js';
-import {
-  PERMISSION_CATALOG, PLUGIN_API_METHODS, PLUGIN_ERR, SDK_VERSION,
-  PLUGIN_PROTOCOL_VERSION, parseManifest, checkCompatibility, definePlugin,
-} from '../packages/plugin-sdk/src/index.js';
 import { runDoctor } from './cli/src/doctor.js';
 import { checkForUpdate } from './cli/src/update-check.js';
 
@@ -460,24 +456,6 @@ const manifest = {
       { name: 'convertToForgeax', module: '@aether/build-export (forgeax.ts)' },
       { name: 'compareBehavior', module: '@aether/build-export (behavior.ts)' },
     ],
-  },
-  plugins: {
-    sdkVersion: SDK_VERSION,
-    protocolVersion: PLUGIN_PROTOCOL_VERSION,
-    permissions: PERMISSION_CATALOG.map((p) => ({ id: p.id, risk: p.risk, title: p.title, description: p.description })),
-    apiMethods: Object.entries(PLUGIN_API_METHODS).map(([method, s]) => ({ method, permission: s.permission, description: s.description })),
-    errorCodes: Object.values(PLUGIN_ERR),
-    lifecycleStates: ['installed', 'loading', 'loaded', 'active', 'inactive', 'error', 'blocked'],
-    samples: ['scatter-tool', 'scatter-tool-v2', 'math-plus'].map((dir) => {
-      const m = JSON.parse(read(`packages/plugin-host/samples/${dir}/manifest.json`)) as { id: string; version: string };
-      try { parseManifest(m); } catch (e) { fail(`sample ${dir} manifest invalid: ${e instanceof Error ? e.message : String(e)}`); }
-      return { dir, id: m.id, version: m.version };
-    }),
-    functions: ['parseManifest', 'checkCompatibility', 'definePlugin'].filter((n) => {
-      mustFn(n, { parseManifest, checkCompatibility, definePlugin }[n]);
-      return true;
-    }),
-    notes: 'Local plugins only (no marketplace/hosting/auto-update). Sandboxed child processes behind a default-deny capability gate; scene writes go through M0 as actor plugin:<id>; assets pass M16 (+M36 for models); script nodes obey M14 badges; previews run in M15 isolation; diagnostics are M13 read-only.',
   },
   multiplayer: {
     protocolVersion: MP_PROTOCOL_VERSION,
