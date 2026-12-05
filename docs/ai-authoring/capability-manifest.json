@@ -1,0 +1,5698 @@
+{
+  "manifestVersion": 1,
+  "generator": {
+    "script": "tools/generate-capability-manifest.mts",
+    "version": "1.0.0",
+    "method": "Runtime registry introspection (BUILTIN_COMMANDS, builtinRegistry, NODE_DEFS, LICENSE_CATALOG, GENERATORS, PRESET_TEMPLATES, QUALITY_PRESETS) + source parsing (backend routes/models, CLI, command params, diagnostic codes, unions). Generation fails if any curated export is missing or runtime/parsed command sets diverge.",
+    "regenerate": "./node_modules/.bin/tsx tools/generate-capability-manifest.mts",
+    "check": "./node_modules/.bin/tsx tools/generate-capability-manifest.mts --check"
+  },
+  "engine": {
+    "name": "Project Aether 2.0",
+    "version": "0.1.0",
+    "sceneFormatVersion": 2,
+    "graphFormatVersion": 1,
+    "blueprintFormatVersion": 1,
+    "buildManifestVersion": 1
+  },
+  "platforms": [
+    {
+      "platform": "Linux (Ubuntu 24.04 x86_64)",
+      "state": "SUPPORTED（待本轮回归复核）",
+      "evidence": "开发与全部自动化验证平台：锁（python-fcntl holder==writer）、WAL 恢复、IPC Unix socket、部署包 systemd。GPU 性能 NOT VERIFIED（SwiftShader 软件渲染）。"
+    },
+    {
+      "platform": "Windows 10/11 x64",
+      "state": "EXPERIMENTAL",
+      "evidence": "所有者 PC 实测可运行但降级（2026-12-05 TRAE CN 报告）：IPC/锁/fsync/close_scene 修复进行中；TD-010 LockFileEx 助手已实现待真机验收（W1–W5 + 故障注入 + 接管）；真实安装/场景全链路/后端 pytest 待所有者 PC 证据。升 SUPPORTED 需真机全项通过。"
+    },
+    {
+      "platform": "Web (browser, static player/editor preview)",
+      "state": "EXPERIMENTAL",
+      "evidence": "在线预览可玩（zhonglike.tech/aether）；完整浏览器验证（多浏览器、真实 GPU、编辑器全功能经后端）待补。"
+    },
+    {
+      "platform": "macOS",
+      "state": "UNSUPPORTED",
+      "evidence": "未验证；代码路径以 POSIX 为主，锁/IPC 需单独验证后方可宣称。"
+    },
+    {
+      "platform": "Android / iOS",
+      "state": "UNSUPPORTED",
+      "evidence": "未实现（导出目标预留，见 M17 后续）。"
+    }
+  ],
+  "permissions": {
+    "commandCapabilities": [
+      "scene.edit"
+    ],
+    "executorCapabilities": [
+      {
+        "capability": "scene.edit",
+        "usedBy": "all built-in commands; undo/redo",
+        "source": "packages/engine-core/src/commands.ts + executor.ts"
+      },
+      {
+        "capability": "scene.force-undo",
+        "usedBy": "undo({force:true}) with explicit confirm",
+        "source": "packages/engine-core/src/executor.ts"
+      },
+      {
+        "capability": "scene.admin",
+        "usedBy": "default owner grant (reserved; no built-in command requires it today)",
+        "source": "packages/engine-core/src/executor.ts"
+      }
+    ],
+    "defaultGrants": {
+      "owner": [
+        "scene.edit",
+        "scene.force-undo",
+        "scene.admin"
+      ]
+    },
+    "scriptCapabilities": [
+      "anim.control",
+      "audio.play",
+      "game.flags",
+      "game.inventory",
+      "game.quests",
+      "game.sceneSwitch",
+      "net.local",
+      "npc.control",
+      "physics.apply",
+      "scene.component",
+      "scene.persistent",
+      "scene.transform",
+      "scene.visibility",
+      "ui.message"
+    ],
+    "notes": "Command permission is checked at commit position against PermissionState epoch. Script effect nodes additionally require their capability in graph.permissions and adapter grant at runtime."
+  },
+  "commands": [
+    {
+      "type": "ai.generatePlace",
+      "capability": "scene.edit",
+      "determinism": "RESULT_RECORDED",
+      "requiredParams": [
+        "entityId"
+      ],
+      "optionalParams": [
+        "result"
+      ],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": true
+    },
+    {
+      "type": "asset.place",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "assetId",
+        "entityId"
+      ],
+      "optionalParams": [
+        "contentHash"
+      ],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": true
+    },
+    {
+      "type": "component.remove",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "componentType",
+        "entityId"
+      ],
+      "optionalParams": [],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "component.set",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "componentType",
+        "entityId"
+      ],
+      "optionalParams": [
+        "fields"
+      ],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "entity.create",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "name"
+      ],
+      "optionalParams": [
+        "components",
+        "entityId",
+        "parentId",
+        "tags"
+      ],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "entity.delete",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "entityId"
+      ],
+      "optionalParams": [],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "entity.placeOnTerrain",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "entityId",
+        "x",
+        "z"
+      ],
+      "optionalParams": [],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": true,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "entity.rename",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "entityId",
+        "name"
+      ],
+      "optionalParams": [],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "entity.setFlags",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "entityId"
+      ],
+      "optionalParams": [
+        "layer",
+        "locked",
+        "visible"
+      ],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "entity.setParent",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "entityId"
+      ],
+      "optionalParams": [
+        "parentId"
+      ],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "entity.setTags",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "entityId"
+      ],
+      "optionalParams": [
+        "tags"
+      ],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "graph.delete",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "graphId"
+      ],
+      "optionalParams": [],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "graph.save",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "graphId"
+      ],
+      "optionalParams": [
+        "graph"
+      ],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "mod.install",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [],
+      "optionalParams": [
+        "manifest"
+      ],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "mod.instantiateTemplate",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "entityId",
+        "modId",
+        "templateName"
+      ],
+      "optionalParams": [
+        "name",
+        "position"
+      ],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "mod.setEnabled",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "modId"
+      ],
+      "optionalParams": [
+        "enabled"
+      ],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "mod.setSetting",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "key",
+        "modId"
+      ],
+      "optionalParams": [
+        "value"
+      ],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "mod.uninstall",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "modId"
+      ],
+      "optionalParams": [],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "prefab.define",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "prefabId",
+        "sourceEntityId"
+      ],
+      "optionalParams": [
+        "name"
+      ],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "prefab.delete",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "prefabId"
+      ],
+      "optionalParams": [],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "prefab.instantiate",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "instanceId",
+        "prefabId"
+      ],
+      "optionalParams": [
+        "name",
+        "parentId",
+        "position"
+      ],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "prefab.revertOverride",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "instanceId",
+        "localId"
+      ],
+      "optionalParams": [
+        "componentType",
+        "field"
+      ],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "prefab.setOverride",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "componentType",
+        "field",
+        "instanceId",
+        "localId"
+      ],
+      "optionalParams": [
+        "value"
+      ],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "prefab.update",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "prefabId",
+        "sourceEntityId"
+      ],
+      "optionalParams": [
+        "expectedVersion"
+      ],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "preset.apply",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "presetId"
+      ],
+      "optionalParams": [],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "preset.delete",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "presetId"
+      ],
+      "optionalParams": [],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "preset.save",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "presetId"
+      ],
+      "optionalParams": [
+        "name"
+      ],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "scene.importConfig",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [],
+      "optionalParams": [
+        "config"
+      ],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "scene.incrementCounter",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "key"
+      ],
+      "optionalParams": [
+        "by"
+      ],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "scene.setSetting",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "key"
+      ],
+      "optionalParams": [
+        "value"
+      ],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "terrain.brush",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "cx",
+        "cz",
+        "mode",
+        "radius",
+        "strength"
+      ],
+      "optionalParams": [
+        "targetHeight"
+      ],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "terrain.carveChannel",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "depth",
+        "points",
+        "width"
+      ],
+      "optionalParams": [],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "terrain.flattenBasin",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "cx",
+        "cz",
+        "radius",
+        "targetHeight"
+      ],
+      "optionalParams": [
+        "blend"
+      ],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "terrain.flattenPath",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "points",
+        "width"
+      ],
+      "optionalParams": [
+        "blend"
+      ],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "terrain.generate",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "amplitude",
+        "cellSize",
+        "depth",
+        "preset",
+        "seed",
+        "width"
+      ],
+      "optionalParams": [
+        "erosionIterations",
+        "originX",
+        "originZ",
+        "waterLevel"
+      ],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "terrain.generateFromDescription",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "description"
+      ],
+      "optionalParams": [],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "terrain.import",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "cellSize",
+        "depth",
+        "width"
+      ],
+      "optionalParams": [
+        "heights",
+        "originX",
+        "originZ"
+      ],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "terrain.paint",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "cx",
+        "cz",
+        "layer",
+        "radius",
+        "strength"
+      ],
+      "optionalParams": [],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "terrain.setHeight",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "height",
+        "x0",
+        "x1",
+        "z0",
+        "z1"
+      ],
+      "optionalParams": [],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "terrain.setWaterLevel",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [],
+      "optionalParams": [
+        "level"
+      ],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "world.buildBridge",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "entityId",
+        "from",
+        "to",
+        "width"
+      ],
+      "optionalParams": [
+        "name",
+        "pierSpacing"
+      ],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "world.buildLake",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "cx",
+        "cz",
+        "entityId",
+        "radius"
+      ],
+      "optionalParams": [
+        "depth",
+        "name"
+      ],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "world.buildRiver",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "entityId",
+        "points",
+        "width"
+      ],
+      "optionalParams": [
+        "depth",
+        "name"
+      ],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "world.buildRoad",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "entityId",
+        "points",
+        "width"
+      ],
+      "optionalParams": [
+        "name",
+        "surface"
+      ],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "world.generateTown",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "cx",
+        "cz",
+        "prefix",
+        "radius",
+        "seed"
+      ],
+      "optionalParams": [
+        "buildingCount"
+      ],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "world.placeBuilding",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "depth",
+        "entityId",
+        "height",
+        "width",
+        "x",
+        "z"
+      ],
+      "optionalParams": [
+        "name",
+        "roofColor",
+        "roofStyle",
+        "rotationY",
+        "wallColor"
+      ],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    }
+  ],
+  "components": [
+    {
+      "type": "Bridge",
+      "fields": [
+        {
+          "name": "from",
+          "type": "any",
+          "default": {
+            "x": 0,
+            "z": 0
+          }
+        },
+        {
+          "name": "to",
+          "type": "any",
+          "default": {
+            "x": 10,
+            "z": 0
+          }
+        },
+        {
+          "name": "width",
+          "type": "number",
+          "default": 4,
+          "min": 0.5
+        },
+        {
+          "name": "deckHeight",
+          "type": "number",
+          "default": 0
+        },
+        {
+          "name": "pierSpacing",
+          "type": "number",
+          "default": 8,
+          "min": 2
+        }
+      ]
+    },
+    {
+      "type": "Building",
+      "fields": [
+        {
+          "name": "width",
+          "type": "number",
+          "default": 6,
+          "min": 1
+        },
+        {
+          "name": "depth",
+          "type": "number",
+          "default": 5,
+          "min": 1
+        },
+        {
+          "name": "height",
+          "type": "number",
+          "default": 3.2,
+          "min": 1
+        },
+        {
+          "name": "foundationDepth",
+          "type": "number",
+          "default": 0.6,
+          "min": 0
+        },
+        {
+          "name": "roofStyle",
+          "type": "string",
+          "default": "gable"
+        },
+        {
+          "name": "wallColor",
+          "type": "color",
+          "default": "#cbb59a"
+        },
+        {
+          "name": "roofColor",
+          "type": "color",
+          "default": "#7a4a35"
+        }
+      ]
+    },
+    {
+      "type": "Camera",
+      "fields": [
+        {
+          "name": "fov",
+          "type": "number",
+          "default": 60,
+          "min": 1,
+          "max": 179
+        },
+        {
+          "name": "near",
+          "type": "number",
+          "default": 0.1,
+          "min": 0.001
+        },
+        {
+          "name": "far",
+          "type": "number",
+          "default": 1000,
+          "min": 0.01
+        }
+      ]
+    },
+    {
+      "type": "Collider",
+      "fields": [
+        {
+          "name": "shape",
+          "type": "string",
+          "default": "box"
+        },
+        {
+          "name": "size",
+          "type": "vec3",
+          "default": {
+            "x": 1,
+            "y": 1,
+            "z": 1
+          }
+        },
+        {
+          "name": "offset",
+          "type": "vec3",
+          "default": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        {
+          "name": "isTrigger",
+          "type": "boolean",
+          "default": false
+        }
+      ]
+    },
+    {
+      "type": "Interactable",
+      "fields": [
+        {
+          "name": "kind",
+          "type": "string",
+          "default": "pickup"
+        },
+        {
+          "name": "itemId",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "name": "prompt",
+          "type": "string",
+          "default": "Interact"
+        },
+        {
+          "name": "range",
+          "type": "number",
+          "default": 2.5,
+          "min": 0.1
+        },
+        {
+          "name": "once",
+          "type": "boolean",
+          "default": true
+        }
+      ]
+    },
+    {
+      "type": "Item",
+      "fields": [
+        {
+          "name": "itemId",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "name": "displayName",
+          "type": "string",
+          "default": "Item"
+        }
+      ]
+    },
+    {
+      "type": "Light",
+      "fields": [
+        {
+          "name": "kind",
+          "type": "string",
+          "default": "point"
+        },
+        {
+          "name": "color",
+          "type": "color",
+          "default": "#ffffff"
+        },
+        {
+          "name": "intensity",
+          "type": "number",
+          "default": 1,
+          "min": 0
+        }
+      ]
+    },
+    {
+      "type": "MeshRenderer",
+      "fields": [
+        {
+          "name": "mesh",
+          "type": "assetRef",
+          "default": {
+            "assetId": ""
+          }
+        },
+        {
+          "name": "primitive",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "name": "material",
+          "type": "string",
+          "default": "default"
+        },
+        {
+          "name": "castShadow",
+          "type": "boolean",
+          "default": true
+        },
+        {
+          "name": "receiveShadow",
+          "type": "boolean",
+          "default": true
+        }
+      ]
+    },
+    {
+      "type": "Npc",
+      "fields": [
+        {
+          "name": "behavior",
+          "type": "string",
+          "default": "patrol"
+        },
+        {
+          "name": "speed",
+          "type": "number",
+          "default": 2,
+          "min": 0
+        },
+        {
+          "name": "senseRange",
+          "type": "number",
+          "default": 12,
+          "min": 0
+        },
+        {
+          "name": "patrolPoints",
+          "type": "any",
+          "default": []
+        },
+        {
+          "name": "displayName",
+          "type": "string",
+          "default": "NPC"
+        }
+      ]
+    },
+    {
+      "type": "PlayerStart",
+      "fields": [
+        {
+          "name": "yaw",
+          "type": "number",
+          "default": 0
+        }
+      ]
+    },
+    {
+      "type": "PrefabInstance",
+      "fields": [
+        {
+          "name": "prefabId",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "name": "version",
+          "type": "number",
+          "default": 1,
+          "min": 1
+        },
+        {
+          "name": "members",
+          "type": "any",
+          "default": {}
+        },
+        {
+          "name": "overrides",
+          "type": "any",
+          "default": {}
+        }
+      ]
+    },
+    {
+      "type": "PrefabMember",
+      "fields": [
+        {
+          "name": "instanceId",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "name": "localId",
+          "type": "string",
+          "default": ""
+        }
+      ]
+    },
+    {
+      "type": "Quest",
+      "fields": [
+        {
+          "name": "questId",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "default": "Quest"
+        },
+        {
+          "name": "objectiveKind",
+          "type": "string",
+          "default": "collect"
+        },
+        {
+          "name": "targetId",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "name": "count",
+          "type": "number",
+          "default": 1,
+          "min": 1
+        },
+        {
+          "name": "rewardItemId",
+          "type": "string",
+          "default": ""
+        }
+      ]
+    },
+    {
+      "type": "Rigidbody",
+      "fields": [
+        {
+          "name": "mass",
+          "type": "number",
+          "default": 1,
+          "min": 0
+        },
+        {
+          "name": "kinematic",
+          "type": "boolean",
+          "default": false
+        }
+      ]
+    },
+    {
+      "type": "River",
+      "fields": [
+        {
+          "name": "points",
+          "type": "any",
+          "default": []
+        },
+        {
+          "name": "width",
+          "type": "number",
+          "default": 5,
+          "min": 0.5
+        },
+        {
+          "name": "waterLevel",
+          "type": "number",
+          "default": 0
+        }
+      ]
+    },
+    {
+      "type": "Road",
+      "fields": [
+        {
+          "name": "points",
+          "type": "any",
+          "default": []
+        },
+        {
+          "name": "width",
+          "type": "number",
+          "default": 4,
+          "min": 0.5
+        },
+        {
+          "name": "surface",
+          "type": "string",
+          "default": "dirt"
+        }
+      ]
+    },
+    {
+      "type": "Transform",
+      "fields": [
+        {
+          "name": "position",
+          "type": "vec3",
+          "default": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        {
+          "name": "rotation",
+          "type": "vec3",
+          "default": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        {
+          "name": "scale",
+          "type": "vec3",
+          "default": {
+            "x": 1,
+            "y": 1,
+            "z": 1
+          }
+        }
+      ]
+    },
+    {
+      "type": "Trigger",
+      "fields": [
+        {
+          "name": "action",
+          "type": "string",
+          "default": "message"
+        },
+        {
+          "name": "message",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "name": "questId",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "name": "targetScene",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "name": "radius",
+          "type": "number",
+          "default": 3,
+          "min": 0.1
+        },
+        {
+          "name": "once",
+          "type": "boolean",
+          "default": true
+        }
+      ]
+    },
+    {
+      "type": "WaterBody",
+      "fields": [
+        {
+          "name": "radius",
+          "type": "number",
+          "default": 10,
+          "min": 1
+        },
+        {
+          "name": "waterLevel",
+          "type": "number",
+          "default": 0
+        }
+      ]
+    }
+  ],
+  "scripting": {
+    "nodes": [
+      {
+        "type": "anim.play",
+        "category": "animation",
+        "title": "Play Animation State",
+        "kind": "effect",
+        "capability": "anim.control",
+        "persistence": "transient",
+        "inputs": [
+          {
+            "name": "in",
+            "type": "exec"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "out",
+            "type": "exec"
+          }
+        ],
+        "params": [
+          {
+            "name": "entityId",
+            "type": "entity",
+            "required": true
+          },
+          {
+            "name": "clip",
+            "type": "string",
+            "required": true
+          }
+        ]
+      },
+      {
+        "type": "anim.setSpeed",
+        "category": "animation",
+        "title": "Set Animation Speed",
+        "kind": "effect",
+        "capability": "anim.control",
+        "persistence": "transient",
+        "inputs": [
+          {
+            "name": "in",
+            "type": "exec"
+          },
+          {
+            "name": "speed",
+            "type": "number",
+            "required": true
+          }
+        ],
+        "outputs": [
+          {
+            "name": "out",
+            "type": "exec"
+          }
+        ],
+        "params": [
+          {
+            "name": "entityId",
+            "type": "entity",
+            "required": true
+          }
+        ]
+      },
+      {
+        "type": "audio.playSfx",
+        "category": "audio",
+        "title": "Play SFX",
+        "kind": "effect",
+        "capability": "audio.play",
+        "persistence": "transient",
+        "external": true,
+        "inputs": [
+          {
+            "name": "in",
+            "type": "exec"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "out",
+            "type": "exec"
+          }
+        ],
+        "params": [
+          {
+            "name": "name",
+            "type": "string",
+            "required": true,
+            "default": "interact"
+          }
+        ]
+      },
+      {
+        "type": "debug.assert",
+        "category": "debug",
+        "title": "Assert",
+        "kind": "effect",
+        "inputs": [
+          {
+            "name": "in",
+            "type": "exec"
+          },
+          {
+            "name": "condition",
+            "type": "bool",
+            "required": true
+          }
+        ],
+        "outputs": [
+          {
+            "name": "out",
+            "type": "exec"
+          }
+        ],
+        "params": [
+          {
+            "name": "message",
+            "type": "string",
+            "default": "assertion failed"
+          }
+        ]
+      },
+      {
+        "type": "debug.fail",
+        "category": "debug",
+        "title": "Fail (diagnostics test)",
+        "kind": "effect",
+        "inputs": [
+          {
+            "name": "in",
+            "type": "exec"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "out",
+            "type": "exec"
+          }
+        ],
+        "params": [
+          {
+            "name": "message",
+            "type": "string",
+            "default": "injected failure"
+          }
+        ]
+      },
+      {
+        "type": "debug.log",
+        "category": "debug",
+        "title": "Log",
+        "kind": "effect",
+        "inputs": [
+          {
+            "name": "in",
+            "type": "exec"
+          },
+          {
+            "name": "value",
+            "type": "any"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "out",
+            "type": "exec"
+          }
+        ],
+        "params": [
+          {
+            "name": "message",
+            "type": "string",
+            "default": ""
+          }
+        ]
+      },
+      {
+        "type": "event.funcEntry",
+        "category": "event",
+        "title": "Function Entry",
+        "kind": "event",
+        "eventType": "funcEntry",
+        "inputs": [],
+        "outputs": [
+          {
+            "name": "out",
+            "type": "exec"
+          },
+          {
+            "name": "arg0",
+            "type": "any"
+          },
+          {
+            "name": "arg1",
+            "type": "any"
+          }
+        ],
+        "params": []
+      },
+      {
+        "type": "event.onCustom",
+        "category": "event",
+        "title": "On Custom Event",
+        "kind": "event",
+        "eventType": "custom",
+        "inputs": [],
+        "outputs": [
+          {
+            "name": "out",
+            "type": "exec"
+          },
+          {
+            "name": "payload",
+            "type": "any"
+          }
+        ],
+        "params": [
+          {
+            "name": "name",
+            "type": "string",
+            "required": true,
+            "default": "event"
+          }
+        ]
+      },
+      {
+        "type": "event.onInput",
+        "category": "event",
+        "title": "On Input",
+        "kind": "event",
+        "eventType": "input",
+        "inputs": [],
+        "outputs": [
+          {
+            "name": "out",
+            "type": "exec"
+          },
+          {
+            "name": "action",
+            "type": "string"
+          }
+        ],
+        "params": [
+          {
+            "name": "action",
+            "type": "string",
+            "required": true,
+            "default": "interact"
+          }
+        ]
+      },
+      {
+        "type": "event.onInteract",
+        "category": "event",
+        "title": "On Interact",
+        "kind": "event",
+        "eventType": "interact",
+        "inputs": [],
+        "outputs": [
+          {
+            "name": "out",
+            "type": "exec"
+          },
+          {
+            "name": "entity",
+            "type": "entity"
+          },
+          {
+            "name": "kind",
+            "type": "string"
+          }
+        ],
+        "params": [
+          {
+            "name": "entityId",
+            "type": "entity",
+            "default": ""
+          }
+        ]
+      },
+      {
+        "type": "event.onLocalMessage",
+        "category": "network",
+        "title": "On Local Message (loopback)",
+        "kind": "event",
+        "eventType": "localMessage",
+        "inputs": [],
+        "outputs": [
+          {
+            "name": "out",
+            "type": "exec"
+          },
+          {
+            "name": "payload",
+            "type": "any"
+          }
+        ],
+        "params": [
+          {
+            "name": "channel",
+            "type": "string",
+            "required": true,
+            "default": "default"
+          }
+        ]
+      },
+      {
+        "type": "event.onNpcTalk",
+        "category": "event",
+        "title": "On NPC Talk",
+        "kind": "event",
+        "eventType": "npcTalk",
+        "inputs": [],
+        "outputs": [
+          {
+            "name": "out",
+            "type": "exec"
+          },
+          {
+            "name": "entity",
+            "type": "entity"
+          }
+        ],
+        "params": [
+          {
+            "name": "entityId",
+            "type": "entity",
+            "default": ""
+          }
+        ]
+      },
+      {
+        "type": "event.onPickup",
+        "category": "event",
+        "title": "On Pickup",
+        "kind": "event",
+        "eventType": "pickup",
+        "inputs": [],
+        "outputs": [
+          {
+            "name": "out",
+            "type": "exec"
+          },
+          {
+            "name": "entity",
+            "type": "entity"
+          },
+          {
+            "name": "itemId",
+            "type": "string"
+          },
+          {
+            "name": "count",
+            "type": "number",
+            "default": 1
+          }
+        ],
+        "params": [
+          {
+            "name": "itemId",
+            "type": "string",
+            "default": ""
+          }
+        ]
+      },
+      {
+        "type": "event.onQuestComplete",
+        "category": "event",
+        "title": "On Quest Complete",
+        "kind": "event",
+        "eventType": "questComplete",
+        "inputs": [],
+        "outputs": [
+          {
+            "name": "out",
+            "type": "exec"
+          },
+          {
+            "name": "questId",
+            "type": "string"
+          },
+          {
+            "name": "title",
+            "type": "string"
+          }
+        ],
+        "params": [
+          {
+            "name": "questId",
+            "type": "string",
+            "default": ""
+          }
+        ]
+      },
+      {
+        "type": "event.onStart",
+        "category": "event",
+        "title": "On Start",
+        "kind": "event",
+        "eventType": "start",
+        "inputs": [],
+        "outputs": [
+          {
+            "name": "out",
+            "type": "exec"
+          }
+        ],
+        "params": []
+      },
+      {
+        "type": "event.onTick",
+        "category": "event",
+        "title": "On Tick",
+        "kind": "event",
+        "eventType": "tick",
+        "inputs": [],
+        "outputs": [
+          {
+            "name": "out",
+            "type": "exec"
+          },
+          {
+            "name": "dt",
+            "type": "number"
+          },
+          {
+            "name": "time",
+            "type": "number"
+          }
+        ],
+        "params": []
+      },
+      {
+        "type": "event.onTrigger",
+        "category": "event",
+        "title": "On Trigger",
+        "kind": "event",
+        "eventType": "trigger",
+        "inputs": [],
+        "outputs": [
+          {
+            "name": "out",
+            "type": "exec"
+          },
+          {
+            "name": "entity",
+            "type": "entity"
+          },
+          {
+            "name": "action",
+            "type": "string"
+          }
+        ],
+        "params": [
+          {
+            "name": "entityId",
+            "type": "entity",
+            "default": ""
+          }
+        ]
+      },
+      {
+        "type": "flow.atomic",
+        "category": "condition",
+        "title": "Atomic Block",
+        "kind": "flow",
+        "inputs": [
+          {
+            "name": "in",
+            "type": "exec"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "body",
+            "type": "exec"
+          },
+          {
+            "name": "committed",
+            "type": "exec"
+          },
+          {
+            "name": "rolledBack",
+            "type": "exec"
+          }
+        ],
+        "params": []
+      },
+      {
+        "type": "flow.branch",
+        "category": "condition",
+        "title": "Branch",
+        "kind": "flow",
+        "inputs": [
+          {
+            "name": "in",
+            "type": "exec"
+          },
+          {
+            "name": "condition",
+            "type": "bool",
+            "required": true
+          }
+        ],
+        "outputs": [
+          {
+            "name": "true",
+            "type": "exec"
+          },
+          {
+            "name": "false",
+            "type": "exec"
+          }
+        ],
+        "params": []
+      },
+      {
+        "type": "flow.emitCustom",
+        "category": "condition",
+        "title": "Emit Custom Event",
+        "kind": "effect",
+        "inputs": [
+          {
+            "name": "in",
+            "type": "exec"
+          },
+          {
+            "name": "payload",
+            "type": "any"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "out",
+            "type": "exec"
+          }
+        ],
+        "params": [
+          {
+            "name": "name",
+            "type": "string",
+            "required": true,
+            "default": "event"
+          }
+        ]
+      },
+      {
+        "type": "flow.forLoop",
+        "category": "loop",
+        "title": "For Loop",
+        "kind": "flow",
+        "inputs": [
+          {
+            "name": "in",
+            "type": "exec"
+          },
+          {
+            "name": "start",
+            "type": "number",
+            "default": 0
+          },
+          {
+            "name": "end",
+            "type": "number",
+            "required": true
+          },
+          {
+            "name": "step",
+            "type": "number",
+            "default": 1
+          }
+        ],
+        "outputs": [
+          {
+            "name": "body",
+            "type": "exec"
+          },
+          {
+            "name": "completed",
+            "type": "exec"
+          },
+          {
+            "name": "index",
+            "type": "number"
+          }
+        ],
+        "params": [
+          {
+            "name": "maxIterations",
+            "type": "number",
+            "default": 100
+          }
+        ]
+      },
+      {
+        "type": "flow.sequence",
+        "category": "condition",
+        "title": "Sequence",
+        "kind": "flow",
+        "inputs": [
+          {
+            "name": "in",
+            "type": "exec"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "then0",
+            "type": "exec"
+          },
+          {
+            "name": "then1",
+            "type": "exec"
+          },
+          {
+            "name": "then2",
+            "type": "exec"
+          }
+        ],
+        "params": []
+      },
+      {
+        "type": "flow.whileLoop",
+        "category": "loop",
+        "title": "While Loop",
+        "kind": "flow",
+        "inputs": [
+          {
+            "name": "in",
+            "type": "exec"
+          },
+          {
+            "name": "condition",
+            "type": "bool",
+            "required": true
+          }
+        ],
+        "outputs": [
+          {
+            "name": "body",
+            "type": "exec"
+          },
+          {
+            "name": "completed",
+            "type": "exec"
+          },
+          {
+            "name": "iterations",
+            "type": "number"
+          }
+        ],
+        "params": [
+          {
+            "name": "maxIterations",
+            "type": "number",
+            "default": 100
+          }
+        ]
+      },
+      {
+        "type": "func.call",
+        "category": "function",
+        "title": "Call Function Graph",
+        "kind": "flow",
+        "inputs": [
+          {
+            "name": "in",
+            "type": "exec"
+          },
+          {
+            "name": "arg0",
+            "type": "any"
+          },
+          {
+            "name": "arg1",
+            "type": "any"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "out",
+            "type": "exec"
+          },
+          {
+            "name": "result",
+            "type": "any"
+          }
+        ],
+        "params": [
+          {
+            "name": "graphId",
+            "type": "string",
+            "required": true
+          }
+        ]
+      },
+      {
+        "type": "func.return",
+        "category": "function",
+        "title": "Return",
+        "kind": "flow",
+        "inputs": [
+          {
+            "name": "in",
+            "type": "exec"
+          },
+          {
+            "name": "value",
+            "type": "any"
+          }
+        ],
+        "outputs": [],
+        "params": []
+      },
+      {
+        "type": "game.completeQuest",
+        "category": "game",
+        "title": "Complete Quest",
+        "kind": "effect",
+        "capability": "game.quests",
+        "persistence": "persistent",
+        "inputs": [
+          {
+            "name": "in",
+            "type": "exec"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "out",
+            "type": "exec"
+          },
+          {
+            "name": "completed",
+            "type": "bool"
+          }
+        ],
+        "params": [
+          {
+            "name": "questId",
+            "type": "string",
+            "required": true
+          }
+        ]
+      },
+      {
+        "type": "game.getFlag",
+        "category": "game",
+        "title": "Get Flag",
+        "kind": "pure",
+        "inputs": [],
+        "outputs": [
+          {
+            "name": "value",
+            "type": "bool"
+          }
+        ],
+        "params": [
+          {
+            "name": "flag",
+            "type": "string",
+            "required": true
+          }
+        ]
+      },
+      {
+        "type": "game.getItemCount",
+        "category": "game",
+        "title": "Get Item Count",
+        "kind": "pure",
+        "inputs": [],
+        "outputs": [
+          {
+            "name": "count",
+            "type": "number",
+            "default": 1
+          }
+        ],
+        "params": [
+          {
+            "name": "itemId",
+            "type": "string",
+            "required": true
+          }
+        ]
+      },
+      {
+        "type": "game.getQuestStatus",
+        "category": "game",
+        "title": "Get Quest Status",
+        "kind": "pure",
+        "inputs": [],
+        "outputs": [
+          {
+            "name": "status",
+            "type": "string"
+          },
+          {
+            "name": "progress",
+            "type": "number"
+          }
+        ],
+        "params": [
+          {
+            "name": "questId",
+            "type": "string",
+            "required": true
+          }
+        ]
+      },
+      {
+        "type": "game.giveItem",
+        "category": "game",
+        "title": "Give Item",
+        "kind": "effect",
+        "capability": "game.inventory",
+        "persistence": "persistent",
+        "inputs": [
+          {
+            "name": "in",
+            "type": "exec"
+          },
+          {
+            "name": "count",
+            "type": "number",
+            "default": 1
+          }
+        ],
+        "outputs": [
+          {
+            "name": "out",
+            "type": "exec"
+          },
+          {
+            "name": "total",
+            "type": "number"
+          }
+        ],
+        "params": [
+          {
+            "name": "itemId",
+            "type": "string",
+            "required": true
+          }
+        ]
+      },
+      {
+        "type": "game.setFlag",
+        "category": "game",
+        "title": "Set Flag",
+        "kind": "effect",
+        "capability": "game.flags",
+        "persistence": "persistent",
+        "inputs": [
+          {
+            "name": "in",
+            "type": "exec"
+          },
+          {
+            "name": "value",
+            "type": "bool",
+            "required": true
+          }
+        ],
+        "outputs": [
+          {
+            "name": "out",
+            "type": "exec"
+          }
+        ],
+        "params": [
+          {
+            "name": "flag",
+            "type": "string",
+            "required": true
+          }
+        ]
+      },
+      {
+        "type": "game.switchScene",
+        "category": "game",
+        "title": "Switch Scene",
+        "kind": "effect",
+        "capability": "game.sceneSwitch",
+        "persistence": "persistent",
+        "external": true,
+        "inputs": [
+          {
+            "name": "in",
+            "type": "exec"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "out",
+            "type": "exec"
+          }
+        ],
+        "params": [
+          {
+            "name": "sceneId",
+            "type": "string",
+            "required": true
+          }
+        ]
+      },
+      {
+        "type": "input.isPressed",
+        "category": "input",
+        "title": "Is Input Pressed",
+        "kind": "pure",
+        "inputs": [],
+        "outputs": [
+          {
+            "name": "pressed",
+            "type": "bool"
+          }
+        ],
+        "params": [
+          {
+            "name": "action",
+            "type": "string",
+            "required": true,
+            "default": "interact"
+          }
+        ]
+      },
+      {
+        "type": "logic.and",
+        "category": "math",
+        "title": "AND",
+        "kind": "pure",
+        "inputs": [
+          {
+            "name": "a",
+            "type": "bool",
+            "required": true
+          },
+          {
+            "name": "b",
+            "type": "bool",
+            "required": true
+          }
+        ],
+        "outputs": [
+          {
+            "name": "result",
+            "type": "bool"
+          }
+        ],
+        "params": []
+      },
+      {
+        "type": "logic.not",
+        "category": "math",
+        "title": "NOT",
+        "kind": "pure",
+        "inputs": [
+          {
+            "name": "a",
+            "type": "bool",
+            "required": true
+          }
+        ],
+        "outputs": [
+          {
+            "name": "result",
+            "type": "bool"
+          }
+        ],
+        "params": []
+      },
+      {
+        "type": "logic.or",
+        "category": "math",
+        "title": "OR",
+        "kind": "pure",
+        "inputs": [
+          {
+            "name": "a",
+            "type": "bool",
+            "required": true
+          },
+          {
+            "name": "b",
+            "type": "bool",
+            "required": true
+          }
+        ],
+        "outputs": [
+          {
+            "name": "result",
+            "type": "bool"
+          }
+        ],
+        "params": []
+      },
+      {
+        "type": "math.add",
+        "category": "math",
+        "title": "Add",
+        "kind": "pure",
+        "inputs": [
+          {
+            "name": "a",
+            "type": "number",
+            "required": true
+          },
+          {
+            "name": "b",
+            "type": "number",
+            "required": true
+          }
+        ],
+        "outputs": [
+          {
+            "name": "value",
+            "type": "number"
+          }
+        ],
+        "params": []
+      },
+      {
+        "type": "math.clamp",
+        "category": "math",
+        "title": "Clamp",
+        "kind": "pure",
+        "inputs": [
+          {
+            "name": "value",
+            "type": "number",
+            "required": true
+          },
+          {
+            "name": "min",
+            "type": "number",
+            "default": 0
+          },
+          {
+            "name": "max",
+            "type": "number",
+            "default": 1000000000
+          }
+        ],
+        "outputs": [
+          {
+            "name": "value",
+            "type": "number"
+          }
+        ],
+        "params": []
+      },
+      {
+        "type": "math.compare",
+        "category": "math",
+        "title": "Compare",
+        "kind": "pure",
+        "inputs": [
+          {
+            "name": "a",
+            "type": "number",
+            "required": true
+          },
+          {
+            "name": "b",
+            "type": "number",
+            "required": true
+          }
+        ],
+        "outputs": [
+          {
+            "name": "result",
+            "type": "bool"
+          }
+        ],
+        "params": [
+          {
+            "name": "op",
+            "type": "enum",
+            "default": "==",
+            "options": [
+              "<",
+              "<=",
+              "==",
+              "!=",
+              ">=",
+              ">"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "math.constBool",
+        "category": "math",
+        "title": "Bool Constant",
+        "kind": "pure",
+        "inputs": [],
+        "outputs": [
+          {
+            "name": "value",
+            "type": "bool"
+          }
+        ],
+        "params": [
+          {
+            "name": "value",
+            "type": "bool",
+            "default": false
+          }
+        ]
+      },
+      {
+        "type": "math.constNumber",
+        "category": "math",
+        "title": "Number Constant",
+        "kind": "pure",
+        "inputs": [],
+        "outputs": [
+          {
+            "name": "value",
+            "type": "number"
+          }
+        ],
+        "params": [
+          {
+            "name": "value",
+            "type": "number",
+            "default": 0
+          }
+        ]
+      },
+      {
+        "type": "math.constString",
+        "category": "math",
+        "title": "String Constant",
+        "kind": "pure",
+        "inputs": [],
+        "outputs": [
+          {
+            "name": "value",
+            "type": "string"
+          }
+        ],
+        "params": [
+          {
+            "name": "value",
+            "type": "string",
+            "default": ""
+          }
+        ]
+      },
+      {
+        "type": "math.distance",
+        "category": "math",
+        "title": "Distance",
+        "kind": "pure",
+        "inputs": [
+          {
+            "name": "a",
+            "type": "vec3",
+            "required": true
+          },
+          {
+            "name": "b",
+            "type": "vec3",
+            "required": true
+          }
+        ],
+        "outputs": [
+          {
+            "name": "value",
+            "type": "number"
+          }
+        ],
+        "params": []
+      },
+      {
+        "type": "math.divide",
+        "category": "math",
+        "title": "Divide",
+        "kind": "pure",
+        "inputs": [
+          {
+            "name": "a",
+            "type": "number",
+            "required": true
+          },
+          {
+            "name": "b",
+            "type": "number",
+            "required": true
+          }
+        ],
+        "outputs": [
+          {
+            "name": "value",
+            "type": "number"
+          }
+        ],
+        "params": []
+      },
+      {
+        "type": "math.multiply",
+        "category": "math",
+        "title": "Multiply",
+        "kind": "pure",
+        "inputs": [
+          {
+            "name": "a",
+            "type": "number",
+            "required": true
+          },
+          {
+            "name": "b",
+            "type": "number",
+            "required": true
+          }
+        ],
+        "outputs": [
+          {
+            "name": "value",
+            "type": "number"
+          }
+        ],
+        "params": []
+      },
+      {
+        "type": "math.random",
+        "category": "math",
+        "title": "Random (seeded)",
+        "kind": "pure",
+        "inputs": [
+          {
+            "name": "min",
+            "type": "number",
+            "default": 0
+          },
+          {
+            "name": "max",
+            "type": "number",
+            "default": 1000000000
+          }
+        ],
+        "outputs": [
+          {
+            "name": "value",
+            "type": "number"
+          }
+        ],
+        "params": [
+          {
+            "name": "seed",
+            "type": "number",
+            "default": 1
+          }
+        ]
+      },
+      {
+        "type": "math.subtract",
+        "category": "math",
+        "title": "Subtract",
+        "kind": "pure",
+        "inputs": [
+          {
+            "name": "a",
+            "type": "number",
+            "required": true
+          },
+          {
+            "name": "b",
+            "type": "number",
+            "required": true
+          }
+        ],
+        "outputs": [
+          {
+            "name": "value",
+            "type": "number"
+          }
+        ],
+        "params": []
+      },
+      {
+        "type": "math.vec3",
+        "category": "math",
+        "title": "Make Vec3",
+        "kind": "pure",
+        "inputs": [
+          {
+            "name": "x",
+            "type": "number"
+          },
+          {
+            "name": "y",
+            "type": "number"
+          },
+          {
+            "name": "z",
+            "type": "number"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "value",
+            "type": "vec3"
+          }
+        ],
+        "params": []
+      },
+      {
+        "type": "net.sendLocal",
+        "category": "network",
+        "title": "Send Local Message (loopback)",
+        "kind": "effect",
+        "capability": "net.local",
+        "persistence": "transient",
+        "external": true,
+        "inputs": [
+          {
+            "name": "in",
+            "type": "exec"
+          },
+          {
+            "name": "payload",
+            "type": "any"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "out",
+            "type": "exec"
+          }
+        ],
+        "params": [
+          {
+            "name": "channel",
+            "type": "string",
+            "required": true,
+            "default": "default"
+          }
+        ]
+      },
+      {
+        "type": "npc.moveTo",
+        "category": "npc",
+        "title": "NPC Move To",
+        "kind": "effect",
+        "capability": "npc.control",
+        "persistence": "transient",
+        "inputs": [
+          {
+            "name": "in",
+            "type": "exec"
+          },
+          {
+            "name": "target",
+            "type": "vec3",
+            "required": true
+          }
+        ],
+        "outputs": [
+          {
+            "name": "out",
+            "type": "exec"
+          }
+        ],
+        "params": [
+          {
+            "name": "entityId",
+            "type": "entity",
+            "required": true
+          }
+        ]
+      },
+      {
+        "type": "npc.setBehavior",
+        "category": "npc",
+        "title": "NPC Set Behavior",
+        "kind": "effect",
+        "capability": "npc.control",
+        "persistence": "transient",
+        "inputs": [
+          {
+            "name": "in",
+            "type": "exec"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "out",
+            "type": "exec"
+          }
+        ],
+        "params": [
+          {
+            "name": "entityId",
+            "type": "entity",
+            "required": true
+          },
+          {
+            "name": "behavior",
+            "type": "enum",
+            "default": "patrol",
+            "options": [
+              "patrol",
+              "idle",
+              "chase",
+              "flee"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "npc.talk",
+        "category": "npc",
+        "title": "NPC Talk",
+        "kind": "effect",
+        "capability": "npc.control",
+        "persistence": "persistent",
+        "external": true,
+        "inputs": [
+          {
+            "name": "in",
+            "type": "exec"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "out",
+            "type": "exec"
+          }
+        ],
+        "params": [
+          {
+            "name": "entityId",
+            "type": "entity",
+            "required": true
+          }
+        ]
+      },
+      {
+        "type": "physics.applyImpulse",
+        "category": "physics",
+        "title": "Apply Impulse",
+        "kind": "effect",
+        "capability": "physics.apply",
+        "persistence": "transient",
+        "external": true,
+        "inputs": [
+          {
+            "name": "in",
+            "type": "exec"
+          },
+          {
+            "name": "impulse",
+            "type": "vec3",
+            "required": true
+          }
+        ],
+        "outputs": [
+          {
+            "name": "out",
+            "type": "exec"
+          }
+        ],
+        "params": [
+          {
+            "name": "entityId",
+            "type": "entity",
+            "required": true
+          }
+        ]
+      },
+      {
+        "type": "physics.raycast",
+        "category": "physics",
+        "title": "Raycast",
+        "kind": "pure",
+        "inputs": [
+          {
+            "name": "origin",
+            "type": "vec3",
+            "required": true
+          },
+          {
+            "name": "direction",
+            "type": "vec3",
+            "required": true
+          },
+          {
+            "name": "maxDistance",
+            "type": "number",
+            "default": 100
+          }
+        ],
+        "outputs": [
+          {
+            "name": "hit",
+            "type": "bool"
+          },
+          {
+            "name": "entity",
+            "type": "entity"
+          },
+          {
+            "name": "distance",
+            "type": "number"
+          }
+        ],
+        "params": []
+      },
+      {
+        "type": "scene.getPosition",
+        "category": "scene",
+        "title": "Get Position",
+        "kind": "pure",
+        "inputs": [],
+        "outputs": [
+          {
+            "name": "position",
+            "type": "vec3"
+          }
+        ],
+        "params": [
+          {
+            "name": "entityId",
+            "type": "entity",
+            "required": true
+          }
+        ]
+      },
+      {
+        "type": "scene.setComponentField",
+        "category": "scene",
+        "title": "Set Component Field (Temporary)",
+        "kind": "effect",
+        "capability": "scene.component",
+        "persistence": "transient",
+        "inputs": [
+          {
+            "name": "in",
+            "type": "exec"
+          },
+          {
+            "name": "value",
+            "type": "any",
+            "required": true
+          }
+        ],
+        "outputs": [
+          {
+            "name": "out",
+            "type": "exec"
+          }
+        ],
+        "params": [
+          {
+            "name": "entityId",
+            "type": "entity",
+            "required": true
+          },
+          {
+            "name": "componentType",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "field",
+            "type": "string",
+            "required": true
+          }
+        ]
+      },
+      {
+        "type": "scene.setPersistentField",
+        "category": "scene",
+        "title": "Set Persistent Field",
+        "kind": "effect",
+        "capability": "scene.persistent",
+        "persistence": "persistent",
+        "inputs": [
+          {
+            "name": "in",
+            "type": "exec"
+          },
+          {
+            "name": "value",
+            "type": "any",
+            "required": true
+          }
+        ],
+        "outputs": [
+          {
+            "name": "out",
+            "type": "exec"
+          }
+        ],
+        "params": [
+          {
+            "name": "entityId",
+            "type": "entity",
+            "required": true
+          },
+          {
+            "name": "componentType",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "field",
+            "type": "string",
+            "required": true
+          }
+        ]
+      },
+      {
+        "type": "scene.setTransform",
+        "category": "scene",
+        "title": "Set Transform",
+        "kind": "effect",
+        "capability": "scene.transform",
+        "persistence": "persistent",
+        "inputs": [
+          {
+            "name": "in",
+            "type": "exec"
+          },
+          {
+            "name": "position",
+            "type": "vec3",
+            "default": null
+          },
+          {
+            "name": "rotation",
+            "type": "vec3",
+            "default": null
+          },
+          {
+            "name": "scale",
+            "type": "vec3",
+            "default": null
+          }
+        ],
+        "outputs": [
+          {
+            "name": "out",
+            "type": "exec"
+          }
+        ],
+        "params": [
+          {
+            "name": "entityId",
+            "type": "entity",
+            "required": true
+          }
+        ]
+      },
+      {
+        "type": "scene.setVisible",
+        "category": "scene",
+        "title": "Set Visible",
+        "kind": "effect",
+        "capability": "scene.visibility",
+        "persistence": "persistent",
+        "inputs": [
+          {
+            "name": "in",
+            "type": "exec"
+          },
+          {
+            "name": "visible",
+            "type": "bool",
+            "required": true
+          }
+        ],
+        "outputs": [
+          {
+            "name": "out",
+            "type": "exec"
+          }
+        ],
+        "params": [
+          {
+            "name": "entityId",
+            "type": "entity",
+            "required": true
+          }
+        ]
+      },
+      {
+        "type": "ui.setObjective",
+        "category": "ui",
+        "title": "Set Objective Text",
+        "kind": "effect",
+        "capability": "ui.message",
+        "persistence": "transient",
+        "inputs": [
+          {
+            "name": "in",
+            "type": "exec"
+          },
+          {
+            "name": "text",
+            "type": "string",
+            "required": true
+          }
+        ],
+        "outputs": [
+          {
+            "name": "out",
+            "type": "exec"
+          }
+        ],
+        "params": []
+      },
+      {
+        "type": "ui.showMessage",
+        "category": "ui",
+        "title": "Show Message",
+        "kind": "effect",
+        "capability": "ui.message",
+        "persistence": "transient",
+        "external": true,
+        "inputs": [
+          {
+            "name": "in",
+            "type": "exec"
+          },
+          {
+            "name": "text",
+            "type": "string"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "out",
+            "type": "exec"
+          }
+        ],
+        "params": [
+          {
+            "name": "text",
+            "type": "string",
+            "default": ""
+          }
+        ]
+      },
+      {
+        "type": "var.get",
+        "category": "variable",
+        "title": "Get Variable",
+        "kind": "pure",
+        "inputs": [],
+        "outputs": [
+          {
+            "name": "value",
+            "type": "any"
+          }
+        ],
+        "params": [
+          {
+            "name": "variableId",
+            "type": "string",
+            "required": true
+          }
+        ]
+      },
+      {
+        "type": "var.increment",
+        "category": "variable",
+        "title": "Increment Variable",
+        "kind": "effect",
+        "persistence": "persistent",
+        "inputs": [
+          {
+            "name": "in",
+            "type": "exec"
+          },
+          {
+            "name": "by",
+            "type": "number",
+            "default": 1
+          }
+        ],
+        "outputs": [
+          {
+            "name": "out",
+            "type": "exec"
+          },
+          {
+            "name": "value",
+            "type": "number"
+          }
+        ],
+        "params": [
+          {
+            "name": "variableId",
+            "type": "string",
+            "required": true
+          }
+        ]
+      },
+      {
+        "type": "var.set",
+        "category": "variable",
+        "title": "Set Variable",
+        "kind": "effect",
+        "persistence": "persistent",
+        "inputs": [
+          {
+            "name": "in",
+            "type": "exec"
+          },
+          {
+            "name": "value",
+            "type": "any",
+            "required": true
+          }
+        ],
+        "outputs": [
+          {
+            "name": "out",
+            "type": "exec"
+          }
+        ],
+        "params": [
+          {
+            "name": "variableId",
+            "type": "string",
+            "required": true
+          }
+        ]
+      }
+    ],
+    "diagnosticCodes": [
+      "DATA_CYCLE",
+      "EDGE_DUPLICATE_ID",
+      "EDGE_FROM_NODE",
+      "EDGE_PORT",
+      "EDGE_SHAPE",
+      "EDGE_TO_NODE",
+      "EXEC_CYCLE",
+      "EXTERNAL_IN_ATOMIC",
+      "FUNCTION_CYCLE",
+      "FUNCTION_NO_ENTRY",
+      "GRAPH_EDGES",
+      "GRAPH_FORMAT",
+      "GRAPH_FORMAT_VERSION",
+      "GRAPH_ID",
+      "GRAPH_NAME",
+      "GRAPH_NODES",
+      "GRAPH_NOT_OBJECT",
+      "GRAPH_TOO_LARGE",
+      "GRAPH_VARIABLES",
+      "LOOP_BUDGET",
+      "MISSING_INPUT",
+      "MISSING_PARAM",
+      "MULTIPLE_INPUT",
+      "NESTED_ATOMIC",
+      "NODE_DUPLICATE_ID",
+      "NODE_PARAMS",
+      "NODE_SHAPE",
+      "PARAM_TYPE",
+      "PERMISSION_NOT_GRANTED",
+      "TYPE_MISMATCH",
+      "UNKNOWN_FUNCTION_GRAPH",
+      "UNKNOWN_PORT",
+      "UNKNOWN_VARIABLE",
+      "UNREACHABLE",
+      "UNSUPPORTED_NODE",
+      "VARIABLE_DUPLICATE_ID",
+      "VARIABLE_SHAPE"
+    ],
+    "durableEventTypes": [
+      "pickup",
+      "questComplete"
+    ],
+    "durableIntentTypes": [
+      "game.completeQuest",
+      "game.giveItem",
+      "game.setFlag",
+      "game.switchScene",
+      "npc.talk",
+      "scene.setPersistentField",
+      "scene.setTransform",
+      "scene.setVisible"
+    ],
+    "externalIntentTypes": [
+      "audio.playSfx",
+      "game.switchScene",
+      "net.sendLocal",
+      "npc.talk",
+      "physics.applyImpulse",
+      "ui.showMessage"
+    ],
+    "inputBindingRule": "A data input binds to its incoming edge, else to a same-named node param, else to the port default / type zero. Required inputs with none of these fail compilation with MISSING_INPUT.",
+    "functions": [
+      {
+        "name": "parseGraph",
+        "module": "@aether/scripting (packages/scripting/src/graph.ts)"
+      },
+      {
+        "name": "compileGraph",
+        "module": "@aether/scripting (packages/scripting/src/compiler.ts)"
+      },
+      {
+        "name": "emptyGraph",
+        "module": "@aether/scripting (packages/scripting/src/graph.ts)"
+      }
+    ]
+  },
+  "backend": {
+    "auth": {
+      "tokenHeader": "X-Aether-Token",
+      "actorHeader": "X-Aether-Actor",
+      "notes": "Token lives in <data-dir>/backend-token (0600). GET /api/dev/session returns it only when AETHER_DEV=1. Actor defaults to owner; extra actors via AETHER_ACTOR_TOKENS."
+    },
+    "requestModels": {
+      "CreateProject": {
+        "fields": [
+          {
+            "name": "name",
+            "type": "str",
+            "required": true
+          }
+        ]
+      },
+      "CreateScene": {
+        "fields": [
+          {
+            "name": "name",
+            "type": "str",
+            "required": true
+          }
+        ]
+      },
+      "SubmitCommand": {
+        "fields": [
+          {
+            "name": "command",
+            "type": "dict",
+            "required": true
+          }
+        ]
+      },
+      "SubmitTransaction": {
+        "fields": [
+          {
+            "name": "transaction",
+            "type": "dict",
+            "required": true
+          }
+        ]
+      },
+      "UndoRequest": {
+        "fields": [
+          {
+            "name": "targetCommandId",
+            "type": "str | None",
+            "required": false,
+            "default": "None"
+          },
+          {
+            "name": "force",
+            "type": "bool",
+            "required": false,
+            "default": "False"
+          },
+          {
+            "name": "confirm",
+            "type": "bool",
+            "required": false,
+            "default": "False"
+          }
+        ]
+      },
+      "PermissionRequest": {
+        "fields": [
+          {
+            "name": "actor",
+            "type": "str",
+            "required": true
+          },
+          {
+            "name": "capability",
+            "type": "str",
+            "required": true
+          }
+        ]
+      },
+      "AssetUpload": {
+        "fields": [
+          {
+            "name": "name",
+            "type": "str",
+            "required": true
+          },
+          {
+            "name": "base64",
+            "type": "str",
+            "required": true
+          }
+        ]
+      },
+      "LibraryImport": {
+        "fields": [
+          {
+            "name": "name",
+            "type": "str",
+            "required": true
+          },
+          {
+            "name": "base64",
+            "type": "str",
+            "required": true
+          },
+          {
+            "name": "license",
+            "type": "dict",
+            "required": true
+          },
+          {
+            "name": "sourceKind",
+            "type": "str | None",
+            "required": false,
+            "default": "None"
+          },
+          {
+            "name": "sourceDetail",
+            "type": "str | None",
+            "required": false,
+            "default": "None"
+          },
+          {
+            "name": "tags",
+            "type": "list[str] | None",
+            "required": false,
+            "default": "None"
+          },
+          {
+            "name": "category",
+            "type": "str | None",
+            "required": false,
+            "default": "None"
+          }
+        ]
+      },
+      "LibrarySetLicense": {
+        "fields": [
+          {
+            "name": "license",
+            "type": "dict",
+            "required": true
+          },
+          {
+            "name": "note",
+            "type": "str",
+            "required": false,
+            "default": "\"license updated\""
+          }
+        ]
+      },
+      "LibraryRecover": {
+        "fields": [
+          {
+            "name": "action",
+            "type": "str",
+            "required": false,
+            "default": "\"adopt\""
+          }
+        ]
+      },
+      "LibrarySearchRemote": {
+        "fields": [
+          {
+            "name": "provider",
+            "type": "str",
+            "required": true
+          },
+          {
+            "name": "query",
+            "type": "str",
+            "required": false,
+            "default": "\"\""
+          }
+        ]
+      },
+      "LibraryDownload": {
+        "fields": [
+          {
+            "name": "provider",
+            "type": "str",
+            "required": true
+          },
+          {
+            "name": "remote",
+            "type": "dict",
+            "required": true
+          },
+          {
+            "name": "license",
+            "type": "dict",
+            "required": true
+          }
+        ]
+      },
+      "LibraryExportCheck": {
+        "fields": [
+          {
+            "name": "commercial",
+            "type": "bool",
+            "required": false,
+            "default": "True"
+          }
+        ]
+      },
+      "GenerationCreate": {
+        "fields": [
+          {
+            "name": "kind",
+            "type": "str",
+            "required": true
+          },
+          {
+            "name": "providerId",
+            "type": "str",
+            "required": true
+          },
+          {
+            "name": "modelId",
+            "type": "str",
+            "required": true
+          },
+          {
+            "name": "prompt",
+            "type": "str",
+            "required": true
+          },
+          {
+            "name": "negativePrompt",
+            "type": "str | None",
+            "required": false,
+            "default": "None"
+          },
+          {
+            "name": "params",
+            "type": "dict | None",
+            "required": false,
+            "default": "None"
+          },
+          {
+            "name": "inputs",
+            "type": "list | None",
+            "required": false,
+            "default": "None"
+          },
+          {
+            "name": "idempotencyKey",
+            "type": "str | None",
+            "required": false,
+            "default": "None"
+          }
+        ]
+      },
+      "ToolRegister": {
+        "fields": [
+          {
+            "name": "definition",
+            "type": "dict",
+            "required": true
+          }
+        ]
+      },
+      "ToolProbe": {
+        "fields": [
+          {
+            "name": "toolId",
+            "type": "str | None",
+            "required": false,
+            "default": "None"
+          }
+        ]
+      },
+      "ToolSetEnabled": {
+        "fields": [
+          {
+            "name": "enabled",
+            "type": "bool",
+            "required": true
+          }
+        ]
+      },
+      "ToolTaskCreate": {
+        "fields": [
+          {
+            "name": "toolId",
+            "type": "str",
+            "required": true
+          },
+          {
+            "name": "operationId",
+            "type": "str",
+            "required": true
+          },
+          {
+            "name": "params",
+            "type": "dict | None",
+            "required": false,
+            "default": "None"
+          },
+          {
+            "name": "inputs",
+            "type": "list | None",
+            "required": false,
+            "default": "None"
+          },
+          {
+            "name": "idempotencyKey",
+            "type": "str | None",
+            "required": false,
+            "default": "None"
+          },
+          {
+            "name": "maxAttempts",
+            "type": "int | None",
+            "required": false,
+            "default": "None"
+          }
+        ]
+      },
+      "WorldPlan": {
+        "fields": [
+          {
+            "name": "text",
+            "type": "str",
+            "required": true
+          },
+          {
+            "name": "seed",
+            "type": "int | None",
+            "required": false,
+            "default": "None"
+          },
+          {
+            "name": "mode",
+            "type": "str | None",
+            "required": false,
+            "default": "None"
+          },
+          {
+            "name": "name",
+            "type": "str | None",
+            "required": false,
+            "default": "None"
+          }
+        ]
+      },
+      "WorldBlueprintBody": {
+        "fields": [
+          {
+            "name": "blueprint",
+            "type": "dict | None",
+            "required": false,
+            "default": "None"
+          },
+          {
+            "name": "blueprintId",
+            "type": "str | None",
+            "required": false,
+            "default": "None"
+          },
+          {
+            "name": "version",
+            "type": "int | None",
+            "required": false,
+            "default": "None"
+          }
+        ]
+      },
+      "WorldRepair": {
+        "fields": [
+          {
+            "name": "authorized",
+            "type": "bool",
+            "required": false,
+            "default": "False"
+          }
+        ]
+      },
+      "WorldRollback": {
+        "fields": [
+          {
+            "name": "version",
+            "type": "int",
+            "required": true
+          }
+        ]
+      },
+      "WorldAgentCollect": {
+        "fields": [
+          {
+            "name": "requirementId",
+            "type": "str",
+            "required": true
+          }
+        ]
+      },
+      "PerfRun": {
+        "fields": [
+          {
+            "name": "worldgen",
+            "type": "bool",
+            "required": false,
+            "default": "True"
+          },
+          {
+            "name": "legacyDryRun",
+            "type": "bool",
+            "required": false,
+            "default": "False"
+          },
+          {
+            "name": "preview",
+            "type": "bool",
+            "required": false,
+            "default": "True"
+          },
+          {
+            "name": "terrain",
+            "type": "bool",
+            "required": false,
+            "default": "True"
+          },
+          {
+            "name": "measuredFrames",
+            "type": "int | None",
+            "required": false,
+            "default": "None"
+          },
+          {
+            "name": "warmupFrames",
+            "type": "int | None",
+            "required": false,
+            "default": "None"
+          },
+          {
+            "name": "scaleTierIds",
+            "type": "list[str] | None",
+            "required": false,
+            "default": "None"
+          }
+        ]
+      },
+      "ExportBuild": {
+        "fields": [
+          {
+            "name": "target",
+            "type": "str",
+            "required": false,
+            "default": "\"web\""
+          },
+          {
+            "name": "commercial",
+            "type": "bool",
+            "required": false,
+            "default": "False"
+          }
+        ]
+      },
+      "ExportForgeax": {
+        "fields": [
+          {
+            "name": "commercial",
+            "type": "bool",
+            "required": false,
+            "default": "False"
+          },
+          {
+            "name": "runSdk",
+            "type": "bool",
+            "required": false,
+            "default": "True"
+          }
+        ]
+      },
+      "PerfPreset": {
+        "fields": [
+          {
+            "name": "preset",
+            "type": "str",
+            "required": true
+          },
+          {
+            "name": "custom",
+            "type": "dict | None",
+            "required": false,
+            "default": "None"
+          }
+        ]
+      },
+      "ToolApproveSuggestion": {
+        "fields": [
+          {
+            "name": "index",
+            "type": "int",
+            "required": false,
+            "default": "0"
+          }
+        ]
+      },
+      "ToolScriptRegister": {
+        "fields": [
+          {
+            "name": "name",
+            "type": "str",
+            "required": true
+          },
+          {
+            "name": "content",
+            "type": "str",
+            "required": true
+          },
+          {
+            "name": "sourceDetail",
+            "type": "str | None",
+            "required": false,
+            "default": "None"
+          },
+          {
+            "name": "dependencies",
+            "type": "list[str] | None",
+            "required": false,
+            "default": "None"
+          },
+          {
+            "name": "capabilities",
+            "type": "list[str] | None",
+            "required": false,
+            "default": "None"
+          },
+          {
+            "name": "permissions",
+            "type": "list[str] | None",
+            "required": false,
+            "default": "None"
+          }
+        ]
+      },
+      "ToolScriptAuthorize": {
+        "fields": [
+          {
+            "name": "scriptId",
+            "type": "str",
+            "required": true
+          },
+          {
+            "name": "version",
+            "type": "int",
+            "required": true
+          }
+        ]
+      }
+    },
+    "routes": [
+      {
+        "method": "GET",
+        "path": "/api/health",
+        "handler": "health",
+        "auth": "public"
+      },
+      {
+        "method": "GET",
+        "path": "/api/update-status",
+        "handler": "update_status",
+        "auth": "public"
+      },
+      {
+        "method": "GET",
+        "path": "/api/dev/session",
+        "handler": "dev_session",
+        "auth": "public"
+      },
+      {
+        "method": "POST",
+        "path": "/api/projects",
+        "handler": "create_project",
+        "auth": "token",
+        "requestModel": "CreateProject"
+      },
+      {
+        "method": "GET",
+        "path": "/api/projects",
+        "handler": "list_projects",
+        "auth": "token"
+      },
+      {
+        "method": "POST",
+        "path": "/api/projects/{project_id}/scenes",
+        "handler": "create_scene",
+        "auth": "token",
+        "requestModel": "CreateScene"
+      },
+      {
+        "method": "GET",
+        "path": "/api/projects/{project_id}/scenes",
+        "handler": "list_scenes",
+        "auth": "token"
+      },
+      {
+        "method": "POST",
+        "path": "/api/scenes/{scene_id}/open",
+        "handler": "open_scene",
+        "auth": "token"
+      },
+      {
+        "method": "POST",
+        "path": "/api/scenes/{scene_id}/close",
+        "handler": "close_scene",
+        "auth": "token"
+      },
+      {
+        "method": "GET",
+        "path": "/api/scenes/{scene_id}/status",
+        "handler": "scene_status",
+        "auth": "token"
+      },
+      {
+        "method": "POST",
+        "path": "/api/scenes/{scene_id}/commands",
+        "handler": "submit_command",
+        "auth": "token",
+        "requestModel": "SubmitCommand"
+      },
+      {
+        "method": "POST",
+        "path": "/api/scenes/{scene_id}/transactions",
+        "handler": "submit_transaction",
+        "auth": "token",
+        "requestModel": "SubmitTransaction"
+      },
+      {
+        "method": "POST",
+        "path": "/api/scenes/{scene_id}/undo",
+        "handler": "undo",
+        "auth": "token",
+        "requestModel": "UndoRequest"
+      },
+      {
+        "method": "POST",
+        "path": "/api/scenes/{scene_id}/redo",
+        "handler": "redo",
+        "auth": "token"
+      },
+      {
+        "method": "GET",
+        "path": "/api/scenes/{scene_id}/state",
+        "handler": "scene_state",
+        "auth": "token"
+      },
+      {
+        "method": "GET",
+        "path": "/api/scenes/{scene_id}/history",
+        "handler": "scene_history",
+        "auth": "token"
+      },
+      {
+        "method": "GET",
+        "path": "/api/scenes/{scene_id}/changes",
+        "handler": "scene_changes",
+        "auth": "token"
+      },
+      {
+        "method": "POST",
+        "path": "/api/scenes/{scene_id}/permissions/grant",
+        "handler": "grant_permission",
+        "auth": "token",
+        "requestModel": "PermissionRequest"
+      },
+      {
+        "method": "POST",
+        "path": "/api/scenes/{scene_id}/permissions/revoke",
+        "handler": "revoke_permission",
+        "auth": "token",
+        "requestModel": "PermissionRequest"
+      },
+      {
+        "method": "GET",
+        "path": "/api/scenes/{scene_id}/permissions",
+        "handler": "list_permissions",
+        "auth": "token"
+      },
+      {
+        "method": "POST",
+        "path": "/api/scenes/{scene_id}/assets",
+        "handler": "upload_asset",
+        "auth": "token",
+        "requestModel": "AssetUpload"
+      },
+      {
+        "method": "POST",
+        "path": "/api/scenes/{scene_id}/assets/import",
+        "handler": "import_asset",
+        "auth": "token",
+        "requestModel": "AssetUpload"
+      },
+      {
+        "method": "GET",
+        "path": "/api/scenes/{scene_id}/assets",
+        "handler": "list_assets",
+        "auth": "token"
+      },
+      {
+        "method": "GET",
+        "path": "/api/scenes/{scene_id}/assets/{asset_id}/bytes",
+        "handler": "asset_bytes",
+        "auth": "token"
+      },
+      {
+        "method": "GET",
+        "path": "/api/scenes/{scene_id}/assets/{asset_id}/thumbnail",
+        "handler": "asset_thumbnail",
+        "auth": "token"
+      },
+      {
+        "method": "GET",
+        "path": "/api/scenes/{scene_id}/library",
+        "handler": "unknown",
+        "auth": "token"
+      },
+      {
+        "method": "POST",
+        "path": "/api/scenes/{scene_id}/library/import",
+        "handler": "library_import",
+        "auth": "token",
+        "requestModel": "LibraryImport"
+      },
+      {
+        "method": "POST",
+        "path": "/api/scenes/{scene_id}/library/{asset_id}/license",
+        "handler": "library_set_license",
+        "auth": "token",
+        "requestModel": "LibrarySetLicense"
+      },
+      {
+        "method": "POST",
+        "path": "/api/scenes/{scene_id}/library/recover-staging",
+        "handler": "library_recover",
+        "auth": "token",
+        "requestModel": "LibraryRecover"
+      },
+      {
+        "method": "POST",
+        "path": "/api/scenes/{scene_id}/library/search-remote",
+        "handler": "library_search_remote",
+        "auth": "token",
+        "requestModel": "LibrarySearchRemote"
+      },
+      {
+        "method": "POST",
+        "path": "/api/scenes/{scene_id}/library/download",
+        "handler": "library_download",
+        "auth": "token",
+        "requestModel": "LibraryDownload"
+      },
+      {
+        "method": "GET",
+        "path": "/api/scenes/{scene_id}/library/duplicates",
+        "handler": "library_duplicates",
+        "auth": "token"
+      },
+      {
+        "method": "POST",
+        "path": "/api/scenes/{scene_id}/library/duplicates/impact",
+        "handler": "library_duplicates_impact",
+        "auth": "token",
+        "requestModel": "dict"
+      },
+      {
+        "method": "GET",
+        "path": "/api/scenes/{scene_id}/library/references",
+        "handler": "library_references",
+        "auth": "token"
+      },
+      {
+        "method": "POST",
+        "path": "/api/scenes/{scene_id}/library/export-check",
+        "handler": "library_export_check",
+        "auth": "token",
+        "requestModel": "LibraryExportCheck"
+      },
+      {
+        "method": "GET",
+        "path": "/api/scenes/{scene_id}/generation/providers",
+        "handler": "generation_providers",
+        "auth": "token"
+      },
+      {
+        "method": "GET",
+        "path": "/api/scenes/{scene_id}/generation/tasks",
+        "handler": "generation_tasks",
+        "auth": "token"
+      },
+      {
+        "method": "POST",
+        "path": "/api/scenes/{scene_id}/generation/tasks",
+        "handler": "generation_create",
+        "auth": "token",
+        "requestModel": "GenerationCreate"
+      },
+      {
+        "method": "POST",
+        "path": "/api/scenes/{scene_id}/generation/tasks/{task_id}/cancel",
+        "handler": "generation_cancel",
+        "auth": "token"
+      },
+      {
+        "method": "POST",
+        "path": "/api/scenes/{scene_id}/generation/tasks/{task_id}/retry",
+        "handler": "generation_retry",
+        "auth": "token"
+      },
+      {
+        "method": "GET",
+        "path": "/api/scenes/{scene_id}/modeling/generators",
+        "handler": "modeling_generators",
+        "auth": "token"
+      },
+      {
+        "method": "GET",
+        "path": "/api/scenes/{scene_id}/modeling/quality/{asset_id}",
+        "handler": "modeling_quality",
+        "auth": "token"
+      },
+      {
+        "method": "GET",
+        "path": "/api/scenes/{scene_id}/modeling/lod/{asset_id}",
+        "handler": "modeling_lod",
+        "auth": "token"
+      },
+      {
+        "method": "POST",
+        "path": "/api/scenes/{scene_id}/world/plan",
+        "handler": "world_plan",
+        "auth": "token",
+        "requestModel": "WorldPlan"
+      },
+      {
+        "method": "POST",
+        "path": "/api/scenes/{scene_id}/world/validate",
+        "handler": "world_validate",
+        "auth": "token",
+        "requestModel": "WorldBlueprintBody"
+      },
+      {
+        "method": "GET",
+        "path": "/api/scenes/{scene_id}/world/presets",
+        "handler": "world_presets",
+        "auth": "token"
+      },
+      {
+        "method": "POST",
+        "path": "/api/scenes/{scene_id}/world/preset",
+        "handler": "world_preset",
+        "auth": "token",
+        "requestModel": "dict"
+      },
+      {
+        "method": "POST",
+        "path": "/api/scenes/{scene_id}/world/variant",
+        "handler": "world_variant",
+        "auth": "token",
+        "requestModel": "dict"
+      },
+      {
+        "method": "GET",
+        "path": "/api/scenes/{scene_id}/world/demo",
+        "handler": "world_demo",
+        "auth": "token"
+      },
+      {
+        "method": "POST",
+        "path": "/api/scenes/{scene_id}/world/generate",
+        "handler": "world_generate",
+        "auth": "token",
+        "requestModel": "WorldBlueprintBody"
+      },
+      {
+        "method": "GET",
+        "path": "/api/scenes/{scene_id}/world/quality",
+        "handler": "world_quality",
+        "auth": "token"
+      },
+      {
+        "method": "POST",
+        "path": "/api/scenes/{scene_id}/world/repair",
+        "handler": "world_repair",
+        "auth": "token",
+        "requestModel": "WorldRepair"
+      },
+      {
+        "method": "GET",
+        "path": "/api/scenes/{scene_id}/world/blueprints",
+        "handler": "world_blueprints",
+        "auth": "token"
+      },
+      {
+        "method": "POST",
+        "path": "/api/scenes/{scene_id}/world/blueprints",
+        "handler": "world_blueprint_save",
+        "auth": "token",
+        "requestModel": "WorldBlueprintBody"
+      },
+      {
+        "method": "GET",
+        "path": "/api/scenes/{scene_id}/world/blueprints/{blueprint_id}",
+        "handler": "world_blueprint_get",
+        "auth": "token"
+      },
+      {
+        "method": "POST",
+        "path": "/api/scenes/{scene_id}/world/blueprints/{blueprint_id}/rollback",
+        "handler": "world_blueprint_rollback",
+        "auth": "token",
+        "requestModel": "WorldRollback"
+      },
+      {
+        "method": "POST",
+        "path": "/api/scenes/{scene_id}/world/agent/requirement",
+        "handler": "world_agent_requirement",
+        "auth": "token",
+        "requestModel": "WorldPlan"
+      },
+      {
+        "method": "POST",
+        "path": "/api/scenes/{scene_id}/world/agent/collect",
+        "handler": "world_agent_collect",
+        "auth": "token",
+        "requestModel": "WorldAgentCollect"
+      },
+      {
+        "method": "GET",
+        "path": "/api/scenes/{scene_id}/perf/presets",
+        "handler": "perf_presets",
+        "auth": "token"
+      },
+      {
+        "method": "POST",
+        "path": "/api/scenes/{scene_id}/perf/preset",
+        "handler": "perf_preset_set",
+        "auth": "token",
+        "requestModel": "PerfPreset"
+      },
+      {
+        "method": "POST",
+        "path": "/api/scenes/{scene_id}/perf/run",
+        "handler": "perf_run",
+        "auth": "token",
+        "requestModel": "PerfRun"
+      },
+      {
+        "method": "GET",
+        "path": "/api/scenes/{scene_id}/perf/report",
+        "handler": "perf_report",
+        "auth": "token"
+      },
+      {
+        "method": "POST",
+        "path": "/api/scenes/{scene_id}/export/build",
+        "handler": "export_build",
+        "auth": "token",
+        "requestModel": "ExportBuild"
+      },
+      {
+        "method": "GET",
+        "path": "/api/scenes/{scene_id}/export/states",
+        "handler": "export_states",
+        "auth": "token"
+      },
+      {
+        "method": "POST",
+        "path": "/api/scenes/{scene_id}/export/forgeax",
+        "handler": "export_forgeax",
+        "auth": "token",
+        "requestModel": "ExportForgeax"
+      },
+      {
+        "method": "GET",
+        "path": "/api/scenes/{scene_id}/external-tools",
+        "handler": "external_tools_list",
+        "auth": "token"
+      },
+      {
+        "method": "POST",
+        "path": "/api/scenes/{scene_id}/external-tools/discover",
+        "handler": "external_tools_discover",
+        "auth": "token"
+      },
+      {
+        "method": "POST",
+        "path": "/api/scenes/{scene_id}/external-tools/register",
+        "handler": "external_tools_register",
+        "auth": "token",
+        "requestModel": "ToolRegister"
+      },
+      {
+        "method": "POST",
+        "path": "/api/scenes/{scene_id}/external-tools/probe",
+        "handler": "external_tools_probe",
+        "auth": "token",
+        "requestModel": "ToolProbe"
+      },
+      {
+        "method": "POST",
+        "path": "/api/scenes/{scene_id}/external-tools/{tool_id}/enabled",
+        "handler": "external_tools_set_enabled",
+        "auth": "token",
+        "requestModel": "ToolSetEnabled"
+      },
+      {
+        "method": "GET",
+        "path": "/api/scenes/{scene_id}/external-tools/tasks",
+        "handler": "external_tool_tasks",
+        "auth": "token"
+      },
+      {
+        "method": "POST",
+        "path": "/api/scenes/{scene_id}/external-tools/tasks",
+        "handler": "external_tool_task_create",
+        "auth": "token",
+        "requestModel": "ToolTaskCreate"
+      },
+      {
+        "method": "POST",
+        "path": "/api/scenes/{scene_id}/external-tools/tasks/{task_id}/cancel",
+        "handler": "external_tool_task_cancel",
+        "auth": "token"
+      },
+      {
+        "method": "POST",
+        "path": "/api/scenes/{scene_id}/external-tools/tasks/{task_id}/retry",
+        "handler": "external_tool_task_retry",
+        "auth": "token"
+      },
+      {
+        "method": "POST",
+        "path": "/api/scenes/{scene_id}/external-tools/tasks/{task_id}/approve-suggestion",
+        "handler": "external_tool_approve_suggestion",
+        "auth": "token",
+        "requestModel": "ToolApproveSuggestion"
+      },
+      {
+        "method": "GET",
+        "path": "/api/scenes/{scene_id}/external-tools/scripts",
+        "handler": "external_tool_scripts",
+        "auth": "token"
+      },
+      {
+        "method": "POST",
+        "path": "/api/scenes/{scene_id}/external-tools/scripts/register",
+        "handler": "external_tool_script_register",
+        "auth": "token",
+        "requestModel": "ToolScriptRegister"
+      },
+      {
+        "method": "POST",
+        "path": "/api/scenes/{scene_id}/external-tools/scripts/authorize",
+        "handler": "external_tool_script_authorize",
+        "auth": "token",
+        "requestModel": "ToolScriptAuthorize"
+      },
+      {
+        "method": "POST",
+        "path": "/api/scenes/{scene_id}/checkpoint",
+        "handler": "checkpoint",
+        "auth": "token"
+      },
+      {
+        "method": "GET",
+        "path": "/api/audit",
+        "handler": "list_audit",
+        "auth": "token"
+      }
+    ]
+  },
+  "cli": {
+    "commands": [
+      {
+        "name": "doctor",
+        "usage": "aether doctor [--project <dir>] [--json] [--strict]",
+        "options": [
+          "--json",
+          "--project",
+          "--strict"
+        ],
+        "exitCodes": {
+          "0": "healthy",
+          "1": "problems found",
+          "2": "check failed / usage error"
+        },
+        "mutates": false,
+        "notes": "Read-only health check; prints fix suggestions, never executes them."
+      },
+      {
+        "name": "update-check",
+        "usage": "aether update-check [--project <dir>] [--data-dir <dir>] [--json] [--timeout-ms <n>]",
+        "options": [
+          "--data-dir",
+          "--json",
+          "--project",
+          "--timeout-ms"
+        ],
+        "exitCodes": {
+          "0": "always (a failed check never blocks startup)"
+        },
+        "mutates": true,
+        "notes": "Writes <data-dir>/update-status.json. Must run at every engine startup; never auto-updates."
+      }
+    ],
+    "doctorChecks": [
+      {
+        "id": "env.node",
+        "title": "Node.js runtime"
+      },
+      {
+        "id": "env.pnpm",
+        "title": "pnpm package manager"
+      },
+      {
+        "id": "env.python",
+        "title": "Python runtime"
+      },
+      {
+        "id": "structure.root",
+        "title": "Project root"
+      },
+      {
+        "id": "structure.workspace",
+        "title": "Workspace layout"
+      },
+      {
+        "id": "deps.installed",
+        "title": "Dependencies installed"
+      },
+      {
+        "id": "deps.workspace-links",
+        "title": "Workspace dependency links"
+      },
+      {
+        "id": "config.tsconfig",
+        "title": "TypeScript config validity"
+      },
+      {
+        "id": "assets.library",
+        "title": "Asset library index"
+      },
+      {
+        "id": "assets.refs",
+        "title": "Scene asset references"
+      },
+      {
+        "id": "assets.license",
+        "title": "License governance summary"
+      },
+      {
+        "id": "tests.inventory",
+        "title": "Runnable test inventory"
+      }
+    ]
+  },
+  "runtime": {
+    "fixedDt": 0.016666666666666666,
+    "playerEntityId": "__player",
+    "cameraEntityId": "__camera",
+    "defaultPlayerConfig": {
+      "walkSpeed": 4.5,
+      "sprintMultiplier": 1.8,
+      "eyeHeight": 0.72,
+      "thirdPersonDistance": 5.5
+    },
+    "inputActions": [
+      "cameraToggle",
+      "interact",
+      "jump",
+      "moveBack",
+      "moveForward",
+      "moveLeft",
+      "moveRight",
+      "pause",
+      "sprint"
+    ],
+    "defaultBindings": {
+      "KeyW": "moveForward",
+      "ArrowUp": "moveForward",
+      "KeyS": "moveBack",
+      "ArrowDown": "moveBack",
+      "KeyA": "moveLeft",
+      "ArrowLeft": "moveLeft",
+      "KeyD": "moveRight",
+      "ArrowRight": "moveRight",
+      "Space": "jump",
+      "ShiftLeft": "sprint",
+      "ShiftRight": "sprint",
+      "KeyE": "interact",
+      "KeyF": "interact",
+      "Escape": "pause",
+      "KeyP": "pause",
+      "KeyC": "cameraToggle",
+      "KeyV": "cameraToggle"
+    },
+    "sfxNames": [
+      "interact",
+      "pickup",
+      "questComplete",
+      "talk",
+      "trigger"
+    ],
+    "questObjectiveKinds": [
+      "collect",
+      "reach",
+      "talk"
+    ],
+    "npcModes": [
+      "patrol",
+      "chase",
+      "return",
+      "idle",
+      "talk"
+    ],
+    "animStates": [
+      "idle",
+      "walk",
+      "run",
+      "jump",
+      "fall"
+    ],
+    "saveFormatVersion": 1,
+    "classes": {
+      "GameRuntime": {
+        "methods": [
+          "abortScriptSwap",
+          "collectScriptState",
+          "commitScriptSwap",
+          "compileScriptSet",
+          "createScriptExecutor",
+          "currentInteractTarget",
+          "discardPreparedSwap",
+          "dispatchScriptEvent",
+          "dispose",
+          "disposeWorld",
+          "drainEventsToScripts",
+          "emitQuestCompletions",
+          "entityPos",
+          "executeScriptSwap",
+          "fireTrigger",
+          "fixedStep",
+          "flushScripts",
+          "hideConsumed",
+          "initScripts",
+          "load",
+          "loadSave",
+          "patchScene",
+          "pause",
+          "performInteract",
+          "playSfx",
+          "prepareScriptSwap",
+          "quiesceScriptSwap",
+          "rebuildBody",
+          "refreshEntryPositions",
+          "restart",
+          "restoreScriptState",
+          "resume",
+          "save",
+          "scriptBridge",
+          "step",
+          "stop",
+          "swapScripts",
+          "syncRenderScene"
+        ],
+        "getters": [
+          "currentScriptPlanVersion",
+          "pendingScriptEventCount",
+          "scriptInstanceIds",
+          "scriptInstanceStates",
+          "scriptLifecycleCounts",
+          "sfxRequests"
+        ]
+      },
+      "GameState": {
+        "methods": [
+          "activeQuests",
+          "addItem",
+          "advanceObjective",
+          "forceCompleteQuest",
+          "itemCount",
+          "refreshQuests",
+          "registerQuest",
+          "restore",
+          "serialize"
+        ],
+        "getters": []
+      },
+      "PlayerController": {
+        "methods": [
+          "avatarBob",
+          "cameraTransform",
+          "forward",
+          "lookDirection",
+          "teleport",
+          "update"
+        ],
+        "getters": [
+          "grounded",
+          "position"
+        ]
+      },
+      "NpcAgent": {
+        "methods": [
+          "faceToward",
+          "followPath",
+          "moveToPoint",
+          "observePlayer",
+          "patrolTargets",
+          "perceivesPlayer",
+          "planPatrol",
+          "restoreState",
+          "setBehavior",
+          "setPathTo",
+          "snapshotState",
+          "startTalk",
+          "update"
+        ],
+        "getters": [
+          "behavior",
+          "fsmState",
+          "stateHistory"
+        ]
+      },
+      "AudioEngine": {
+        "methods": [
+          "activeSources",
+          "decode",
+          "getBusVolume",
+          "init",
+          "makeImpulse",
+          "play",
+          "playBlip",
+          "setBusVolume",
+          "setListenerPosition",
+          "stopAll"
+        ],
+        "getters": []
+      },
+      "GameUi": {
+        "methods": [
+          "add",
+          "click",
+          "emit",
+          "get",
+          "list",
+          "onChange",
+          "setText",
+          "setValue",
+          "setVisible"
+        ],
+        "getters": []
+      },
+      "InputSource": {
+        "methods": [
+          "addLook",
+          "keyDown",
+          "keyUp",
+          "poll",
+          "releaseAll"
+        ],
+        "getters": []
+      },
+      "ScriptedInput": {
+        "methods": [
+          "hold",
+          "poll",
+          "press",
+          "wait"
+        ],
+        "getters": [
+          "done"
+        ]
+      },
+      "MemorySaveStorage": {
+        "methods": [
+          "read",
+          "remove",
+          "write"
+        ],
+        "getters": []
+      }
+    },
+    "functions": [
+      {
+        "name": "createHud",
+        "module": "@aether/runtime (packages/runtime/src/game-ui.ts)"
+      },
+      {
+        "name": "parseSave",
+        "module": "@aether/runtime (packages/runtime/src/game-state.ts)"
+      },
+      {
+        "name": "playerConfigFromScene",
+        "module": "@aether/runtime (packages/runtime/src/player.ts)"
+      }
+    ]
+  },
+  "diagnostics": {
+    "m13Types": [
+      "FLOATING",
+      "BURIED",
+      "ROAD_DISCONNECTED",
+      "BRIDGE_DISCONNECTED",
+      "BRIDGE_END_FLOATING",
+      "BRIDGE_END_BURIED",
+      "BRIDGE_BURIED",
+      "OUT_OF_BOUNDS"
+    ],
+    "qaClasses": [
+      "collision",
+      "navigation",
+      "asset",
+      "flow",
+      "runtime",
+      "ui"
+    ],
+    "qaTypes": [
+      "COLLISION_INTERPENETRATION",
+      "NAV_UNREACHABLE",
+      "ASSET_REF_MISSING",
+      "ASSET_LICENSE_BLOCKED",
+      "FLOW_QUEST_TARGET_MISSING",
+      "FLOW_QUEST_CYCLE",
+      "FLOW_SWITCH_TARGET_MISSING",
+      "FLOW_INTERACT_TARGET_MISSING",
+      "RUNTIME_SPAWN_BLOCKED",
+      "RUNTIME_SPAWN_UNSAFE",
+      "UI_BINDING_MISSING",
+      "UI_TEXT_OVERFLOW",
+      "UI_DUPLICATE_ID"
+    ],
+    "detectorVersion": "m32-qa-v1",
+    "rulesVersion": "m32-rules-v1",
+    "defaultConfig": {
+      "floatGap": 0.35,
+      "contactTol": 0.12,
+      "buryTol": 0.15,
+      "burySampleFraction": 0.5,
+      "roadJoinMargin": 1,
+      "bridgeConnectTol": 4,
+      "bridgeEndMaxDrop": 2.4,
+      "boundsMargin": 0
+    },
+    "qaDefaultConfig": {
+      "collisionPenetration": 0.15,
+      "collisionContactTol": 0.12,
+      "navCellSize": 1,
+      "navMaxStep": 0.9,
+      "navObstacleHeight": 0.6,
+      "navReachRadius": 2.5,
+      "spawnMaxFall": 10,
+      "uiTextWidthBudget": 420
+    },
+    "functions": [
+      {
+        "name": "diagnoseScene",
+        "module": "@aether/engine-core (diagnostics.ts)",
+        "writesScene": false
+      },
+      {
+        "name": "diagnoseQa",
+        "module": "@aether/engine-core (qa-detectors.ts)",
+        "writesScene": false
+      },
+      {
+        "name": "qaReportAsDiagnosticReport",
+        "module": "@aether/engine-core (qa-detectors.ts)",
+        "writesScene": false
+      },
+      {
+        "name": "planBatchFix",
+        "module": "@aether/engine-core (diagnostics-fix.ts)",
+        "writesScene": false,
+        "notes": "Pure planner; execution only via authorized M0 transaction."
+      },
+      {
+        "name": "auditWorld",
+        "module": "@aether/engine-core (world-audit.ts)",
+        "writesScene": false
+      }
+    ]
+  },
+  "assets": {
+    "primitives": [
+      "box (default for empty/unknown primitive)",
+      "bush",
+      "capsule",
+      "cone",
+      "crystal",
+      "cylinder",
+      "rock",
+      "sphere",
+      "tree"
+    ],
+    "formats": [
+      {
+        "format": "blend",
+        "level": "convert",
+        "note": "Blender native requires Blender (A6 decision pending)"
+      },
+      {
+        "format": "fbx",
+        "level": "convert",
+        "note": "FBX requires external converter (Blender path, A6 decision pending)"
+      },
+      {
+        "format": "glb",
+        "level": "native",
+        "note": "GLB binary glTF, parsed + validated natively"
+      },
+      {
+        "format": "gltf",
+        "level": "native",
+        "note": "glTF JSON + external buffers/images"
+      },
+      {
+        "format": "jpeg",
+        "level": "native",
+        "note": "JPEG"
+      },
+      {
+        "format": "json",
+        "level": "native",
+        "note": "JSON data asset (parse validation; tool reports)"
+      },
+      {
+        "format": "mp3",
+        "level": "native",
+        "note": "MP3 (header validation; decode by runtime)"
+      },
+      {
+        "format": "obj",
+        "level": "native",
+        "note": "Wavefront OBJ (+MTL dependency tracking)"
+      },
+      {
+        "format": "ogg",
+        "level": "native",
+        "note": "OGG container (header validation)"
+      },
+      {
+        "format": "png",
+        "level": "native",
+        "note": "PNG"
+      },
+      {
+        "format": "stl",
+        "level": "native",
+        "note": "STL binary/ASCII"
+      },
+      {
+        "format": "text",
+        "level": "native",
+        "note": "UTF-8 text data asset (tool reports/logs)"
+      },
+      {
+        "format": "usd",
+        "level": "convert",
+        "note": "USD requires external converter"
+      },
+      {
+        "format": "wav",
+        "level": "native",
+        "note": "WAV PCM"
+      },
+      {
+        "format": "webp",
+        "level": "native",
+        "note": "WebP (RIFF/VP8/VP8L/VP8X header + dimension validation; decode by runtime/browser)"
+      }
+    ],
+    "generators": [
+      {
+        "id": "banner",
+        "params": [
+          {
+            "name": "width",
+            "default": 1.2,
+            "min": 0.5,
+            "max": 3
+          },
+          {
+            "name": "height",
+            "default": 1.6,
+            "min": 0.8,
+            "max": 4
+          },
+          {
+            "name": "seed",
+            "default": 1,
+            "min": 0,
+            "max": 99999
+          }
+        ]
+      },
+      {
+        "id": "door",
+        "params": [
+          {
+            "name": "width",
+            "default": 0.95,
+            "min": 0.6,
+            "max": 1.6
+          },
+          {
+            "name": "height",
+            "default": 2.1,
+            "min": 1.6,
+            "max": 3
+          },
+          {
+            "name": "seed",
+            "default": 1,
+            "min": 0,
+            "max": 99999
+          }
+        ]
+      },
+      {
+        "id": "furniture",
+        "params": [
+          {
+            "name": "variant",
+            "default": "table",
+            "options": [
+              "table",
+              "chair",
+              "crate"
+            ]
+          },
+          {
+            "name": "scale",
+            "default": 1,
+            "min": 0.5,
+            "max": 2.5
+          },
+          {
+            "name": "seed",
+            "default": 1,
+            "min": 0,
+            "max": 99999
+          }
+        ]
+      },
+      {
+        "id": "house",
+        "params": [
+          {
+            "name": "width",
+            "default": 6,
+            "min": 3,
+            "max": 20
+          },
+          {
+            "name": "depth",
+            "default": 5,
+            "min": 3,
+            "max": 20
+          },
+          {
+            "name": "wallHeight",
+            "default": 3,
+            "min": 2.2,
+            "max": 12
+          },
+          {
+            "name": "roofHeight",
+            "default": 1.8,
+            "min": 0,
+            "max": 6
+          },
+          {
+            "name": "roofStyle",
+            "default": "gable",
+            "options": [
+              "gable",
+              "flat"
+            ]
+          },
+          {
+            "name": "windows",
+            "default": 2,
+            "min": 0,
+            "max": 6
+          },
+          {
+            "name": "seed",
+            "default": 1,
+            "min": 0,
+            "max": 99999
+          }
+        ]
+      },
+      {
+        "id": "prop",
+        "params": [
+          {
+            "name": "variant",
+            "default": "barrel",
+            "options": [
+              "barrel",
+              "lantern",
+              "fence"
+            ]
+          },
+          {
+            "name": "size",
+            "default": 0.9,
+            "min": 0.3,
+            "max": 3
+          },
+          {
+            "name": "seed",
+            "default": 1,
+            "min": 0,
+            "max": 99999
+          }
+        ]
+      },
+      {
+        "id": "rock",
+        "params": [
+          {
+            "name": "size",
+            "default": 1.2,
+            "min": 0.2,
+            "max": 8
+          },
+          {
+            "name": "roughness",
+            "default": 0.22,
+            "min": 0.02,
+            "max": 0.45
+          },
+          {
+            "name": "seed",
+            "default": 1,
+            "min": 0,
+            "max": 99999
+          }
+        ]
+      },
+      {
+        "id": "vegetation",
+        "params": [
+          {
+            "name": "variant",
+            "default": "tree",
+            "options": [
+              "tree",
+              "bush"
+            ]
+          },
+          {
+            "name": "height",
+            "default": 4,
+            "min": 0.5,
+            "max": 15
+          },
+          {
+            "name": "seed",
+            "default": 1,
+            "min": 0,
+            "max": 99999
+          }
+        ]
+      }
+    ],
+    "licenseCatalog": [
+      {
+        "id": "Aether-Procedural-1.0",
+        "name": "Aether Procedural Output 1.0",
+        "url": "internal://aether/procedural-output-1.0",
+        "commercialUse": "allowed",
+        "attributionRequired": false
+      },
+      {
+        "id": "Apache-2.0",
+        "name": "Apache License 2.0",
+        "url": "https://www.apache.org/licenses/LICENSE-2.0",
+        "commercialUse": "allowed",
+        "attributionRequired": true
+      },
+      {
+        "id": "CC-BY-4.0",
+        "name": "Creative Commons Attribution 4.0",
+        "url": "https://creativecommons.org/licenses/by/4.0/",
+        "commercialUse": "allowed",
+        "attributionRequired": true
+      },
+      {
+        "id": "CC-BY-NC-4.0",
+        "name": "Creative Commons Attribution-NonCommercial 4.0",
+        "url": "https://creativecommons.org/licenses/by-nc/4.0/",
+        "commercialUse": "denied",
+        "attributionRequired": true
+      },
+      {
+        "id": "CC-BY-NC-ND-4.0",
+        "name": "Creative Commons Attribution-NonCommercial-NoDerivatives 4.0",
+        "url": "https://creativecommons.org/licenses/by-nc-nd/4.0/",
+        "commercialUse": "denied",
+        "attributionRequired": true
+      },
+      {
+        "id": "CC-BY-NC-SA-4.0",
+        "name": "Creative Commons Attribution-NonCommercial-ShareAlike 4.0",
+        "url": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+        "commercialUse": "denied",
+        "attributionRequired": true
+      },
+      {
+        "id": "CC-BY-ND-4.0",
+        "name": "Creative Commons Attribution-NoDerivatives 4.0",
+        "url": "https://creativecommons.org/licenses/by-nd/4.0/",
+        "commercialUse": "allowed",
+        "attributionRequired": true
+      },
+      {
+        "id": "CC-BY-SA-4.0",
+        "name": "Creative Commons Attribution-ShareAlike 4.0",
+        "url": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "commercialUse": "allowed",
+        "attributionRequired": true
+      },
+      {
+        "id": "CC0-1.0",
+        "name": "CC0 1.0 Universal",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "commercialUse": "allowed",
+        "attributionRequired": false
+      },
+      {
+        "id": "MIT",
+        "name": "MIT License",
+        "url": "https://opensource.org/license/mit",
+        "commercialUse": "allowed",
+        "attributionRequired": true
+      }
+    ],
+    "licenseMenus": [
+      "commercial",
+      "noncommercial",
+      "unverified"
+    ],
+    "adapters": [
+      {
+        "id": "polyhaven"
+      },
+      {
+        "id": "ambientcg"
+      },
+      {
+        "id": "kenney"
+      },
+      {
+        "id": "quaternius"
+      }
+    ],
+    "functions": [
+      {
+        "name": "detectFormat",
+        "module": "@aether/asset-pipeline"
+      },
+      {
+        "name": "validateAsset",
+        "module": "@aether/asset-pipeline"
+      },
+      {
+        "name": "judgeLicense",
+        "module": "@aether/engine-core (license.ts)"
+      },
+      {
+        "name": "checkExport",
+        "module": "@aether/engine-core (export-gate.ts)"
+      },
+      {
+        "name": "gateGlbBytes",
+        "module": "@aether/modeling (quality gate)"
+      },
+      {
+        "name": "writeGlb",
+        "module": "@aether/modeling (gltf.ts)"
+      }
+    ],
+    "classes": {
+      "LibraryStore": {
+        "methods": [
+          "counts",
+          "get",
+          "importAsset",
+          "importMany",
+          "importZip",
+          "judgement",
+          "list",
+          "load",
+          "menuOf",
+          "missingFor",
+          "recoverStaging",
+          "save",
+          "setLicense",
+          "stagedLeftovers"
+        ],
+        "getters": []
+      }
+    }
+  },
+  "worldBuilder": {
+    "presets": [
+      {
+        "id": "island",
+        "name": "Island Village",
+        "nameZh": "海岛村落",
+        "description": "海岛地形上的临河村庄，桥通对岸森林与水晶。",
+        "terrainPreset": "island",
+        "defaultSize": 256
+      },
+      {
+        "id": "canyon",
+        "name": "Canyon Stronghold",
+        "nameZh": "峡谷要塞",
+        "description": "峡谷西岸要塞，跨谷桥梁连接机关与宝藏。",
+        "terrainPreset": "canyon",
+        "defaultSize": 256
+      },
+      {
+        "id": "harbor",
+        "name": "Lakeshore Harbor",
+        "nameZh": "湖畔港口",
+        "description": "河谷湖畔港口小镇，环湖道路收集水晶。",
+        "terrainPreset": "valley",
+        "defaultSize": 256
+      },
+      {
+        "id": "plains",
+        "name": "Plains Town",
+        "nameZh": "平原城镇",
+        "description": "开阔平原上的十字路口城镇与北方森林。",
+        "terrainPreset": "plains",
+        "defaultSize": 256
+      }
+    ],
+    "poiKinds": [
+      "playerStart",
+      "quest",
+      "crystal",
+      "lever",
+      "gate",
+      "npc",
+      "signpost"
+    ],
+    "terrainPresets": [
+      "plains",
+      "hills",
+      "mountains",
+      "canyon",
+      "island",
+      "valley"
+    ],
+    "functions": [
+      {
+        "name": "generateWorld",
+        "module": "@aether/world-builder (generate.ts)"
+      },
+      {
+        "name": "demoBlueprint",
+        "module": "@aether/world-builder (demo.ts)"
+      },
+      {
+        "name": "buildPresetBlueprint",
+        "module": "@aether/world-builder (presets.ts)"
+      },
+      {
+        "name": "planFromRequirement",
+        "module": "@aether/world-builder (planner.ts)"
+      },
+      {
+        "name": "parseBlueprint",
+        "module": "@aether/world-builder (blueprint.ts)"
+      }
+    ]
+  },
+  "buildExport": {
+    "targets": [
+      "web",
+      "windows-portable"
+    ],
+    "buildStates": [
+      "BUILD_GENERATED",
+      "PACKAGE_VERIFIED",
+      "RELEASED",
+      "FAILED"
+    ],
+    "pipelineStages": [
+      "preflight",
+      "license-gate",
+      "quality-gate",
+      "staging",
+      "verify",
+      "publish"
+    ],
+    "functions": [
+      {
+        "name": "buildProject",
+        "module": "@aether/build-export (pipeline.ts)"
+      },
+      {
+        "name": "verifyManifest",
+        "module": "@aether/build-export (manifest.ts)"
+      },
+      {
+        "name": "allocateOutputDir",
+        "module": "@aether/build-export (outdir.ts)"
+      },
+      {
+        "name": "convertToForgeax",
+        "module": "@aether/build-export (forgeax.ts)"
+      },
+      {
+        "name": "compareBehavior",
+        "module": "@aether/build-export (behavior.ts)"
+      }
+    ]
+  },
+  "performance": {
+    "qualityPresets": {
+      "low": {
+        "pixelRatio": 0.75,
+        "shadows": false,
+        "shadowType": "basic",
+        "shadowMapSize": 512,
+        "terrainLodDistanceScale": 0.6,
+        "anisotropy": 1,
+        "toneExposure": 1.1
+      },
+      "medium": {
+        "pixelRatio": 1,
+        "shadows": true,
+        "shadowType": "pcf",
+        "shadowMapSize": 1024,
+        "terrainLodDistanceScale": 1,
+        "anisotropy": 4,
+        "toneExposure": 1.1
+      },
+      "high": {
+        "pixelRatio": 1.5,
+        "shadows": true,
+        "shadowType": "pcf-soft",
+        "shadowMapSize": 2048,
+        "terrainLodDistanceScale": 1.6,
+        "anisotropy": 8,
+        "toneExposure": 1.1
+      },
+      "ultra": {
+        "pixelRatio": 2,
+        "shadows": true,
+        "shadowType": "pcf-soft",
+        "shadowMapSize": 4096,
+        "terrainLodDistanceScale": 2.5,
+        "anisotropy": 16,
+        "toneExposure": 1.1
+      }
+    },
+    "evidenceClasses": [
+      "VALID",
+      "CONTAMINATED",
+      "INVALID"
+    ],
+    "functions": [
+      {
+        "name": "runBenchmark",
+        "module": "@aether/perf-lab (benchmark.ts)"
+      },
+      {
+        "name": "runFormalBenchmark",
+        "module": "@aether/perf-lab (formal-benchmark.ts)"
+      }
+    ],
+    "notes": "Formal performance claims require >=3 independent-process VALID runs; contaminated samples are retained but never mixed into pass claims. M26-ACTION-02 (assertion hardening) is open: functional invariants must hold even under contamination."
+  },
+  "errors": [
+    {
+      "key": "ASSET_HASH_MISMATCH",
+      "code": "ASSET_HASH_MISMATCH"
+    },
+    {
+      "key": "ASSET_MISSING",
+      "code": "ASSET_MISSING"
+    },
+    {
+      "key": "ASSET_NOT_PUBLISHED",
+      "code": "ASSET_NOT_PUBLISHED"
+    },
+    {
+      "key": "LOCK_HELD",
+      "code": "AUTHORITY_LOCK_HELD"
+    },
+    {
+      "key": "LOCK_LOST",
+      "code": "AUTHORITY_LOCK_LOST"
+    },
+    {
+      "key": "AUTHORITY_RECOVERY_REQUIRED",
+      "code": "AUTHORITY_RECOVERY_REQUIRED"
+    },
+    {
+      "key": "CONFLICT",
+      "code": "CONFLICT"
+    },
+    {
+      "key": "CORRUPTION",
+      "code": "CORRUPTION_DETECTED"
+    },
+    {
+      "key": "ENTITY_EXISTS",
+      "code": "ENTITY_EXISTS"
+    },
+    {
+      "key": "FOOTPRINT_INCOMPLETE",
+      "code": "FOOTPRINT_INCOMPLETE"
+    },
+    {
+      "key": "FOOTPRINT_MALFORMED",
+      "code": "FOOTPRINT_MALFORMED"
+    },
+    {
+      "key": "IDEMPOTENCY_KEY_REUSE",
+      "code": "IDEMPOTENCY_KEY_REUSE"
+    },
+    {
+      "key": "INVALID_REVISION",
+      "code": "INVALID_REVISION"
+    },
+    {
+      "key": "IPC_ACTOR",
+      "code": "IPC_ACTOR_MISMATCH"
+    },
+    {
+      "key": "IPC_AUTH",
+      "code": "IPC_AUTH_FAILED"
+    },
+    {
+      "key": "IPC_EPOCH",
+      "code": "IPC_EPOCH_MISMATCH"
+    },
+    {
+      "key": "MIGRATION_FAILED",
+      "code": "MIGRATION_FAILED"
+    },
+    {
+      "key": "PERMISSION_DENIED",
+      "code": "PERMISSION_DENIED"
+    },
+    {
+      "key": "PERMISSION_REVOKED",
+      "code": "PERMISSION_REVOKED"
+    },
+    {
+      "key": "PERSISTENCE_FAULT",
+      "code": "PERSISTENCE_FAULT"
+    },
+    {
+      "key": "PRECONDITION_FAILED",
+      "code": "PRECONDITION_FAILED"
+    },
+    {
+      "key": "REDO_INVALIDATED",
+      "code": "REDO_INVALIDATED"
+    },
+    {
+      "key": "RESYNC_REQUIRED",
+      "code": "RESYNC_REQUIRED"
+    },
+    {
+      "key": "STALE_READ",
+      "code": "STALE_READ"
+    },
+    {
+      "key": "UNDO_CONFLICT",
+      "code": "UNDO_CONFLICT"
+    },
+    {
+      "key": "UNKNOWN_COMMAND",
+      "code": "UNKNOWN_COMMAND"
+    },
+    {
+      "key": "UNKNOWN_ENTITY",
+      "code": "UNKNOWN_ENTITY"
+    },
+    {
+      "key": "VALIDATION",
+      "code": "VALIDATION_ERROR"
+    },
+    {
+      "key": "WAL_EXTERNAL_CHANGE",
+      "code": "WAL_EXTERNAL_CHANGE"
+    },
+    {
+      "key": "WRITE_BLOCKED",
+      "code": "WRITE_BLOCKED"
+    }
+  ],
+  "packages": {
+    "dependencies": {
+      "@aether/agent-tools": [
+        "@aether/engine-core"
+      ],
+      "@aether/asset-library": [
+        "@aether/asset-pipeline",
+        "@aether/engine-core"
+      ],
+      "@aether/asset-pipeline": [
+        "@aether/engine-core"
+      ],
+      "@aether/build-export": [
+        "@aether/engine-core",
+        "@aether/modeling",
+        "@aether/runtime",
+        "@aether/scripting",
+        "@aether/world-builder"
+      ],
+      "@aether/editor-ui": [
+        "react"
+      ],
+      "@aether/engine-core": [],
+      "@aether/external-tools": [
+        "@aether/asset-library",
+        "@aether/asset-pipeline",
+        "@aether/engine-core",
+        "@aether/modeling"
+      ],
+      "@aether/modeling": [
+        "@aether/asset-pipeline",
+        "@aether/engine-core",
+        "@aether/providers"
+      ],
+      "@aether/perf-lab": [
+        "@aether/engine-core",
+        "@aether/physics",
+        "@aether/preview",
+        "@aether/renderer",
+        "@aether/runtime",
+        "@aether/terrain",
+        "@aether/world-builder"
+      ],
+      "@aether/physics": [
+        "@aether/engine-core",
+        "@dimforge/rapier3d-compat"
+      ],
+      "@aether/preview": [
+        "@aether/engine-core",
+        "@aether/runtime",
+        "@aether/scripting"
+      ],
+      "@aether/providers": [
+        "@aether/asset-library",
+        "@aether/asset-pipeline",
+        "@aether/engine-core"
+      ],
+      "@aether/qa-lab": [
+        "@aether/engine-core",
+        "@aether/perf-lab"
+      ],
+      "@aether/renderer": [
+        "@aether/engine-core",
+        "@aether/terrain",
+        "three"
+      ],
+      "@aether/runtime": [
+        "@aether/engine-core",
+        "@aether/physics",
+        "@aether/renderer",
+        "@aether/scripting"
+      ],
+      "@aether/scripting": [
+        "@aether/engine-core"
+      ],
+      "@aether/terrain": [
+        "@aether/engine-core"
+      ],
+      "@aether/world-builder": [
+        "@aether/asset-library",
+        "@aether/engine-core",
+        "@aether/modeling",
+        "@aether/scripting"
+      ],
+      "@aether/editor": [
+        "@aether/editor-ui",
+        "@aether/engine-core",
+        "@aether/preview",
+        "@aether/renderer",
+        "@aether/scripting",
+        "@aether/terrain",
+        "react",
+        "react-dom",
+        "three",
+        "zustand"
+      ],
+      "@aether/player": [
+        "@aether/engine-core",
+        "@aether/renderer",
+        "@aether/runtime"
+      ]
+    }
+  },
+  "verification": {
+    "areas": [
+      {
+        "area": "command pipeline (transactions, WAL recovery, undo/redo, permissions)",
+        "status": "VERIFIED",
+        "evidence": "docs/reviews/ P0-P2 checkpoints; packages/engine-core/test/",
+        "limits": "Windows LockFileEx path NOT VERIFIED (see platforms)."
+      },
+      {
+        "area": "game runtime (player, NPC, quests, saves)",
+        "status": "VERIFIED",
+        "evidence": "packages/runtime/test/ (game, scripting, runtime suites)",
+        "limits": "Skeletal GLTF animation NOT VERIFIED; procedural animation only."
+      },
+      {
+        "area": "visual scripting compiler/executor",
+        "status": "VERIFIED",
+        "evidence": "packages/scripting tests via runtime scripting suite; review #11 P3",
+        "limits": "Natural-language-to-graph PARTIALLY VERIFIED (needs owner LLM credentials; never mock)."
+      },
+      {
+        "area": "geometry diagnostics + authorized repair",
+        "status": "VERIFIED",
+        "evidence": "packages/engine-core/test/diagnostics.test.ts; review #11",
+        "limits": "LLM explanation layer PARTIALLY VERIFIED; template explainer is the verified path."
+      },
+      {
+        "area": "QA detectors (6 classes)",
+        "status": "VERIFIED",
+        "evidence": "packages/engine-core/test/qa-detectors.test.ts; review #21",
+        "limits": "Asset detector needs caller-provided assetIndex; switch-target existence needs knownSceneIds."
+      },
+      {
+        "area": "asset pipeline + license governance",
+        "status": "VERIFIED",
+        "evidence": "packages/asset-pipeline/test/, packages/asset-library/test/; review #17 P4",
+        "limits": "Remote source adapters need network; treat downloads as untrusted until validated."
+      },
+      {
+        "area": "3D modeling quality suite + generators",
+        "status": "VERIFIED",
+        "evidence": "packages/modeling/test/; review #17",
+        "limits": "GPU performance NOT VERIFIED (SwiftShader is not real-device evidence). Auto-rigging outside verified scope."
+      },
+      {
+        "area": "AI generation providers (API)",
+        "status": "PARTIALLY VERIFIED",
+        "evidence": "packages/providers/test/; review #17",
+        "limits": "Real provider end-to-end needs owner credentials. Agent-mediated channel verified for textures only; generated output stays quarantined until license terms verified."
+      },
+      {
+        "area": "world building (blueprint -> world)",
+        "status": "VERIFIED",
+        "evidence": "packages/world-builder/test/ incl. real playthrough; review #17",
+        "limits": "Deterministic per blueprint+seed; terrain-aware validation may reject blueprints on steep/wet sites."
+      },
+      {
+        "area": "web build/export",
+        "status": "VERIFIED",
+        "evidence": "packages/build-export/test/; review #22 M8 PASS",
+        "limits": "Windows portable output prepared on Linux, NOT verified on a real Windows machine."
+      },
+      {
+        "area": "ForgeAX conversion (standalone package)",
+        "status": "VERIFIED",
+        "evidence": "review #22: 5/5 gates scoped to demo world / standalone package",
+        "limits": "ZaoHua host compatibility NOT VERIFIED. Degraded script node disclosed; 83.3% count coverage is not 100% native equivalence."
+      },
+      {
+        "area": "performance lab",
+        "status": "VERIFIED",
+        "evidence": "packages/perf-lab/test/; review #19/#21",
+        "limits": "M26-ACTION-02 open. Large-terrain streaming retained as tracked debt."
+      },
+      {
+        "area": "external tools (CLI/HTTP/file/MCP channels)",
+        "status": "PARTIALLY VERIFIED",
+        "evidence": "packages/external-tools/test/; review #17",
+        "limits": "Real Blender execution PARTIALLY VERIFIED. Tool products must pass staging -> quality gate -> license quarantine; no direct scene writes."
+      },
+      {
+        "area": "editor",
+        "status": "VERIFIED",
+        "evidence": "review #11 P3 (M9 editor); e2e editor suites",
+        "limits": "Editor is a read-only mirror; Core Host holds authoritative state."
+      }
+    ]
+  },
+  "autoVerificationHooks": [
+    {
+      "hook": "diagnoseScene",
+      "checks": "FLOATING/BURIED/road/bridge/bounds geometry (read-only)",
+      "source": "packages/engine-core/src/diagnostics.ts"
+    },
+    {
+      "hook": "diagnoseQa",
+      "checks": "collision/navigation/asset/flow/runtime/UI detectors (read-only)",
+      "source": "packages/engine-core/src/qa-detectors.ts"
+    },
+    {
+      "hook": "compileGraph",
+      "checks": "graph structure, ports, types, permissions, cycles, budgets",
+      "source": "packages/scripting/src/compiler.ts"
+    },
+    {
+      "hook": "planBatchFix",
+      "checks": "stale diagnosis/object, locked objects, auto-fixability before any repair transaction",
+      "source": "packages/engine-core/src/diagnostics-fix.ts"
+    },
+    {
+      "hook": "checkExport",
+      "checks": "license gate for commercial/noncommercial exports + LICENSES manifest",
+      "source": "packages/engine-core/src/export-gate.ts"
+    },
+    {
+      "hook": "gateGlbBytes",
+      "checks": "GLB geometry quality gate (manifold/normals/UV/self-intersection)",
+      "source": "packages/modeling/src/quality.ts"
+    },
+    {
+      "hook": "verifyManifest",
+      "checks": "build manifest structure + reproducibility hash",
+      "source": "packages/build-export/src/manifest.ts"
+    },
+    {
+      "hook": "aether doctor",
+      "checks": "environment/structure/dependencies/config/asset refs/licenses/test inventory (read-only)",
+      "source": "tools/cli/src/doctor.ts"
+    },
+    {
+      "hook": "CommandExecutor.submit",
+      "checks": "footprint conflicts, preconditions, permissions, asset refs, validation before WAL commit",
+      "source": "packages/engine-core/src/executor.ts"
+    }
+  ],
+  "counts": {
+    "commands": 46,
+    "components": 19,
+    "scriptNodes": 64,
+    "backendRoutes": 80,
+    "generators": 7
+  }
+}

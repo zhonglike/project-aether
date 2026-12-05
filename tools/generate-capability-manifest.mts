@@ -1,0 +1,658 @@
+// Capability manifest generator for the AI game authoring guide.
+//
+// Method (no invented APIs):
+// - Runtime introspection of real registries: BUILTIN_COMMANDS,
+//   builtinRegistry() component schemas, NODE_DEFS, LICENSE_CATALOG,
+//   GENERATORS, PRESET_TEMPLATES, QUALITY_PRESETS, DEFAULT_BINDINGS, ERR.
+// - Source parsing where no runtime registry exists: backend routes +
+//   request models (services/backend/app/main.py), CLI surface
+//   (tools/cli/src/cli.ts), command parameter names (static analysis of
+//   validate/apply in commands.ts), diagnostic/compile codes, unions.
+// - Every curated function name below is import-verified: generation
+//   FAILS if a named export does not exist.
+// - Output is validated against docs/ai-authoring/capability-manifest.schema.json.
+//
+// Usage:
+//   ./node_modules/.bin/tsx tools/generate-capability-manifest.mts          (write)
+//   ./node_modules/.bin/tsx tools/generate-capability-manifest.mts --check  (drift check)
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import {
+  BUILTIN_COMMANDS, builtinRegistry, LICENSE_CATALOG, ERR,
+  CURRENT_FORMAT_VERSION, diagnoseScene, diagnoseQa, qaReportAsDiagnosticReport,
+  planBatchFix, auditWorld,
+  DEFAULT_DIAGNOSTICS_CONFIG, DEFAULT_QA_CONFIG, QA_DETECTOR_VERSION, QA_RULES_VERSION,
+  judgeLicense, checkExport, emptyScene,
+} from '../packages/engine-core/src/index.js';
+import {
+  NODE_DEFS, ALL_CAPABILITIES, GRAPH_FORMAT_VERSION, compileGraph, parseGraph, emptyGraph,
+  DURABLE_EVENT_TYPES, DURABLE_INTENT_TYPES, EXTERNAL_INTENT_TYPES,
+} from '../packages/scripting/src/index.js';
+import {
+  GameRuntime, GameState, PlayerController, NpcAgent, AudioEngine, GameUi,
+  InputSource, ScriptedInput, MemorySaveStorage, FIXED_DT, PLAYER_ENTITY_ID,
+  CAMERA_ENTITY_ID, DEFAULT_PLAYER_CONFIG, DEFAULT_BINDINGS, createHud, parseSave,
+  playerConfigFromScene,
+} from '../packages/runtime/src/index.js';
+import {
+  buildProject, verifyManifest, allocateOutputDir, convertToForgeax, compareBehavior,
+  BUILD_MANIFEST_VERSION,
+} from '../packages/build-export/src/index.js';
+import {
+  generateWorld, demoBlueprint, PRESET_TEMPLATES, buildPresetBlueprint,
+  planFromRequirement, parseBlueprint, BLUEPRINT_FORMAT_VERSION,
+} from '../packages/world-builder/src/index.js';
+import { GENERATORS, gateGlbBytes, writeGlb } from '../packages/modeling/src/index.js';
+import { FORMAT_SUPPORT, detectFormat, validateAsset } from '../packages/asset-pipeline/src/index.js';
+import { ALL_ADAPTERS, LibraryStore } from '../packages/asset-library/src/index.js';
+import { QUALITY_PRESETS, runBenchmark, runFormalBenchmark } from '../packages/perf-lab/src/index.js';
+import { runDoctor } from './cli/src/doctor.js';
+import { checkForUpdate } from './cli/src/update-check.js';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const MANIFEST_PATH = join(ROOT, 'docs/ai-authoring/capability-manifest.json');
+const SCHEMA_PATH = join(ROOT, 'docs/ai-authoring/capability-manifest.schema.json');
+const API_REF_PATH = join(ROOT, 'docs/ai-authoring/10-api-reference.md');
+const GENERATOR_VERSION = '1.0.0';
+
+function fail(msg: string): never { throw new Error(`manifest generation failed: ${msg}`); }
+function read(rel: string): string { return readFileSync(join(ROOT, rel), 'utf8'); }
+function mustFn(name: string, v: unknown): void { if (typeof v !== 'function') fail(`expected function export ${name}`); }
+
+// Import-verified function surface (generation fails if any disappears).
+for (const [n, v] of Object.entries({
+  diagnoseScene, diagnoseQa, qaReportAsDiagnosticReport, planBatchFix, auditWorld,
+  judgeLicense, checkExport,
+  emptyScene, compileGraph, parseGraph, emptyGraph, createHud, parseSave,
+  playerConfigFromScene, buildProject,
+  verifyManifest, allocateOutputDir, convertToForgeax, compareBehavior,
+  generateWorld, demoBlueprint, buildPresetBlueprint, planFromRequirement,
+  parseBlueprint, gateGlbBytes, writeGlb, detectFormat, validateAsset,
+  runBenchmark, runFormalBenchmark, runDoctor, checkForUpdate,
+})) mustFn(n, v);
+for (const [n, v] of Object.entries({ GameRuntime, GameState, PlayerController, NpcAgent, AudioEngine, GameUi, InputSource, ScriptedInput, MemorySaveStorage, LibraryStore })) {
+  if (typeof v !== 'function') fail(`expected class export ${n}`);
+}
+
+// ---- commands: runtime registry + static param analysis --------------------
+function parseCommandParams(): Map<string, { required: string[]; optional: string[] }> {
+  const src = read('packages/engine-core/src/commands.ts');
+  const start = src.indexOf('export const BUILTIN_COMMANDS');
+  const end = src.indexOf('export class CommandRegistry');
+  if (start < 0 || end < 0) fail('BUILTIN_COMMANDS region not found');
+  const region = src.slice(start, end);
+  const parts = region.split(/\n  \{\n(?:    \/\/[^\n]*\n)*    type: '/).slice(1);
+  const out = new Map<string, { required: string[]; optional: string[] }>();
+  for (const part of parts) {
+    const type = part.slice(0, part.indexOf("'"));
+    const required = new Set<string>();
+    const optional = new Set<string>();
+    for (const m of part.matchAll(/\b(?:str|num|pointParam)\(params, '([^']+)'\)/g)) required.add(m[1]!);
+    if (/pathPoints\(params\)/.test(part)) required.add('points');
+    for (const m of part.matchAll(/params\['([^']+)'\]/g)) {
+      if (!required.has(m[1]!)) optional.add(m[1]!);
+    }
+    // entity.create: entityId is canonicalized/injected when absent.
+    if (type === 'entity.create') { required.delete('entityId'); optional.add('entityId'); }
+    out.set(type, { required: [...required].sort(), optional: [...optional].sort() });
+  }
+  return out;
+}
+
+const cmdParams = parseCommandParams();
+const runtimeTypes = BUILTIN_COMMANDS.map((c) => c.type).sort();
+const parsedTypes = [...cmdParams.keys()].sort();
+if (JSON.stringify(runtimeTypes) !== JSON.stringify(parsedTypes)) {
+  fail(`command type mismatch runtime=${runtimeTypes.join(',')} parsed=${parsedTypes.join(',')}`);
+}
+const commands = BUILTIN_COMMANDS.map((c) => ({
+  type: c.type,
+  capability: c.capability,
+  determinism: c.determinism,
+  requiredParams: cmdParams.get(c.type)!.required,
+  optionalParams: cmdParams.get(c.type)!.optional,
+  paramsSource: 'static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)',
+  undoable: true,
+  hasRevalidate: typeof c.revalidate === 'function',
+  hasAssetRefs: typeof c.assetRefs === 'function',
+})).sort((a, b) => a.type.localeCompare(b.type));
+
+// ---- components -------------------------------------------------------------
+const registry = builtinRegistry();
+const components = registry.types().sort().map((type) => {
+  const schema = registry.get(type)!;
+  return {
+    type,
+    fields: Object.entries(schema.fields).map(([name, f]) => ({
+      name, type: f.type, default: f.default,
+      ...(f.min !== undefined ? { min: f.min } : {}),
+      ...(f.max !== undefined ? { max: f.max } : {}),
+    })),
+  };
+});
+
+// ---- scripting ---------------------------------------------------------------
+function parseErrCodes(rel: string): string[] {
+  const src = read(rel);
+  const codes = new Set<string>();
+  for (const m of src.matchAll(/\b(?:err|warn)\('([A-Z_]+)'/g)) codes.add(m[1]!);
+  return [...codes].sort();
+}
+const scriptNodes = NODE_DEFS.map((d) => ({
+  type: d.type, category: d.category, title: d.title, kind: d.kind,
+  ...(d.capability ? { capability: d.capability } : {}),
+  ...(d.eventType ? { eventType: d.eventType } : {}),
+  ...(d.persistence ? { persistence: d.persistence } : {}),
+  ...(d.external ? { external: true } : {}),
+  inputs: d.inputs.map((p) => ({ name: p.name, type: p.type, ...(p.required ? { required: true } : {}), ...(p.default !== undefined ? { default: p.default } : {}) })),
+  outputs: d.outputs.map((p) => ({ name: p.name, type: p.type, ...(p.default !== undefined ? { default: p.default } : {}) })),
+  params: d.params.map((p) => ({ name: p.name, type: p.type, ...(p.required ? { required: true } : {}), ...(p.default !== undefined ? { default: p.default } : {}), ...(p.options ? { options: p.options } : {}) })),
+})).sort((a, b) => a.type.localeCompare(b.type));
+
+// ---- backend routes + request models -----------------------------------------
+function parseBackend(): { routes: unknown[]; requestModels: Record<string, unknown> } {
+  const src = read('services/backend/app/main.py');
+  const models: Record<string, { fields: { name: string; type: string; required: boolean; default?: string }[] }> = {};
+  for (const m of src.matchAll(/^class (\w+)\(BaseModel\):\n((?:^[ \t]+.*\n?)+)/gm)) {
+    const fields = [];
+    for (const line of m[2]!.split('\n')) {
+      const fm = line.match(/^\s+(\w+):\s*([^=\n]+?)(?:\s*=\s*(.+))?$/);
+      if (!fm) continue;
+      fields.push({
+        name: fm[1]!, type: fm[2]!.trim(), required: fm[3] === undefined,
+        ...(fm[3] !== undefined ? { default: fm[3]!.trim() } : {}),
+      });
+    }
+    models[m[1]!] = { fields };
+  }
+  const routes: { method: string; path: string; handler: string; auth: string; requestModel?: string }[] = [];
+  const lines = src.split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    const rm = lines[i]!.match(/^@app\.(get|post|put|delete|patch)\("([^"]+)"\)/);
+    if (!rm) continue;
+    const defLine = lines[i + 1] ?? '';
+    const dm = defLine.match(/^def (\w+)\((.*)\)/);
+    const handler = dm ? dm[1]! : 'unknown';
+    const sig = dm ? dm[2]! : '';
+    const body = lines.slice(i + 2, i + 8).join('\n');
+    const auth = /authenticate\(/.test(body) ? 'token' : 'public';
+    const modelMatch = sig.match(/body:\s*(\w+)/);
+    routes.push({
+      method: rm[1]!.toUpperCase(), path: rm[2]!, handler, auth,
+      ...(modelMatch ? { requestModel: modelMatch[1]! } : {}),
+    });
+  }
+  if (routes.length === 0) fail('no backend routes parsed');
+  return { routes, requestModels: models };
+}
+const backend = parseBackend();
+
+// ---- CLI ----------------------------------------------------------------------
+function parseCli(): { commands: unknown[]; doctorChecks: { id: string; title: string }[] } {
+  const src = read('tools/cli/src/cli.ts');
+  for (const c of ['doctor', 'update-check']) {
+    if (!src.includes(`cmd === '${c}'`)) fail(`CLI command ${c} not found in cli.ts`);
+  }
+  const doctorOptions = [...src.matchAll(/a === '(--[a-z-]+)'/g)].map((m) => m[1]!);
+  const report = runDoctor({ projectDir: ROOT });
+  return {
+    commands: [
+      {
+        name: 'doctor',
+        usage: 'aether doctor [--project <dir>] [--json] [--strict]',
+        options: [...new Set(doctorOptions.filter((o) => ['--project', '--json', '--strict'].includes(o)))].sort(),
+        exitCodes: { '0': 'healthy', '1': 'problems found', '2': 'check failed / usage error' },
+        mutates: false,
+        notes: 'Read-only health check; prints fix suggestions, never executes them.',
+      },
+      {
+        name: 'update-check',
+        usage: 'aether update-check [--project <dir>] [--data-dir <dir>] [--json] [--timeout-ms <n>]',
+        options: [...new Set(doctorOptions.filter((o) => ['--project', '--data-dir', '--json', '--timeout-ms'].includes(o)))].sort(),
+        exitCodes: { '0': 'always (a failed check never blocks startup)' },
+        mutates: true,
+        notes: 'Writes <data-dir>/update-status.json. Must run at every engine startup; never auto-updates.',
+      },
+    ],
+    doctorChecks: report.checks.map((c) => ({ id: c.id, title: c.title })),
+  };
+}
+const cli = parseCli();
+
+// ---- runtime surface ------------------------------------------------------------
+function protoSurface(cls: { prototype: object }): { methods: string[]; getters: string[] } {
+  const methods: string[] = [];
+  const getters: string[] = [];
+  for (const name of Object.getOwnPropertyNames(cls.prototype)) {
+    if (name === 'constructor') continue;
+    const desc = Object.getOwnPropertyDescriptor(cls.prototype, name)!;
+    if (desc.get) getters.push(name);
+    else if (typeof desc.value === 'function' && !name.startsWith('#')) methods.push(name);
+  }
+  return { methods: methods.sort(), getters: getters.sort() };
+}
+function unionMembers(rel: string, typeName: string): string[] {
+  const src = read(rel);
+  const m = src.match(new RegExp(`(?:export )?type ${typeName} =([\\s\\S]*?);`));
+  if (!m) fail(`union ${typeName} not found in ${rel}`);
+  return [...m[1]!.matchAll(/'([^']+)'/g)].map((x) => x[1]!);
+}
+function parseSfxNames(): string[] {
+  const names = new Set<string>();
+  const audio = read('packages/runtime/src/audio.ts');
+  const freqBlock = audio.match(/const freqs: Record<string, \[number, number\]> = \{([\s\S]*?)\};/);
+  if (freqBlock) for (const m of freqBlock[1]!.matchAll(/(\w+):/g)) names.add(m[1]!);
+  const gr = read('packages/runtime/src/game-runtime.ts');
+  for (const m of gr.matchAll(/playSfx\('([^']+)'\)/g)) names.add(m[1]!);
+  return [...names].sort();
+}
+function parsePrimitives(): string[] {
+  const src = read('packages/renderer/src/three-backend.ts');
+  const block = src.match(/export function buildPrimitive[\s\S]*?\n\}/);
+  if (!block) fail('buildPrimitive not found');
+  const kinds = [...block[0].matchAll(/case '([^']+)':/g)].map((m) => m[1]!);
+  return [...kinds, 'box (default for empty/unknown primitive)'].sort();
+}
+function parseTerrainPresets(): string[] {
+  const src = read('packages/engine-core/src/commands.ts');
+  const m = src.match(/\[('plains'[\s\S]*?)\]\.includes\(preset\)/);
+  if (!m) fail('terrain presets not found');
+  return [...m[1]!.matchAll(/'([^']+)'/g)].map((x) => x[1]!);
+}
+
+// ---- platforms (parsed from PLATFORM_MATRIX.md) ---------------------------------
+function parsePlatforms(): { platform: string; state: string; evidence: string }[] {
+  const src = read('docs/PLATFORM_MATRIX.md');
+  const out = [];
+  for (const line of src.split('\n')) {
+    const m = line.match(/^\| ([^|]+) \| ([^|]+) \| ([^|]+) \|$/);
+    if (!m || m[1]!.includes('平台') || m[1]!.includes('---')) continue;
+    out.push({ platform: m[1]!.trim(), state: m[2]!.trim(), evidence: m[3]!.trim() });
+  }
+  if (out.length === 0) fail('platform matrix parse empty');
+  return out;
+}
+
+// ---- package dependencies ---------------------------------------------------------
+function parsePackageDeps(): Record<string, string[]> {
+  const dirs = ['packages/agent-tools', 'packages/asset-library', 'packages/asset-pipeline', 'packages/build-export', 'packages/editor-ui', 'packages/engine-core', 'packages/external-tools', 'packages/modeling', 'packages/perf-lab', 'packages/physics', 'packages/preview', 'packages/providers', 'packages/qa-lab', 'packages/renderer', 'packages/runtime', 'packages/scripting', 'packages/terrain', 'packages/world-builder', 'apps/editor', 'apps/player'];
+  const out: Record<string, string[]> = {};
+  for (const d of dirs) {
+    const p = join(ROOT, d, 'package.json');
+    if (!existsSync(p)) continue;
+    const pkg = JSON.parse(readFileSync(p, 'utf8')) as { name: string; dependencies?: Record<string, string> };
+    out[pkg.name] = Object.keys(pkg.dependencies ?? {}).sort();
+  }
+  return out;
+}
+
+const rootPkg = JSON.parse(read('package.json')) as { version: string };
+const executorSrc = read('packages/engine-core/src/executor.ts');
+const grantsMatch = executorSrc.match(/initialGrants \?\? \{ owner: \[([^\]]+)\]/);
+const defaultOwnerGrants = grantsMatch ? [...grantsMatch[1]!.matchAll(/'([^']+)'/g)].map((m) => m[1]!) : fail('default grants not found');
+const buildStates = unionMembers('packages/build-export/src/states.ts', 'BuildState');
+const targetMatch = read('packages/build-export/src/pipeline.ts').match(/target: '([^']+)' \| '([^']+)'/);
+if (!targetMatch) fail('build targets not found');
+
+const manifest = {
+  manifestVersion: 1,
+  generator: {
+    script: 'tools/generate-capability-manifest.mts',
+    version: GENERATOR_VERSION,
+    method: 'Runtime registry introspection (BUILTIN_COMMANDS, builtinRegistry, NODE_DEFS, LICENSE_CATALOG, GENERATORS, PRESET_TEMPLATES, QUALITY_PRESETS) + source parsing (backend routes/models, CLI, command params, diagnostic codes, unions). Generation fails if any curated export is missing or runtime/parsed command sets diverge.',
+    regenerate: './node_modules/.bin/tsx tools/generate-capability-manifest.mts',
+    check: './node_modules/.bin/tsx tools/generate-capability-manifest.mts --check',
+  },
+  engine: {
+    name: 'Project Aether 2.0',
+    version: rootPkg.version,
+    sceneFormatVersion: CURRENT_FORMAT_VERSION,
+    graphFormatVersion: GRAPH_FORMAT_VERSION,
+    blueprintFormatVersion: BLUEPRINT_FORMAT_VERSION,
+    buildManifestVersion: BUILD_MANIFEST_VERSION,
+  },
+  platforms: parsePlatforms(),
+  permissions: {
+    commandCapabilities: [...new Set(commands.map((c) => c.capability))].sort(),
+    executorCapabilities: [
+      { capability: 'scene.edit', usedBy: 'all built-in commands; undo/redo', source: 'packages/engine-core/src/commands.ts + executor.ts' },
+      { capability: 'scene.force-undo', usedBy: 'undo({force:true}) with explicit confirm', source: 'packages/engine-core/src/executor.ts' },
+      { capability: 'scene.admin', usedBy: 'default owner grant (reserved; no built-in command requires it today)', source: 'packages/engine-core/src/executor.ts' },
+    ],
+    defaultGrants: { owner: defaultOwnerGrants },
+    scriptCapabilities: ALL_CAPABILITIES,
+    notes: 'Command permission is checked at commit position against PermissionState epoch. Script effect nodes additionally require their capability in graph.permissions and adapter grant at runtime.',
+  },
+  commands,
+  components,
+  scripting: {
+    nodes: scriptNodes,
+    diagnosticCodes: [...new Set([...parseErrCodes('packages/scripting/src/compiler.ts'), ...parseErrCodes('packages/scripting/src/graph.ts')])].sort(),
+    durableEventTypes: [...DURABLE_EVENT_TYPES].sort(),
+    durableIntentTypes: [...DURABLE_INTENT_TYPES].sort(),
+    externalIntentTypes: [...EXTERNAL_INTENT_TYPES].sort(),
+    inputBindingRule: 'A data input binds to its incoming edge, else to a same-named node param, else to the port default / type zero. Required inputs with none of these fail compilation with MISSING_INPUT.',
+    functions: [
+      { name: 'parseGraph', module: '@aether/scripting (packages/scripting/src/graph.ts)' },
+      { name: 'compileGraph', module: '@aether/scripting (packages/scripting/src/compiler.ts)' },
+      { name: 'emptyGraph', module: '@aether/scripting (packages/scripting/src/graph.ts)' },
+    ],
+  },
+  backend: {
+    auth: {
+      tokenHeader: 'X-Aether-Token',
+      actorHeader: 'X-Aether-Actor',
+      notes: 'Token lives in <data-dir>/backend-token (0600). GET /api/dev/session returns it only when AETHER_DEV=1. Actor defaults to owner; extra actors via AETHER_ACTOR_TOKENS.',
+    },
+    requestModels: backend.requestModels,
+    routes: backend.routes,
+  },
+  cli: { commands: cli.commands, doctorChecks: cli.doctorChecks },
+  runtime: {
+    fixedDt: FIXED_DT,
+    playerEntityId: PLAYER_ENTITY_ID,
+    cameraEntityId: CAMERA_ENTITY_ID,
+    defaultPlayerConfig: DEFAULT_PLAYER_CONFIG,
+    inputActions: [...new Set(Object.values(DEFAULT_BINDINGS))].sort(),
+    defaultBindings: DEFAULT_BINDINGS,
+    sfxNames: parseSfxNames(),
+    questObjectiveKinds: ['collect', 'reach', 'talk'],
+    npcModes: unionMembers('packages/runtime/src/npc-agent.ts', 'NpcMode'),
+    animStates: unionMembers('packages/runtime/src/player.ts', 'AnimState'),
+    saveFormatVersion: 1,
+    classes: {
+      GameRuntime: protoSurface(GameRuntime),
+      GameState: protoSurface(GameState),
+      PlayerController: protoSurface(PlayerController),
+      NpcAgent: protoSurface(NpcAgent),
+      AudioEngine: protoSurface(AudioEngine),
+      GameUi: protoSurface(GameUi),
+      InputSource: protoSurface(InputSource),
+      ScriptedInput: protoSurface(ScriptedInput),
+      MemorySaveStorage: protoSurface(MemorySaveStorage),
+    },
+    functions: [
+      { name: 'createHud', module: '@aether/runtime (packages/runtime/src/game-ui.ts)' },
+      { name: 'parseSave', module: '@aether/runtime (packages/runtime/src/game-state.ts)' },
+      { name: 'playerConfigFromScene', module: '@aether/runtime (packages/runtime/src/player.ts)' },
+    ],
+  },
+  diagnostics: {
+    m13Types: unionMembers('packages/engine-core/src/diagnostics.ts', 'DiagnosticType').filter((t) => !t.includes('_') || ['ROAD_DISCONNECTED', 'BRIDGE_DISCONNECTED', 'BRIDGE_END_FLOATING', 'BRIDGE_END_BURIED', 'BRIDGE_BURIED', 'OUT_OF_BOUNDS'].includes(t)),
+    qaClasses: unionMembers('packages/engine-core/src/qa-detectors.ts', 'QaDetectorClass'),
+    qaTypes: unionMembers('packages/engine-core/src/diagnostics.ts', 'DiagnosticType').filter((t) => t.includes('_') && !['ROAD_DISCONNECTED', 'BRIDGE_DISCONNECTED', 'BRIDGE_END_FLOATING', 'BRIDGE_END_BURIED', 'BRIDGE_BURIED', 'OUT_OF_BOUNDS'].includes(t)),
+    detectorVersion: QA_DETECTOR_VERSION,
+    rulesVersion: QA_RULES_VERSION,
+    defaultConfig: DEFAULT_DIAGNOSTICS_CONFIG,
+    qaDefaultConfig: DEFAULT_QA_CONFIG,
+    functions: [
+      { name: 'diagnoseScene', module: '@aether/engine-core (diagnostics.ts)', writesScene: false },
+      { name: 'diagnoseQa', module: '@aether/engine-core (qa-detectors.ts)', writesScene: false },
+      { name: 'qaReportAsDiagnosticReport', module: '@aether/engine-core (qa-detectors.ts)', writesScene: false },
+      { name: 'planBatchFix', module: '@aether/engine-core (diagnostics-fix.ts)', writesScene: false, notes: 'Pure planner; execution only via authorized M0 transaction.' },
+      { name: 'auditWorld', module: '@aether/engine-core (world-audit.ts)', writesScene: false },
+    ],
+  },
+  assets: {
+    primitives: parsePrimitives(),
+    formats: Object.entries(FORMAT_SUPPORT).map(([format, v]) => ({ format, level: v.level, note: v.note })).sort((a, b) => a.format.localeCompare(b.format)),
+    generators: GENERATORS.map((g) => ({
+      id: g.id,
+      params: g.params.map((p) => ({ name: p.name, type: p.type, ...(p.default !== undefined ? { default: p.default } : {}), ...(p.min !== undefined ? { min: p.min } : {}), ...(p.max !== undefined ? { max: p.max } : {}), ...(p.options ? { options: p.options } : {}) })),
+    })).sort((a, b) => a.id.localeCompare(b.id)),
+    licenseCatalog: Object.entries(LICENSE_CATALOG).map(([id, v]) => ({ id, name: v.name, url: v.url, commercialUse: v.terms.commercialUse, attributionRequired: v.terms.attributionRequired })).sort((a, b) => a.id.localeCompare(b.id)),
+    licenseMenus: ['commercial', 'noncommercial', 'unverified'],
+    adapters: ALL_ADAPTERS.map((a) => ({ id: a.id })),
+    functions: [
+      { name: 'detectFormat', module: '@aether/asset-pipeline' },
+      { name: 'validateAsset', module: '@aether/asset-pipeline' },
+      { name: 'judgeLicense', module: '@aether/engine-core (license.ts)' },
+      { name: 'checkExport', module: '@aether/engine-core (export-gate.ts)' },
+      { name: 'gateGlbBytes', module: '@aether/modeling (quality gate)' },
+      { name: 'writeGlb', module: '@aether/modeling (gltf.ts)' },
+    ],
+    classes: { LibraryStore: protoSurface(LibraryStore) },
+  },
+  worldBuilder: {
+    presets: PRESET_TEMPLATES,
+    poiKinds: unionMembers('packages/world-builder/src/blueprint.ts', 'BlueprintPoiKind'),
+    terrainPresets: parseTerrainPresets(),
+    functions: [
+      { name: 'generateWorld', module: '@aether/world-builder (generate.ts)' },
+      { name: 'demoBlueprint', module: '@aether/world-builder (demo.ts)' },
+      { name: 'buildPresetBlueprint', module: '@aether/world-builder (presets.ts)' },
+      { name: 'planFromRequirement', module: '@aether/world-builder (planner.ts)' },
+      { name: 'parseBlueprint', module: '@aether/world-builder (blueprint.ts)' },
+    ],
+  },
+  buildExport: {
+    targets: [targetMatch[1]!, targetMatch[2]!],
+    buildStates,
+    pipelineStages: ['preflight', 'license-gate', 'quality-gate', 'staging', 'verify', 'publish'],
+    functions: [
+      { name: 'buildProject', module: '@aether/build-export (pipeline.ts)' },
+      { name: 'verifyManifest', module: '@aether/build-export (manifest.ts)' },
+      { name: 'allocateOutputDir', module: '@aether/build-export (outdir.ts)' },
+      { name: 'convertToForgeax', module: '@aether/build-export (forgeax.ts)' },
+      { name: 'compareBehavior', module: '@aether/build-export (behavior.ts)' },
+    ],
+  },
+  performance: {
+    qualityPresets: QUALITY_PRESETS,
+    evidenceClasses: ['VALID', 'CONTAMINATED', 'INVALID'],
+    functions: [
+      { name: 'runBenchmark', module: '@aether/perf-lab (benchmark.ts)' },
+      { name: 'runFormalBenchmark', module: '@aether/perf-lab (formal-benchmark.ts)' },
+    ],
+    notes: 'Formal performance claims require >=3 independent-process VALID runs; contaminated samples are retained but never mixed into pass claims. M26-ACTION-02 (assertion hardening) is open: functional invariants must hold even under contamination.',
+  },
+  errors: Object.entries(ERR).map(([key, code]) => ({ key, code })).sort((a, b) => a.code.localeCompare(b.code)),
+  packages: { dependencies: parsePackageDeps() },
+  verification: {
+    areas: [
+      { area: 'command pipeline (transactions, WAL recovery, undo/redo, permissions)', status: 'VERIFIED', evidence: 'docs/reviews/ P0-P2 checkpoints; packages/engine-core/test/', limits: 'Windows LockFileEx path NOT VERIFIED (see platforms).' },
+      { area: 'game runtime (player, NPC, quests, saves)', status: 'VERIFIED', evidence: 'packages/runtime/test/ (game, scripting, runtime suites)', limits: 'Skeletal GLTF animation NOT VERIFIED; procedural animation only.' },
+      { area: 'visual scripting compiler/executor', status: 'VERIFIED', evidence: 'packages/scripting tests via runtime scripting suite; review #11 P3', limits: 'Natural-language-to-graph PARTIALLY VERIFIED (needs owner LLM credentials; never mock).' },
+      { area: 'geometry diagnostics + authorized repair', status: 'VERIFIED', evidence: 'packages/engine-core/test/diagnostics.test.ts; review #11', limits: 'LLM explanation layer PARTIALLY VERIFIED; template explainer is the verified path.' },
+      { area: 'QA detectors (6 classes)', status: 'VERIFIED', evidence: 'packages/engine-core/test/qa-detectors.test.ts; review #21', limits: 'Asset detector needs caller-provided assetIndex; switch-target existence needs knownSceneIds.' },
+      { area: 'asset pipeline + license governance', status: 'VERIFIED', evidence: 'packages/asset-pipeline/test/, packages/asset-library/test/; review #17 P4', limits: 'Remote source adapters need network; treat downloads as untrusted until validated.' },
+      { area: '3D modeling quality suite + generators', status: 'VERIFIED', evidence: 'packages/modeling/test/; review #17', limits: 'GPU performance NOT VERIFIED (SwiftShader is not real-device evidence). Auto-rigging outside verified scope.' },
+      { area: 'AI generation providers (API)', status: 'PARTIALLY VERIFIED', evidence: 'packages/providers/test/; review #17', limits: 'Real provider end-to-end needs owner credentials. Agent-mediated channel verified for textures only; generated output stays quarantined until license terms verified.' },
+      { area: 'world building (blueprint -> world)', status: 'VERIFIED', evidence: 'packages/world-builder/test/ incl. real playthrough; review #17', limits: 'Deterministic per blueprint+seed; terrain-aware validation may reject blueprints on steep/wet sites.' },
+      { area: 'web build/export', status: 'VERIFIED', evidence: 'packages/build-export/test/; review #22 M8 PASS', limits: 'Windows portable output prepared on Linux, NOT verified on a real Windows machine.' },
+      { area: 'ForgeAX conversion (standalone package)', status: 'VERIFIED', evidence: 'review #22: 5/5 gates scoped to demo world / standalone package', limits: 'ZaoHua host compatibility NOT VERIFIED. Degraded script node disclosed; 83.3% count coverage is not 100% native equivalence.' },
+      { area: 'performance lab', status: 'VERIFIED', evidence: 'packages/perf-lab/test/; review #19/#21', limits: 'M26-ACTION-02 open. Large-terrain streaming retained as tracked debt.' },
+      { area: 'external tools (CLI/HTTP/file/MCP channels)', status: 'PARTIALLY VERIFIED', evidence: 'packages/external-tools/test/; review #17', limits: 'Real Blender execution PARTIALLY VERIFIED. Tool products must pass staging -> quality gate -> license quarantine; no direct scene writes.' },
+      { area: 'editor', status: 'VERIFIED', evidence: 'review #11 P3 (M9 editor); e2e editor suites', limits: 'Editor is a read-only mirror; Core Host holds authoritative state.' },
+    ],
+  },
+  autoVerificationHooks: [
+    { hook: 'diagnoseScene', checks: 'FLOATING/BURIED/road/bridge/bounds geometry (read-only)', source: 'packages/engine-core/src/diagnostics.ts' },
+    { hook: 'diagnoseQa', checks: 'collision/navigation/asset/flow/runtime/UI detectors (read-only)', source: 'packages/engine-core/src/qa-detectors.ts' },
+    { hook: 'compileGraph', checks: 'graph structure, ports, types, permissions, cycles, budgets', source: 'packages/scripting/src/compiler.ts' },
+    { hook: 'planBatchFix', checks: 'stale diagnosis/object, locked objects, auto-fixability before any repair transaction', source: 'packages/engine-core/src/diagnostics-fix.ts' },
+    { hook: 'checkExport', checks: 'license gate for commercial/noncommercial exports + LICENSES manifest', source: 'packages/engine-core/src/export-gate.ts' },
+    { hook: 'gateGlbBytes', checks: 'GLB geometry quality gate (manifold/normals/UV/self-intersection)', source: 'packages/modeling/src/quality.ts' },
+    { hook: 'verifyManifest', checks: 'build manifest structure + reproducibility hash', source: 'packages/build-export/src/manifest.ts' },
+    { hook: 'aether doctor', checks: 'environment/structure/dependencies/config/asset refs/licenses/test inventory (read-only)', source: 'tools/cli/src/doctor.ts' },
+    { hook: 'CommandExecutor.submit', checks: 'footprint conflicts, preconditions, permissions, asset refs, validation before WAL commit', source: 'packages/engine-core/src/executor.ts' },
+  ],
+  counts: {
+    commands: commands.length,
+    components: components.length,
+    scriptNodes: scriptNodes.length,
+    backendRoutes: (backend.routes as unknown[]).length,
+    generators: GENERATORS.length,
+  },
+};
+
+// ---- schema validation (subset JSON-Schema interpreter) -------------------------
+type Schema = {
+  type?: string; required?: string[]; properties?: Record<string, Schema>;
+  items?: Schema; enum?: unknown[]; minItems?: number; minLength?: number;
+  additionalProperties?: boolean;
+};
+function validateAgainstSchema(value: unknown, schema: Schema, path: string, errors: string[]): void {
+  if (schema.enum && !schema.enum.includes(value as never)) errors.push(`${path}: not in enum ${JSON.stringify(schema.enum)}`);
+  if (schema.type) {
+    const t = schema.type;
+    const ok =
+      t === 'object' ? typeof value === 'object' && value !== null && !Array.isArray(value)
+      : t === 'array' ? Array.isArray(value)
+      : t === 'string' ? typeof value === 'string'
+      : t === 'number' ? typeof value === 'number' && Number.isFinite(value as number)
+      : t === 'integer' ? Number.isInteger(value)
+      : t === 'boolean' ? typeof value === 'boolean'
+      : true;
+    if (!ok) { errors.push(`${path}: expected ${t}`); return; }
+  }
+  if (typeof value === 'string' && schema.minLength !== undefined && value.length < schema.minLength) errors.push(`${path}: shorter than ${schema.minLength}`);
+  if (Array.isArray(value)) {
+    if (schema.minItems !== undefined && value.length < schema.minItems) errors.push(`${path}: fewer than ${schema.minItems} items`);
+    if (schema.items) value.forEach((v, i) => validateAgainstSchema(v, schema.items!, `${path}[${i}]`, errors));
+  }
+  if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
+    const obj = value as Record<string, unknown>;
+    for (const req of schema.required ?? []) if (!(req in obj)) errors.push(`${path}: missing required "${req}"`);
+    if (schema.additionalProperties === false && schema.properties) {
+      for (const k of Object.keys(obj)) if (!(k in schema.properties)) errors.push(`${path}: unexpected property "${k}"`);
+    }
+    for (const [k, sub] of Object.entries(schema.properties ?? {})) {
+      if (k in obj) validateAgainstSchema(obj[k], sub, `${path}.${k}`, errors);
+    }
+  }
+}
+
+if (!existsSync(SCHEMA_PATH)) fail(`schema missing: ${SCHEMA_PATH} (author it first)`);
+const schema = JSON.parse(readFileSync(SCHEMA_PATH, 'utf8')) as Schema;
+const schemaErrors: string[] = [];
+validateAgainstSchema(manifest, schema, '$', schemaErrors);
+if (schemaErrors.length) fail(`manifest violates schema:\n${schemaErrors.slice(0, 30).join('\n')}`);
+
+// ---- API reference (generated) ---------------------------------------------------
+function esc(s: string): string { return s.replace(/\|/g, '\\|'); }
+function table(headers: string[], rows: string[][]): string {
+  return [`| ${headers.join(' | ')} |`, `| ${headers.map(() => '---').join(' | ')} |`, ...rows.map((r) => `| ${r.map(esc).join(' | ')} |`)].join('\n');
+}
+function buildApiReference(m: typeof manifest): string {
+  const lines: string[] = [];
+  lines.push('# API Reference (generated)');
+  lines.push('');
+  lines.push('> GENERATED by `tools/generate-capability-manifest.mts` from real registries and source. Do not edit by hand; regenerate with `./node_modules/.bin/tsx tools/generate-capability-manifest.mts`. Machine-readable form: [`capability-manifest.json`](capability-manifest.json).');
+  lines.push('');
+  lines.push(`Engine ${m.engine.version} · scene format v${m.engine.sceneFormatVersion} · graph format v${m.engine.graphFormatVersion} · blueprint format v${m.engine.blueprintFormatVersion} · build manifest v${m.engine.buildManifestVersion}. Counts: ${m.counts.commands} commands, ${m.counts.components} components, ${m.counts.scriptNodes} script nodes, ${m.counts.backendRoutes} backend routes.`);
+  lines.push('');
+  lines.push('## Platforms');
+  lines.push('');
+  lines.push(table(['Platform', 'State', 'Evidence / limits'], m.platforms.map((p) => [p.platform, p.state, p.evidence])));
+  lines.push('');
+  lines.push('## M0 commands');
+  lines.push('');
+  lines.push('Every command requires capability `scene.edit` unless noted, is submitted as a `CommandEnvelope` (or inside a `TransactionEnvelope`), and is undoable as one unit. Required params come from static analysis of `validate`/`apply`; optional params are read when present.');
+  lines.push('');
+  lines.push(table(['Command', 'Determinism', 'Required params', 'Optional params', 'Revalidate', 'Asset refs'],
+    m.commands.map((c) => [`\`${c.type}\``, c.determinism, c.requiredParams.map((p) => `\`${p}\``).join(', ') || '—', c.optionalParams.map((p) => `\`${p}\``).join(', ') || '—', c.hasRevalidate ? 'yes' : 'no', c.hasAssetRefs ? 'yes' : 'no'])));
+  lines.push('');
+  lines.push('## Components');
+  lines.push('');
+  for (const c of m.components) {
+    lines.push(`### \`${c.type}\``);
+    lines.push('');
+    lines.push(table(['Field', 'Type', 'Default', 'Range'], c.fields.map((f) => [`\`${f.name}\``, f.type, `\`${JSON.stringify(f.default)}\``, ('min' in f || 'max' in f) ? `${'min' in f ? f.min : '-inf'}..${'max' in f ? f.max : 'inf'}` : '—'])));
+    lines.push('');
+  }
+  lines.push('## Script nodes');
+  lines.push('');
+  const cats = [...new Set(m.scripting.nodes.map((n) => n.category))].sort();
+  for (const cat of cats) {
+    lines.push(`### ${cat}`);
+    lines.push('');
+    lines.push(table(['Node', 'Title', 'Kind', 'Capability', 'Persistence'],
+      m.scripting.nodes.filter((n) => n.category === cat).map((n) => [`\`${n.type}\``, n.title, n.kind, n.capability ? `\`${n.capability}\`` : '—', n.persistence ?? '—'])));
+    lines.push('');
+  }
+  lines.push(`Script diagnostic codes: ${m.scripting.diagnosticCodes.map((c) => `\`${c}\``).join(', ')}.`);
+  lines.push('');
+  lines.push(`Durable event types (never evicted): ${m.scripting.durableEventTypes.map((c) => `\`${c}\``).join(', ')}. External intent types (cannot run inside atomic blocks): ${m.scripting.externalIntentTypes.map((c) => `\`${c}\``).join(', ')}.`);
+  lines.push('');
+  lines.push('## Backend routes');
+  lines.push('');
+  lines.push('Auth `token` = `X-Aether-Token` header required (actor via `X-Aether-Actor`, default `owner`). `public` routes expose only health/version/dev-session data.');
+  lines.push('');
+  lines.push(table(['Method', 'Path', 'Auth', 'Request model'],
+    (m.backend.routes as { method: string; path: string; auth: string; requestModel?: string }[]).map((r) => [r.method, `\`${r.path}\``, r.auth, r.requestModel ? `\`${r.requestModel}\`` : '—'])));
+  lines.push('');
+  lines.push('## Backend request models');
+  lines.push('');
+  for (const [name, model] of Object.entries(m.backend.requestModels as Record<string, { fields: { name: string; type: string; required: boolean; default?: string }[] }>).sort()) {
+    lines.push(`### \`${name}\``);
+    lines.push('');
+    lines.push(table(['Field', 'Type', 'Required', 'Default'], model.fields.map((f) => [`\`${f.name}\``, `\`${f.type}\``, f.required ? 'yes' : 'no', f.default ? `\`${f.default}\`` : '—'])));
+    lines.push('');
+  }
+  lines.push('## CLI');
+  lines.push('');
+  lines.push(table(['Command', 'Usage', 'Exit codes'], (m.cli.commands as { name: string; usage: string; exitCodes: Record<string, string> }[]).map((c) => [`\`${c.name}\``, `\`${c.usage}\``, Object.entries(c.exitCodes).map(([k, v]) => `${k}=${v}`).join('; ')])));
+  lines.push('');
+  lines.push(`Doctor checks: ${m.cli.doctorChecks.map((c) => `\`${c.id}\` (${c.title})`).join(', ')}.`);
+  lines.push('');
+  lines.push('## Runtime classes');
+  lines.push('');
+  for (const [name, surf] of Object.entries(m.runtime.classes)) {
+    lines.push(`### \`${name}\``);
+    lines.push('');
+    lines.push(`Methods: ${surf.methods.map((x) => `\`${x}\``).join(', ') || '—'}.`);
+    if (surf.getters.length) lines.push(`Getters: ${surf.getters.map((x) => `\`${x}\``).join(', ')}.`);
+    lines.push('');
+  }
+  lines.push(`Fixed step: \`FIXED_DT = ${m.runtime.fixedDt}\` (60 Hz). Runtime entity ids: player \`${m.runtime.playerEntityId}\`, camera \`${m.runtime.cameraEntityId}\`. Input actions: ${m.runtime.inputActions.map((a) => `\`${a}\``).join(', ')}. SFX names: ${m.runtime.sfxNames.map((a) => `\`${a}\``).join(', ')}. Quest objective kinds: ${m.runtime.questObjectiveKinds.map((a) => `\`${a}\``).join(', ')}. NPC modes: ${m.runtime.npcModes.map((a) => `\`${a}\``).join(', ')}. Animation states: ${m.runtime.animStates.map((a) => `\`${a}\``).join(', ')}.`);
+  lines.push('');
+  lines.push('## Diagnostics');
+  lines.push('');
+  lines.push(`Geometry types: ${m.diagnostics.m13Types.map((t) => `\`${t}\``).join(', ')}. QA classes: ${m.diagnostics.qaClasses.map((t) => `\`${t}\``).join(', ')}. QA types: ${m.diagnostics.qaTypes.map((t) => `\`${t}\``).join(', ')}. Detector ${m.diagnostics.detectorVersion}, rules ${m.diagnostics.rulesVersion}.`);
+  lines.push('');
+  lines.push(table(['Function', 'Module', 'Writes scene'], m.diagnostics.functions.map((f) => [`\`${f.name}\``, f.module, f.writesScene ? 'yes' : 'no'])));
+  lines.push('');
+  lines.push('## Assets');
+  lines.push('');
+  lines.push(`Primitives (no asset file needed): ${m.assets.primitives.map((p) => `\`${p}\``).join(', ')}.`);
+  lines.push('');
+  lines.push(table(['Generator', 'Params'], m.assets.generators.map((g) => [`\`${g.id}\``, g.params.map((p) => `\`${p.name}\``).join(', ') || '—'])));
+  lines.push('');
+  lines.push(table(['License id', 'Name', 'Commercial use', 'Attribution'], m.assets.licenseCatalog.map((l) => [`\`${l.id}\``, l.name, l.commercialUse, l.attributionRequired ? 'required' : 'not required'])));
+  lines.push('');
+  lines.push(`Remote source adapters: ${m.assets.adapters.map((a) => `\`${a.id}\``).join(', ')}. Asset formats: ${m.assets.formats.map((f) => `\`${f.format}\` (${f.level})`).join(', ')}.`);
+  lines.push('');
+  lines.push('## World building & export');
+  lines.push('');
+  lines.push(`Terrain presets: ${m.worldBuilder.terrainPresets.map((p) => `\`${p}\``).join(', ')}. Blueprint POI kinds: ${m.worldBuilder.poiKinds.map((p) => `\`${p}\``).join(', ')}. Blueprint presets: ${m.worldBuilder.presets.map((p) => `\`${p.id}\``).join(', ')}. Build targets: ${m.buildExport.targets.map((t) => `\`${t}\``).join(', ')}. Build states: ${m.buildExport.buildStates.map((s) => `\`${s}\``).join(', ')}. Pipeline stages: ${m.buildExport.pipelineStages.map((s) => `\`${s}\``).join(' → ')}.`);
+  lines.push('');
+  lines.push('## Error codes');
+  lines.push('');
+  lines.push(table(['Code', 'Constant'], m.errors.map((e) => [`\`${e.code}\``, `\`ERR.${e.key}\``])));
+  lines.push('');
+  lines.push('## Verification status');
+  lines.push('');
+  lines.push(table(['Area', 'Status', 'Limits'], m.verification.areas.map((a) => [a.area, a.status, a.limits])));
+  lines.push('');
+  return lines.join('\n');
+}
+
+const manifestJson = `${JSON.stringify(manifest, null, 2)}\n`;
+const apiRef = buildApiReference(manifest);
+
+if (process.argv.includes('--check')) {
+  const curManifest = existsSync(MANIFEST_PATH) ? readFileSync(MANIFEST_PATH, 'utf8') : '';
+  const curRef = existsSync(API_REF_PATH) ? readFileSync(API_REF_PATH, 'utf8') : '';
+  if (curManifest !== manifestJson) fail('capability-manifest.json is stale; regenerate');
+  if (curRef !== apiRef) fail('10-api-reference.md is stale; regenerate');
+  console.log(`manifest check OK: ${manifest.counts.commands} commands, ${manifest.counts.components} components, ${manifest.counts.scriptNodes} nodes, ${manifest.counts.backendRoutes} routes`);
+} else {
+  writeFileSync(MANIFEST_PATH, manifestJson);
+  writeFileSync(API_REF_PATH, apiRef);
+  console.log(`wrote ${MANIFEST_PATH}`);
+  console.log(`wrote ${API_REF_PATH}`);
+  console.log(`counts: ${JSON.stringify(manifest.counts)}`);
+}
