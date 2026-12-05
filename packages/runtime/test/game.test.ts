@@ -442,6 +442,47 @@ describe('M6 save robustness (P2 review #3 actions)', () => {
     rt2.dispose();
     rt3.dispose();
   });
+
+  it('FID-02: objective text persists across save/load; old-format save (no objective field) loads with initial objective', async () => {
+    const storage = new MemorySaveStorage();
+    const rt = new GameRuntime();
+    await rt.load(structuredClone(scene1));
+    settle(rt);
+    rt.objective = 'Gather 3 vale crystals';
+    rt.state.addItem('crystal');
+    const saved = rt.save(storage);
+    expect(saved.objective).toBe('Gather 3 vale crystals');
+    expect(parseSave(storage.read('slot1')!).objective).toBe('Gather 3 vale crystals');
+
+    const rt2 = new GameRuntime();
+    await rt2.load(structuredClone(scene1));
+    settle(rt2);
+    rt2.objective = 'Talk to Elder Mira in the village'; // initial objective from start scripts
+    rt2.loadSave(storage);
+    expect(rt2.objective).toBe('Gather 3 vale crystals');
+
+    // Old-format save: strip the field; load must succeed and keep the
+    // initial objective (no crash, no reset to empty).
+    const oldJson = JSON.parse(storage.read('slot1')!) as Record<string, unknown>;
+    delete oldJson['objective'];
+    const oldStorage = new MemorySaveStorage();
+    oldStorage.write('slot1', JSON.stringify(oldJson));
+    const rt3 = new GameRuntime();
+    await rt3.load(structuredClone(scene1));
+    settle(rt3);
+    rt3.objective = 'Talk to Elder Mira in the village';
+    expect(rt3.loadSave(oldStorage)).not.toBeNull();
+    expect(rt3.objective).toBe('Talk to Elder Mira in the village');
+    expect(rt3.state.itemCount('crystal')).toBe(1);
+
+    // Malformed objective is rejected by parseSave.
+    const badJson = JSON.parse(storage.read('slot1')!) as Record<string, unknown>;
+    badJson['objective'] = 42;
+    expect(() => parseSave(JSON.stringify(badJson))).toThrow(/objective invalid/);
+    rt.dispose();
+    rt2.dispose();
+    rt3.dispose();
+  });
 });
 
 describe('M9 runtime parameters from scene settings', () => {

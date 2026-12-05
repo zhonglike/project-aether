@@ -52,6 +52,10 @@ export interface SaveData {
   savedAt: string;
   /** M14 visual-script state; absent in pre-M14 saves. */
   scriptState?: ScriptSaveState;
+  /** FID-02 (judge finding, 2026-12-05): current HUD objective text
+   * (set by ui.setObjective). Absent in older saves — those load with
+   * the scene's initial objective and no error. */
+  objective?: string;
 }
 
 export interface SaveStorage {
@@ -192,6 +196,7 @@ export function parseSave(json: string): SaveData {
   if (!isStrArray(data.firedTriggers)) throw bad('firedTriggers invalid');
   if (typeof data.playTimeSec !== 'number' || !Number.isFinite(data.playTimeSec) || data.playTimeSec < 0) throw bad('playTimeSec invalid');
   if (typeof data.savedAt !== 'string') throw bad('savedAt invalid');
+  if (data.objective !== undefined && (typeof data.objective !== 'string' || data.objective.length > 2000)) throw bad('objective invalid');
   if (data.scriptState !== undefined) {
     const ss = data.scriptState;
     if (typeof ss !== 'object' || ss === null || Array.isArray(ss)) throw bad('scriptState invalid');

@@ -1099,6 +1099,9 @@ export class GameRuntime {
     if (this.scriptInstances.size > 0 || this.scriptOverrides.size > 0 || this.scriptPersistentFields.size > 0) {
       data.scriptState = this.collectScriptState();
     }
+    // FID-02: persist the current HUD objective text so a loaded save
+    // shows the mid-quest objective, not the scene's initial one.
+    data.objective = this.objective;
     // Two-phase write (P2 M6 action): stage to a temp slot, verify it
     // round-trips through parseSave, then publish to the main slot. A
     // failure at any point leaves the previous save readable: storage
@@ -1128,6 +1131,9 @@ export class GameRuntime {
     }
     this.state.restore(data);
     if (data.scriptState) this.restoreScriptState(data.scriptState);
+    // FID-02: restore persisted objective; older saves without the
+    // field keep the scene's initial objective (set by start scripts).
+    if (data.objective !== undefined) this.objective = data.objective;
     this.player?.teleport(data.player.position, data.player.yaw, data.player.pitch);
     if (this.player) this.player.cameraMode = data.player.cameraMode;
     this.hideConsumed();

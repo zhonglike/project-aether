@@ -269,25 +269,43 @@ function buildNavField(ctx: QaCtx): NavField | null {
       }
     }
   }
-  // Obstacles: entity AABBs rising above terrain; bridge decks unblock.
+  // Obstacles: entity AABBs rising above terrain. Bridge decks unblock
+  // water/terrain-height blocking (the deck is walkable across the
+  // river), but FID-01 (judge finding, 2026-12-05): a blocking entity
+  // standing ON a deck (closed gate/door) must still block its cells —
+  // the previous force-clear erased deck obstacles and made gated
+  // bridges invisible to this detector. Deck-cell obstacle tests use
+  // the deck height (bridge deckHeight) as the ground reference, and
+  // an entity only blocks a deck cell if it rises from deck level
+  // (bounds bottom below deck+threshold): a raised/open gate whose
+  // bounds start above that band does not block, and low decorative
+  // props (top within the threshold above deck) stay clear.
   const deckCells = new Set<number>();
+  const deckHeightAt = new Map<number, number>();
   for (const e of Object.values(ctx.scene.entities)) {
     const bridge = e.components['Bridge'];
-    if (bridge) {
-      const from = bridge['from'] as { x: number; z: number }, to = bridge['to'] as { x: number; z: number };
-      const w = numOf(bridge['width'], 4) / 2;
-      const steps = Math.max(2, Math.ceil(Math.hypot(to.x - from.x, to.z - from.z) / (cs / 2)));
-      for (let i = 0; i <= steps; i++) {
-        const x = from.x + ((to.x - from.x) * i) / steps, z = from.z + ((to.z - from.z) * i) / steps;
-        const cx = Math.floor((x - g.originX) / cs), cz = Math.floor((z - g.originZ) / cs);
-        const span = Math.ceil(w / cs);
-        for (let dz = -span; dz <= span; dz++) for (let dx = -span; dx <= span; dx++) {
-          const nx = cx + dx, nz = cz + dz;
-          if (nx >= 0 && nz >= 0 && nx < cols && nz < rows) deckCells.add(nz * cols + nx);
+    if (!bridge) continue;
+    const from = bridge['from'] as { x: number; z: number }, to = bridge['to'] as { x: number; z: number };
+    const w = numOf(bridge['width'], 4) / 2;
+    const deckY = numOf(bridge['deckHeight'], 0);
+    const steps = Math.max(2, Math.ceil(Math.hypot(to.x - from.x, to.z - from.z) / (cs / 2)));
+    for (let i = 0; i <= steps; i++) {
+      const x = from.x + ((to.x - from.x) * i) / steps, z = from.z + ((to.z - from.z) * i) / steps;
+      const cx = Math.floor((x - g.originX) / cs), cz = Math.floor((z - g.originZ) / cs);
+      const span = Math.ceil(w / cs);
+      for (let dz = -span; dz <= span; dz++) for (let dx = -span; dx <= span; dx++) {
+        const nx = cx + dx, nz = cz + dz;
+        if (nx >= 0 && nz >= 0 && nx < cols && nz < rows) {
+          const idx = nz * cols + nx;
+          deckCells.add(idx);
+          deckHeightAt.set(idx, Math.max(deckHeightAt.get(idx) ?? -Infinity, deckY));
         }
       }
-      continue;
     }
+  }
+  const obstacleBlocked = new Set<number>();
+  for (const e of Object.values(ctx.scene.entities)) {
+    if (e.components['Bridge']) continue;
     if (e.components['Road'] || e.components['River'] || e.components['WaterBody']) continue;
     if (['Light', 'Camera', 'PlayerStart', 'Quest', 'Trigger', 'Item', 'Interactable', 'Npc'].some((c) => e.components[c])) continue;
     const b = ctx.geo.worldBounds(e.id);
@@ -297,11 +315,25 @@ function buildNavField(ctx: QaCtx): NavField | null {
     for (let cz = z0; cz <= z1; cz++) {
       for (let cx = x0; cx <= x1; cx++) {
         const idx = cz * cols + cx;
-        if (b.max.y - heights[idx]! > ctx.cfg.navObstacleHeight) blocked[idx] = 1;
+        const deckY = deckHeightAt.get(idx);
+        if (deckY !== undefined) {
+          // On a bridge deck: block only if the entity rises from deck
+          // level above the obstacle threshold. Entities floating
+          // above the band (opened/raised gates) and low props whose
+          // top stays within the threshold do not block.
+          if (b.min.y < deckY + ctx.cfg.navObstacleHeight && b.max.y - deckY > ctx.cfg.navObstacleHeight) {
+            blocked[idx] = 1;
+            obstacleBlocked.add(idx);
+          }
+        } else if (b.max.y - heights[idx]! > ctx.cfg.navObstacleHeight) {
+          blocked[idx] = 1;
+          obstacleBlocked.add(idx);
+        }
       }
     }
   }
-  for (const idx of deckCells) blocked[idx] = 0;
+  // Decks unblock water/terrain blocking, never entity obstacles.
+  for (const idx of deckCells) if (!obstacleBlocked.has(idx)) blocked[idx] = 0;
   // BFS from PlayerStart over walkable cells (step constraint).
   const reachable = new Uint8Array(cols * rows);
   const starts = Object.values(ctx.scene.entities).filter((e) => e.components['PlayerStart']);

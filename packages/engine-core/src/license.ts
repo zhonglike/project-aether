@@ -220,6 +220,24 @@ export function judgeLicense(record: LicenseRecord): LicenseJudgement {
   let denied = false;
 
   for (const { name, layer } of layers) {
+    // FID-04 (judge finding 2026-12-05): catalog-consistency check. A
+    // layer naming a catalog license but recording different commercial
+    // terms cannot be trusted in either direction (a tampered or
+    // mis-transcribed record could launder an NC license into a
+    // commercial one) — quarantine until a human resolves it. Records
+    // built via layerFromCatalog are exact by construction; custom
+    // licenses (not in the catalog) are unaffected. Obligation fields
+    // take the stricter of recorded/catalog below.
+    const catalogEntry = LICENSE_CATALOG[layer.licenseId];
+    if (catalogEntry && layer.verification === 'verified') {
+      const ct = catalogEntry.terms;
+      if (layer.terms.commercialUse !== ct.commercialUse || layer.terms.embedInCommercialGame !== ct.embedInCommercialGame) {
+        quarantined = true;
+        restrictiveLayers.push(name);
+        reasons.push(`${name} layer terms conflict with catalog for ${layer.licenseId} (recorded commercialUse=${layer.terms.commercialUse}/embed=${layer.terms.embedInCommercialGame}, catalog commercialUse=${ct.commercialUse}/embed=${ct.embedInCommercialGame})`);
+        continue;
+      }
+    }
     if (layer.verification !== 'verified') {
       quarantined = true;
       restrictiveLayers.push(name);
@@ -237,9 +255,11 @@ export function judgeLicense(record: LicenseRecord): LicenseJudgement {
       restrictiveLayers.push(name);
       reasons.push(`${name} layer (${layer.licenseId}) denies commercial use`);
     }
-    if (layer.terms.attributionRequired) obligations.push(`attribution required (${name}: ${layer.licenseId})`);
-    if (layer.terms.shareAlike) obligations.push(`share-alike applies to derivatives (${name}: ${layer.licenseId})`);
-    if (layer.terms.modificationsAllowed === false) obligations.push(`modifications not allowed (${name}: ${layer.licenseId})`);
+    // Obligations take the stricter of recorded/catalog terms (FID-04).
+    const ct = catalogEntry?.terms;
+    if (layer.terms.attributionRequired || ct?.attributionRequired) obligations.push(`attribution required (${name}: ${layer.licenseId})`);
+    if (layer.terms.shareAlike || ct?.shareAlike) obligations.push(`share-alike applies to derivatives (${name}: ${layer.licenseId})`);
+    if (layer.terms.modificationsAllowed === false || ct?.modificationsAllowed === false) obligations.push(`modifications not allowed (${name}: ${layer.licenseId})`);
     for (const r of layer.terms.restrictions) obligations.push(`${r} (${name})`);
   }
 

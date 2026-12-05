@@ -143,4 +143,27 @@ describe('M16 export gate', () => {
     expect(m1).toContain('modelWeights');
     expect(m1).toContain('decimated');
   });
+
+  it('FID-04: catalog-id layer with laundered commercial terms -> quarantined (catalog consistency)', () => {
+    const r = rec('CC-BY-NC-4.0');
+    // Tampered/mis-transcribed record: NC id but commercial terms recorded.
+    r.asset = { ...r.asset, terms: { ...r.asset.terms, commercialUse: 'allowed', embedInCommercialGame: 'allowed' } };
+    const j = judgeLicense(r);
+    expect(j.menu).toBe('unverified');
+    expect(j.commercialAllowed).toBe(false);
+    expect(j.reasons.some((x) => x.includes('conflict with catalog'))).toBe(true);
+  });
+
+  it('FID-04: catalog-consistent records unchanged; custom license unaffected; stricter catalog obligation applies', () => {
+    expect(judgeLicense(rec('CC-BY-NC-4.0')).menu).toBe('noncommercial');
+    const custom = rec('CC0-1.0');
+    custom.asset = { ...custom.asset, licenseId: 'custom', licenseName: 'Custom', terms: { ...custom.asset.terms } };
+    expect(judgeLicense(custom).menu).toBe('commercial');
+    // Recorded attribution dropped but catalog requires it -> obligation from catalog.
+    const by = rec('CC-BY-4.0');
+    by.asset = { ...by.asset, terms: { ...by.asset.terms, attributionRequired: false } };
+    const j = judgeLicense(by);
+    expect(j.menu).toBe('commercial');
+    expect(j.obligations.some((o) => o.includes('attribution'))).toBe(true);
+  });
 });

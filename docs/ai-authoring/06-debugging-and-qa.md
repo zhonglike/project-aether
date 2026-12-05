@@ -89,6 +89,13 @@ re-plan.
 - `compileGraph(graph)` — full graph validation with located diagnostics
   (`MISSING_INPUT`, `PERMISSION_NOT_GRANTED`, `EXEC_CYCLE`, `UNREACHABLE`
   warnings, …). `rt.scriptDiagnostics` shows why a graph was disabled.
+  **Warnings do not block `graph.save` or builds** — an `UNREACHABLE`
+  warning on a quest/gate effect node means that gameplay silently never
+  fires. Treat zero diagnostics (errors AND warnings) as the bar before
+  saving a graph; the editor QA panel （诊断） lists graph compile
+  diagnostics next to geometry/QA findings. Navigation detection covers
+  gates standing on bridge decks: a closed gate makes objectives beyond
+  it `NAV_UNREACHABLE` (an opened/raised gate and low deck props do not).
 - `ex.historyTimeline(limit)` — the durable command/decision timeline:
   what committed, what was rejected, and why.
 - `aether doctor` — environment/structure/license health, read-only.
@@ -121,6 +128,9 @@ exact) plus a playthrough retest per fault.
 
 - Zero error-severity issues in both reports; every warning either fixed
   or explicitly accepted with a reason.
+- Zero graph compile diagnostics (errors and warnings, incl.
+  `UNREACHABLE`) before `graph.save` — warnings are non-blocking, so
+  this check is yours to enforce.
 - Repair loop converges (bounded rounds; same issue ids do not recur).
 - Playthrough assertions still pass after repairs.
 - Undoing the repair transaction restores the faulty state (proof the

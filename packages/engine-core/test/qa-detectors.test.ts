@@ -206,6 +206,74 @@ describe('M32 navigation detector', () => {
     expect(issues[0]!.evidence).toContain('patrol point 1');
   });
 
+  // FID-01 (judge finding 2026-12-05): bridge-deck cells must respect
+  // blocking entities standing on the deck. River channel (height -3,
+  // water surface -0.5) crossed only by a bridge at deckHeight 0.
+  function bridgeScene(gate: 'closed' | 'open' | 'none', deco?: 'low' | 'pole'): SceneData {
+    const scene = flatScene([spawn(-20, 0)]);
+    const g = scene.terrain.grid!;
+    for (let z = 0; z < g.depth; z++) for (let x = 0; x < g.width; x++) {
+      const wx = g.originX + x * g.cellSize;
+      if (Math.abs(wx) <= 4) setVertex(g, x, z, -3);
+    }
+    scene.entities['river'] = entity('river', { Transform: T(0, -0.5, 0), WaterBody: { radius: 9, waterLevel: -0.5 } });
+    scene.entities['bridge'] = entity('bridge', {
+      Transform: T(0, 0, 0),
+      Bridge: { from: { x: -10, z: 0 }, to: { x: 10, z: 0 }, width: 4, deckHeight: 0, pierSpacing: 8 },
+    });
+    scene.entities['gem'] = entity('gem', { Transform: T(20, 0.5, 0), Item: { itemId: 'gem', displayName: 'Gem' } });
+    if (gate !== 'none') {
+      const gateY = gate === 'closed' ? 1.5 : 4.5; // open: bounds 3..6, above deck+0.6 band
+      scene.entities['gate'] = entity('gate', {
+        Transform: T(0, gateY, 0),
+        Collider: { shape: 'box', size: { x: 1, y: 3, z: 5 }, isTrigger: false },
+        MeshRenderer: { mesh: { assetId: '' }, primitive: 'box', material: 'default' },
+      });
+    }
+    if (deco === 'low') {
+      scene.entities['deco'] = entity('deco', {
+        Transform: T(0, 0.25, 1),
+        Collider: { shape: 'box', size: { x: 1, y: 0.5, z: 1 }, isTrigger: false },
+        MeshRenderer: { mesh: { assetId: '' }, primitive: 'box', material: 'default' },
+      });
+    }
+    if (deco === 'pole') {
+      scene.entities['deco'] = entity('deco', {
+        Transform: T(0, 1.5, 1.5),
+        Collider: { shape: 'box', size: { x: 0.4, y: 3, z: 0.4 }, isTrigger: false },
+        MeshRenderer: { mesh: { assetId: '' }, primitive: 'box', material: 'default' },
+      });
+    }
+    return scene;
+  }
+
+  it('FID-01a: bridge without gate -> item across river reachable (deck still unblocks water)', () => {
+    const r = diagnoseQa(bridgeScene('none'), 1, { assetIndex: [] });
+    expect(r.issues.filter((i) => i.detectorClass === 'navigation')).toHaveLength(0);
+  });
+
+  it('FID-01b: closed gate on bridge -> NAV_UNREACHABLE for the item beyond', () => {
+    const r = diagnoseQa(bridgeScene('closed'), 1, { assetIndex: [] });
+    const issues = r.issues.filter((i) => i.type === 'NAV_UNREACHABLE');
+    expect(issues.length).toBeGreaterThanOrEqual(1);
+    expect(issues.some((i) => i.objectId === 'gem')).toBe(true);
+  });
+
+  it('FID-01c: open (raised) gate on bridge -> no nav finding', () => {
+    const r = diagnoseQa(bridgeScene('open'), 1, { assetIndex: [] });
+    expect(r.issues.filter((i) => i.detectorClass === 'navigation')).toHaveLength(0);
+  });
+
+  it('FID-01d FP guard: low decorative prop on deck (top within obstacle threshold) stays clear', () => {
+    const r = diagnoseQa(bridgeScene('none', 'low'), 1, { assetIndex: [] });
+    expect(r.issues.filter((i) => i.detectorClass === 'navigation')).toHaveLength(0);
+  });
+
+  it('FID-01e FP guard: narrow tall prop on deck blocks its cell but path goes around -> no finding', () => {
+    const r = diagnoseQa(bridgeScene('none', 'pole'), 1, { assetIndex: [] });
+    expect(r.issues.filter((i) => i.detectorClass === 'navigation')).toHaveLength(0);
+  });
+
   it('M32-T23 incomplete: no PlayerStart -> navigation skipped explicitly', () => {
     const scene = flatScene([entity('gem', { Transform: T(0, 0.5, 0), Item: { itemId: 'gem', displayName: 'Gem' } })]);
     const r = diagnoseQa(scene, 1, { assetIndex: [] });

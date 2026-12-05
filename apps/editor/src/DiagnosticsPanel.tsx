@@ -11,8 +11,34 @@ import {
   diagnoseScene, diagnoseQa, qaReportAsDiagnosticReport, planBatchFix, templateExplainer,
   type DiagnosticIssue, type DiagnosticReport, type QaReport, type QaAssetIndexEntry, type QaInputs,
 } from '@aether/engine-core';
+import { parseGraph, compileGraph, type GraphDiagnostic, type GraphDocument } from '@aether/scripting';
 import { useEditor } from './store.js';
 import { apiClient } from './api.js';
+
+/** FID-03 (judge finding 2026-12-05): script-graph compile diagnostics
+ * (incl. UNREACHABLE warnings) surfaced in the QA panel next to the
+ * geometry/QA findings, so a disconnected quest chain is visible in
+ * one place instead of only inside the script editor. Warnings stay
+ * warnings — they do not block save/build (see M17 report decision);
+ * errors mean the graph is disabled at runtime. */
+export interface GraphDiagnosticEntry extends GraphDiagnostic { graphId: string }
+
+function collectGraphDiagnostics(mirror: { settings: Record<string, unknown> }): GraphDiagnosticEntry[] {
+  const raw = (mirror.settings['graphs'] ?? {}) as Record<string, unknown>;
+  const parsed = new Map<string, GraphDocument>();
+  const out: GraphDiagnosticEntry[] = [];
+  for (const [graphId, g] of Object.entries(raw)) {
+    const { graph, diagnostics } = parseGraph(g);
+    for (const d of diagnostics) out.push({ ...d, graphId });
+    if (graph) parsed.set(graphId, graph);
+  }
+  const all = Object.fromEntries(parsed);
+  for (const [graphId, graph] of parsed) {
+    const { diagnostics } = compileGraph(graph, { graphs: all });
+    for (const d of diagnostics) out.push({ ...d, graphId });
+  }
+  return out;
+}
 
 interface FixRecord {
   at: string;
@@ -32,6 +58,7 @@ interface FixRecord {
 interface DiagnosticsUiState {
   report: DiagnosticReport | null;
   qaReport: QaReport | null;
+  graphDiagnostics: GraphDiagnosticEntry[];
   selected: Set<string>;
   records: FixRecord[];
   lastComparison: FixRecord | null;
@@ -40,6 +67,7 @@ interface DiagnosticsUiState {
 const useDiagnosticsUi = create<DiagnosticsUiState>((set) => ({
   report: null,
   qaReport: null,
+  graphDiagnostics: [],
   selected: new Set(),
   records: [],
   lastComparison: null,
@@ -118,6 +146,7 @@ export function DiagnosticsPanel() {
   const setSelection = useEditor((s) => s.setSelection);
   const toast = useToast();
   const qaReport = useDiagnosticsUi((s) => s.qaReport);
+  const graphDiagnostics = useDiagnosticsUi((s) => s.graphDiagnostics);
   const report = useDiagnosticsUi((s) => s.report);
   const selected = useDiagnosticsUi((s) => s.selected);
   const records = useDiagnosticsUi((s) => s.records);
@@ -147,7 +176,8 @@ export function DiagnosticsPanel() {
     if (assetIndex) qaInputs.assetIndex = assetIndex;
     const qa = diagnoseQa(st.mirror, st.revision, qaInputs);
     const merged = mergedReport(m13, qa);
-    useDiagnosticsUi.getState().set({ report: merged, qaReport: qa, selected: defaultSelection(merged, st.mirror) });
+    const graphDiagnostics = collectGraphDiagnostics(st.mirror);
+    useDiagnosticsUi.getState().set({ report: merged, qaReport: qa, graphDiagnostics, selected: defaultSelection(merged, st.mirror) });
     setConfirming(false);
     return merged;
   };
@@ -241,6 +271,7 @@ export function DiagnosticsPanel() {
       runDetection: () => runDetection(),
       getReport: () => useDiagnosticsUi.getState().report,
       getQaReport: () => useDiagnosticsUi.getState().qaReport,
+      getGraphDiagnostics: () => useDiagnosticsUi.getState().graphDiagnostics,
       getRecords: () => useDiagnosticsUi.getState().records,
       authorizeFix: (ids: string[]) => executeFix(ids),
       selectIssue: (issueId: string) => {
@@ -288,6 +319,27 @@ export function DiagnosticsPanel() {
           )}
           {report.issues.length === 0 && (
             <div style={{ fontSize: 12, color: 'var(--aether-success, #4caf50)' }}>无问题：支撑、路网、桥梁与边界检查全部通过。</div>
+          )}
+          <div style={{ fontSize: 12, fontWeight: 700, opacity: 0.85, marginTop: 6 }}>
+            脚本图编译诊断（{graphDiagnostics.length}）
+          </div>
+          {graphDiagnostics.length === 0 ? (
+            <div style={{ fontSize: 12, opacity: 0.75 }}>脚本图编译无诊断（含警告）。</div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              {graphDiagnostics.map((d, i) => (
+                <div key={`${d.graphId}-${d.code}-${d.nodeId ?? ''}-${i}`} data-graph-diagnostic={d.code} style={{ fontSize: 12, border: '1px solid var(--aether-border)', borderRadius: 8, padding: 8 }}>
+                  <span style={{ fontWeight: 600, color: d.severity === 'error' ? 'var(--aether-danger, #e57373)' : 'var(--aether-warning, #ffb74d)' }}>
+                    {d.severity === 'error' ? '错误' : '警告'} {d.code}
+                  </span>
+                  <span style={{ opacity: 0.8 }}> · 图 {d.graphId}{d.nodeId ? ` · 节点 ${d.nodeId}` : ''}</span>
+                  <div style={{ opacity: 0.85, marginTop: 2 }}>{d.message}</div>
+                  {d.code === 'UNREACHABLE' && (
+                    <div style={{ opacity: 0.65, marginTop: 2 }}>该节点从任何事件入口不可达：若它承担任务/开门等关键效果，对应玩法将无法触发（警告不阻断保存与构建，请在脚本图中修复连线）。</div>
+                  )}
+                </div>
+              ))}
+            </div>
           )}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {report.issues.map((issue, issueIdx) => {
