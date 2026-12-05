@@ -13,6 +13,28 @@ import { WorldRenderer } from './world-mesh.js';
 
 interface Vec3 { x: number; y: number; z: number }
 
+/**
+ * Frame timer replacing the deprecated Three.js Clock class
+ * windows-fix 8). Semantics preserved: getDelta() returns seconds
+ * since the previous call (first call returns 0) and accumulates
+ * into elapsedTime, which render() reads after getDelta().
+ */
+export class FrameClock {
+  elapsedTime = 0;
+  private lastMs: number | null = null;
+
+  getDelta(nowMs: number = performance.now()): number {
+    if (this.lastMs === null) {
+      this.lastMs = nowMs;
+      return 0;
+    }
+    const dt = Math.max(0, (nowMs - this.lastMs) / 1000);
+    this.lastMs = nowMs;
+    this.elapsedTime += dt;
+    return dt;
+  }
+}
+
 /** Built-in primitive meshes (M1 scatter / M3 placement without assets). */
 export function buildPrimitive(kind: string | undefined, material: THREE.Material): THREE.Object3D {
   switch (kind) {
@@ -104,7 +126,7 @@ export class ThreeBackend implements IRenderBackend {
   private mixers = new Map<string, THREE.AnimationMixer>();
   private loader = new GLTFLoader();
   private loadedAssets = new Map<string, THREE.Object3D>();
-  private clock = new THREE.Clock();
+  private clock = new FrameClock();
   private lastFrameMs = 0;
   private fpsEma = 60;
   private grid: THREE.GridHelper;
