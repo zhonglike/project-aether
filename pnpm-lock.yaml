@@ -576,6 +576,9 @@ importers:
       '@aether/modeling':
         specifier: workspace:*
         version: link:../../packages/modeling
+      '@aether/multiplayer':
+        specifier: workspace:*
+        version: link:../../packages/multiplayer
       '@aether/perf-lab':
         specifier: workspace:*
         version: link:../../packages/perf-lab

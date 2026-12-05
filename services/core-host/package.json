@@ -12,13 +12,14 @@
   "dependencies": {
     "@aether/asset-library": "workspace:*",
     "@aether/asset-pipeline": "workspace:*",
+    "@aether/build-export": "workspace:*",
     "@aether/engine-core": "workspace:*",
-    "@aether/modeling": "workspace:*",
-    "@aether/providers": "workspace:*",
     "@aether/external-tools": "workspace:*",
-    "@aether/world-builder": "workspace:*",
+    "@aether/modeling": "workspace:*",
+    "@aether/multiplayer": "workspace:*",
     "@aether/perf-lab": "workspace:*",
-    "@aether/build-export": "workspace:*"
+    "@aether/providers": "workspace:*",
+    "@aether/world-builder": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^26.6.11"

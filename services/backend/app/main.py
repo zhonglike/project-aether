@@ -252,6 +252,29 @@ class ExportForgeax(BaseModel):
     waivers: list[ExportWaiver] | None = None
 
 
+class MpStart(BaseModel):
+    tcpPort: int | None = None
+    wsPort: int | None = None
+    host: str | None = None
+    maxPlayers: int | None = None
+    hostPlayerName: str | None = None
+    transports: list[str] | None = None
+
+
+class MpKick(BaseModel):
+    sessionId: str
+    reason: str | None = None
+
+
+class MpRole(BaseModel):
+    sessionId: str
+    role: str
+
+
+class MpRevoke(BaseModel):
+    sessionId: str
+
+
 class PerfPreset(BaseModel):
     preset: str
     custom: dict | None = None
@@ -896,6 +919,75 @@ def export_forgeax(scene_id: str, body: ExportForgeax, x_aether_token: str | Non
     result = ipc_or_502(lambda: client.call("exportConvertForgeax", body.model_dump(exclude_none=True), timeout=1500.0))
     db.audit(actor, scene_id, "export.forgeax", {"ok": result.get("ok")})
     return result
+
+
+# ---- M34 multiplayer --------------------------------------------------------
+
+
+@app.post("/api/scenes/{scene_id}/multiplayer/start")
+def mp_start(scene_id: str, body: MpStart, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.call("mpStart", body.model_dump(exclude_none=True), timeout=30.0))
+    db.audit(actor, scene_id, "multiplayer.start", {"addresses": (result.get("status") or {}).get("addresses")})
+    return result
+
+
+@app.post("/api/scenes/{scene_id}/multiplayer/stop")
+def mp_stop(scene_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.call("mpStop", {}, timeout=30.0))
+    db.audit(actor, scene_id, "multiplayer.stop", {})
+    return result
+
+
+@app.get("/api/scenes/{scene_id}/multiplayer/status")
+def mp_status(scene_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    return ipc_or_502(lambda: client.call("mpStatus", {}))
+
+
+@app.post("/api/scenes/{scene_id}/multiplayer/kick")
+def mp_kick(scene_id: str, body: MpKick, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.call("mpKick", body.model_dump(exclude_none=True)))
+    db.audit(actor, scene_id, "multiplayer.kick", {"sessionId": body.sessionId, "ok": result.get("ok")})
+    return result
+
+
+@app.post("/api/scenes/{scene_id}/multiplayer/role")
+def mp_role(scene_id: str, body: MpRole, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.call("mpSetRole", body.model_dump(exclude_none=True)))
+    db.audit(actor, scene_id, "multiplayer.role", {"sessionId": body.sessionId, "role": body.role, "ok": result.get("ok")})
+    return result
+
+
+@app.post("/api/scenes/{scene_id}/multiplayer/revoke")
+def mp_revoke(scene_id: str, body: MpRevoke, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.call("mpRevoke", body.model_dump(exclude_none=True)))
+    db.audit(actor, scene_id, "multiplayer.revoke", {"sessionId": body.sessionId, "ok": result.get("ok")})
+    return result
+
+
+@app.get("/api/scenes/{scene_id}/multiplayer/log")
+def mp_log(scene_id: str, limit: int = 100, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    return ipc_or_502(lambda: client.call("mpLog", {"limit": limit}))
 
 
 # ---- M38 external tools -----------------------------------------------------

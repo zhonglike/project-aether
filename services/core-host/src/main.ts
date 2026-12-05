@@ -36,6 +36,8 @@ import type { ExportWaiver } from '@aether/engine-core';
 import { fileURLToPath } from 'node:url';
 import * as crypto from 'node:crypto';
 import { AuthorityLock } from './lock.js';
+import { MultiplayerHost } from './multiplayer-host.js';
+import type { MpRole } from '@aether/multiplayer';
 import { formatTcpEndpoint, resolveTransport, type IpcTransport } from './transport.js';
 
 const PROTOCOL_VERSION = 1;
@@ -348,6 +350,22 @@ async function main(): Promise<void> {
   // runs the graceful shutdown after the response frame is written.
   let shutdownRequested = false;
 
+  // M34: multiplayer server embedded in this authority process. Scene
+  // writes from network intents go through executor.submit (M0) with
+  // the same checkpoint/authority-loss handling as IPC submits.
+  const mpHost = new MultiplayerHost({
+    executor,
+    sceneDir: args.sceneDir,
+    sceneId,
+    fencingEpoch: () => lock.info.fencingEpoch,
+    assertOwned: () => lock.assertOwned(),
+    onSubmitResult: (result) => {
+      if (result.status === 'committed') maybeCheckpoint();
+      exitIfAuthorityLost(result);
+    },
+    audit: (entry) => audits.push(entry),
+  });
+
   const handleMethod = async (req: IpcRequest, boundActor: string): Promise<unknown> => {
     const method = req.method ?? '';
     const params = req.params ?? {};
@@ -356,7 +374,7 @@ async function main(): Promise<void> {
       throw new AetherError(ERR.IPC_ACTOR, `actor ${req.actor} does not match session-bound actor ${boundActor}`);
     }
     const actor = boundActor;
-    const isWrite = ['submit', 'submitTransaction', 'undo', 'redo', 'grant', 'revoke', 'checkpoint', 'shutdown', 'stageAsset', 'publishAsset', 'importAsset', 'libraryImport', 'librarySetLicense', 'libraryRecoverStaging', 'libraryDownload', 'generationCreate', 'generationCancel', 'generationRetry', 'toolsDiscover', 'toolsRegister', 'toolsProbe', 'toolsSetEnabled', 'toolTaskCreate', 'toolTaskCancel', 'toolTaskRetry', 'toolTaskApproveSuggestion', 'toolScriptRegister', 'toolScriptAuthorize', 'worldBlueprintSave', 'worldBlueprintRollback', 'worldGenerate', 'worldRepair', 'worldAgentRequirement', 'perfSetPreset', 'exportBuild', 'exportConvertForgeax'].includes(method);
+    const isWrite = ['submit', 'submitTransaction', 'undo', 'redo', 'grant', 'revoke', 'checkpoint', 'shutdown', 'stageAsset', 'publishAsset', 'importAsset', 'libraryImport', 'librarySetLicense', 'libraryRecoverStaging', 'libraryDownload', 'generationCreate', 'generationCancel', 'generationRetry', 'toolsDiscover', 'toolsRegister', 'toolsProbe', 'toolsSetEnabled', 'toolTaskCreate', 'toolTaskCancel', 'toolTaskRetry', 'toolTaskApproveSuggestion', 'toolScriptRegister', 'toolScriptAuthorize', 'worldBlueprintSave', 'worldBlueprintRollback', 'worldGenerate', 'worldRepair', 'worldAgentRequirement', 'perfSetPreset', 'exportBuild', 'exportConvertForgeax', 'mpStart', 'mpStop', 'mpKick', 'mpSetRole', 'mpRevoke'].includes(method);
     if (isWrite) lock.assertOwned();
     const requireCap = (capability: string): void => {
       if (!executor.permissions.has(actor, capability)) {
@@ -408,6 +426,7 @@ async function main(): Promise<void> {
           revision: executor.currentRevision, stateHash: executor.getStateHash(),
           writeBlocked: executor.writeBlocked, writeBlockedReason: executor.writeBlockedReason,
           permissions: executor.permissions.snapshot(), sceneId,
+          multiplayer: mpHost.status(),
         };
       case 'submit': {
         const cmd = params['command'] as CommandEnvelope;
@@ -1072,6 +1091,58 @@ async function main(): Promise<void> {
         audits.push({ event: 'export.forgeax', ok: result.ok, dispositionVerdict: result.disposition?.verdict });
         return { ok: result.ok, stage: result.stage, errors: result.errors, report: result.report, publishDir: result.publishDir, disposition: result.disposition };
       }
+      case 'mpStart': {
+        requireCap('scene.admin');
+        const transportsRaw = params['transports'];
+        const transports = Array.isArray(transportsRaw)
+          ? transportsRaw.filter((t): t is 'tcp' | 'ws' => t === 'tcp' || t === 'ws')
+          : undefined;
+        const status = await mpHost.start({
+          ...(typeof params['tcpPort'] === 'number' ? { tcpPort: params['tcpPort'] } : {}),
+          ...(typeof params['wsPort'] === 'number' ? { wsPort: params['wsPort'] } : {}),
+          ...(typeof params['host'] === 'string' ? { host: params['host'] } : {}),
+          ...(typeof params['maxPlayers'] === 'number' ? { maxPlayers: params['maxPlayers'] } : {}),
+          ...(typeof params['hostPlayerName'] === 'string' ? { hostPlayerName: params['hostPlayerName'] } : {}),
+          ...(transports?.length ? { transports } : {}),
+        });
+        audits.push({ event: 'multiplayer.start-ipc', actor });
+        return { ok: true, status };
+      }
+      case 'mpStop': {
+        requireCap('scene.admin');
+        const status = await mpHost.stop();
+        audits.push({ event: 'multiplayer.stop-ipc', actor });
+        return { ok: true, status };
+      }
+      case 'mpStatus': {
+        return { ok: true, status: mpHost.status() };
+      }
+      case 'mpKick': {
+        requireCap('scene.admin');
+        const sessionId = String(params['sessionId'] ?? '');
+        if (!sessionId) throw new AetherError(ERR.VALIDATION, 'sessionId required');
+        return { ok: await mpHost.kick(sessionId, typeof params['reason'] === 'string' ? params['reason'] : 'kicked by host') };
+      }
+      case 'mpSetRole': {
+        requireCap('scene.admin');
+        const sessionId = String(params['sessionId'] ?? '');
+        const role = params['role'];
+        if (!sessionId || (role !== 'host' && role !== 'player' && role !== 'spectator')) {
+          throw new AetherError(ERR.VALIDATION, 'sessionId and role (host|player|spectator) required');
+        }
+        return { ok: await mpHost.setRole(sessionId, role as MpRole) };
+      }
+      case 'mpRevoke': {
+        requireCap('scene.admin');
+        const sessionId = String(params['sessionId'] ?? '');
+        if (!sessionId) throw new AetherError(ERR.VALIDATION, 'sessionId required');
+        return { ok: await mpHost.revoke(sessionId) };
+      }
+      case 'mpLog': {
+        requireCap('scene.admin');
+        const limit = typeof params['limit'] === 'number' ? Math.min(500, Math.max(1, Math.floor(params['limit']))) : 100;
+        return { ok: true, entries: mpHost.log(limit) };
+      }
       default:
         throw new AetherError(ERR.VALIDATION, `unknown method ${method}`);
     }
@@ -1163,8 +1234,10 @@ async function main(): Promise<void> {
   // the platform supports POSIX modes (best effort on win32 ACLs).
   try { fs.chmodSync(discoveryPath, 0o600); } catch { /* platform without POSIX modes */ }
   console.log(`core-host ready scene=${sceneId} epoch=${lock.info.fencingEpoch} revision=${executor.currentRevision} transport=${args.transport}`);
+  void mpHost.autostart();
 
   gracefulShutdown = (): void => {
+    void mpHost.shutdown();
     // Flush: checkpoint writes a durable snapshot (WAL frames are
     // already fsynced per commit); then release authority and exit 0.
     try { store.checkpoint(executor.getState(), executor.currentRevision, executor.permissions.epoch, executor.exportCheckpointState()); } catch { /* best effort */ }
