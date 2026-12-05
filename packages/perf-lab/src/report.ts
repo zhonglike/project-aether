@@ -213,7 +213,7 @@ export function analyzeBottlenecks(input: {
       id: 'BN-TERRAIN-PATCH',
       title: 'Terrain edit during preview (TD-021)',
       method: 'Raise a +2m plateau under the player; measure incremental patch (heightfield replace) vs legacy save+load+restore; verify player re-grounds and state survives.',
-      evidence: `patch ${round3(input.terrainPatch.patchMs)}ms vs legacy reload ${round3(input.terrainPatch.legacyReloadMs)}ms (${round3(input.terrainPatch.speedup)}x); player Y ${round3(input.terrainPatch.playerYBefore)} -> ${round3(input.terrainPatch.playerYAfter)} (expected ~${round3(input.terrainPatch.expectedGroundY)}); state preserved: ${input.terrainPatch.statePreserved}.`,
+      evidence: `patch P50 ${round3(input.terrainPatch.patchStats.p50)}ms (P95 ${round3(input.terrainPatch.patchStats.p95)}, max ${round3(input.terrainPatch.patchStats.max)}, n=${input.terrainPatch.patchStats.count}) vs legacy reload P50 ${round3(input.terrainPatch.legacyStats.p50)}ms (P95 ${round3(input.terrainPatch.legacyStats.p95)}, max ${round3(input.terrainPatch.legacyStats.max)}, n=${input.terrainPatch.legacyStats.count}) (${round3(input.terrainPatch.speedupP50)}x P50); player Y ${round3(input.terrainPatch.playerYBefore)} -> ${round3(input.terrainPatch.playerYAfter)} (expected ~${round3(input.terrainPatch.expectedGroundY)}); state preserved: ${input.terrainPatch.statePreserved}.`,
       disposition: 'Incremental terrain patch implemented for same-topology grids; topology changes (resize/add/remove) still take the state-preserving reload path (honest boundary).',
     });
   }

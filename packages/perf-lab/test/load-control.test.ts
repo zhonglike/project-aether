@@ -255,3 +255,62 @@ describe('ACTION-01-T05 real independent-process formal runs', () => {
     expect(result.aggregate.scenes).toHaveLength(0); // nothing aggregated from contaminated runs
   }, 600_000);
 });
+
+describe('ACTION-02-T01 terrain patch budget evaluation (synthetic windows)', () => {
+  const stats = (p50: number) => ({
+    count: 9, min: p50 - 5, max: p50 + 20, mean: p50 + 2, p50, p95: p50 + 15, p99: p50 + 20,
+  });
+  it('VALID + patch P50 below legacy P50 -> pass', async () => {
+    const { evaluateTerrainPatchBudget } = await import('../src/index.js');
+    const ev = evaluateTerrainPatchBudget({ patchStats: stats(30), legacyStats: stats(70), load: fakeLoad(), completed: true });
+    expect(ev.classification).toBe('VALID');
+    expect(ev.verdict).toBe('pass');
+    expect(ev.expectedSamples).toBe(18);
+    expect(ev.actualSamples).toBe(18);
+  });
+  it('VALID + patch P50 at/above legacy P50 -> fail (goal not lowered)', async () => {
+    const { evaluateTerrainPatchBudget } = await import('../src/index.js');
+    const ev = evaluateTerrainPatchBudget({ patchStats: stats(75), legacyStats: stats(70), load: fakeLoad(), completed: true });
+    expect(ev.classification).toBe('VALID');
+    expect(ev.verdict).toBe('fail');
+  });
+  it('CONTAMINATED -> recorded-contaminated regardless of P50 ordering (flip retained, not judged)', async () => {
+    const { evaluateTerrainPatchBudget } = await import('../src/index.js');
+    // The 2026-12-04 flip shape: patch slower than legacy under starvation.
+    const ev = evaluateTerrainPatchBudget({
+      patchStats: stats(75.7), legacyStats: stats(68.4),
+      load: fakeLoad({ measuredAvailability: 0.4, minMeasuredAvailability: 0.38 }), completed: true,
+    });
+    expect(ev.classification).toBe('CONTAMINATED');
+    expect(ev.verdict).toBe('recorded-contaminated');
+    expect(ev.reasons.join(' ')).toContain('excluded from baselines');
+    // Even a "passing" ordering under contamination is not a pass claim.
+    const ev2 = evaluateTerrainPatchBudget({
+      patchStats: stats(30), legacyStats: stats(70),
+      load: fakeLoad({ meanExternalCpuRatio: 0.55 }), completed: true,
+    });
+    expect(ev2.verdict).toBe('recorded-contaminated');
+  });
+  it('incomplete samples / missing telemetry -> invalid', async () => {
+    const { evaluateTerrainPatchBudget } = await import('../src/index.js');
+    const short = { ...stats(30), count: 5 };
+    expect(evaluateTerrainPatchBudget({ patchStats: short, legacyStats: stats(70), load: fakeLoad(), completed: true }).verdict).toBe('invalid');
+    expect(evaluateTerrainPatchBudget({ patchStats: stats(30), legacyStats: stats(70), load: null, completed: true }).verdict).toBe('invalid');
+    expect(evaluateTerrainPatchBudget({ patchStats: stats(30), legacyStats: stats(70), load: fakeLoad(), completed: false, error: 'boom' }).verdict).toBe('invalid');
+  });
+  it('run record carries protocol, stats, invariants, load summary', async () => {
+    const { evaluateTerrainPatchBudget, makeT11RunRecord, T11_PROTOCOL } = await import('../src/index.js');
+    const ev = evaluateTerrainPatchBudget({ patchStats: stats(30), legacyStats: stats(70), load: fakeLoad(), completed: true });
+    const rec = makeT11RunRecord({
+      evaluation: ev,
+      patchSamplesMs: [25, 30, 35], legacySamplesMs: [65, 70, 75],
+      warmupPatchSamplesMs: [40, 32], warmupLegacySamplesMs: [80, 72],
+      invariants: { terrainPatched: true, fullReload: false, statePreserved: true, playerYDelta: 0.1 },
+      load: fakeLoad(), recordedAt: '2026-12-05T00:00:00.000Z',
+    });
+    expect(rec.protocol).toEqual(T11_PROTOCOL);
+    expect(rec.verdict).toBe('pass');
+    expect(rec.loadSummary?.measuredAvailability).toBe(0.9);
+    expect(rec.invariants.terrainPatched).toBe(true);
+  });
+});

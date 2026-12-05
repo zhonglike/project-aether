@@ -15,6 +15,8 @@ import {
   estimateRender, finalizeReport, measurePreviewFrames, measureTerrainPatch,
   measureTerrainScale, percentile, profileWorldgen, resolveQuality,
   runBenchmark, runFrames, sanitizeQuality, summarize,
+  T11_ASSERTION_CLASSIFICATION, T11_PROTOCOL, appendT11RunRecord,
+  evaluateTerrainPatchBudget, makeT11RunRecord,
 } from '../src/index.js';
 
 // Evidence categories: REAL runtime/physics/generation execution on real
@@ -240,14 +242,77 @@ describe('M26-T10 preview incremental frames (TD-020)', () => {
 });
 
 describe('M26-T11 terrain incremental patch (TD-021)', () => {
-  it('patch applies without full reload; player re-grounds; state preserved', async () => {
+  // ACTION-02 (review #22): assertions classified in
+  // T11_ASSERTION_CLASSIFICATION. T11-A1..A4 are functional
+  // invariants — enforced under any load. T11-A5 (patch faster than
+  // legacy reload) is a performance budget — judged only in VALID
+  // environments with the hardened protocol (fixed warmup, fixed
+  // interleaved samples, P50 vs P50); contaminated runs are recorded
+  // and excluded from baselines, never silently passed or dropped.
+  it('classification table covers all five original assertions', () => {
+    expect(T11_ASSERTION_CLASSIFICATION.map((a) => a.id)).toEqual(['T11-A1', 'T11-A2', 'T11-A3', 'T11-A4', 'T11-A5']);
+    expect(T11_ASSERTION_CLASSIFICATION.filter((a) => a.classification === 'functional-invariant')).toHaveLength(4);
+    expect(T11_ASSERTION_CLASSIFICATION.find((a) => a.id === 'T11-A5')?.classification).toBe('performance-budget');
+    for (const a of T11_ASSERTION_CLASSIFICATION) expect(a.rationale.length).toBeGreaterThan(40);
+  });
+
+  it('invariants hold always; budget judged only in VALID env (hardened protocol)', async () => {
     const m = await measureTerrainPatch(129);
+    // Functional invariants (T11-A1..A4): enforced under contamination too.
     expect(m.terrainPatched).toBe(true);
     expect(m.fullReload).toBe(false);
     expect(m.statePreserved).toBe(true);
     expect(Math.abs(m.playerYAfter - m.expectedGroundY)).toBeLessThan(0.8);
-    expect(m.patchMs).toBeLessThan(m.legacyReloadMs);
-  }, 120_000);
+    // Measurement integrity invariants: fixed protocol, no sample dropped.
+    expect(m.patchSamplesMs).toHaveLength(T11_PROTOCOL.measuredIterationsPerPath);
+    expect(m.legacySamplesMs).toHaveLength(T11_PROTOCOL.measuredIterationsPerPath);
+    expect(m.warmupPatchSamplesMs).toHaveLength(T11_PROTOCOL.warmupIterationsPerPath);
+    expect(m.warmupLegacySamplesMs).toHaveLength(T11_PROTOCOL.warmupIterationsPerPath);
+    for (const s of [...m.patchSamplesMs, ...m.legacySamplesMs]) {
+      expect(Number.isFinite(s) && s > 0).toBe(true);
+    }
+    expect(m.patchStats.count).toBe(T11_PROTOCOL.measuredIterationsPerPath);
+    expect(m.legacyStats.count).toBe(T11_PROTOCOL.measuredIterationsPerPath);
+
+    const evaluation = evaluateTerrainPatchBudget({
+      patchStats: m.patchStats, legacyStats: m.legacyStats, load: m.load, completed: true,
+    });
+    const record = makeT11RunRecord({
+      evaluation,
+      patchSamplesMs: m.patchSamplesMs, legacySamplesMs: m.legacySamplesMs,
+      warmupPatchSamplesMs: m.warmupPatchSamplesMs, warmupLegacySamplesMs: m.warmupLegacySamplesMs,
+      invariants: {
+        terrainPatched: m.terrainPatched, fullReload: m.fullReload,
+        statePreserved: m.statePreserved,
+        playerYDelta: Math.abs(m.playerYAfter - m.expectedGroundY),
+      },
+      load: m.load,
+    });
+    // Per-run percentile reporting (ACTION-02 evidence requirement).
+    console.info(
+      `M26-T11 ${evaluation.classification}/${evaluation.verdict}: ` +
+      `patch P50=${m.patchStats.p50.toFixed(2)} P95=${m.patchStats.p95.toFixed(2)} P99=${m.patchStats.p99.toFixed(2)} max=${m.patchStats.max.toFixed(2)} n=${m.patchStats.count}; ` +
+      `legacy P50=${m.legacyStats.p50.toFixed(2)} P95=${m.legacyStats.p95.toFixed(2)} P99=${m.legacyStats.p99.toFixed(2)} max=${m.legacyStats.max.toFixed(2)} n=${m.legacyStats.count}`,
+    );
+    if (process.env.AETHER_T11_EVIDENCE === '1') {
+      const evidencePath = path.resolve(process.cwd(), '../../docs/evidence/m26/t11-runs.jsonl');
+      expect(await appendT11RunRecord(evidencePath, record)).toBe(true);
+    }
+    // INVALID means measurement integrity failed — that is a test failure.
+    expect(evaluation.verdict).not.toBe('invalid');
+    if (evaluation.classification === 'VALID') {
+      // Performance budget (T11-A5): same goal as the original
+      // assertion (patch faster than legacy reload), judged on P50s.
+      expect(evaluation.verdict).toBe('pass');
+      expect(m.patchStats.p50).toBeLessThan(m.legacyStats.p50);
+    } else {
+      // CONTAMINATED: budget not judged; the run must be recorded as
+      // such (never a silent pass, never deleted).
+      expect(evaluation.verdict).toBe('recorded-contaminated');
+      expect(record.verdict).toBe('recorded-contaminated');
+      expect(record.reasons.join(' ')).toContain('excluded from baselines');
+    }
+  }, 180_000);
 });
 
 describe('M26-T12 terrain scale curve (TD-007)', () => {

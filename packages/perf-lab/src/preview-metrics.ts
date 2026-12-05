@@ -11,6 +11,8 @@ import { generateTerrain, getVertex, setVertex, type SceneData, type TerrainGrid
 import { buildScaleScene, buildTerrainScene } from './scenes.js';
 import { scriptedInput, PerfTimeoutError } from './frame-collector.js';
 import { summarize, type SampleStats } from './stats.js';
+import { LoadMonitor, type LoadWindow } from './load-monitor.js';
+import { T11_PROTOCOL } from './assertion-hardening.js';
 
 export interface PreviewFrameMetrics {
   entityCount: number;
@@ -65,17 +67,27 @@ export async function measurePreviewFrames(scene: SceneData, frames = 120, deadl
 
 export interface TerrainPatchMetrics {
   gridCells: number;
-  /** Incremental terrain patch wall time (ms). */
+  /** Incremental terrain patch wall time (ms, min of measured samples; back-compat field). */
   patchMs: number;
   terrainPatched: boolean;
   fullReload: boolean;
-  /** Legacy path: save + full load + restore (ms, min of two runs). */
+  /** Legacy path: save + full load + restore (ms, min of measured samples). */
   legacyReloadMs: number;
   speedup: number;
-  /** Raw timing samples (ACTION-01: min-of-two is pause-robust; a
-   * genuine regression raises both samples). */
+  /** Raw measured timing samples (ACTION-02 protocol: fixed warmup +
+   * fixed interleaved measured windows; no sample discarded). */
   patchSamplesMs: number[];
   legacySamplesMs: number[];
+  /** Warmup samples: full path executed, reported, excluded from stats. */
+  warmupPatchSamplesMs: number[];
+  warmupLegacySamplesMs: number[];
+  /** Percentile statistics over measured samples (ACTION-02). */
+  patchStats: SampleStats;
+  legacyStats: SampleStats;
+  /** P50-based speedup (legacy P50 / patch P50). */
+  speedupP50: number;
+  /** Load window over the whole measurement (ACTION-01 methodology). */
+  load: LoadWindow | null;
   /** Player height before/after raising terrain under them by +2m. */
   playerYBefore: number;
   playerYAfter: number;
@@ -117,43 +129,67 @@ export async function measureTerrainPatch(cells = 129): Promise<TerrainPatchMetr
       setVertex(grid, x, z, getVertex(grid, x, z) + 2);
     }
   }
-  // ACTION-01: each path timed five times, min reported. Host pauses
-  // (~50ms starvation bursts on this VM class) additively inflate a
-  // single sample and flipped this comparison under parallel test
-  // load (212ms vs 206ms; 96ms vs 93ms with min-of-two); the min of
-  // five converges to the uncontended floor cost while a genuine
-  // regression raises every sample. Functional assertions use the
-  // first run.
+  // ACTION-02 hardened protocol (review #22): fixed warmup iterations
+  // per path (full path executed, samples reported, excluded from
+  // statistics), then fixed measured iterations INTERLEAVED
+  // patch/legacy so slow machine drift affects both paths. No
+  // measured sample is discarded. The whole window runs under the
+  // ACTION-01 LoadMonitor; measured spans wrap the synchronous
+  // patchScene calls (availability is meaningful there) and every
+  // iteration boundary samples external load. Functional assertions
+  // use the dedicated first run below (not a timing sample).
+  const monitor = new LoadMonitor();
+  await monitor.start();
   const patchSamplesMs: number[] = [];
-  const s0 = performance.now();
+  const legacySamplesMs: number[] = [];
+  const warmupPatchSamplesMs: number[] = [];
+  const warmupLegacySamplesMs: number[] = [];
+
+  const runPatchOnce = async (): Promise<number> => {
+    const rtN = new GameRuntime();
+    await rtN.load(structuredClone(scene));
+    for (let j = 0; j < 30; j++) rtN.step(FIXED_DT, idle);
+    monitor.beginMeasuredSpan();
+    const s = performance.now();
+    rtN.patchScene(structuredClone(patched), [], []);
+    const ms = performance.now() - s;
+    monitor.endMeasuredSpan();
+    rtN.stop();
+    return ms;
+  };
+  const runLegacyOnce = async (): Promise<number> => {
+    const rtN = new GameRuntime();
+    const s = performance.now();
+    await rtN.load(structuredClone(patched));
+    const ms = performance.now() - s;
+    monitor.sampleNow('other');
+    rtN.stop();
+    return ms;
+  };
+
+  // Functional run: invariants measured here, timing not sampled.
+  monitor.beginMeasuredSpan();
   const result = rt.patchScene(patched, [], []);
-  patchSamplesMs.push(performance.now() - s0);
+  monitor.endMeasuredSpan();
   for (let i = 0; i < 90; i++) rt.step(FIXED_DT, idle);
   const yAfter = rt.player!.position.y;
   const statePreserved = rt.state.playTimeSec > playBefore && rt.phase === 'running';
   rt.stop();
 
-  for (let i = 0; i < 4; i++) {
-    const rtPatchN = new GameRuntime();
-    await rtPatchN.load(structuredClone(scene));
-    for (let j = 0; j < 30; j++) rtPatchN.step(FIXED_DT, idle);
-    const s0n = performance.now();
-    rtPatchN.patchScene(structuredClone(patched), [], []);
-    patchSamplesMs.push(performance.now() - s0n);
-    rtPatchN.stop();
+  for (let i = 0; i < T11_PROTOCOL.warmupIterationsPerPath; i++) {
+    warmupPatchSamplesMs.push(await runPatchOnce());
+    warmupLegacySamplesMs.push(await runLegacyOnce());
   }
-  const patchMs = Math.min(...patchSamplesMs);
+  for (let i = 0; i < T11_PROTOCOL.measuredIterationsPerPath; i++) {
+    patchSamplesMs.push(await runPatchOnce());
+    legacySamplesMs.push(await runLegacyOnce());
+  }
+  const load = monitor.stop();
 
-  // Legacy path on fresh runtimes: full load of the patched scene.
-  const legacySamplesMs: number[] = [];
-  for (let i = 0; i < 5; i++) {
-    const rt2 = new GameRuntime();
-    const s1 = performance.now();
-    await rt2.load(structuredClone(patched));
-    legacySamplesMs.push(performance.now() - s1);
-    rt2.stop();
-  }
-  const legacyReloadMs = Math.min(...legacySamplesMs);
+  const patchStats = summarize(patchSamplesMs);
+  const legacyStats = summarize(legacySamplesMs);
+  const patchMs = patchStats.min;
+  const legacyReloadMs = legacyStats.min;
 
   return {
     gridCells: cells,
@@ -164,6 +200,12 @@ export async function measureTerrainPatch(cells = 129): Promise<TerrainPatchMetr
     speedup: patchMs > 0 ? legacyReloadMs / patchMs : 0,
     patchSamplesMs,
     legacySamplesMs,
+    warmupPatchSamplesMs,
+    warmupLegacySamplesMs,
+    patchStats,
+    legacyStats,
+    speedupP50: patchStats.p50 > 0 ? legacyStats.p50 / patchStats.p50 : 0,
+    load,
     playerYBefore: yBefore,
     playerYAfter: yAfter,
     expectedGroundY: yBefore + 2,
