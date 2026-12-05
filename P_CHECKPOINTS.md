@@ -24,7 +24,7 @@
 | P3 开发环境 | M9/M14/M15/M13 | **已批准关闭（审查 #11 P3 PASS，2026-12-04 15:21）** | docs/P3_REPORT.md | Phase 4 已授权（M16→M4→M36→M38→M5） |
 | P4 资产生态 | M16/M4/M36/M38/M5 | **PASS WITH ACTIONS（审查 #17，2026-12-04）** | docs/P4_REPORT.md、docs/reviews/P4_REVIEW_BRIDGE_017.md | GitHub 开源存储+恢复验证完成；Phase 5 已启动 |
 | P5 QA 与导出 | M26/M32/M8/M17 | IN PROGRESS（M26 PASS WITH ACTIONS #19；M32 PASS WITH ACTIONS #21；M8 PASS WITH ACTIONS #22 正式关闭；M32-ACTION-01 CLOSED #22；M17 已批准启动，Windows 真机修复为第一优先） | docs/M26_REPORT.md、docs/M32_REPORT.md、docs/M8_REPORT.md | M17 进行中（Windows 修复优先）；完成送 P 检查点裁决 |
-| P6 高级系统 | M34/M35/M27 | NOT STARTED | — | — |
+| P6 高级系统 | M34/M35/M27 | IN PROGRESS（M34 PASS WITH ACTIONS #24/#25 收官；M35 PASS WITH ACTIONS #26 收官；M27 IMPLEMENTED+TESTED 待桥接 #27） | docs/M34_REPORT.md、docs/M35_REPORT.md、docs/M27_REPORT.md | #27 裁决后送 P6 检查点 |
 | P7 自动化平台 | M18…M25（13 模块） | NOT STARTED | — | — |
 | P8 文档发布 | M37 | NOT STARTED | — | — |
 ## P5（Phase 5 检查点）— 待桥接 #23 裁决（2026-12-05 桥接就绪）

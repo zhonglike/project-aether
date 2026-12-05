@@ -1,6 +1,6 @@
 # PROJECT_STATE.md — 当前项目状态
 
-更新：2026-12-05（**M35 本地化/无障碍 IMPLEMENTED+TESTED，桥接 #26 待送**：本地化核心+编辑器 1145 键 zh/en 对等+玩家 zh/en/de 实时切换+M14/M5 textKey+导出 locale；无障碍全套（缩放/键盘/焦点/WCAG AA 40/40/字幕/减少动态/图标+文本状态/按键重映射）；M35-T01..T26+E2E zh/en 通关 PASS；AI 翻译与 RTL 镜像 PARTIALLY VERIFIED；docs/M35_REPORT.md。**M34 审查 #24 PASS WITH ACTIONS 收官**：已验证范围仅 localhost/LAN 权威合作联机，边界已写入 PLATFORM_MATRIX（A25-01 已执行）；20Hz 为合作基线非竞技结论，TD-010 继续跟踪。所有者同日纠正：大逃杀 FPS 游戏为独立额外分支项目（《潮汐战场》），不与以太计划作项目关联，M39/M40 编号作废，其技术裁决数值由该项目自有 M/P 体系承接；本计划不设游戏模块。Phase 6 批准序不变 M34→M35→M27）
+更新：2026-12-05（**M27 插件 SDK IMPLEMENTED+TESTED，桥接 #27 待送**：@aether/plugin-sdk+plugin-host，子进程沙箱（Node --permission+模块白名单）、权限门默认拒绝+撤销线性化（WAL epoch 证明）+重启持久+哈希链审计、事务安装/升级/回滚、依赖解析、M14 插件节点（徽章三层强制）、M16/M36 资产门、M13 只读诊断、M15 预览；编辑器插件管理面板+后端 /plugins 路由；安全矩阵 M27-T20..T32+架构断言 T50..T54 全过、E2E 32 项 PASS（docs/evidence/m27/）；边界：仅本地插件（无市场/托管/自动更新）、原生插件不支持、Windows 沙箱 NOT VERIFIED、预览 Worker 节点桥接未实现（导出玩家明确拒绝）；docs/M27_REPORT.md。**M35 本地化/无障碍 PASS WITH ACTIONS #26 收官**：本地化核心+编辑器 1145 键 zh/en 对等+玩家 zh/en/de 实时切换+M14/M5 textKey+导出 locale；无障碍全套（缩放/键盘/焦点/WCAG AA 40/40/字幕/减少动态/图标+文本状态/按键重映射）；M35-T01..T26+E2E zh/en 通关 PASS；AI 翻译与 RTL 镜像 PARTIALLY VERIFIED；docs/M35_REPORT.md。**M34 审查 #24 PASS WITH ACTIONS 收官**：已验证范围仅 localhost/LAN 权威合作联机，边界已写入 PLATFORM_MATRIX（A25-01 已执行）；20Hz 为合作基线非竞技结论，TD-010 继续跟踪。所有者同日纠正：大逃杀 FPS 游戏为独立额外分支项目（《潮汐战场》），不与以太计划作项目关联，M39/M40 编号作废，其技术裁决数值由该项目自有 M/P 体系承接；本计划不设游戏模块。Phase 6 批准序不变 M34→M35→M27）
 
 ## 当前位置
 
@@ -9,7 +9,7 @@
 - RC-P1-01：**PASS（Linux python-fcntl 路径，审查 #6 裁决）**——WAL 持锁写入（持锁者==写入者）+ epoch++ 入 WAL 临界区 + 恢复运行最大值判过期 + excision 纵深；LOCK-T17..T20 全过。剩余标注：flock-cli 回退 **NOT VERIFIED**（未同等故障注入，TD-019）；Windows LockFileEx 未验证（TD-010）；全部失败/审查记录保留
 - M38 主体已完成：@aether/external-tools（注册表+真实探测、CLI/HTTP/文件/MCP 四通道、任务可靠性、M2→M36→M16 治理链导入、安全隔离、架构断言无 SceneStore 写路径）+ Core Host IPC/后端 10 路由/编辑器「外部工具」面板 + 真实本地工具 E2E PASS（ffmpeg/python3/Node 真实执行、故障注入零污染、截图 docs/evidence/m38/）；Blender 未装标 PARTIALLY VERIFIED；全量回归 pnpm test exit 0（external-tools 30、modeling 54、engine-core 179 等）、E2E m38/m36/m4/m16 全 PASS
 - M5 已完成（IMPLEMENTED）：@aether/world-builder（Blueprint 模型/两层校验/版本存储、规则规划器、Agent 通道、单事务确定性生成、许可门控资产、M13 质量闭环、演示世界实玩）+ 编辑器「AI 世界构建」面板 + E2E 全链 PASS（138 实体、M13 零问题、重开哈希一致、整世界 Undo/Redo、商用排除、Agent 通道、Runtime 实玩、M15 预览运行）；LLM 规划 PARTIALLY VERIFIED 待凭据；TD-032 生成延迟
-- 下一步：M35 报告送桥接 #26 裁决；PASS 后按序进 M27（插件 SDK）。M35 边界：AI 翻译待凭据 PARTIALLY VERIFIED、RTL 镜像未验、3D 视口非读屏可玩、GPU NOT VERIFIED。M34 边界：localhost/LAN 合作范围，公网匹配/NAT/TLS/竞技/FPS 回溯/每玩家背包未实现，Windows 联机待真机（TD-010 仍 NOT VERIFIED）。大逃杀 FPS 为独立项目《潮汐战场》（自有 M0–M15/P0–P5 治理，仅以本引擎代码为技术底座），其进度不在本计划台账内。Phase 5 收官状态：M26/M32/M8/M17 全过（审查 #19/#21/#22/#23），M26-ACTION-01/02 关闭
+- 下一步：M27 报告送桥接 #27 裁决（未自批）；Phase 6 三模块齐备（M34/M35 已收官），#27 通过后送 P6 检查点。M27 边界：本地插件限定、Windows 沙箱待真机、预览 Worker/导出玩家插件节点明确拒绝待桥接、沙箱为进程级非内核隔离（M29）。M35 边界：AI 翻译待凭据 PARTIALLY VERIFIED、RTL 镜像未验、3D 视口非读屏可玩、GPU NOT VERIFIED。M34 边界：localhost/LAN 合作范围，公网匹配/NAT/TLS/竞技/FPS 回溯/每玩家背包未实现，Windows 联机待真机（TD-010 仍 NOT VERIFIED）。大逃杀 FPS 为独立项目《潮汐战场》（自有 M0–M15/P0–P5 治理，仅以本引擎代码为技术底座），其进度不在本计划台账内。Phase 5 收官状态：M26/M32/M8/M17 全过（审查 #19/#21/#22/#23），M26-ACTION-01/02 关闭
 
 ## 已完成（有证据）
 
