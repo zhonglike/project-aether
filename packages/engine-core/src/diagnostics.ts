@@ -41,7 +41,11 @@ export type DiagnosticType =
   | 'UI_TEXT_OVERFLOW'
   | 'UI_DUPLICATE_ID';
 
-export type DiagnosticSeverity = 'error' | 'warning';
+// FID-03 (review #23): severity is its own axis (info/warning/error/
+// critical), separate from export disposition (allow/warn/block) — see
+// export-disposition.ts. Detectors emit error/warning; the disposition
+// registry escalates core findings to critical.
+export type DiagnosticSeverity = 'info' | 'warning' | 'error' | 'critical';
 
 export interface FixCommandDraft { type: string; params: Record<string, unknown> }
 

@@ -21,5 +21,6 @@ export * from './diagnostics-fix.js';
 export * from './qa-detectors.js';
 export * from './license.js';
 export * from './export-gate.js';
+export * from './export-disposition.js';
 export * from './executor.js';
 export * from './memory-persistence.js';
