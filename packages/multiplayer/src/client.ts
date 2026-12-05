@@ -84,6 +84,9 @@ export class MultiplayerClient {
       client.welcomeWaiter = (w) => { clearTimeout(timer); resolve(w); };
       client.joinRejecter = (e) => { clearTimeout(timer); reject(e); };
     });
+    // Join resolves only once the initial snapshot is applied, so
+    // callers can rely on scene/revision being current.
+    const snapped = new Promise<void>((resolve) => { client.snapshotWaiter = resolve; });
     socket.send(JSON.stringify({
       type: 'hello', v: MP_PROTOCOL_VERSION, name: opts.name,
       ...(opts.role ? { role: opts.role } : {}),
@@ -91,6 +94,7 @@ export class MultiplayerClient {
       ...(opts.resumeToken ? { freshSeq: opts.freshSeq ?? true } : {}),
     }));
     await welcomed;
+    await snapped;
     return client;
   }
 
@@ -109,11 +113,13 @@ export class MultiplayerClient {
       this.welcomeWaiter = (w) => { clearTimeout(timer); resolve(w); };
       this.joinRejecter = (e) => { clearTimeout(timer); reject(e); };
     });
+    const snapped = new Promise<void>((resolve) => { this.snapshotWaiter = resolve; });
     socket.send(JSON.stringify({
       type: 'hello', v: MP_PROTOCOL_VERSION, name: this.joinName,
       resumeToken: this.welcome.resumeToken, freshSeq: false,
     }));
     await welcomed;
+    await snapped;
     const unacked = [...this.sentIntents.values()].sort((a, b) => a.seq - b.seq);
     for (const s of unacked) {
       s.sentAtMs = this.now();
@@ -123,6 +129,7 @@ export class MultiplayerClient {
 
   private welcomeWaiter: ((w: WelcomeMessage) => void) | null = null;
   private joinRejecter: ((e: Error) => void) | null = null;
+  private snapshotWaiter: (() => void) | null = null;
 
   get playerId(): string { return this.welcome?.playerId ?? ''; }
   get role(): MpRole { return this.welcome?.role ?? 'spectator'; }
@@ -281,13 +288,17 @@ export class MultiplayerClient {
         waiter?.(msg);
         return;
       }
-      case 'snapshot':
+      case 'snapshot': {
         this.scene = msg.scene;
         this.revision = msg.revision;
         this.session = msg.session;
         this.recordAvatars(msg.session.avatars, msg.session.tick);
+        const waiter = this.snapshotWaiter;
+        this.snapshotWaiter = null;
+        waiter?.();
         this.maybeResend();
         return;
+      }
       case 'frame':
         this.onFrameMsg(msg);
         return;

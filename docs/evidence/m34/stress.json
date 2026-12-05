@@ -1,0 +1,51 @@
+{
+  "result": "PASS",
+  "environment": {
+    "node": "v24.22.1",
+    "platform": "linux 7.0.0-44-generic x64",
+    "cpusVisible": 4,
+    "cpuQuotaNote": "VM quota ~1.5 cores (host cgroup); loopback TCP only",
+    "totalMemMiB": 7934,
+    "transport": "TCP loopback, length-prefixed JSON",
+    "tickRate": 20
+  },
+  "runs": [
+    {
+      "clients": 8,
+      "durationSec": 10,
+      "movesSent": 792,
+      "editsCommitted": 32,
+      "editsRejected": 0,
+      "rpcCommitted": 24,
+      "ackLatencyMs": {
+        "p50": 7,
+        "p95": 32,
+        "p99": 43,
+        "samples": 56
+      },
+      "serverTickMsP95": 1,
+      "serverIntentsApplied": 848,
+      "serverIntentsRejected": 0,
+      "disconnects": 0
+    },
+    {
+      "clients": 16,
+      "durationSec": 10,
+      "movesSent": 1590,
+      "editsCommitted": 70,
+      "editsRejected": 0,
+      "rpcCommitted": 48,
+      "ackLatencyMs": {
+        "p50": 6,
+        "p95": 64,
+        "p99": 90,
+        "samples": 118
+      },
+      "serverTickMsP95": 3,
+      "serverIntentsApplied": 2556,
+      "serverIntentsRejected": 0,
+      "disconnects": 0
+    }
+  ],
+  "bottleneck": "Server tick is single-threaded in the Core Host process; M0 commits fsync the WAL per edit, so edit ack latency is WAL-bound, not network-bound, on this VM. Move intents are not M0 commits and stay cheap. Internet-scale latency/NAT/TLS not measured (out of scope)."
+}

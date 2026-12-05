@@ -1,0 +1,60 @@
+{
+  "phases": [
+    "scene build: create spawn1",
+    "scene build: create spawn2",
+    "scene build: create lever",
+    "scene build: create door",
+    "scene build: create wallN",
+    "scene build: create wallS",
+    "scene build: create crystal1",
+    "scene build: create crystal2",
+    "scene build: create crystal3",
+    "scene build: create quest",
+    "scene build: create exit",
+    "scene build: create guard",
+    "scene build: create editable",
+    "mpStart bound tcp=42367 ws=41635",
+    "roles: Host=host, Guest=player",
+    "both clients snapshot at host revision",
+    "P1 mirror hash == host stateHash",
+    "P1 lever interact committed",
+    "P2 observes door open via scene delta",
+    "P1 picks crystal1",
+    "P2 picks crystal2",
+    "P1 picks crystal3",
+    "shared quest complete on both clients (3/3)",
+    "win condition reached for both players",
+    "mirrors converge to host hash after coop flow",
+    "WS client joins: 3 players present",
+    "mpRevoke Guest",
+    "revoked Guest edit rejected MP_PERMISSION_REVOKED",
+    "fencing epoch incremented 1 -> 2",
+    "WAL recovery: revision unchanged across crash (no duplicate commits)",
+    "multiplayer autostarted on restarted host (config-persisted)",
+    "P1 session resumed after host restart",
+    "resumed state consistent (revision + door open)",
+    "post-restart interact committed ({\"status\":\"committed\",\"revision\":18})",
+    "post-restart interact commits exactly once (door toggles closed)",
+    "exactly one new revision after restart interact",
+    "crashed client session resumed with token",
+    "crash+resume applied lever exactly once (commits 1 -> 2)",
+    "flooding client kicked/disconnected",
+    "server responsive after flood",
+    "other client unaffected by flood"
+  ],
+  "sceneRevision": 13,
+  "addresses": {
+    "tcp": "127.0.0.1:42367",
+    "ws": "ws://127.0.0.1:41635/"
+  },
+  "coopRevision": 17,
+  "crashResumeCommits": {
+    "before": 1,
+    "after": 2
+  },
+  "result": "PASS",
+  "epoch": {
+    "before": 1,
+    "after": 2
+  }
+}
