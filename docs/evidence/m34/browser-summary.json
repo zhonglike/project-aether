@@ -1,0 +1,15 @@
+{
+  "evidenceClass": "local-real (SwiftShader headless Chrome; GPU NOT VERIFIED)",
+  "checks": [
+    "coop scene built via public API",
+    "panel started host; TCP/WS addresses shown",
+    "panel client list shows joined WS client",
+    "player joined by address; server quest HUD visible",
+    "server sees both clients (BrowserP1,NodeGuest)"
+  ],
+  "wsAddress": "ws://127.0.0.1:39949/",
+  "players": [
+    "BrowserP1",
+    "NodeGuest"
+  ]
+}
