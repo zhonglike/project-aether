@@ -1125,11 +1125,34 @@ export class CommandExecutor {
 }
 
 
+// JSON cannot represent undefined: Map entries with an absent value
+// (entity did not exist before the command) would serialize as null
+// and break redo preconditions after a checkpoint round-trip
+// (REDO_INVALIDATED on entities.*). Encode absent values explicitly.
+const ABSENT_VALUE = { __aetherAbsent: true } as const;
+function encodeValueMap(m: Map<string, unknown>): [string, unknown][] {
+  return [...m.entries()].map(([k, v]) => [k, v === undefined ? ABSENT_VALUE : v] as [string, unknown]);
+}
+function decodeValueMap(entries: [string, unknown][], affectedPaths: string[][]): Map<string, unknown> {
+  const pathByKey = new Map(affectedPaths.map((p) => [pathKey(p), p]));
+  return new Map(entries.map(([k, v]) => {
+    if (v !== null && typeof v === 'object' && (v as Record<string, unknown>)['__aetherAbsent'] === true) return [k, undefined] as [string, unknown];
+    // Legacy checkpoints (pre-sentinel) stored absent as null. A null at
+    // an entity-root path (entities.<id>) is never a valid entity value,
+    // so map it back to absent; other nulls are legitimate values.
+    if (v === null) {
+      const p = pathByKey.get(k);
+      if (p && p.length === 2 && p[0] === 'entities') return [k, undefined] as [string, unknown];
+    }
+    return [k, v] as [string, unknown];
+  }));
+}
+
 function serializeUndoEntry(e: UndoEntry): SerializedUndoEntry {
   return {
     commandId: e.commandId, revision: e.revision, delta: e.delta, inverseDelta: e.inverseDelta,
     affectedPaths: e.affectedPaths, footprint: e.footprint,
-    resultingValues: [...e.resultingValues.entries()], originalValues: [...e.originalValues.entries()],
+    resultingValues: encodeValueMap(e.resultingValues), originalValues: encodeValueMap(e.originalValues),
   };
 }
 
@@ -1137,6 +1160,6 @@ function deserializeUndoEntry(e: SerializedUndoEntry): UndoEntry {
   return {
     commandId: e.commandId, revision: e.revision, delta: e.delta, inverseDelta: e.inverseDelta,
     affectedPaths: e.affectedPaths, footprint: e.footprint,
-    resultingValues: new Map(e.resultingValues), originalValues: new Map(e.originalValues),
+    resultingValues: decodeValueMap(e.resultingValues, e.affectedPaths), originalValues: decodeValueMap(e.originalValues, e.affectedPaths),
   };
 }

@@ -418,3 +418,42 @@ describe('transactions (CP-T75/T76 basics)', () => {
     expect(r).toMatchObject({ status: 'rejected', code: ERR.IDEMPOTENCY_KEY_REUSE });
   });
 });
+
+describe('checkpoint round-trip undo/redo (WIN-FIX regression)', () => {
+  it('redo after JSON checkpoint round-trip restores created entities (absent values survive serialization)', async () => {
+    const { ex } = makeExecutor();
+    await createEntity(ex, 'e1');
+    await createEntity(ex, 'e2');
+    const hashAfter = JSON.stringify(ex.getState());
+    // Simulate checkpoint persistence: executor state through JSON.
+    const checkpointState = JSON.parse(JSON.stringify(ex.exportCheckpointState())) as ReturnType<CommandExecutor['exportCheckpointState']>;
+    const scene2 = emptyScene('scene-test', 'Test Scene');
+    const ex2 = new CommandExecutor({ initialScene: scene2, registry: builtinRegistry(), persistence: new MemoryPersistence(scene2), initialGrants: { owner: ['scene.edit', 'scene.force-undo'] } });
+    ex2.restoreFromRecords(ex.getState(), ex.currentRevision, [], checkpointState);
+    const u = await ex2.undo('owner');
+    expect(u.status).toBe('committed');
+    expect(ex2.getState().entities['e2']).toBeUndefined();
+    const r = await ex2.redo('owner');
+    expect(r.status).toBe('committed');
+    expect(JSON.stringify(ex2.getState())).toBe(hashAfter);
+  });
+
+  it('legacy checkpoint nulls at entity-root paths decode as absent', async () => {
+    const { ex } = makeExecutor();
+    await createEntity(ex, 'e1');
+    const raw = JSON.parse(JSON.stringify(ex.exportCheckpointState())) as ReturnType<CommandExecutor['exportCheckpointState']>;
+    // Simulate a pre-sentinel checkpoint: absent values stored as null.
+    for (const entries of Object.values(raw.undo)) {
+      for (const e of entries) {
+        e.originalValues = e.originalValues.map(([k, v]) => [k, v !== null && typeof v === 'object' && (v as Record<string, unknown>)['__aetherAbsent'] === true ? null : v] as [string, unknown]);
+      }
+    }
+    const scene2 = emptyScene('scene-test', 'Test Scene');
+    const ex2 = new CommandExecutor({ initialScene: scene2, registry: builtinRegistry(), persistence: new MemoryPersistence(scene2), initialGrants: { owner: ['scene.edit', 'scene.force-undo'] } });
+    ex2.restoreFromRecords(ex.getState(), ex.currentRevision, [], raw);
+    await ex2.undo('owner');
+    const r = await ex2.redo('owner');
+    expect(r.status).toBe('committed');
+    expect(ex2.getState().entities['e1']!.name).toBe('e1');
+  });
+});
