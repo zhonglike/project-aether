@@ -1,0 +1,8 @@
+GET /api/health -> 200 {"ok": true, "service": "aether-backend"} (AETHER_IPC_TRANSPORT=tcp)
+POST open -> 200 revision=0
+discovery transport=tcp endpoint=tcp://127.0.0.1:33987 epoch=1 hostPid=81830 ipcToken=present(redacted)
+POST commands -> 200 status=committed
+POST close -> 200 {"closed": true}
+host pid 81830 alive after close: False
+POST reopen -> 200 revision=1 epoch 1->2 tokenRotated=True
+POST close#2 -> 200 {"closed": true}

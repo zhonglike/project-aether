@@ -1,0 +1,30 @@
+Windows remediation part A (fixes 1/2/3/4/7) — test summary 2026-12-05
+
+Fix 1 FastAPI pin:
+  fresh venv (rm -rf .venv, pip install pinned set) -> fastapi 0.115.6 / starlette 0.41.3 / uvicorn 0.32.1 / pydantic 2.9.2 / opentelemetry-api 1.29.0
+  pytest (baseline, pre-existing 8) -> 8 passed
+  real uvicorn + /api/health + scene flow -> fastapi-health-scene-flow.txt
+
+Fix 2 fsync EPERM:
+  vitest test/fsync.test.ts + test/lock.test.ts -> 12 passed (fsync 6: r+ open, win32 EPERM retry-once, win32 EPERM x2 fatal, linux EPERM fatal no-retry, linux EIO fatal, real file)
+
+Fix 3/4 IPC transport + close_scene:
+  vitest test/transport.test.ts -> 5 passed; core-host typecheck exit 0
+  pytest tests/test_ipc_transport.py -> 8 passed (endpoint parse x2, transport resolve, no-npx spawn cmd, taskkill tree, close-failure explicit, TCP round-trip+auth+stale-token+concurrent, multi-scene cycles no accumulation)
+  real uvicorn with AETHER_IPC_TRANSPORT=tcp -> tcp-api-scene-flow.txt (close confirms pid exit, reopen epoch 1->2, token rotated)
+
+Fix 7 backend tests cross-platform:
+  pytest tests/ (full backend) -> 17 passed (8 pre-existing + 8 ipc-transport + 1 platform-path)
+
+Regression:
+  core-host full vitest -> 41 passed / 5 files (host 8, lock 6, lock-supplement, fsync 6, transport 5)
+  engine-core (untouched by part A): full run 224 passed, 4 failed =
+    - wal-lock-win32 WL-W08: part B (fixes 5/6) in-progress test, not part A
+    - world WB-T06/T08/T09: 5000ms test-timeout load flakes under concurrent part-B suites on the 1.5-core VM; world.test.ts isolated -> 10/10 passed (WB-T08 1278ms); repeat full run (excl. wal-lock-win32): 217 passed, WB-T08 timeout again at 5845ms. Pre-existing load-jitter class (cf. M14-T36), zero engine-core files changed by part A.
+  py_compile backend app -> OK; core-host tsc --noEmit -> exit 0
+
+NOT VERIFIED on Linux (needs owner Windows PC):
+  - win32 taskkill /T /F + tasklist liveness branches (unit-tested with injected fakes only)
+  - FlushFileBuffers EPERM on a real Windows handle (simulated via injected fsync thrower)
+  - FastAPI pinned set on Windows itself (verified on Linux fresh venv; Windows wheel resolution should be identical pins)
+  - CREATE_NEW_PROCESS_GROUP spawn branch

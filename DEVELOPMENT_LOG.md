@@ -495,3 +495,12 @@
 - Fix 6（a48aa1a，TD-010）：**桥接审查 #22 设计修正**——Windows 辅助进程只持 OS LockFileEx 锁，不执行 WAL 变更（初版持锁写入草稿未提交即返工）。定版：`tools/winlock/winlock-helper.ps1`（FileStream.Lock；READY pid+starttime 身份/ACQUIRE 绑定 epoch/STATUS attestation/RELEASE/QUIT）；wal-lock.ts win32 路径 powershell 探活 spawn、机制 `win32-lockfile`，Host 在 append 前后 STATUS fencing（身份+epoch+epoch 文件）全过时自写，辅助进程死亡/断连/身份翻转/epoch 变更立即失格无无锁回退；不可用时 `none-degraded` 且并发分配继续 fail-closed（build-export 门未动）。Linux mock 协议测试 WL-W01..W10（辅助进程从不收到写操作 oplog 断言、Host 崩溃无残留权威、并发提交线性化哈希链）。所有者 PC 验收 `run-winlock-tests.ps1` W1–W6（含 Job Object 孤儿防护）。TD-010 仍 NOT VERIFIED，PowerShell 仅静态检查（VM 无 pwsh）。
 - Fix 8（164f56c）：`THREE.Clock`（已弃用）换 `performance.now()` FrameClock，getDelta/elapsedTime 语义保持（首调用 0、非单调钳制），单元测试覆盖；全仓 grep 零 `THREE.Clock` 引用。
 - 测试：engine-core WAL 套件 30/30、全套件 228/228（负载抖动超时重跑绿，见 TEST_RESULTS）、renderer 13/13、双包 typecheck exit 0。证据 docs/evidence/windows-fix/。未推送、未发桥接、未动 services/backend、core-host lock/IPC。
+
+## 2026-12-05 — Windows 修复 A 组（WIN-FIX-1/2/3/4/7）
+
+- WIN-FIX-1 FastAPI 钉版：未钉版在 Windows 解析到 0.165.x 与 opentelemetry-api 1.46 遥测不兼容（全请求 500）→ 钉 fastapi==0.115.6/starlette==0.41.3/uvicorn==0.32.1/pydantic==2.9.2/opentelemetry-api==1.29.0；全新 venv pytest 8 passed + 真实 uvicorn 场景流（d0fc9e3，KI-2026-12-05-WIN-FASTAPI）。
+- WIN-FIX-2 fsync EPERM：lock.ts 以只读 fd fsync 在 Windows 抛 EPERM 未捕获杀 Host → 改 r+ 打开；win32 EPERM 仅以新 r+ 句柄重试一次、再失败即真实耐久失败上报，Linux 失败保持致命不弱化；注入式单测 6（a0a1be1）。
+- WIN-FIX-3 IPC 传输：win32 AF_UNIX EACCES → 传输抽象（transport.ts）：win32 默认 TCP 127.0.0.1 临时端口、Linux 默认 Unix socket、AETHER_IPC_TRANSPORT/--transport 可强制；TCP 用每 Host 随机令牌（仅 discovery 文件 0600、永不进 argv/日志/项目文件），错/缺令牌拒、重启后旧令牌失效、并发连接共存、消息语义与 M0 权限/事务/幂等/栅栏不变（a69ff2d）。
+- WIN-FIX-4 close_scene 泄漏：npx 包装 terminate 杀不掉真 Host → node+tsx 直启（无 npx）；新增 IPC shutdown（scene.admin 门控，checkpoint 刷 WAL、释锁、exit 0）；close 顺序 IPC shutdown→进程树终止（POSIX killpg/win32 taskkill /T /F）→退出确认+孤儿检查，未确认抛 HostCloseError、API 显式 500 绝不假成功；多场景开/关循环无进程堆积（a69ff2d）。
+- WIN-FIX-7 后端测试跨平台：venv Scripts/bin 解析 + python -m uvicorn 回退、killpg win32 守卫 taskkill、SIGKILL 守卫；平台单测断言（ccdea40）。
+- 验证：后端 17 passed、core-host 41 passed、TCP 真实 API 流（close 后 PID 退出、epoch 推进、令牌轮换）；engine-core 失败为 B 组在制测试与负载超时抖动（隔离全绿），A 组零 engine-core 改动。未验证（待所有者 Windows PC）：taskkill/tasklist 分支、真 Windows FlushFileBuffers、CREATE_NEW_PROCESS_GROUP、钉版集在 Windows 本机解析。未推送、未发桥接。

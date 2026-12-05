@@ -278,3 +278,14 @@
 | `pnpm --filter @aether/engine-core run typecheck` / `@aether/renderer run typecheck` | exit 0 / exit 0 | docs/evidence/windows-fix/typecheck-*.txt |
 | `grep -rn "THREE.Clock" packages/ apps/ services/ tools/` | 零命中（fix 8） | docs/evidence/windows-fix/grep-clock.txt |
 | PowerShell 静态检查（winlock-helper.ps1 / run-winlock-tests.ps1） | 括号平衡全过；本 VM 无 pwsh，未做真实语法解析/运行（TD-010 待所有者 PC） | TECHNICAL_DEBT.md TD-010 |
+
+## 2026-12-05 — Windows 修复 A 组（WIN-FIX-1/2/3/4/7，审查 #22 补充并入）
+
+| 命令 | 结果 | 证据 |
+|---|---|---|
+| 后端全新 venv + `pytest tests/` | 17 passed（既有 8 + ipc-transport 8 + 平台路径 1） | docs/evidence/windows-fix/test-summary-partA.txt |
+| 真实 uvicorn `/api/health` + 场景流（unix 默认） | 200 / committed / closed | docs/evidence/windows-fix/fastapi-health-scene-flow.txt |
+| 真实 uvicorn `AETHER_IPC_TRANSPORT=tcp` 场景流 | TCP 端点+随机令牌、close 后 PID 退出、重开 epoch 1→2、令牌轮换 | docs/evidence/windows-fix/tcp-api-scene-flow.txt |
+| `vitest run`（core-host 全套） | 41 passed / 5 files（host 8、lock 6、supplement、fsync 6、transport 5） | test-summary-partA.txt |
+| core-host `tsc --noEmit` / 后端 py_compile | exit 0 / OK | — |
+| engine-core 回归（A 组零改动） | 224 passed；失败 4 = B 组 wal-lock-win32 WL-W08（在制）+ WB-T06/T08/T09 负载超时抖动（隔离跑 world 10/10，WB-T08 1278ms） | test-summary-partA.txt |
