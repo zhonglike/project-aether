@@ -65,9 +65,55 @@ function pidAlive(pid: number): boolean {
   }
 }
 
+export interface FsyncDeps {
+  platform?: NodeJS.Platform;
+  openSync?: (filePath: string, flags: string) => number;
+  fsyncSync?: (fd: number) => void;
+  closeSync?: (fd: number) => void;
+}
+
+/**
+ * Durably fsync a regular file (WIN-FIX-2).
+ *
+ * Root cause: the old code opened the fd read-only ('r') and called
+ * fsyncSync. Linux tolerates fsync on a read-only fd; Windows
+ * FlushFileBuffers requires a write-capable handle and throws EPERM,
+ * which was uncaught and killed the Host during lock acquisition.
+ *
+ * Fix: open read-write ('r+') so the handle is flushable on every
+ * platform. Error policy (no silent durability weakening):
+ * - Linux/macOS: any fsync failure is fatal and propagates.
+ * - win32: an EPERM from the first fsync is treated as the known
+ *   benign "handle not flushable" case ONLY by retrying once on a
+ *   freshly opened read-write handle; if the retry also fails, the
+ *   error propagates as a real durability failure. EPERM is never
+ *   swallowed without a successful fsync.
+ */
+export function fsyncFileDurable(filePath: string, deps: FsyncDeps = {}): void {
+  const platform = deps.platform ?? process.platform;
+  const openSync = deps.openSync ?? ((p: string, f: string) => fs.openSync(p, f));
+  const fsyncSync = deps.fsyncSync ?? ((fd: number) => fs.fsyncSync(fd));
+  const closeSync = deps.closeSync ?? ((fd: number) => fs.closeSync(fd));
+  const attempt = (): void => {
+    const fd = openSync(filePath, 'r+');
+    try { fsyncSync(fd); } finally { closeSync(fd); }
+  };
+  try {
+    attempt();
+  } catch (e) {
+    const code = (e as NodeJS.ErrnoException).code;
+    if (platform === 'win32' && code === 'EPERM') {
+      // Known-benign win32 case: retry once on a fresh read-write
+      // handle. A second failure is a real durability failure.
+      attempt();
+      return;
+    }
+    throw e;
+  }
+}
+
 function fsyncFile(filePath: string): void {
-  const fd = fs.openSync(filePath, 'r');
-  try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+  fsyncFileDurable(filePath);
 }
 
 function fsyncDir(dir: string): void {
