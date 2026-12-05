@@ -183,6 +183,7 @@ Full regression results are recorded in TEST_RESULTS.md.
 - `0b0a0a3` U4 Core Host IPC + backend routes
 - `2ea6aba` U5 editor panel + script integration + locales
 - `0ebe969` U6 E2E + evidence
+- `2bdfa02` U7 docs + state files
 
 Docs: `docs/PLUGIN_SDK.md` (API reference, permission guide, migration
 notes), `docs/ai-authoring/13-plugins.md`, capability manifest
