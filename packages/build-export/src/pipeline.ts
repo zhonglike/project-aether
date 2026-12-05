@@ -85,6 +85,83 @@ export interface BuildResult {
   dispositionStaleReasons?: string[];
 }
 
+/**
+ * FID-03 disposition for a build project — the single computation shared
+ * by the pipeline's qa-disposition stage and the Core Host's export
+ * preview, so panel and pipeline can never diverge. A precomputed report
+ * is honored only while its binding validates; stale reports are
+ * rejected (reasons returned) and the disposition recomputed fresh.
+ */
+export function computeBuildDisposition(
+  project: BuildProject,
+  commercial: boolean,
+  qa?: BuildOptions['qa'],
+): { report: ExportDispositionReport; staleReasons?: string[] } {
+  const dispositionScenes = project.scenes.map((s) => ({
+    scene: s, sceneRevision: qa?.sceneRevisions?.[s.sceneId] ?? 0,
+  }));
+  if (qa?.precomputedReport && !(qa.waivers?.length)) {
+    const v = validateDispositionReport(qa.precomputedReport, { scenes: dispositionScenes, commercial });
+    if (v.ok) return { report: qa.precomputedReport };
+    const fresh = computeBuildDispositionFresh(project, commercial, qa, dispositionScenes);
+    return { report: fresh, staleReasons: v.reasons };
+  }
+  return { report: computeBuildDispositionFresh(project, commercial, qa, dispositionScenes) };
+}
+
+function computeBuildDispositionFresh(
+  project: BuildProject,
+  commercial: boolean,
+  qa: BuildOptions['qa'],
+  dispositionScenes: { scene: SceneData; sceneRevision: number }[],
+): ExportDispositionReport {
+  const availAssets = new Map(project.assets.map((a) => [a.assetId, { contentHash: sha256Hex(a.bytes) }]));
+  const closure = computeClosure(project.scenes, availAssets, new Set(project.graphs.map((g) => g.graphId)));
+  const assetById = new Map(project.assets.map((a) => [a.assetId, a]));
+  const assetIndex: QaAssetIndexEntry[] = closure.assets.map((ca) => {
+    const a = assetById.get(ca.assetId)!;
+    const j = judgeLicense(a.license);
+    return {
+      assetId: a.assetId, contentHash: ca.contentHash,
+      licenseStatus: j.commercialAllowed ? 'commercial' : (j.menu === 'noncommercial' ? 'noncommercial' : 'quarantined'),
+    };
+  });
+  const parsedGraphs = new Map(project.graphs.map((x) => [x.graphId, parseGraph(x.document)]));
+  const compileDiagnostics = project.graphs.map((g) => {
+    const parsed = parsedGraphs.get(g.graphId)!;
+    const diags = parsed.diagnostics.map((d) => ({ severity: d.severity, code: d.code, message: d.message, ...(d.nodeId ? { nodeId: d.nodeId } : {}) }));
+    if (parsed.graph) {
+      const scope = Object.fromEntries([...parsedGraphs.entries()].filter(([, p]) => p.graph).map(([id, p]) => [id, p.graph!]));
+      const r = compileGraph(parsed.graph, { graphs: scope });
+      diags.push(...r.diagnostics.map((d) => ({ severity: d.severity, code: d.code, message: d.message, ...(d.nodeId ? { nodeId: d.nodeId } : {}) })));
+    }
+    return { graphId: g.graphId, diagnostics: diags };
+  });
+  const licenseBlocked = closure.assets
+    .map((ca) => assetById.get(ca.assetId)!)
+    .map((a) => ({ a, j: judgeLicense(a.license) }))
+    .filter(({ j }) => !j.commercialAllowed)
+    .map(({ a, j }) => ({ assetId: a.assetId, name: a.name, reasons: j.reasons }));
+  const assetHashMismatches = closure.assets
+    .map((ca) => assetById.get(ca.assetId)!)
+    .filter((a) => a.expectedContentHash && a.expectedContentHash !== sha256Hex(a.bytes))
+    .map((a) => ({ assetId: a.assetId, expected: a.expectedContentHash!, actual: sha256Hex(a.bytes) }));
+  return computeExportDisposition({
+    scenes: dispositionScenes,
+    commercial,
+    assetIndex,
+    knownSceneIds: project.scenes.map((s) => s.sceneId),
+    environmentFingerprint: qa?.environmentFingerprint ?? 'build-export',
+    compileDiagnostics,
+    missingAssets: closure.missingAssets,
+    missingGraphs: closure.missingGraphs,
+    missingScenes: closure.missingScenes,
+    licenseBlocked,
+    assetHashMismatches,
+    waivers: qa?.waivers ?? [],
+  });
+}
+
 function listFiles(dir: string, base = ''): { rel: string; abs: string }[] {
   const out: { rel: string; abs: string }[] = [];
   for (const name of readdirSync(dir).sort()) {
@@ -154,59 +231,7 @@ export function buildProject(project: BuildProject, opts: BuildOptions): BuildRe
   // revisions and rule version. Core blocks cannot be waived; waivers for
   // non-core blocks are audited into the manifest.
   stage('qa-disposition');
-  const dispositionScenes = project.scenes.map((s) => ({
-    scene: s, sceneRevision: opts.qa?.sceneRevisions?.[s.sceneId] ?? 0,
-  }));
-  let disposition: ExportDispositionReport | undefined;
-  let dispositionStaleReasons: string[] | undefined;
-  if (opts.qa?.precomputedReport && !(opts.qa.waivers?.length)) {
-    const v = validateDispositionReport(opts.qa.precomputedReport, { scenes: dispositionScenes, commercial: opts.commercial });
-    if (v.ok) disposition = opts.qa.precomputedReport;
-    else dispositionStaleReasons = v.reasons; // stale: rejected, recompute below
-  }
-  if (!disposition) {
-    const assetIndex: QaAssetIndexEntry[] = closure.assets.map((ca) => {
-      const a = assetById.get(ca.assetId)!;
-      const j = judgeLicense(a.license);
-      return {
-        assetId: a.assetId, contentHash: ca.contentHash,
-        licenseStatus: j.commercialAllowed ? 'commercial' : (j.menu === 'noncommercial' ? 'noncommercial' : 'quarantined'),
-      };
-    });
-    const parsedGraphs = new Map(project.graphs.map((x) => [x.graphId, parseGraph(x.document)]));
-    const compileDiagnostics = project.graphs.map((g) => {
-      const parsed = parsedGraphs.get(g.graphId)!;
-      const diags = parsed.diagnostics.map((d) => ({ severity: d.severity, code: d.code, message: d.message, ...(d.nodeId ? { nodeId: d.nodeId } : {}) }));
-      if (parsed.graph) {
-        const scope = Object.fromEntries([...parsedGraphs.entries()].filter(([, p]) => p.graph).map(([id, p]) => [id, p.graph!]));
-        const r = compileGraph(parsed.graph, { graphs: scope });
-        diags.push(...r.diagnostics.map((d) => ({ severity: d.severity, code: d.code, message: d.message, ...(d.nodeId ? { nodeId: d.nodeId } : {}) })));
-      }
-      return { graphId: g.graphId, diagnostics: diags };
-    });
-    const licenseBlocked = exportRefs
-      .map((r) => ({ r, j: judgeLicense(r.license) }))
-      .filter(({ j }) => !j.commercialAllowed)
-      .map(({ r, j }) => ({ assetId: r.assetId, name: r.name, reasons: j.reasons }));
-    const assetHashMismatches = closure.assets
-      .map((ca) => assetById.get(ca.assetId)!)
-      .filter((a) => a.expectedContentHash && a.expectedContentHash !== sha256Hex(a.bytes))
-      .map((a) => ({ assetId: a.assetId, expected: a.expectedContentHash!, actual: sha256Hex(a.bytes) }));
-    disposition = computeExportDisposition({
-      scenes: dispositionScenes,
-      commercial: opts.commercial,
-      assetIndex,
-      knownSceneIds: project.scenes.map((s) => s.sceneId),
-      environmentFingerprint: opts.qa?.environmentFingerprint ?? 'build-export',
-      compileDiagnostics,
-      missingAssets: closure.missingAssets,
-      missingGraphs: closure.missingGraphs,
-      missingScenes: closure.missingScenes,
-      licenseBlocked,
-      assetHashMismatches,
-      waivers: opts.qa?.waivers ?? [],
-    });
-  }
+  const { report: disposition, staleReasons: dispositionStaleReasons } = computeBuildDisposition(project, opts.commercial, opts.qa);
   if (disposition.verdict === 'blocked') {
     const r = fail('qa-disposition', formatBlockingReasons(disposition));
     return { ...r, disposition, ...(dispositionStaleReasons ? { dispositionStaleReasons } : {}) };
