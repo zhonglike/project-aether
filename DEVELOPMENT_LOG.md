@@ -488,3 +488,10 @@
 - 阈值标定：安静带 ext 4.1–10.9%（21 样本）、双 burner 带 24.9–35.9%（时长 ~2x）→ external 门 10%→15%（安静余量 +4.1pt、burner 余量 −9.9pt），steal 3% 不变。最终安静运行 7/7 VALID，burner 正对照 7/7 CONTAMINATED。标定全文 docs/evidence/m32/action01-calibration.md。
 - perf-lab M26-T11 单样本计时断言污染运行失败 1 次、VALID 运行 3/3 通过，判定负载抖动；断言硬化属 perf-lab 范围，标记待桥接 #22。
 - M32-ACTION-01 状态：证据已提交，关闭待桥接 #22 确认。未推送、未发桥接、未动 M8 文件。
+
+## 2026-12-05 — Windows remediation part B（fixes 5/6/8，所有者 Windows 部署报告）
+
+- Fix 5（0065826）：win32 WAL 锁永不尝试 mkfifo/python3-fcntl/flock——`walLockMechanismPlan` 平台计划 + win32 分支在建 ctl 目录前返回；WL-T08 平台桩测试（机制 none-degraded、无 ctl 目录、无噪声）。
+- Fix 6（a48aa1a，TD-010）：**桥接审查 #22 设计修正**——Windows 辅助进程只持 OS LockFileEx 锁，不执行 WAL 变更（初版持锁写入草稿未提交即返工）。定版：`tools/winlock/winlock-helper.ps1`（FileStream.Lock；READY pid+starttime 身份/ACQUIRE 绑定 epoch/STATUS attestation/RELEASE/QUIT）；wal-lock.ts win32 路径 powershell 探活 spawn、机制 `win32-lockfile`，Host 在 append 前后 STATUS fencing（身份+epoch+epoch 文件）全过时自写，辅助进程死亡/断连/身份翻转/epoch 变更立即失格无无锁回退；不可用时 `none-degraded` 且并发分配继续 fail-closed（build-export 门未动）。Linux mock 协议测试 WL-W01..W10（辅助进程从不收到写操作 oplog 断言、Host 崩溃无残留权威、并发提交线性化哈希链）。所有者 PC 验收 `run-winlock-tests.ps1` W1–W6（含 Job Object 孤儿防护）。TD-010 仍 NOT VERIFIED，PowerShell 仅静态检查（VM 无 pwsh）。
+- Fix 8（164f56c）：`THREE.Clock`（已弃用）换 `performance.now()` FrameClock，getDelta/elapsedTime 语义保持（首调用 0、非单调钳制），单元测试覆盖；全仓 grep 零 `THREE.Clock` 引用。
+- 测试：engine-core WAL 套件 30/30、全套件 228/228（负载抖动超时重跑绿，见 TEST_RESULTS）、renderer 13/13、双包 typecheck exit 0。证据 docs/evidence/windows-fix/。未推送、未发桥接、未动 services/backend、core-host lock/IPC。

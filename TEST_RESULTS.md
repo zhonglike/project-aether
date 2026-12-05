@@ -267,3 +267,14 @@
 | 最终安静运行（15% 门） | 7/7 pass 全 VALID（ext 6.1–10.1%，steal 0.68–1.23%，cgroup 全套件） | matrix-report.json（sha256 f8f4c4a1…） |
 | burner 正对照（15% 门） | 7/7 CONTAMINATED（ext 24.6–29.9%）POSITIVE CONTROL OK | matrix-report-burner-control.json（sha256 2fe11eb0…） |
 | perf-lab M26-T11 | 污染运行失败 1 次（75.7<68.4ms 不成立）；VALID 运行 3/3 通过 → 负载抖动非回归 | action01-calibration.md §6 |
+
+## 2026-12-05 — Windows remediation part B（fixes 5/6/8）
+
+| 命令 | 结果 | 证据 |
+|---|---|---|
+| `pnpm --filter @aether/engine-core exec vitest run test/wal-lock.test.ts test/wal-lock-win32.test.ts test/wal-epoch.test.ts` | 30/30（WL-T01..T08、WL-W01..W10、epoch 套件） | docs/evidence/windows-fix/protocol-tests.txt |
+| `pnpm --filter @aether/engine-core test`（全套件） | 228/228（重跑绿；此前两轮 world.test.ts 5s 超时为 1.5 核 VM 并行负载抖动，单独运行全过；WL-W08 已给 60s 预算） | docs/evidence/windows-fix/mechanism-selection.md |
+| `pnpm --filter @aether/renderer test` | 13/13（含 FrameClock 语义测试） | docs/evidence/windows-fix/renderer-tests.txt |
+| `pnpm --filter @aether/engine-core run typecheck` / `@aether/renderer run typecheck` | exit 0 / exit 0 | docs/evidence/windows-fix/typecheck-*.txt |
+| `grep -rn "THREE.Clock" packages/ apps/ services/ tools/` | 零命中（fix 8） | docs/evidence/windows-fix/grep-clock.txt |
+| PowerShell 静态检查（winlock-helper.ps1 / run-winlock-tests.ps1） | 括号平衡全过；本 VM 无 pwsh，未做真实语法解析/运行（TD-010 待所有者 PC） | TECHNICAL_DEBT.md TD-010 |

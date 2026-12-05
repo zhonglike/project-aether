@@ -195,7 +195,7 @@ describe('win32 LockFileEx lock-only helper (TD-010, review #22)', () => {
     successor.acquire(5000);
     expect(successor.isHeld).toBe(true);
     successor.release();
-  });
+  }, 60000); // spawns a tsx child process; default 5s is load-fragile on this VM
 
   it('WL-W09: concurrent commit linearization — serialized WAL appends keep the hash chain intact', () => {
     // Two Hosts (separate win32 locks + writers, one WAL) contend.

@@ -1,0 +1,30 @@
+
+ RUN  v3.2.7 /home/hatch/workspace/project-aether/packages/engine-core
+
+ ✓ test/wal-epoch.test.ts (12 tests) 1390ms
+   ✓ WAL epoch fencing (P2-R3) > EP-T01: superseded-epoch frame at tail is truncated; prefix kept and writable  375ms
+   ✓ fence #2 / #3 linearization (P2-R1) > EP-T06: fence #2 failure retains the durable frame (no rollback); recovery commits exactly once  383ms
+ ✓ test/wal-lock.test.ts (8 tests) 4143ms
+   ✓ WalLock critical section (review #4 R3) > WL-T01: two lock instances mutually exclude; second acquires after release  1434ms
+   ✓ WalLock critical section (review #4 R3) > WL-T03: epoch-check failure inside the section writes zero bytes and releases the lock  525ms
+   ✓ WalLock critical section (review #4 R3) > WL-T04 (review #5): holder-side epoch check rejects stale epoch with zero bytes  405ms
+   ✓ WalLock critical section (review #4 R3) > WL-T05 (review #5): helper death mid-append -> LOCK_LOST, partial frame truncatable, no ACK path  389ms
+   ✓ WalLock critical section (review #4 R3) > WL-T06 (review #5): truncate/rewrite/fsync/unlink execute in the holder  379ms
+   ✓ WalLock critical section (review #4 R3) > WL-T07 (review #5): flock-cli holder writes with epoch check and mutual exclusion  715ms
+ ✓ test/wal-lock-win32.test.ts (10 tests) 10497ms
+   ✓ win32 LockFileEx lock-only helper (TD-010, review #22) > WL-W01: mechanism selection — helper present => win32-lockfile, absent => none-degraded, never mkfifo  617ms
+   ✓ win32 LockFileEx lock-only helper (TD-010, review #22) > WL-W02: single acquire + fenced appends; helper never receives write ops  795ms
+   ✓ win32 LockFileEx lock-only helper (TD-010, review #22) > WL-W03: dual contention — exactly one winner; loser acquires after release  2914ms
+   ✓ win32 LockFileEx lock-only helper (TD-010, review #22) > WL-W04: helper force-kill -> immediate disqualification, zero bytes, no unlocked fallback  702ms
+   ✓ win32 LockFileEx lock-only helper (TD-010, review #22) > WL-W05: helper crash right after acquire (IPC disconnect) disqualifies before any write  498ms
+   ✓ win32 LockFileEx lock-only helper (TD-010, review #22) > WL-W06: epoch change — stale Host cannot write (fence revokes qualification)  374ms
+   ✓ win32 LockFileEx lock-only helper (TD-010, review #22) > WL-W07: PID-reuse guard — helper identity flip (starttime change) disqualifies  494ms
+   ✓ win32 LockFileEx lock-only helper (TD-010, review #22) > WL-W08: Host crash leaves no residual authority — helper exits, successor acquires  2997ms
+   ✓ win32 LockFileEx lock-only helper (TD-010, review #22) > WL-W09: concurrent commit linearization — serialized WAL appends keep the hash chain intact  767ms
+   ✓ win32 LockFileEx lock-only helper (TD-010, review #22) > WL-W10: ops outside the critical section are refused  332ms
+
+ Test Files  3 passed (3)
+      Tests  30 passed (30)
+   Start at  05:14:58
+   Duration  17.50s (transform 3.80s, setup 0ms, collect 11.73s, tests 16.03s, environment 1ms, prepare 3.37s)
+

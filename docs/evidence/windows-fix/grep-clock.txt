@@ -1,0 +1,17 @@
+# windows-fix evidence — 2026-12-05T05:12:14Z
+
+## Fix 8 grep proof: THREE.Clock references in source (expect none)
+(none — grep exit 1)
+
+## FrameClock usage
+18: * windows-fix 8). Semantics preserved: getDelta() returns seconds
+20: * into elapsedTime, which render() reads after getDelta().
+22:export class FrameClock {
+23:  elapsedTime = 0;
+26:  getDelta(nowMs: number = performance.now()): number {
+33:    this.elapsedTime += dt;
+129:  private clock = new FrameClock();
+388:    const dt = this.clock.getDelta();
+390:    for (const built of this.builtMaterials) built.tick(this.clock.elapsedTime);
+392:    this.terrain.update({ x: cam.position.x, z: cam.position.z }, this.clock.elapsedTime);
+393:    this.world.update(this.clock.elapsedTime);
