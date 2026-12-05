@@ -1,0 +1,49 @@
+$ pnpm --filter @aether/core-host test
+exit=0 durationMs=135325
+
+
+ RUN  v3.2.7 /home/hatch/workspace/project-aether/services/core-host
+
+ ✓ test/lock-supplement.test.ts (16 tests) 71627ms
+   ✓ RC-P1-01 L6-L12 supplement > LOCK-T07 (L6): flock holder death is detected; host stops writes  2288ms
+   ✓ RC-P1-01 L6-L12 supplement > LOCK-T08 (L7): after crash takeover, a third host is still refused  9576ms
+   ✓ RC-P1-01 L6-L12 supplement > LOCK-T09 (L9): filesystem write failure refuses commit, revision unchanged, recovery consistent  3083ms
+   ✓ RC-P1-01 L6-L12 supplement > LOCK-T10 (L10): IPC disconnect + resubmit same commandId commits exactly once  1735ms
+   ✓ RC-P1-01 L6-L12 supplement > LOCK-T11 (L11): paused host loses lock, successor takes over, resumed zombie cannot write  6763ms
+   ✓ RC-P1-01 L6-L12 supplement > LOCK-T12 (L12): permission revocation survives takeover; revoked actor stays rejected  2765ms
+   ✓ RC-P1-01 L6-L12 supplement > LOCK-T13 (L11 evidence): SIGSTOP alone does NOT release flock; paused host retains authority  7426ms
+   ✓ RC-P1-01 L6-L12 supplement > LOCK-T14 (fencing race): lock lost mid-commit never double-ACKs; exactly one commit survives  2865ms
+   ✓ RC-P1-01 L6-L12 supplement > LOCK-T15 (P2-R1 fence #3): watchdog dies after fence #2; old host never ACKs, successor commits exactly once  2728ms
+   ✓ RC-P1-01 L6-L12 supplement > LOCK-T16 (P2-R3 WAL mutual exclusion): zombie and successor race the same commandId; valid prefix, exactly once  4081ms
+   ✓ RC-P1-01 L6-L12 supplement > LOCK-T17 (review #4 R3 counterexample): zombie paused at WAL entry cannot append after takeover; successor ACK survives  4170ms
+   ✓ RC-P1-01 L6-L12 supplement > LOCK-T18 (R1 addendum): watchdog dies after fence #3; linearized ACK is truthful, retry exactly once, zombie refused after  3010ms
+   ✓ RC-P1-01 L6-L12 supplement > LOCK-T19a (review #5 helper death): helper killed in-section before append; zombie writes nothing, successor ACK survives  3803ms
+   ✓ RC-P1-01 L6-L12 supplement > LOCK-T19b (review #5 helper death): helper dies mid-append; partial frame truncated, never ACKed  3833ms
+   ✓ RC-P1-01 L6-L12 supplement > LOCK-T19c (review #5 helper death): helper dies after durable append; ACK truthful, next write refused  4048ms
+   ✓ RC-P1-01 L6-L12 supplement > LOCK-T20 (review #5 epoch ordering): epoch++ waits for WAL section; in-section frame becomes history, never truncated  9450ms
+ ✓ test/lock.test.ts (6 tests) 31813ms
+   ✓ RC-P1-01 single-writer lock > LOCK-T01: concurrent startup race — exactly one host becomes authoritative (3 rounds)  21457ms
+   ✓ RC-P1-01 single-writer lock > LOCK-T02: crash (SIGKILL) recovery — new host takes over, epoch+1, committed state preserved  2517ms
+   ✓ RC-P1-01 single-writer lock > LOCK-T03: zombie host cannot write after takeover (flock holder killed, successor acquires)  2603ms
+   ✓ RC-P1-01 single-writer lock > LOCK-T04: fencing epoch file supersession stops writes even with flock intact  1186ms
+   ✓ RC-P1-01 single-writer lock > LOCK-T05: stale artifacts (dead owner files, no flock holder) do not block startup  1354ms
+   ✓ RC-P1-01 single-writer lock > LOCK-T06: filesystem behavior — tmpfs scene dir works; unwritable dir fails cleanly  2694ms
+ ✓ test/host.test.ts (8 tests) 26729ms
+   ✓ core host IPC + authority lock > starts, handshakes, submits commands, serves state  1306ms
+   ✓ core host IPC + authority lock > CP-T49: second Core Host cannot become authoritative  9426ms
+   ✓ core host IPC + authority lock > CP-T50: stale lock (dead pid) recovered with incremented fencing epoch  2804ms
+   ✓ core host IPC + authority lock > CP-T51: PID reuse does not block takeover (start-time mismatch)  2498ms
+   ✓ core host IPC + authority lock > CP-T52: lock loss stops writes  1750ms
+   ✓ core host IPC + authority lock > CP-T77: unauthenticated / wrong-epoch / actor-mismatch IPC rejected  4309ms
+   ✓ core host IPC + authority lock > CP-T78/CP-T53: reconnect after disconnect (backend restart) converges via commandId dedupe; single authority  2508ms
+   ✓ core host IPC + authority lock > CP-T55: mirror disconnect + resync via getChanges  2127ms
+ ✓ test/transport.test.ts (5 tests) 8ms
+ ✓ test/fsync.test.ts (6 tests) 9ms
+
+ Test Files  5 passed (5)
+      Tests  41 passed (41)
+   Start at  06:42:00
+   Duration  134.18s (transform 1.13s, setup 0ms, collect 1.54s, tests 130.19s, environment 2ms, prepare 898ms)
+
+
+$ vitest run

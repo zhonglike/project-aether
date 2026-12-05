@@ -1,0 +1,24 @@
+$ pnpm --filter @aether/preview test
+exit=0 durationMs=12606
+
+
+ RUN  v3.2.7 /home/hatch/workspace/project-aether/packages/preview
+
+ ✓ test/host.test.ts (17 tests) 1783ms
+   ✓ M15 preview host + client (loopback) > M15-T06b: 50 host hot reloads via client — counters stable, no duplicate effects  426ms
+ ✓ test/worker.test.ts (7 tests) 9430ms
+   ✓ M15 crash matrix (real worker_threads) > M15-T07: startup crash — worker exits during init; client reports crashed and recovers  2534ms
+   ✓ M15 crash matrix (real worker_threads) > M15-T08: execution crash — checkpoint restores door + inventory; formal runtime and asset hash untouched  1546ms
+   ✓ M15 crash matrix (real worker_threads) > M15-T09: preCommit crash — swap never commits; recovery serves the old plan  1229ms
+   ✓ M15 crash matrix (real worker_threads) > M15-T10: postCommit crash — persisted commit record decides: recovery adopts generation 2, window events exactly once  852ms
+   ✓ M15 crash matrix (real worker_threads) > M15-T50: swap-ACK crash window — generation consistent, old set fenced, double recovery never re-commits  1101ms
+   ✓ M15 crash matrix (real worker_threads) > M15-T50b: postRecord crash — record persisted, replace never ran; recovery still adopts the recorded generation  702ms
+   ✓ M15 crash matrix (real worker_threads) > M15-T11: continuous crashes x3 — each recovery lands on last-good, hash stable  1461ms
+
+ Test Files  2 passed (2)
+      Tests  24 passed (24)
+   Start at  06:44:24
+   Duration  11.89s (transform 1.44s, setup 0ms, collect 3.39s, tests 11.21s, environment 0ms, prepare 430ms)
+
+
+$ vitest run

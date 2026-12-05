@@ -1,0 +1,15 @@
+$ pnpm --filter @aether/engine-core --filter @aether/core-host --filter @aether/preview --filter @aether/player --filter @aether/editor run typecheck
+exit=0 durationMs=55472
+
+Scope: 5 of 23 workspace projects
+packages/engine-core typecheck$ tsc --noEmit -p tsconfig.json
+packages/engine-core typecheck: Done
+apps/player typecheck$ tsc --noEmit -p tsconfig.json
+packages/preview typecheck$ tsc --noEmit -p tsconfig.json
+packages/preview typecheck: Done
+apps/editor typecheck$ tsc --noEmit -p tsconfig.json
+services/core-host typecheck$ tsc --noEmit -p tsconfig.json
+apps/player typecheck: Done
+services/core-host typecheck: Done
+apps/editor typecheck: Done
+

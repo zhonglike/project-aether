@@ -1,0 +1,26 @@
+$ pnpm --filter @aether/engine-core exec vitest run test/wal-epoch.test.ts test/wal-lock.test.ts test/wal-lock-win32.test.ts
+exit=0 durationMs=9603
+
+
+ RUN  v3.2.7 /home/hatch/workspace/project-aether/packages/engine-core
+
+ ✓ test/wal-epoch.test.ts (12 tests) 603ms
+ ✓ test/wal-lock.test.ts (8 tests) 2525ms
+   ✓ WalLock critical section (review #4 R3) > WL-T01: two lock instances mutually exclude; second acquires after release  984ms
+   ✓ WalLock critical section (review #4 R3) > WL-T07 (review #5): flock-cli holder writes with epoch check and mutual exclusion  626ms
+ ✓ test/wal-lock-win32.test.ts (10 tests) 6032ms
+   ✓ win32 LockFileEx lock-only helper (TD-010, review #22) > WL-W01: mechanism selection — helper present => win32-lockfile, absent => none-degraded, never mkfifo  404ms
+   ✓ win32 LockFileEx lock-only helper (TD-010, review #22) > WL-W02: single acquire + fenced appends; helper never receives write ops  380ms
+   ✓ win32 LockFileEx lock-only helper (TD-010, review #22) > WL-W03: dual contention — exactly one winner; loser acquires after release  1431ms
+   ✓ win32 LockFileEx lock-only helper (TD-010, review #22) > WL-W05: helper crash right after acquire (IPC disconnect) disqualifies before any write  481ms
+   ✓ win32 LockFileEx lock-only helper (TD-010, review #22) > WL-W06: epoch change — stale Host cannot write (fence revokes qualification)  415ms
+   ✓ win32 LockFileEx lock-only helper (TD-010, review #22) > WL-W07: PID-reuse guard — helper identity flip (starttime change) disqualifies  380ms
+   ✓ win32 LockFileEx lock-only helper (TD-010, review #22) > WL-W08: Host crash leaves no residual authority — helper exits, successor acquires  1802ms
+   ✓ win32 LockFileEx lock-only helper (TD-010, review #22) > WL-W09: concurrent commit linearization — serialized WAL appends keep the hash chain intact  457ms
+
+ Test Files  3 passed (3)
+      Tests  30 passed (30)
+   Start at  06:44:15
+   Duration  8.77s (transform 1.82s, setup 0ms, collect 4.80s, tests 9.16s, environment 1ms, prepare 1.14s)
+
+

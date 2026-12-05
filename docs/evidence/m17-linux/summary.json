@@ -1,0 +1,81 @@
+{
+  "evidenceClass": "local-real",
+  "rendering": "SOFTWARE-RENDERING (SwiftShader) — GPU NOT VERIFIED",
+  "environment": {
+    "node": "v24.22.1",
+    "platform": "linux",
+    "kernel": "7.0.0-44-generic",
+    "arch": "x64",
+    "cpu": "AMD EPYC 9D25 126-Core Processor",
+    "cpuCount": 4,
+    "totalMemBytes": 8319602688,
+    "pnpm": "12.25.1",
+    "chrome": "Google Chrome for Testing 159.0.8154.6",
+    "repoHead": "501c7dc0da5c0e704a871347c8ad993991d8c39b",
+    "osRelease": "Ubuntu 24.04.5 LTS",
+    "date": "2026-12-05T06:45:59.390Z"
+  },
+  "suites": [
+    {
+      "name": "core-host-lock",
+      "domain": "persistence",
+      "command": "pnpm --filter @aether/core-host test",
+      "exitCode": 0,
+      "durationMs": 135325,
+      "logFile": "docs/evidence/m17-linux/core-host-lock.log",
+      "summaryLine": "Test Files  5 passed (5) |       Tests  41 passed (41)",
+      "ok": true
+    },
+    {
+      "name": "engine-core-wal",
+      "domain": "persistence",
+      "command": "pnpm --filter @aether/engine-core exec vitest run test/wal-epoch.test.ts test/wal-lock.test.ts test/wal-lock-win32.test.ts",
+      "exitCode": 0,
+      "durationMs": 9603,
+      "logFile": "docs/evidence/m17-linux/engine-core-wal.log",
+      "summaryLine": "Test Files  3 passed (3) |       Tests  30 passed (30)",
+      "ok": true
+    },
+    {
+      "name": "preview-crash-matrix",
+      "domain": "lifecycle",
+      "command": "pnpm --filter @aether/preview test",
+      "exitCode": 0,
+      "durationMs": 12606,
+      "logFile": "docs/evidence/m17-linux/preview-crash-matrix.log",
+      "summaryLine": "Test Files  2 passed (2) |       Tests  24 passed (24)",
+      "ok": true
+    },
+    {
+      "name": "backend-pytest",
+      "domain": "lifecycle",
+      "command": ".venv/bin/python -m pytest tests/ -q",
+      "exitCode": 0,
+      "durationMs": 20156,
+      "logFile": "docs/evidence/m17-linux/backend-pytest.log",
+      "summaryLine": "17 passed, 1 warning in 19.55s",
+      "ok": true
+    },
+    {
+      "name": "it01-terrain-recovery",
+      "domain": "persistence",
+      "command": "./node_modules/.bin/tsx tests/it01-terrain-recovery.mts",
+      "exitCode": 0,
+      "durationMs": 5248,
+      "logFile": "docs/evidence/m17-linux/it01-terrain-recovery.log",
+      "summaryLine": "IT01_PASS",
+      "ok": true
+    },
+    {
+      "name": "typecheck-core",
+      "domain": "build",
+      "command": "pnpm --filter @aether/engine-core --filter @aether/core-host --filter @aether/preview --filter @aether/player --filter @aether/editor run typecheck",
+      "exitCode": 0,
+      "durationMs": 55472,
+      "logFile": "docs/evidence/m17-linux/typecheck-core.log",
+      "summaryLine": "",
+      "ok": true
+    }
+  ],
+  "result": "PASS"
+}
