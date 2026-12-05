@@ -21,14 +21,14 @@
   ],
   "demoWorld": {
     "entities": 138,
-    "sceneHash": "dd8207152ac6ee92055481a7a32429241c27da2ecb21c5462a1ca9359ed15ee9",
+    "sceneHash": "c00972392f9983379b829eb6b09e7a320e1a23319ca5aa0b52dd4f6ab61d7d48",
     "graphs": [
       "wb-b55d0a5d-gameplay"
     ]
   },
   "webBuild": {
-    "buildId": "build-0f653623b070",
-    "reproducibilityHash": "c91977e9ca41b3c053362fcdad831d419704fc8ee6c1ea84683ff86952b2a991",
+    "buildId": "build-7a668e84e956",
+    "reproducibilityHash": "f1bdc2fdca292d10d83083beedf581e08150ecd28598cc8a005b28318971ebd9",
     "files": 12,
     "outputDir": "/home/hatch/workspace/m8-e2e-work/builds/game1"
   },
@@ -36,8 +36,8 @@
     "converterVersion": "aether-forgeax-converter/0.1.0",
     "forgeaxSdkVersion": "0.5.1",
     "aetherSceneId": "m8-demo",
-    "sourceCsrHash": "f2e839c9f467c0d4a07a68d0126f5603d2127b88b9b94c978dcce01bac3a15e3",
-    "convertedCsrHash": "f2e839c9f467c0d4a07a68d0126f5603d2127b88b9b94c978dcce01bac3a15e3",
+    "sourceCsrHash": "7e4a03e220edaf7c8fe1fa3336ecf37593cde4e7bd0ee40eb5fb004d77820edd",
+    "convertedCsrHash": "7e4a03e220edaf7c8fe1fa3336ecf37593cde4e7bd0ee40eb5fb004d77820edd",
     "structureCoverage": {
       "entitiesTotal": 138,
       "entitiesMapped": 138,
@@ -86,7 +86,7 @@
       "G5": "standalone ForgeAX package; ZaoHua host unverified (lifecycle bridge stub only)"
     },
     "outputHashes": {
-      "src/aether-scene.ts": "135dce56a8df5b663bd18c92f369fc04797a69d4a05c7e78fef4d126f7903d94",
+      "src/aether-scene.ts": "fd59f54aa32ccee1a92d02ea22ec0b1cee76e01b5d3ae6fb3b17deb8c75a96c5",
       "src/aether-host.ts": "7d98931750cb22a05debee4d29a0f8762360b7a6b35f9cf4a18fca3b3b418b7b",
       "src/aether-compat.ts": "20fcaba86b3d490fcc1113c401653440c3a10c7e4f690f68855d0d3106834017",
       "forge.json": "582226a7a8d7274f45a67d6d7942c49257d999b735ebb6b54d00d9cffb1955bd"

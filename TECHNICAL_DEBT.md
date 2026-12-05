@@ -50,6 +50,7 @@
 
 ## M26-ACTION-02 — Performance Assertion Hardening for M26-T11（审查 #22 新增，2026-12-05）
 
-- 状态：OPEN（非阻塞 M17；M26-T11 性能结论在关闭前为条件可信）。
+- 状态：EVIDENCE SUBMITTED（2026-12-05 M17 实施完成，关闭待桥接确认；M26-T11 性能结论在关闭前仍为条件可信）。
 - 内容：区分功能不变量（污染下也必须成立）与性能预算（仅 VALID 环境裁决；污染结果保留但不入基线）。固定预热/采样窗口；报告 P50/P95/P99/max/样本数。禁止无限重试、剔除离群、放宽容差、降低目标。先核查 M26-T11 原断言是否实为正确性断言——若是，不得以污染为由豁免。
-- 关闭条件：硬化方案实施 + VALID 环境证据 + 桥接确认。本任务不实施（独立跟进项）。
+- 实施（提交 6723efc）：T11-A1..A4 功能不变量、A5 性能预算（核查结论：A5 非正确性断言，正确性由 A1-A4 承载，负载翻转分类成立）；硬化协议热身 2 + 交错测量 9/路径、P50 对 P50、ACTION-01 classifyRun 门、污染运行 append-only 记录（docs/evidence/m26/t11-runs.jsonl）、INVALID 即测试失败。证据：安静 VALID/pass（patch P50 42.84 < legacy 90.11）、双 burner CONTAMINATED/recorded-contaminated（不变量全绿）；详见 docs/evidence/m26/action02-hardening.md。
+- 关闭条件：硬化方案实施 ✓ + VALID 环境证据 ✓ + 桥接确认（待）。

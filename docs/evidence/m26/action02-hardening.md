@@ -33,7 +33,14 @@
 
 Run records: `docs/evidence/m26/t11-runs.jsonl` (append-only; see file for raw samples).
 
-<!-- EVIDENCE-RUNS: filled from t11-runs.jsonl after quiet + contaminated runs -->
+Two evidence runs (2026-12-05 06:47 UTC, `AETHER_T11_EVIDENCE=1`), plus one earlier high-load reproduction (2026-12-05 06:35 UTC, parallel agent load: CONTAMINATED/recorded-contaminated, patch P50 133.97 vs legacy P50 197.10, invariants green — retained in TEST_RESULTS):
+
+| Run | Classification | Verdict | Patch P50/P95/P99/max (n=9) | Legacy P50/P95/P99/max (n=9) | Load (ext / avail / minAvail) |
+|---|---|---|---|---|---|
+| Quiet | VALID | **pass** (42.84 < 90.11, 2.10× P50) | 42.84 / 93.59 / 93.59 / 93.59 | 90.11 / 131.83 / 131.83 / 131.83 | 0.096 / 1.000 / 0.995 |
+| 2 burners | CONTAMINATED | recorded-contaminated (not judged, excluded from baselines) | 103.79 / 201.85 / 201.85 / 201.85 | 169.27 / 220.43 / 220.43 / 220.43 | 0.250 / 0.561 / 0.395 |
+
+Functional invariants held in both runs (terrainPatched=true, fullReload=false, statePreserved=true, playerYDelta=0.117 ≤ 0.8). The contaminated run's P50 ordering happened to stay patch<legacy; it is recorded as contaminated regardless — no pass claim is taken from it.
 
 ## 4. Unit evidence
 
