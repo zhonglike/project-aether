@@ -1,0 +1,316 @@
+{
+  "stage": "C-fault-repair",
+  "faults": {
+    "F1": {
+      "fault": "missing asset reference (component.set MeshRenderer.mesh.assetId = missing-asset-xyz)",
+      "detection": [
+        "diagnoseQa ASSET_REF_MISSING",
+        "buildProject preflight failure"
+      ],
+      "repair": "authorized asset.place rebind to the original published asset (asset detector fix is noFix by design; rebind is the documented manual repair)",
+      "before": {
+        "geometry": {
+          "errors": [],
+          "resultHash": "4f53cda18c2baa0c"
+        },
+        "qa": {
+          "errors": [
+            {
+              "type": "ASSET_REF_MISSING",
+              "objectId": "exam-prop",
+              "evidence": "MeshRenderer.mesh references asset \"missing-asset-xyz\" which is not in the asset index"
+            }
+          ],
+          "reportHash": "d60cddc0b25f92ce"
+        }
+      },
+      "after": {
+        "geometry": {
+          "errors": [],
+          "resultHash": "4f53cda18c2baa0c"
+        },
+        "qa": {
+          "errors": [],
+          "reportHash": "45af85d04cda5b94"
+        }
+      },
+      "buildBefore": {
+        "ok": false,
+        "stage": "preflight",
+        "errors": [
+          "missing asset missing-asset-xyz (referenced by exam-prop)"
+        ]
+      },
+      "buildAfter": {
+        "ok": true
+      }
+    },
+    "F2": {
+      "fault": "prop lifted +5m (FLOATING) and crate-b moved 0.7m into crate-a (COLLISION_INTERPENETRATION)",
+      "detection": [
+        "diagnoseScene FLOATING",
+        "diagnoseQa COLLISION_INTERPENETRATION"
+      ],
+      "repair": "planBatchFix (geometry + QA) executed as one authorized M0 transaction",
+      "before": {
+        "geometry": {
+          "errors": [
+            {
+              "type": "FLOATING",
+              "objectId": "exam-prop",
+              "evidence": "bottom 9.48 is 4.99m above support 4.49 (threshold 0.35m)"
+            }
+          ],
+          "resultHash": "52377d0a8d929a16"
+        },
+        "qa": {
+          "errors": [
+            {
+              "type": "COLLISION_INTERPENETRATION",
+              "objectId": "exam-crate-b",
+              "evidence": "exam-crate-b interpenetrates exam-crate-a by 0.70m (overlap 0.70x1.00x1.00m)"
+            }
+          ],
+          "reportHash": "11a86d2c85f64b2c"
+        }
+      },
+      "after": {
+        "geometry": {
+          "errors": [],
+          "resultHash": "4f53cda18c2baa0c"
+        },
+        "qa": {
+          "errors": [],
+          "reportHash": "0731fb63732a6a07"
+        }
+      }
+    },
+    "F3": {
+      "fault": "edge constBool -> game.setFlag(gameWon).value removed from exam-gameplay",
+      "detection": [
+        "compileGraph MISSING_INPUT",
+        "runtime scriptDiagnostics (graph disabled)"
+      ],
+      "detectionBoundary": "script-graph faults are owned by the scripting compiler/runtime, not by M13 geometry or QA detectors; recorded honestly per guide ch.06",
+      "repair": "graph.save of the corrected graph (authorized M0 command)",
+      "brokenAttempt": {
+        "won": false,
+        "objective": "",
+        "scriptDiagnostics": 1
+      },
+      "fixedAttempt": {
+        "won": true,
+        "objective": "You win — Ember Vale is lit again",
+        "scriptDiagnostics": 0
+      },
+      "compileDiagnostics": [
+        {
+          "code": "MISSING_INPUT",
+          "severity": "error",
+          "message": "node n61 (game.setFlag) required input \"value\" is not connected",
+          "nodeId": "n61",
+          "port": "value"
+        }
+      ]
+    },
+    "F4": {
+      "fault": "crystal-3 sealed inside building wb-9a8ab133-bld-village-2 footprint via entity.placeOnTerrain",
+      "detection": [
+        "diagnoseQa NAV_UNREACHABLE"
+      ],
+      "repair": "planBatchFix relocation to nearest reachable cell, one authorized transaction",
+      "relocatedTo": {
+        "x": -64.5,
+        "y": 4.878724343433623,
+        "z": 11.5
+      },
+      "before": {
+        "geometry": {
+          "errors": [],
+          "resultHash": "4f53cda18c2baa0c"
+        },
+        "qa": {
+          "errors": [
+            {
+              "type": "COLLISION_INTERPENETRATION",
+              "objectId": "wb-9a8ab133-poi-crystal-3",
+              "evidence": "wb-9a8ab133-poi-crystal-3 interpenetrates wb-9a8ab133-bld-village-2 by 0.70m (overlap 0.70x0.95x0.70m)"
+            },
+            {
+              "type": "NAV_UNREACHABLE",
+              "objectId": "wb-9a8ab133-poi-crystal-3",
+              "evidence": "item pickup at (-59.0, 11.8) is 5.5m from the nearest reachable cell (reach 1.5m)"
+            },
+            {
+              "type": "NAV_UNREACHABLE",
+              "objectId": "wb-9a8ab133-poi-crystal-3",
+              "evidence": "interactable at (-59.0, 11.8) is 5.5m from the nearest reachable cell (reach 3.2m)"
+            }
+          ],
+          "reportHash": "80b5d9139b706f42"
+        }
+      },
+      "after": {
+        "geometry": {
+          "errors": [],
+          "resultHash": "4f53cda18c2baa0c"
+        },
+        "qa": {
+          "errors": [],
+          "reportHash": "371887e25db419a6"
+        }
+      }
+    }
+  },
+  "final": {
+    "revision": 17,
+    "stateHash": "2454e9f7cfd357d751f4718980323d0964eda65d6e4557fe1d3aa68ceacf9eca",
+    "diagnostics": {
+      "geometry": {
+        "errors": [],
+        "resultHash": "4f53cda18c2baa0c"
+      },
+      "qa": {
+        "errors": [],
+        "reportHash": "371887e25db419a6"
+      }
+    }
+  },
+  "checks": [
+    {
+      "name": "stage C starts from Stage B state",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "F1 detected: ASSET_REF_MISSING",
+      "pass": true,
+      "detail": "MeshRenderer.mesh references asset \"missing-asset-xyz\" which is not in the asset index"
+    },
+    {
+      "name": "F1 detected: build preflight fails",
+      "pass": true,
+      "detail": "missing asset missing-asset-xyz (referenced by exam-prop)"
+    },
+    {
+      "name": "F1 repaired: asset detector clean",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "F1 repaired: build passes",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "F2 detected: FLOATING (error)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "F2 detected: COLLISION_INTERPENETRATION (error)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "F2 repair planned",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "F2 repaired: both detectors error-clean",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "F3 setup: win setFlag value edge found",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "F3 detected: compiler MISSING_INPUT",
+      "pass": true,
+      "detail": "MISSING_INPUT"
+    },
+    {
+      "name": "F3 detected: runtime disables graph, win fails",
+      "pass": true,
+      "detail": "{\"won\":false,\"objective\":\"\",\"scriptDiagnostics\":1}"
+    },
+    {
+      "name": "F3 repaired: graph compiles clean",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "F3 repaired: win succeeds",
+      "pass": true,
+      "detail": "{\"won\":true,\"objective\":\"You win — Ember Vale is lit again\",\"scriptDiagnostics\":0}"
+    },
+    {
+      "name": "F4 detected: NAV_UNREACHABLE",
+      "pass": true,
+      "detail": "item pickup at (-59.0, 11.8) is 5.5m from the nearest reachable cell (reach 1.5m)"
+    },
+    {
+      "name": "F4 repair planned",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "F4 repaired: nav clean",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "final: walk to elder",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "final: walk to lever",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "final: cross bridge",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "final: walk to 1",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "final: walk to 2",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "final: walk to 3",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "final: all crystals collected",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "final: walk to beacon",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "final: win after all repairs",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "final: diagnostics error-clean",
+      "pass": true,
+      "detail": ""
+    }
+  ]
+}

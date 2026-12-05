@@ -1,0 +1,111 @@
+{
+  "manifestVersion": 1,
+  "target": "web",
+  "commercial": true,
+  "source": {
+    "commitSha": "exam",
+    "engineVersion": "0.1.0",
+    "projectName": "Ember Vale",
+    "sceneHashes": {
+      "exam-vale": "ed346f68b518d02915283da309d3116b27dcd78edfa7b981c8559150ec06ad28"
+    }
+  },
+  "toolchain": {
+    "node": "v24.22.1",
+    "builderVersion": "aether-build-export/0.1.0",
+    "playerBundleHash": "d1507f701569b8748b9b986c673b3359f3dd0333f36a1fc2dc3255cc957297d5"
+  },
+  "closureHash": "dd7b7b0da936a1cd32a3aef10e6c9366719c207a487d2082a1201ddcec9866c4",
+  "licenseReportHash": "6305e93ba1a1d63db03af4409bc9a16a2f2176e84da738f5ade10969ee0d8792",
+  "qualityReportHash": "61a8142f1b7adfda1bf50a0dc1625d7f0158b26788e4f4e34377b3b0454f98aa",
+  "parameters": {},
+  "files": [
+    {
+      "path": "assets/0ae51901-5241-482a-86e2-1e7bf1ad7625.glb",
+      "sha256": "35dcb357d3a2a2b9c47b13e79119a724b2a3ccaf98b8bfee97751f1487affc6c",
+      "size": 113808,
+      "kind": "asset"
+    },
+    {
+      "path": "assets/0d89c618-6833-40a4-905c-71e002a68797.glb",
+      "sha256": "6eeed89df0574be6e3bfae16f228731e51a771003e87fa8f74ec4eb0447eac84",
+      "size": 116100,
+      "kind": "asset"
+    },
+    {
+      "path": "assets/81d97908-22b3-467e-898d-445682f0456b.glb",
+      "sha256": "d8326c47758b229d32b56ea92475cdd9052ae194098114096373b384627b83a2",
+      "size": 117112,
+      "kind": "asset"
+    },
+    {
+      "path": "assets/a264ad29-658c-4f75-91e5-ad905dbabd7e.glb",
+      "sha256": "6e69085a723cc05f1c84efc581c2711a660bf8b94310e0035d32b11cbe82e8e1",
+      "size": 61692,
+      "kind": "asset"
+    },
+    {
+      "path": "assets/a63d50c2-7323-49d5-a7da-1910a864a25f.glb",
+      "sha256": "a92f16a437751272b2d56983255b1647fa9fbbf1140c925a45fb794ce4677ba6",
+      "size": 100652,
+      "kind": "asset"
+    },
+    {
+      "path": "assets/ca407160-4101-4baa-be1e-803b6ac44fc3.glb",
+      "sha256": "78a1102aee05f4692b4318922dda32159b66b3a66803aa8bb238fff8eb46e30a",
+      "size": 109528,
+      "kind": "asset"
+    },
+    {
+      "path": "assets/f4da369b-bff0-44d8-b1af-87b3d89117a7.glb",
+      "sha256": "ef062b1d24ed4a5e1653b38ed58b3dd68451d68eda0fd19caa97fde6bc8980a9",
+      "size": 130340,
+      "kind": "asset"
+    },
+    {
+      "path": "assets/index-DutX_UsY.js",
+      "sha256": "c1af2b4d9ed023e4bda69ed3d20269fed3e28c9089bf5a6f22b7e1f8a7fc2df4",
+      "size": 5144620,
+      "kind": "runtime"
+    },
+    {
+      "path": "graphs/exam-gameplay.json",
+      "sha256": "224be39c769c155a3d9b09df8a7bf60203b10c78a9203cf29cfb2fd2910e3b58",
+      "size": 13395,
+      "kind": "graph"
+    },
+    {
+      "path": "graphs/wb-9a8ab133-gameplay.json",
+      "sha256": "69fe097182c34c9c21dc888a702255c84adc08887a095b9bb16491531e01c0ed",
+      "size": 680,
+      "kind": "graph"
+    },
+    {
+      "path": "index.html",
+      "sha256": "2f892fd040a96cf2a73f138315077b55598362d70da4fe198c88f51efeab3292",
+      "size": 4312,
+      "kind": "runtime"
+    },
+    {
+      "path": "LICENSES.txt",
+      "sha256": "96eee42fe9d48b9f19034e796697c0ad0d671876ae82ea9c7be70e0eee447903",
+      "size": 10453,
+      "kind": "license"
+    },
+    {
+      "path": "scenes/exam-vale.json",
+      "sha256": "ed346f68b518d02915283da309d3116b27dcd78edfa7b981c8559150ec06ad28",
+      "size": 605652,
+      "kind": "scene"
+    },
+    {
+      "path": "scenes/scene1.json",
+      "sha256": "ed346f68b518d02915283da309d3116b27dcd78edfa7b981c8559150ec06ad28",
+      "size": 605652,
+      "kind": "scene"
+    }
+  ],
+  "buildId": "build-4b51d3915870",
+  "reproducibilityHash": "01b878a46150741a6b0723a81f66861cec914ebfc22abc1cebea9d03b54b9a92",
+  "builtAt": "2026-12-05T05:52:13.152Z"
+}

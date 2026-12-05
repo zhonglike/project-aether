@@ -1,0 +1,114 @@
+{
+  "stage": "D-clean-rebuild",
+  "stageBBuild": {
+    "buildId": "build-4b51d3915870",
+    "ms": 2704,
+    "reproducibilityHash": "01b878a46150741a6b0723a81f66861cec914ebfc22abc1cebea9d03b54b9a92",
+    "files": 14,
+    "outputDir": "/tmp/aether-exam-work/builds/game1"
+  },
+  "browser": {
+    "screenshot": "ember-vale-web.png",
+    "screenshotBytes": 236491,
+    "domAssertions": true,
+    "renderer": "SwiftShader (GPU NOT VERIFIED)"
+  },
+  "stageD": {
+    "reopenedHash": "ed346f68b518d02915283da309d3116b27dcd78edfa7b981c8559150ec06ad28",
+    "expectedHash": "ed346f68b518d02915283da309d3116b27dcd78edfa7b981c8559150ec06ad28",
+    "rebuildHash": "01b878a46150741a6b0723a81f66861cec914ebfc22abc1cebea9d03b54b9a92",
+    "rebuildMs": 2279
+  },
+  "checks": [
+    {
+      "name": "build inputs ready",
+      "pass": true,
+      "detail": "2 graphs, 7 assets"
+    },
+    {
+      "name": "Stage B commercial web build ok",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "build manifest verifies",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "scene1 alias present",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "LICENSES.txt present",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "browser screenshot captured (SwiftShader)",
+      "pass": true,
+      "detail": "236491 bytes"
+    },
+    {
+      "name": "browser DOM shows quest + scene name + objective",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Stage D reopen: state hash matches Stage B",
+      "pass": true,
+      "detail": "ed346f68b518"
+    },
+    {
+      "name": "Stage D rebuild ok",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Stage D reproducibility hash matches",
+      "pass": true,
+      "detail": "01b878a46150 vs 01b878a46150"
+    },
+    {
+      "name": "Stage D: walk to elder",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Stage D: walk to lever",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Stage D: cross bridge",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Stage D: walk to 1",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Stage D: walk to 2",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Stage D: walk to 3",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Stage D: walk to beacon",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Stage D: win reproduced",
+      "pass": true,
+      "detail": ""
+    }
+  ]
+}
