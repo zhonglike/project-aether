@@ -1,0 +1,6 @@
+GET /api/health -> 200 {"ok": true, "service": "aether-backend"}
+POST /api/projects -> 200 id=16cfda91d10c
+POST scenes -> 200 id=864945b31a87
+POST open -> 200 revision=0
+POST commands -> 200 status=committed
+POST close -> 200 {"closed": true}
