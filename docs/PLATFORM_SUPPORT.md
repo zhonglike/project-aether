@@ -7,9 +7,9 @@
 | 平台 | 锁机制 | 状态 | 保证 |
 |---|---|---|---|
 | Linux（Ubuntu 24.04 实测） | 内核 flock(2)（watchdog 持有权威锁）+ WAL 临界区 flock（持锁辅助进程执行全部 WAL 变更：append/truncate/rewrite/fsync/unlink，持锁者==写入者）+ epoch++ 在 WAL 临界区内 + fencing epoch + WAL epoch 单调恢复（运行最大值判过期、floor 不截断链有效历史帧） | **已验证** | 单写者不变量经 LOCK-T01..T20 故障注入验证（见 docs/RC-P1-01_FENCING_CHAIN.md） |
-| Windows | O_EXCL claim + heartbeat（`mechanism: 'oxcl-fallback'`）；WAL 临界区 `none-degraded`（无内核互斥，进程内直写） | **NOT VERIFIED** | 显式降级模式，**不宣称与 Linux 等价**。heartbeat 过期、PID 复用、进程暂停、时钟偏差、文件系统行为均可能使租约判断出错 |
+| Windows | O_EXCL claim + heartbeat（`mechanism: 'oxcl-fallback'`）；WAL 临界区 `win32-lockfile`（LockFileEx 只持锁辅助进程 + Host fencing 自写，2026-12-05 windows-fix 6 按审查 #22 实现）或 `none-degraded`（辅助进程不可用时进程内直写，显式降级） | **NOT VERIFIED** | 显式降级/待验证模式，**不宣称与 Linux 等价**。heartbeat 过期、PID 复用、进程暂停、时钟偏差、文件系统行为均可能使租约判断出错；win32-lockfile 真机行为待所有者 PC 运行 `tools/winlock/run-winlock-tests.ps1`（W1–W5）证实 |
 
-WAL 临界区机制标签（status 接口 `walLockMechanism` 可查）：`python-fcntl`（python3 fcntl.flock 常驻辅助进程，Linux 生产路径，持锁写入，**已验证路径**，LOCK-T19a/b/c 故障注入覆盖）；`flock-cli`（常驻 sh 持锁进程，util-linux flock fd 锁 + shell 工具执行 WAL 变更，WL-T07 基础覆盖）——**NOT VERIFIED**（审查 #6）：shell 持锁父进程与 dd 等写入子进程的关系未做与 python-fcntl 同等级的故障注入（父进程持锁不自动证明子进程写入受同一临界区保护），取得 T19 级同等证据前不得作为已验证替代方案或受支持路径启用；`none-degraded`（无 flock 时进程内直写，显式降级）。接管顺序（Linux）：权威 flock → WAL flock → epoch++ → WAL 恢复 → 复核 → 释放 WAL 临界区 → 接受命令。
+WAL 临界区机制标签（status 接口 `walLockMechanism` 可查）：`python-fcntl`（python3 fcntl.flock 常驻辅助进程，Linux 生产路径，持锁写入，**已验证路径**，LOCK-T19a/b/c 故障注入覆盖）；`flock-cli`（常驻 sh 持锁进程，util-linux flock fd 锁 + shell 工具执行 WAL 变更，WL-T07 基础覆盖）——**NOT VERIFIED**（审查 #6）：shell 持锁父进程与 dd 等写入子进程的关系未做与 python-fcntl 同等级的故障注入（父进程持锁不自动证明子进程写入受同一临界区保护），取得 T19 级同等证据前不得作为已验证替代方案或受支持路径启用；`win32-lockfile`（PowerShell + .NET FileStream.Lock **只持锁**辅助进程，审查 #22 定版：不执行 WAL 变更；Host 在 STATUS attestation（pid+starttime 身份、epoch 绑定）与 append 前后 fencing 全过时自写，辅助进程死亡/断连立即失格无无锁回退；Linux 侧 mock 协议测试 WL-W01..W10 已绿）——**NOT VERIFIED**（TD-010）：真实 Windows 管道/锁语义待所有者 PC W1–W6 证实，未证实前并发导出分配 fail-closed；`none-degraded`（无持锁辅助进程时进程内直写，显式降级）。win32 永不尝试 mkfifo/python3-fcntl/flock（windows-fix 5）。接管顺序（Linux）：权威 flock → WAL flock → epoch++ → WAL 恢复 → 复核 → 释放 WAL 临界区 → 接受命令。
 
 ## P2 验收范围
 
@@ -25,7 +25,7 @@ P2 检查点的单写者验收范围 = **Linux 已验证平台**。Windows 不�
    - Backend 重启（不得私自创建第二权威）
    - 并发接管（双 Host 竞争恰一权威；fence #2/#3 窗口接管恰好一次提交）
    - WAL epoch 回退截断与短写恢复
-   - WAL 持锁写入等价物（LockFileEx 持有者执行 WAL 变更；辅助进程死亡时业务进程无写路径）
+   - WAL 锁等价物（审查 #22 定版：LockFileEx 辅助进程只持锁；Host append 前后 fencing；辅助进程死亡/断连时 Host 立即失格、无无锁回退；PID 复用以 pid+starttime 身份防）
    - epoch 推进与 WAL 临界区排序（epoch++ 在 WAL 锁内；临界区内已过检查未写帧的恢复语义）
 3. 上述矩阵全绿并经复审后，方可将 Windows 单写者状态改为已验证。
 

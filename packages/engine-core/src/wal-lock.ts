@@ -34,9 +34,23 @@
 // - 'python-fcntl': python3 stdlib fcntl.flock (Linux production path).
 // - 'flock-cli': resident sh holder using util-linux flock on an fd,
 //   executing the same op protocol with shell tools (holder == writer).
-// - 'none-degraded': neither available (e.g. Windows): ops run directly
-//   in-process, explicitly labeled; platform NOT VERIFIED for
-//   single-writer safety (docs/PLATFORM_SUPPORT.md).
+// - 'win32-lockfile': Windows LockFileEx LOCK-ONLY helper
+//   (tools/winlock/winlock-helper.ps1, PowerShell + .NET
+//   FileStream.Lock). Per GPT review #22 (binding design correction),
+//   the Windows helper only holds the OS lock — it never executes WAL
+//   mutations or writes authoritative state (unlike Linux
+//   holder==writer). The TS Host submits write intent, validates the
+//   epoch, and appends itself only while the helper is alive, the
+//   lock-held attestation matches (pid+starttime identity, epoch
+//   binding), and fencing checks pass before AND after the append.
+//   Helper death/disconnect immediately disqualifies the Host
+//   (LOCK_LOST) with NO unlocked fallback. Implemented +
+//   protocol-tested against a mock helper on Linux; real-Windows
+//   verification pending owner PC run — NOT VERIFIED (TD-010).
+// - 'none-degraded': no holder available: ops run directly in-process,
+//   explicitly labeled; platform NOT VERIFIED for single-writer safety
+//   (docs/PLATFORM_SUPPORT.md). On win32 this also keeps concurrent
+//   export allocation fail-closed (build-export TD-010 gate).
 //
 // Protocol (both resident mechanisms): line headers over two FIFOs;
 // APPEND/REWRITE headers are followed by exactly <len> raw bytes, which
@@ -47,10 +61,10 @@
 // exit 4 and never write unlocked.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { spawn, execSync, type ChildProcess } from 'node:child_process';
+import { spawn, spawnSync, execSync, type ChildProcess } from 'node:child_process';
 import { AetherError, ERR } from './errors.js';
 
-export type WalLockMechanism = 'python-fcntl' | 'flock-cli' | 'none-degraded';
+export type WalLockMechanism = 'python-fcntl' | 'flock-cli' | 'win32-lockfile' | 'none-degraded';
 
 const ACQUIRE_TIMEOUT_MS = 6000;
 const RELEASE_TIMEOUT_MS = 2000;
@@ -339,8 +353,28 @@ function pidAlive(pid: number): boolean {
     const state = stat.slice(stat.lastIndexOf(')') + 2).split(' ')[0];
     return state !== 'Z' && state !== 'X';
   } catch {
-    return false;
+    // No /proc (win32): fall back to signal-0 probing.
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch (e) {
+      return (e as NodeJS.ErrnoException).code === 'EPERM';
+    }
   }
+}
+
+/** Raw fd behind a child stdio pipe stream (-1 when unavailable). */
+function pipeFd(stream: NodeJS.WritableStream | NodeJS.ReadableStream): number {
+  const s = stream as unknown as { fd?: unknown; _handle?: { fd?: unknown } };
+  if (typeof s.fd === 'number' && s.fd >= 0) return s.fd;
+  if (typeof s._handle?.fd === 'number' && s._handle.fd >= 0) return s._handle.fd;
+  return -1;
+}
+
+/** Best-effort non-blocking mode so sync pipe reads can poll with deadlines. */
+function setPipeNonBlocking(stream: NodeJS.WritableStream | NodeJS.ReadableStream): void {
+  const s = stream as unknown as { _handle?: { setBlocking?: (b: boolean) => void } };
+  try { s._handle?.setBlocking?.(false); } catch { /* blocking fallback: EOF/death still surfaces */ }
 }
 
 export interface WalLockOptions {
@@ -348,6 +382,10 @@ export interface WalLockOptions {
   epochFile?: string;
   /** Platform override (tests). Defaults to process.platform. */
   platform?: string;
+  /** Explicit win32 helper command (tests inject a mock helper). */
+  winHelper?: { command: string; args: string[] };
+  /** Explicit winlock-helper.ps1 path (skips candidate search). */
+  winHelperScript?: string;
 }
 
 /**
@@ -358,8 +396,70 @@ export interface WalLockOptions {
  * honest fallback when the helper is unavailable.
  */
 export function walLockMechanismPlan(platform: string): WalLockMechanism[] {
-  if (platform === 'win32') return ['none-degraded'];
+  if (platform === 'win32') return ['win32-lockfile', 'none-degraded'];
   return ['python-fcntl', 'flock-cli', 'none-degraded'];
+}
+
+/** Candidate locations for tools/winlock/winlock-helper.ps1. */
+export function winHelperScriptCandidates(env: NodeJS.ProcessEnv = process.env): string[] {
+  const out: string[] = [];
+  if (env['AETHER_WINLOCK_HELPER']) out.push(env['AETHER_WINLOCK_HELPER']);
+  // packages/engine-core/src -> repo root is three levels up.
+  try {
+    const here = path.dirname(new URL(import.meta.url).pathname);
+    out.push(path.resolve(here, '..', '..', '..', 'tools', 'winlock', 'winlock-helper.ps1'));
+  } catch { /* import.meta unavailable in some bundlers */ }
+  out.push(path.join(process.cwd(), 'tools', 'winlock', 'winlock-helper.ps1'));
+  return out;
+}
+
+export interface WinHelperProbe {
+  available: boolean;
+  command?: string;
+  args?: string[];
+  reason: string;
+}
+
+let powershellProbeCache: boolean | null = null;
+
+function powershellAvailable(): boolean {
+  if (powershellProbeCache !== null) return powershellProbeCache;
+  try {
+    const r = spawnSync('powershell.exe', ['-NoProfile', '-Command', 'exit 0'], { timeout: 8000, stdio: 'ignore' });
+    powershellProbeCache = r.status === 0;
+  } catch {
+    powershellProbeCache = false;
+  }
+  return powershellProbeCache;
+}
+
+/**
+ * Probe for the win32 LockFileEx helper (TD-010). An explicit helper
+ * command (tests / deployment override) is trusted as-is; otherwise
+ * powershell.exe must answer and the helper script must exist. Any
+ * miss yields available=false and the caller degrades honestly to
+ * 'none-degraded' (concurrent export allocation stays fail-closed).
+ */
+export function probeWinHelper(opts: WalLockOptions = {}): WinHelperProbe {
+  if (opts.winHelper) {
+    return { available: true, command: opts.winHelper.command, args: opts.winHelper.args, reason: 'explicit helper command' };
+  }
+  const script = opts.winHelperScript ?? winHelperScriptCandidates().find((p) => {
+    try { return fs.statSync(p).isFile(); } catch { return false; }
+  });
+  if (!script) return { available: false, reason: 'winlock-helper.ps1 not found in candidate paths' };
+  try {
+    if (!fs.statSync(script).isFile()) return { available: false, reason: `winlock-helper.ps1 not found: ${script}` };
+  } catch {
+    return { available: false, reason: `winlock-helper.ps1 not found: ${script}` };
+  }
+  if (!powershellAvailable()) return { available: false, reason: 'powershell.exe probe failed' };
+  return {
+    available: true,
+    command: 'powershell.exe',
+    args: ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script],
+    reason: `helper script ${script}`,
+  };
 }
 
 export class WalLock {
@@ -375,6 +475,12 @@ export class WalLock {
   private respFd = -1;
   private respBuf = '';
   private ctlDir: string | null = null;
+  /** 'fifo' (Linux helpers) or 'pipe' (win32 helper stdio pipes). */
+  private transport: 'fifo' | 'pipe' = 'fifo';
+  /** win32 helper identity (pid + starttime; never pid alone, #22). */
+  private helperIdentity: { pid: number; startTime: string } | null = null;
+  /** Epoch bound at win32 ACQUIRE (lock-held attestation). */
+  private boundEpoch: number | null = null;
 
   private constructor(walDir: string, mechanism: WalLockMechanism, helperPid: number | null, epochFile: string) {
     this.lockPath = path.join(walDir, 'wal.lock');
@@ -391,9 +497,12 @@ export class WalLock {
     const platform = opts.platform ?? process.platform;
     if (platform === 'win32') {
       // Windows: mkfifo/python3-fcntl/flock do not exist — never attempt
-      // them (windows-fix item 5). The LockFileEx helper path (item 6,
-      // TD-010) plugs in here; until it is present the mechanism stays
-      // honestly labeled 'none-degraded'.
+      // them (windows-fix item 5). LockFileEx holder==writer helper
+      // (item 6, TD-010): spawn via powershell when the probe passes;
+      // otherwise degrade honestly to 'none-degraded' (concurrent
+      // export allocation stays fail-closed via the TD-010 gate).
+      const win = WalLock.trySpawnWin32(walDir, lockPath, epochFile, opts);
+      if (win) return win;
       return new WalLock(walDir, 'none-degraded', null, epochFile);
     }
     // Test-only mechanism forcing (WL-T07 covers the flock-cli fallback).
@@ -467,7 +576,70 @@ export class WalLock {
     }
   }
 
+  /**
+   * Spawn the win32 LockFileEx helper (TD-010). Transport is the
+   * helper's stdin/stdout pipes driven synchronously through their
+   * file descriptors (set non-blocking where the runtime allows), so
+   * the existing sync op protocol (writeLine/readLine) is reused
+   * unchanged. Any probe/handshake failure returns null and the
+   * caller degrades to 'none-degraded' — never a silent unlocked
+   * claim of safety. Real-Windows pipe behavior is part of what the
+   * owner-PC TD-010 run must confirm (status stays NOT VERIFIED).
+   */
+  private static trySpawnWin32(walDir: string, lockPath: string, epochFile: string, opts: WalLockOptions): WalLock | null {
+    const probe = probeWinHelper(opts);
+    if (!probe.available || !probe.command) return null;
+    let child: ChildProcess;
+    try {
+      child = spawn(probe.command, [...(probe.args ?? []), '-LockFile', lockPath, '-EpochFile', epochFile], {
+        stdio: ['pipe', 'pipe', 'pipe'],
+        windowsHide: true,
+      });
+    } catch {
+      return null;
+    }
+    if (!child.pid || !child.stdin || !child.stdout) {
+      try { child.kill(); } catch { /* noop */ }
+      return null;
+    }
+    const lock = new WalLock(walDir, 'win32-lockfile', child.pid, epochFile);
+    lock.transport = 'pipe';
+    lock.child = child;
+    child.on('exit', () => { lock.dead = true; });
+    // Drain stderr so a chatty helper can never block on a full pipe.
+    child.stderr?.on('data', () => { /* diagnostics only */ });
+    try {
+      lock.reqFd = pipeFd(child.stdin);
+      lock.respFd = pipeFd(child.stdout);
+      setPipeNonBlocking(child.stdin);
+      setPipeNonBlocking(child.stdout);
+      if (lock.reqFd < 0 || lock.respFd < 0) throw new Error('helper pipe fds unavailable');
+      const line = lock.readLine(START_TIMEOUT_MS);
+      // Handshake: READY <pid> <startTime> — identity is pid+starttime,
+      // never pid alone (PID-reuse guard, review #22).
+      const m = /^READY (\d+) (\S+)$/.exec(line);
+      if (!m) throw new Error(`win32 helper handshake failed: ${line}`);
+      lock.helperIdentity = { pid: parseInt(m[1]!, 10), startTime: m[2]! };
+      if (lock.helperIdentity.pid !== child.pid) throw new Error('win32 helper identity pid mismatch');
+      return lock;
+    } catch {
+      lock.killHelper();
+      try { child.stdin.destroy(); } catch { /* noop */ }
+      try { child.stdout.destroy(); } catch { /* noop */ }
+      return null;
+    }
+  }
+
   private closeFds(): void {
+    if (this.transport === 'pipe') {
+      // Pipe fds are owned by the child stdio streams; destroying the
+      // streams closes them (closeSync would double-close).
+      try { this.child?.stdin?.destroy(); } catch { /* noop */ }
+      try { this.child?.stdout?.destroy(); } catch { /* noop */ }
+      this.reqFd = -1;
+      this.respFd = -1;
+      return;
+    }
     for (const fd of [this.reqFd, this.respFd]) {
       if (fd >= 0) { try { fs.closeSync(fd); } catch { /* noop */ } }
     }
@@ -553,6 +725,24 @@ export class WalLock {
     if (this.held) throw new AetherError(ERR.LOCK_LOST, 'wal lock re-entered (bug); writes stopped');
     if (this.dead) throw new AetherError(ERR.LOCK_LOST, 'wal lock helper dead; authority restart required');
     const deadlineSec = Math.max(0.5, timeoutMs / 1000 - 0.5);
+    if (this.mechanism === 'win32-lockfile') {
+      // Lock-only helper (#22): bind the current authority epoch into
+      // the lock-held attestation. Reply: OK <boundEpoch>.
+      const epochArg = this.epochFile ? this.readEpochFile() : -1;
+      if (epochArg === 'ERR') {
+        this.markDead();
+        throw new AetherError(ERR.LOCK_LOST, 'authority epoch unreadable at win32 acquire; writes stopped');
+      }
+      const line = this.op(`ACQUIRE ${deadlineSec} ${epochArg}`, timeoutMs + 1000);
+      const m = /^OK (-?\d+)$/.exec(line);
+      if (!m || parseInt(m[1]!, 10) !== epochArg) {
+        this.markDead();
+        throw new AetherError(ERR.LOCK_LOST, `wal critical section unavailable: ${line}`);
+      }
+      this.boundEpoch = epochArg;
+      this.held = true;
+      return;
+    }
     const line = this.op(`ACQUIRE ${deadlineSec}`, timeoutMs + 1000);
     if (line !== 'OK') {
       this.markDead();
@@ -561,10 +751,59 @@ export class WalLock {
     this.held = true;
   }
 
+  /** Read the authority epoch file (win32 fencing). 'ERR' on any failure. */
+  private readEpochFile(): number | 'ERR' {
+    try {
+      const v = parseInt(fs.readFileSync(this.epochFile, 'utf8').trim(), 10);
+      return Number.isInteger(v) ? v : 'ERR';
+    } catch {
+      return 'ERR';
+    }
+  }
+
+  /**
+   * win32 fencing check (#22): STATUS round-trip to the lock-only
+   * helper. The reply must attest HELD with the bound epoch and the
+   * exact helper identity (pid+starttime) from the handshake; the
+   * authority epoch file must still equal the bound epoch (and the
+   * caller's expected epoch when given). Any failure — helper death,
+   * IPC disconnect, identity flip (PID reuse), epoch change —
+   * immediately disqualifies this Host: markDead + LOCK_LOST, with
+   * no unlocked fallback.
+   */
+  private fenceWin32(expectedEpoch?: number): void {
+    const line = this.op('STATUS', OP_TIMEOUT_MS);
+    const m = /^OK (HELD|FREE) (-?\d+) (\d+) (\S+)$/.exec(line);
+    if (!m) {
+      this.markDead();
+      throw new AetherError(ERR.LOCK_LOST, `win32 lock attestation malformed: ${line}`);
+    }
+    const [, state, epochStr, pidStr, startTime] = m;
+    if (!this.helperIdentity || parseInt(pidStr!, 10) !== this.helperIdentity.pid || startTime !== this.helperIdentity.startTime) {
+      this.markDead();
+      throw new AetherError(ERR.LOCK_LOST, 'win32 helper identity mismatch (possible PID reuse); write qualification revoked');
+    }
+    if (state !== 'HELD' || parseInt(epochStr!, 10) !== this.boundEpoch) {
+      this.markDead();
+      throw new AetherError(ERR.LOCK_LOST, `win32 lock not held for bound epoch: ${line}`);
+    }
+    if (this.epochFile) {
+      const cur = this.readEpochFile();
+      if (cur !== this.boundEpoch || (expectedEpoch !== undefined && cur !== expectedEpoch)) {
+        this.markDead();
+        throw new AetherError(ERR.LOCK_LOST, 'authority epoch changed; stale Host write qualification revoked');
+      }
+    } else if (expectedEpoch !== undefined && this.boundEpoch !== -1 && expectedEpoch !== this.boundEpoch) {
+      this.markDead();
+      throw new AetherError(ERR.LOCK_LOST, 'win32 bound epoch mismatch; write qualification revoked');
+    }
+  }
+
   /** Leave the critical section. Never throws; failure poisons the lock. */
   release(): void {
     if (this.mechanism === 'none-degraded' || !this.held) return;
     this.held = false;
+    this.boundEpoch = null;
     try {
       const line = this.op('RELEASE', RELEASE_TIMEOUT_MS);
       if (line !== 'OK') throw new Error(`release refused: ${line}`);
@@ -586,30 +825,29 @@ export class WalLock {
   }
 
   /**
-   * Append one frame via the lock holder (holder == writer). The helper
-   * re-checks the authority epoch file and the segment size inside the
-   * section, writes the whole frame, fsyncs, and replies with the new
-   * size. STALE_EPOCH -> LOCK_LOST (zero bytes); OFFSET ->
-   * WAL_EXTERNAL_CHANGE (zero bytes); helper death -> LOCK_LOST (the
-   * frame may be partially present; recovery truncates it, never ACKed).
+   * Append one frame. Linux mechanisms: via the lock holder
+   * (holder == writer; helper epoch/offset checks inside the section,
+   * STALE_EPOCH/OFFSET write zero bytes). win32-lockfile (#22): the
+   * Host appends itself between STATUS fencing checks (attestation +
+   * epoch before AND after); helper death/disconnect/epoch change
+   * revokes write qualification with LOCK_LOST and no unlocked
+   * fallback. Helper death mid-append may leave a partial frame;
+   * recovery truncates it (never ACKed).
    */
   appendFrame(segmentPath: string, expectedOffset: number, expectedEpoch: number, bytes: Buffer, opts: { nofsync?: boolean } = {}): number {
     this.requireHeld('append');
+    if (this.mechanism === 'win32-lockfile') {
+      // Lock-only helper (#22): the Host appends itself, fenced by
+      // attestation+epoch checks before AND after. A failed pre-fence
+      // writes zero bytes; a failed post-fence revokes qualification
+      // (the frame is never ACKed by the caller on LOCK_LOST).
+      this.fenceWin32(expectedEpoch);
+      const size = this.appendInProcess(segmentPath, expectedOffset, bytes, opts);
+      this.fenceWin32(expectedEpoch);
+      return size;
+    }
     if (this.mechanism === 'none-degraded') {
-      const fd = fs.openSync(segmentPath, 'a');
-      try {
-        const size = fs.fstatSync(fd).size;
-        if (size !== expectedOffset) {
-          throw new AetherError(ERR.WAL_EXTERNAL_CHANGE, `WAL segment size ${size} != expected offset ${expectedOffset} (external writer)`);
-        }
-        let written = 0;
-        while (written < bytes.length) written += fs.writeSync(fd, bytes, written, bytes.length - written);
-        if (opts.nofsync) throw new Error('injected fsync failure');
-        fs.fsyncSync(fd);
-        return size + bytes.length;
-      } finally {
-        fs.closeSync(fd);
-      }
+      return this.appendInProcess(segmentPath, expectedOffset, bytes, opts);
     }
     const epochArg = this.epochFile ? expectedEpoch : -1;
     const line = this.op(
@@ -628,8 +866,41 @@ export class WalLock {
     throw new AetherError(ERR.LOCK_LOST, `wal append refused by helper: ${line}`);
   }
 
+  /** In-process append (none-degraded directly; win32 under fences). */
+  private appendInProcess(segmentPath: string, expectedOffset: number, bytes: Buffer, opts: { nofsync?: boolean }): number {
+    const fd = fs.openSync(segmentPath, 'a');
+    try {
+      const size = fs.fstatSync(fd).size;
+      if (size !== expectedOffset) {
+        throw new AetherError(ERR.WAL_EXTERNAL_CHANGE, `WAL segment size ${size} != expected offset ${expectedOffset} (external writer)`);
+      }
+      let written = 0;
+      while (written < bytes.length) written += fs.writeSync(fd, bytes, written, bytes.length - written);
+      if (opts.nofsync) throw new Error('injected fsync failure');
+      fs.fsyncSync(fd);
+      return size + bytes.length;
+    } finally {
+      fs.closeSync(fd);
+    }
+  }
+
+  /** Run an in-process WAL mutation under win32 fences (#22). */
+  private fencedWin32<T>(fn: () => T): T {
+    this.fenceWin32();
+    const out = fn();
+    this.fenceWin32();
+    return out;
+  }
+
   truncateSegment(segmentPath: string, size: number): void {
     this.requireHeld('truncate');
+    if (this.mechanism === 'win32-lockfile') {
+      this.fencedWin32(() => {
+        const fd = fs.openSync(segmentPath, 'r+');
+        try { fs.ftruncateSync(fd, size); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+      });
+      return;
+    }
     if (this.mechanism === 'none-degraded') {
       const fd = fs.openSync(segmentPath, 'r+');
       try { fs.ftruncateSync(fd, size); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
@@ -641,17 +912,21 @@ export class WalLock {
 
   rewriteSegment(segmentPath: string, bytes: Buffer): void {
     this.requireHeld('rewrite');
-    if (this.mechanism === 'none-degraded') {
-      const tmp = `${segmentPath}.rewrite-tmp-${process.pid}`;
-      const fd = fs.openSync(tmp, 'w');
-      try {
-        let written = 0;
-        while (written < bytes.length) written += fs.writeSync(fd, bytes, written, bytes.length - written);
-        fs.fsyncSync(fd);
-      } finally { fs.closeSync(fd); }
-      fs.renameSync(tmp, segmentPath);
-      const dfd = fs.openSync(path.dirname(segmentPath), 'r');
-      try { fs.fsyncSync(dfd); } finally { fs.closeSync(dfd); }
+    if (this.mechanism === 'win32-lockfile' || this.mechanism === 'none-degraded') {
+      const doRewrite = (): void => {
+        const tmp = `${segmentPath}.rewrite-tmp-${process.pid}`;
+        const fd = fs.openSync(tmp, 'w');
+        try {
+          let written = 0;
+          while (written < bytes.length) written += fs.writeSync(fd, bytes, written, bytes.length - written);
+          fs.fsyncSync(fd);
+        } finally { fs.closeSync(fd); }
+        fs.renameSync(tmp, segmentPath);
+        const dfd = fs.openSync(path.dirname(segmentPath), 'r');
+        try { fs.fsyncSync(dfd); } finally { fs.closeSync(dfd); }
+      };
+      if (this.mechanism === 'win32-lockfile') this.fencedWin32(doRewrite);
+      else doRewrite();
       return;
     }
     const line = this.op(`REWRITE ${segmentPath} ${bytes.length}`, REWRITE_TIMEOUT_MS, bytes);
@@ -660,9 +935,13 @@ export class WalLock {
 
   fsyncSegment(segmentPath: string): void {
     this.requireHeld('fsync');
-    if (this.mechanism === 'none-degraded') {
-      const fd = fs.openSync(segmentPath, 'a');
-      try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+    if (this.mechanism === 'win32-lockfile' || this.mechanism === 'none-degraded') {
+      const doFsync = (): void => {
+        const fd = fs.openSync(segmentPath, 'a');
+        try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+      };
+      if (this.mechanism === 'win32-lockfile') this.fencedWin32(doFsync);
+      else doFsync();
       return;
     }
     const line = this.op(`FSYNC ${segmentPath}`, OP_TIMEOUT_MS);
@@ -671,8 +950,10 @@ export class WalLock {
 
   unlinkSegment(segmentPath: string): void {
     this.requireHeld('unlink');
-    if (this.mechanism === 'none-degraded') {
-      try { fs.unlinkSync(segmentPath); } catch { /* best effort */ }
+    if (this.mechanism === 'win32-lockfile' || this.mechanism === 'none-degraded') {
+      const doUnlink = (): void => { try { fs.unlinkSync(segmentPath); } catch { /* best effort */ } };
+      if (this.mechanism === 'win32-lockfile') this.fencedWin32(doUnlink);
+      else doUnlink();
       return;
     }
     const line = this.op(`UNLINK ${segmentPath}`, OP_TIMEOUT_MS);
