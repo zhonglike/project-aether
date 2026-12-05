@@ -377,6 +377,16 @@ importers:
         specifier: ^24.0.0
         version: 24.19.4
 
+  packages/multiplayer:
+    dependencies:
+      '@aether/engine-core':
+        specifier: workspace:*
+        version: link:../engine-core
+    devDependencies:
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.19.4
+
   packages/perf-lab:
     dependencies:
       '@aether/engine-core':
