@@ -87,6 +87,7 @@ export class PluginProcess {
       stdio: ['pipe', 'pipe', 'pipe'],
     });
     this.child = child;
+    child.stdin!.on('error', () => { /* EPIPE on dead plugin: exit handler owns recovery */ });
     child.stdout!.setEncoding('utf8');
     child.stdout!.on('data', (chunk: string) => this.onStdout(chunk));
     child.stderr!.setEncoding('utf8');

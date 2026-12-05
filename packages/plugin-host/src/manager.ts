@@ -361,7 +361,23 @@ export class PluginManager implements GateHost {
     if (!declared.some((c) => c.name === name)) {
       throw new PluginError(PLUGIN_ERR.UNKNOWN_METHOD, `plugin ${pluginId} does not declare command ${name}`);
     }
-    return rt.process.invokeCommand(name, args);
+    try {
+      return await rt.process.invokeCommand(name, args);
+    } catch (e) {
+      this.markProcessFailure(pluginId, e);
+      throw e;
+    }
+  }
+
+  /** Timeout/crash during a call moves the plugin to error immediately (exit event confirms). */
+  private markProcessFailure(pluginId: string, e: unknown): void {
+    if (e instanceof PluginError && (e.code === PLUGIN_ERR.TIMEOUT || e.code === PLUGIN_ERR.CRASHED)) {
+      const rt = this.runtime.get(pluginId);
+      if (rt) {
+        rt.state = 'error';
+        rt.error = { code: e.code, message: e.message };
+      }
+    }
   }
 
   // ---- grants -----------------------------------------------------------------------
@@ -460,7 +476,13 @@ export class PluginManager implements GateHost {
     }
     const rt = this.runtime.get(pluginId);
     if (!rt?.process?.running) throw new PluginError(PLUGIN_ERR.NODE_UNAVAILABLE, `plugin ${pluginId} process is not running`);
-    const result = await rt.process.evaluateNode(request);
+    let result: PluginNodeEvaluationResult;
+    try {
+      result = await rt.process.evaluateNode(request);
+    } catch (e) {
+      this.markProcessFailure(pluginId, e);
+      throw e;
+    }
     // A plugin node may only emit intents carrying its own capability
     // badge; the M14 adapter then checks graph grants + idempotency.
     for (const intent of result.intents ?? []) {
