@@ -24,7 +24,7 @@ export const DEFAULT_A11Y: AccessibilitySettings = {
   subtitleScale: 1,
 };
 
-export function normalizeA11y(raw: Partial<AccessibilitySettings> | undefined): AccessibilitySettings {
+export function normalizeA11y(raw: { [K in keyof AccessibilitySettings]?: AccessibilitySettings[K] | undefined } | undefined): AccessibilitySettings {
   const clamp = (v: unknown, dflt: number) =>
     typeof v === 'number' && Number.isFinite(v) ? Math.min(1.6, Math.max(0.8, v)) : dflt;
   return {

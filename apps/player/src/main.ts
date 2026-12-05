@@ -1,16 +1,99 @@
-// Aether Player shell (M6): standalone runtime host. Loads bundled scene
-// JSON, runs GameRuntime + ThreeBackend, DOM HUD, keyboard/mouse input,
-// localStorage saves, scene switching. No editor/backend dependency.
+// Aether Player shell (M6 + M35): standalone runtime host. Loads bundled
+// scene JSON, runs GameRuntime + ThreeBackend, DOM HUD, keyboard/mouse
+// input, localStorage saves, scene switching. M35 adds runtime language
+// switching (zh-CN/en/de), subtitles, HUD scaling, reduced motion and
+// remappable keys — all persisted in localStorage and in saves.
 import { ThreeBackend } from '@aether/renderer';
 import {
-  GameRuntime, InputSource, AudioEngine,
-  type InputFrame, type SaveStorage,
+  GameRuntime, InputSource, InputMap, DEFAULT_BINDINGS, AudioEngine,
+  type ActionName, type InputFrame, type SaveStorage,
 } from '@aether/runtime';
 import type { SceneData } from '@aether/engine-core';
+import {
+  StringTableSet, SubtitleTrack, normalizeA11y, rebind, validateBindings,
+  translate as coreTranslate, type LocaleTable,
+} from '@aether/localization';
+import gameZh from '@aether/localization/locales/game.zh-CN.json';
+import gameEn from '@aether/localization/locales/game.en.json';
+import gameDe from '@aether/localization/locales/game.de.json';
 import { captureScreenshot, downloadBytes, type ScreenshotResult } from './screenshot.js';
 import { PlayerMultiplayer, mountJoinUi } from './multiplayer.js';
 
-const ITEM_NAMES: Record<string, string> = { crystal: '水晶', medal: '徽章' };
+// ---------- M35 localization + settings ----------
+const tables = new StringTableSet('en');
+tables.addTable(gameEn as LocaleTable);
+tables.addTable(gameZh as LocaleTable);
+tables.addTable(gameDe as LocaleTable);
+
+interface PlayerSettings {
+  locale: string;
+  hudScale: number;
+  subtitles: boolean;
+  subtitleScale: number;
+  reducedMotion: boolean;
+  bindings: Record<string, string>; // action -> code (primary binding)
+}
+
+const ACTIONS: ActionName[] = ['moveForward', 'moveBack', 'moveLeft', 'moveRight', 'jump', 'sprint', 'interact', 'pause', 'cameraToggle'];
+
+function defaultPrimaryBindings(): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [code, action] of Object.entries(DEFAULT_BINDINGS)) {
+    if (!(action in out)) out[action] = code;
+  }
+  return out;
+}
+
+function loadSettings(): PlayerSettings {
+  const qs = new URLSearchParams(location.search);
+  let stored: Partial<PlayerSettings> = {};
+  try { stored = JSON.parse(localStorage.getItem('aether-player-settings') ?? '{}') as Partial<PlayerSettings>; } catch { stored = {}; }
+  const a11y = normalizeA11y({
+    hudScale: stored.hudScale, subtitles: stored.subtitles,
+    subtitleScale: stored.subtitleScale, reducedMotion: stored.reducedMotion,
+  });
+  return {
+    locale: qs.get('locale') ?? stored.locale ?? 'zh-CN',
+    hudScale: a11y.hudScale,
+    subtitles: a11y.subtitles,
+    subtitleScale: a11y.subtitleScale,
+    reducedMotion: a11y.reducedMotion,
+    bindings: { ...defaultPrimaryBindings(), ...(stored.bindings ?? {}) },
+  };
+}
+
+const settings = loadSettings();
+
+function saveSettings(): void {
+  try { localStorage.setItem('aether-player-settings', JSON.stringify(settings)); } catch { /* noop */ }
+}
+
+function t(key: string, args?: Record<string, string | number | undefined>): string {
+  return coreTranslate(tables, settings.locale, key, args ?? {});
+}
+
+/** Resolve a string that may be a localization key (known keys resolve;
+ *  literals pass through unchanged — backward compatible with scenes and
+ *  scripts that embed literal text). */
+function resolveText(text: string): string {
+  if (!text) return text;
+  const { entry } = tables.resolveEntry(settings.locale, text);
+  return entry !== undefined ? t(text) : text;
+}
+
+function itemName(itemId: string): string {
+  const key = `item.${itemId}`;
+  return tables.hasKey('en', key) ? t(key) : itemId;
+}
+
+function buildInputMap(): InputMap {
+  const map = new InputMap({});
+  for (const [code, action] of Object.entries(DEFAULT_BINDINGS)) map.bind(code, action);
+  for (const [action, code] of Object.entries(settings.bindings)) {
+    map.bind(code, action as ActionName);
+  }
+  return map;
+}
 
 class LocalSaveStorage implements SaveStorage {
   read(slot: string): string | null { return localStorage.getItem(`aether-save-${slot}`); }
@@ -39,21 +122,36 @@ async function main(): Promise<void> {
 
   const runtime = new GameRuntime();
   const storage = new LocalSaveStorage();
-  const input = new InputSource();
+  const input = new InputSource(buildInputMap());
   const sceneCache = new Map<string, SceneData>();
+  const questTitleKeys = new Map<string, string>();
+  const promptKeys = new Map<string, string>();
+  const npcNameKeys = new Map<string, string>();
+  const indexSceneKeys = (scene: SceneData) => {
+    questTitleKeys.clear(); promptKeys.clear(); npcNameKeys.clear();
+    for (const e of Object.values(scene.entities)) {
+      const c = e.components as Record<string, Record<string, unknown>>;
+      const q = c['Quest'];
+      if (q && typeof q['questId'] === 'string' && typeof q['titleKey'] === 'string') questTitleKeys.set(q['questId'], q['titleKey']);
+      const ia = c['Interactable'];
+      if (ia && typeof ia['promptKey'] === 'string') promptKeys.set(e.id, ia['promptKey']);
+      const npc = c['Npc'];
+      if (npc && typeof npc['displayNameKey'] === 'string' && typeof npc['displayName'] === 'string') npcNameKeys.set(npc['displayName'], npc['displayNameKey']);
+    }
+  };
   const loadSceneById = async (id: string, keepState: boolean) => {
     let scene = sceneCache.get(id);
     if (!scene) {
       scene = await fetchScene(id);
       sceneCache.set(id, scene);
     }
+    indexSceneKeys(scene);
     await runtime.load(structuredClone(scene), { keepState });
   };
   await loadSceneById('scene1', false);
   $('loading').style.display = 'none';
 
   // M34: multiplayer join-by-address (WebSocket to a Core Host session).
-  // toast is defined below; the closure resolves it at call time.
   const mp = new PlayerMultiplayer(runtime, (text) => toast(text));
   mountJoinUi((address, name) => mp.join(address, name));
 
@@ -100,32 +198,165 @@ async function main(): Promise<void> {
     }
   });
 
-  // Pause menu.
+  // ---------- M35 settings UI ----------
+  const subtitles = new SubtitleTrack();
+  let captureAction: string | null = null;
+
+  function applyStaticTexts(): void {
+    document.documentElement.lang = settings.locale;
+    $('quests-title').textContent = t('hud.quests');
+    $('help').innerHTML = t('hud.help').replace(/\n/g, '<br/>');
+    $('pause-title').textContent = t('pause.title');
+    $('btn-resume').textContent = t('pause.resume');
+    $('btn-save').textContent = t('pause.save');
+    $('btn-load').textContent = t('pause.load');
+    $('btn-restart').textContent = t('pause.restart');
+    $('btn-screenshot').textContent = t('pause.screenshot');
+    $('settings-title').textContent = t('settings.title');
+    $('lbl-language').textContent = t('settings.language');
+    $('lbl-hud-scale').textContent = t('settings.hudScale');
+    $('lbl-subtitles').textContent = t('settings.subtitles');
+    $('lbl-subtitle-scale').textContent = t('settings.subtitleScale');
+    $('lbl-reduced-motion').textContent = t('settings.reducedMotion');
+    $('lbl-keybindings').textContent = t('settings.keyBindings');
+    $('btn-reset-bindings').textContent = t('settings.resetBindings');
+    renderBindings();
+  }
+
+  function applySettings(): void {
+    document.documentElement.style.setProperty('--hud-scale', String(settings.hudScale));
+    document.documentElement.style.setProperty('--subtitle-scale', String(settings.subtitleScale));
+    document.body.classList.toggle('reduced-motion', settings.reducedMotion);
+    ($('set-language') as HTMLSelectElement).value = settings.locale;
+    ($('set-hud-scale') as HTMLInputElement).value = String(settings.hudScale);
+    ($('set-subtitles') as HTMLInputElement).checked = settings.subtitles;
+    ($('set-subtitle-scale') as HTMLInputElement).value = String(settings.subtitleScale);
+    ($('set-reduced-motion') as HTMLInputElement).checked = settings.reducedMotion;
+    applyStaticTexts();
+    saveSettings();
+  }
+
+  function renderBindings(): void {
+    const host = $('bindings');
+    host.innerHTML = '';
+    for (const action of ACTIONS) {
+      const row = document.createElement('div');
+      row.className = 'bind';
+      const label = document.createElement('span');
+      label.textContent = t(`action.${action}`);
+      const btn = document.createElement('button');
+      btn.className = 'secondary';
+      btn.dataset['action'] = action;
+      btn.textContent = captureAction === action ? t('settings.pressKey') : (settings.bindings[action] ?? '');
+      if (captureAction === action) btn.classList.add('capturing');
+      btn.addEventListener('click', () => { captureAction = action; renderBindings(); });
+      row.append(label, btn);
+      host.appendChild(row);
+    }
+  }
+
+  window.addEventListener('keydown', (e) => {
+    if (!captureAction) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.code !== 'Escape') {
+      const { bindings, stolenFrom } = rebind(settings.bindings, captureAction, e.code);
+      settings.bindings = bindings;
+      const { conflicts } = validateBindings(settings.bindings);
+      $('binding-conflict').textContent = stolenFrom
+        ? t('settings.bindingConflict', { code: e.code, action: t(`action.${stolenFrom}`) })
+        : conflicts.length
+          ? t('settings.bindingConflict', { code: conflicts[0]!.code, action: conflicts[0]!.actions.join('/') })
+          : '';
+      input.setMap(buildInputMap());
+    }
+    captureAction = null;
+    renderBindings();
+    saveSettings();
+  }, true);
+
+  ($('set-language') as HTMLSelectElement).addEventListener('change', (e) => {
+    settings.locale = (e.target as HTMLSelectElement).value;
+    applySettings();
+  });
+  ($('set-hud-scale') as HTMLInputElement).addEventListener('input', (e) => {
+    settings.hudScale = Number((e.target as HTMLInputElement).value);
+    applySettings();
+  });
+  ($('set-subtitles') as HTMLInputElement).addEventListener('change', (e) => {
+    settings.subtitles = (e.target as HTMLInputElement).checked;
+    applySettings();
+  });
+  ($('set-subtitle-scale') as HTMLInputElement).addEventListener('input', (e) => {
+    settings.subtitleScale = Number((e.target as HTMLInputElement).value);
+    applySettings();
+  });
+  ($('set-reduced-motion') as HTMLInputElement).addEventListener('change', (e) => {
+    settings.reducedMotion = (e.target as HTMLInputElement).checked;
+    applySettings();
+  });
+  $('btn-reset-bindings').addEventListener('click', () => {
+    settings.bindings = defaultPrimaryBindings();
+    input.setMap(buildInputMap());
+    $('binding-conflict').textContent = '';
+    renderBindings();
+    saveSettings();
+  });
+  applySettings();
+
+  // Pause menu (keyboard-operable: focusable controls, ArrowUp/Down
+  // navigation, Enter/Space native activation, Esc resumes).
   const pauseEl = $('pause');
-  const showPause = (show: boolean) => { pauseEl.style.display = show ? 'flex' : 'none'; };
+  const showPause = (show: boolean) => {
+    pauseEl.style.display = show ? 'flex' : 'none';
+    if (show) $('btn-resume').focus();
+  };
+  pauseEl.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    const focusables = [...pauseEl.querySelectorAll<HTMLElement>('button, select, input')].filter((el) => !el.hasAttribute('disabled'));
+    const idx = focusables.indexOf(document.activeElement as HTMLElement);
+    const next = e.key === 'ArrowDown' ? Math.min(focusables.length - 1, idx + 1) : Math.max(0, idx - 1);
+    focusables[next]?.focus();
+    e.preventDefault();
+  });
   $('btn-resume').addEventListener('click', () => { runtime.resume(); showPause(false); });
   $('btn-save').addEventListener('click', () => {
-    try { runtime.save(storage); toast('进度已保存'); }
-    catch (err) { toast(`保存失败：${err instanceof Error ? err.message : String(err)}`); }
+    try {
+      runtime.save(storage);
+      const raw = storage.read('slot1');
+      if (raw) {
+        const data = JSON.parse(raw) as Record<string, unknown>;
+        data['settings'] = { locale: settings.locale, hudScale: settings.hudScale, subtitles: settings.subtitles, reducedMotion: settings.reducedMotion };
+        storage.write('slot1', JSON.stringify(data));
+      }
+      toast(t('toast.saved'));
+    } catch (err) { toast(t('toast.saveFailed', { error: err instanceof Error ? err.message : String(err) })); }
   });
   $('btn-load').addEventListener('click', async () => {
     try {
       const raw = storage.read('slot1') ?? storage.read('slot1.tmp');
-      if (!raw) { toast('没有存档'); return; }
-      const sceneId = (JSON.parse(raw) as { sceneId: string }).sceneId;
-      if (sceneId !== runtime.sceneId) await loadSceneById(sceneId, false);
+      if (!raw) { toast(t('toast.noSave')); return; }
+      const parsed = JSON.parse(raw) as { sceneId: string; settings?: { locale?: string; hudScale?: number; subtitles?: boolean; reducedMotion?: boolean } };
+      if (parsed.sceneId !== runtime.sceneId) await loadSceneById(parsed.sceneId, false);
       runtime.loadSave(storage);
+      if (parsed.settings?.locale) {
+        settings.locale = parsed.settings.locale;
+        if (parsed.settings.hudScale) settings.hudScale = parsed.settings.hudScale;
+        if (parsed.settings.subtitles !== undefined) settings.subtitles = parsed.settings.subtitles;
+        if (parsed.settings.reducedMotion !== undefined) settings.reducedMotion = parsed.settings.reducedMotion;
+        applySettings();
+      }
       runtime.resume();
       showPause(false);
-      toast('进度已读取');
+      toast(t('toast.loaded'));
     } catch (err) {
-      toast(`读取失败：${err instanceof Error ? err.message : String(err)}`);
+      toast(t('toast.loadFailed', { error: err instanceof Error ? err.message : String(err) }));
     }
   });
   $('btn-restart').addEventListener('click', async () => {
     await runtime.restart();
     showPause(false);
-    toast('已重新开始');
+    toast(t('toast.restarted'));
   });
 
   // F9 screenshot export (pause menu button + F2).
@@ -134,8 +365,8 @@ async function main(): Promise<void> {
   const takeScreenshot = (capture: () => string = () => backend.screenshot()): ScreenshotResult => {
     const result = captureScreenshot(capture, runtime.sceneId, takenNames, downloadBytes);
     lastScreenshot = result;
-    if (result.ok) toast(`截图已保存：${result.filename}（${result.width}×${result.height}）`);
-    else toast(`截图失败：${result.error}`);
+    if (result.ok) toast(t('toast.screenshotSaved', { file: result.filename, w: result.width, h: result.height }));
+    else toast(t('toast.screenshotFailed', { error: result.error }));
     return result;
   };
   $('btn-screenshot').addEventListener('click', () => takeScreenshot());
@@ -157,14 +388,45 @@ async function main(): Promise<void> {
     toastTimer = window.setTimeout(() => { el.style.display = 'none'; }, 3200);
   }
 
-  // ?auto=1: scripted demo walk (headless verification / attract mode).
-  // ?speed=N multiplies simulated time (headless SwiftShader renders few
-  // frames; speed lets the auto walk complete within the time budget).
+  function pushSubtitle(id: string, text: string, kind: 'sfx' | 'dialogue' | 'system', durationMs = 3200): void {
+    subtitles.push({ id, textKey: text, kind, durationMs }, performance.now());
+  }
+
+  function renderSubtitles(): void {
+    const host = $('subtitles');
+    if (!settings.subtitles) { host.style.display = 'none'; return; }
+    const cues = subtitles.current(performance.now());
+    if (!cues.length) { host.style.display = 'none'; return; }
+    host.style.display = 'flex';
+    host.innerHTML = cues.map((c) => `<div class="cue">${resolveText(c.textKey)}</div>`).join('');
+  }
+
+  // ?auto=1: scripted demo walk. ?auto=win: full playthrough (3 crystals
+  // + villager talk). ?speed=N multiplies simulated time.
   const qs = new URLSearchParams(location.search);
-  const auto = qs.get('auto') === '1';
+  const auto = qs.get('auto') === '1' || qs.get('auto') === 'win';
+  const autoWin = qs.get('auto') === 'win';
   const speed = Math.max(1, Math.min(30, Number(qs.get('speed') ?? 1) || 1));
-  const autoTarget = { x: 10, z: 5 }; // crystal-2
+  const winTargets = [
+    { x: 10, z: 5 },
+    { x: -20, z: -8 },
+    { x: 84, z: 4 },
+  ];
+  let winStage = 0;
   let autoInteracted = false;
+
+  (window as unknown as Record<string, unknown>)['__aetherPlayerState'] = () => ({
+    locale: settings.locale,
+    objective: resolveText(runtime.objective),
+    objectiveRaw: runtime.objective,
+    quests: [...runtime.state.quests.values()].map((q) => ({
+      questId: q.def.questId,
+      title: questTitleKeys.has(q.def.questId) ? t(questTitleKeys.get(q.def.questId)!) : q.def.title,
+      status: q.status, progress: q.progress, count: q.def.count,
+    })),
+    win: [...runtime.state.quests.values()].every((q) => q.status === 'complete'),
+    diagnostics: tables.getDiagnostics().map((d) => d.kind),
+  });
 
   let last = performance.now();
   let switching = false;
@@ -175,23 +437,41 @@ async function main(): Promise<void> {
 
     let frameInput: InputFrame = input.poll();
     if (auto && runtime.player) {
-      // Deterministic attract mode: fixed sim steps per rAF frame so
-      // headless verification (few rendered frames) still completes the walk.
       for (let i = 0; i < 300; i++) {
         const p = runtime.player.position;
-        const dist = Math.hypot(autoTarget.x - p.x, autoTarget.z - p.z);
-        let stepInput: InputFrame;
-        if (dist > 1.6) {
-          const desired = Math.atan2(-(autoTarget.x - p.x), -(autoTarget.z - p.z));
-          let diff = runtime.player.yaw - desired;
-          while (diff > Math.PI) diff -= Math.PI * 2;
-          while (diff < -Math.PI) diff += Math.PI * 2;
-          stepInput = { held: new Set(['moveForward']), pressed: new Set(), lookYaw: diff, lookPitch: 0 };
-        } else if (!autoInteracted) {
-          autoInteracted = true;
-          stepInput = { held: new Set(['interact']), pressed: new Set(['interact']), lookYaw: 0, lookPitch: 0 };
+        let target: { x: number; z: number } | null = null;
+        let interactRange = 1.6;
+        if (autoWin) {
+          if (winStage < winTargets.length) {
+            target = winTargets[winStage]!;
+          } else {
+            const npc = [...runtime.npcs.values()][0];
+            target = npc ? { x: npc.position.x, z: npc.position.z } : null;
+            interactRange = 2.2;
+          }
         } else {
+          target = { x: 10, z: 5 };
+        }
+        let stepInput: InputFrame;
+        if (!target) {
           stepInput = { held: new Set(), pressed: new Set(), lookYaw: 0, lookPitch: 0 };
+        } else {
+          const dist = Math.hypot(target.x - p.x, target.z - p.z);
+          if (dist > interactRange) {
+            const desired = Math.atan2(-(target.x - p.x), -(target.z - p.z));
+            let diff = runtime.player.yaw - desired;
+            while (diff > Math.PI) diff -= Math.PI * 2;
+            while (diff < -Math.PI) diff += Math.PI * 2;
+            stepInput = { held: new Set(['moveForward']), pressed: new Set(), lookYaw: diff, lookPitch: 0 };
+          } else if (autoWin) {
+            stepInput = { held: new Set(['interact']), pressed: new Set(['interact']), lookYaw: 0, lookPitch: 0 };
+            if (winStage < winTargets.length) winStage++;
+          } else if (!autoInteracted) {
+            autoInteracted = true;
+            stepInput = { held: new Set(['interact']), pressed: new Set(['interact']), lookYaw: 0, lookPitch: 0 };
+          } else {
+            stepInput = { held: new Set(), pressed: new Set(), lookYaw: 0, lookPitch: 0 };
+          }
         }
         runtime.step(1 / 60, stepInput);
       }
@@ -204,15 +484,26 @@ async function main(): Promise<void> {
     mp.afterStep(frameInput);
     if (runtime.phase === 'paused') showPause(true);
 
-    // Events → HUD toasts.
     for (const ev of runtime.events.splice(0)) {
-      if (ev.type === 'pickup') toast(`获得 ${ITEM_NAMES[ev.itemId] ?? ev.itemId} ×${ev.count}`);
-      else if (ev.type === 'questComplete') toast(`任务完成：${ev.title}`);
-      else if (ev.type === 'message') toast(ev.text);
-      else if (ev.type === 'npcTalk') toast(`${ev.displayName}：桥对岸有颗水晶，小心河边的路。`);
+      if (ev.type === 'pickup') {
+        toast(t('toast.pickup', { item: itemName(ev.itemId), count: ev.count }));
+        pushSubtitle('sfx.pickup', 'sfx.pickup', 'sfx', 1800);
+      } else if (ev.type === 'questComplete') {
+        const title = questTitleKeys.has(ev.questId) ? t(questTitleKeys.get(ev.questId)!) : ev.title;
+        toast(t('toast.questComplete', { title }));
+        pushSubtitle('sfx.questComplete', 'sfx.questComplete', 'sfx', 2600);
+        pushSubtitle(`quest.${ev.questId}`, t('toast.questComplete', { title }), 'system', 3200);
+      } else if (ev.type === 'message') {
+        toast(resolveText(ev.text));
+        pushSubtitle('msg', resolveText(ev.text), 'dialogue', 3600);
+      } else if (ev.type === 'npcTalk') {
+        const name = npcNameKeys.has(ev.displayName) ? t(npcNameKeys.get(ev.displayName)!) : ev.displayName;
+        const line = t('npc.villager.line');
+        toast(`${name}：${line}`);
+        pushSubtitle('npc.talk', `${name}：${line}`, 'dialogue', 4200);
+      }
     }
 
-    // Scene switch.
     if (runtime.pendingSceneSwitch && !switching) {
       switching = true;
       const target = runtime.pendingSceneSwitch;
@@ -220,48 +511,58 @@ async function main(): Promise<void> {
     }
 
     updateHud();
+    renderSubtitles();
     if (runtime.renderScene) {
       void backend.syncScene(runtime.renderScene, async () => null).then(() => backend.render());
     }
   };
 
+  function questTitle(questId: string, fallback: string): string {
+    return questTitleKeys.has(questId) ? t(questTitleKeys.get(questId)!) : fallback;
+  }
+
   function updateHud(): void {
     const mpHud = mp.hud();
     if (mpHud) {
       $('quest-list').innerHTML = mpHud.quests.map((q) =>
-        `<div class="quest${q.complete ? ' done' : ''}"><span>${q.title}</span><span class="prog">${q.progress}/${q.count}</span></div>`,
-      ).join('') || '<div class="quest">无</div>';
-      const inv = Object.entries(mpHud.inventory).map(([id, n]) => `${ITEM_NAMES[id] ?? id} ×${n}`).join(' · ');
-      $('inventory').textContent = `共享背包：${inv || '空'}`;
+        `<div class="quest${q.complete ? ' done' : ''}"><span>${q.complete ? '✓ ' : ''}${resolveText(q.title)}</span><span class="prog">${q.progress}/${q.count}</span></div>`,
+      ).join('') || `<div class="quest">${t('hud.none')}</div>`;
+      const inv = Object.entries(mpHud.inventory).map(([id, n]) => `${itemName(id)} ×${n}`).join(' · ');
+      $('inventory').textContent = t('hud.sharedInventory', { items: inv || t('hud.inventoryEmpty') });
       const prompt = $('prompt');
-      if (mpHud.prompt) { prompt.innerHTML = `<b>E</b> ${mpHud.prompt}`; prompt.style.display = 'block'; }
+      if (mpHud.prompt) { prompt.innerHTML = `<b>E</b> ${resolveText(mpHud.prompt)}`; prompt.style.display = 'block'; }
       else prompt.style.display = 'none';
       const objectiveEl = $('objective');
-      objectiveEl.textContent = mpHud.win ? '合作通关！' : `联机中 · ${mpHud.players.filter((p) => p.connected).length} 人在线`;
+      objectiveEl.textContent = mpHud.win ? t('hud.mpWin') : t('hud.mpOnline', { count: mpHud.players.filter((p) => p.connected).length });
       objectiveEl.style.display = 'block';
       const stats = backend.stats();
-      $('status').innerHTML = `${runtime.renderScene?.name || runtime.sceneId} · 联机<br/>${stats.fps} fps · ${stats.drawCalls} draws`;
+      $('status').innerHTML = `${runtime.renderScene?.name || runtime.sceneId} · ${t('hud.mpOnline', { count: mpHud.players.filter((p) => p.connected).length })}<br/>${stats.fps} fps · ${stats.drawCalls} draws`;
       return;
     }
     const quests = [...runtime.state.quests.values()];
     $('quest-list').innerHTML = quests.map((q) => {
       const done = q.status === 'complete';
-      return `<div class="quest${done ? ' done' : ''}"><span>${q.def.title}</span><span class="prog">${q.progress}/${q.def.count}</span></div>`;
-    }).join('') || '<div class="quest">无</div>';
+      return `<div class="quest${done ? ' done' : ''}"><span>${done ? '✓ ' : ''}${questTitle(q.def.questId, q.def.title)}</span><span class="prog">${q.progress}/${q.def.count}</span></div>`;
+    }).join('') || `<div class="quest">${t('hud.none')}</div>`;
     const inv = [...runtime.state.inventory.entries()]
-      .map(([id, n]) => `${ITEM_NAMES[id] ?? id} ×${n}`).join(' · ');
-    $('inventory').textContent = `背包：${inv || '空'}`;
+      .map(([id, n]) => `${itemName(id)} ×${n}`).join(' · ');
+    $('inventory').textContent = t('hud.inventory', { items: inv || t('hud.inventoryEmpty') });
     const target = runtime.phase === 'running' ? runtime.currentInteractTarget() : null;
     const prompt = $('prompt');
     if (target) {
-      prompt.innerHTML = `<b>E</b> ${target.prompt}`;
+      const promptText = promptKeys.has(target.entityId) ? t(promptKeys.get(target.entityId)!) : resolveText(target.prompt);
+      prompt.innerHTML = `<b>${settings.bindings['interact'] ?? 'E'}</b> ${promptText}`;
       prompt.style.display = 'block';
     } else {
       prompt.style.display = 'none';
     }
     const objectiveEl = $('objective');
-    if (runtime.objective) {
-      objectiveEl.textContent = runtime.objective;
+    const allDone = quests.length > 0 && quests.every((q) => q.status === 'complete');
+    if (allDone) {
+      objectiveEl.textContent = t('hud.win');
+      objectiveEl.style.display = 'block';
+    } else if (runtime.objective) {
+      objectiveEl.textContent = resolveText(runtime.objective);
       objectiveEl.style.display = 'block';
     } else {
       objectiveEl.style.display = 'none';
@@ -271,7 +572,7 @@ async function main(): Promise<void> {
     const secs = Math.floor(runtime.state.playTimeSec % 60);
     const sceneName = runtime.renderScene?.name || runtime.sceneId;
     $('status').innerHTML =
-      `${sceneName} · ${runtime.player?.cameraMode === 'first' ? '第一人称' : '第三人称'}<br/>` +
+      `${sceneName} · ${runtime.player?.cameraMode === 'first' ? t('hud.firstPerson') : t('hud.thirdPerson')}<br/>` +
       `${stats.fps} fps · ${stats.drawCalls} draws · ${mins}:${String(secs).padStart(2, '0')}`;
   }
 
@@ -279,6 +580,6 @@ async function main(): Promise<void> {
 }
 
 main().catch((err) => {
-  $('loading').textContent = `加载失败：${err instanceof Error ? err.message : String(err)}`;
+  $('loading').textContent = t('hud.loadFailed', { error: err instanceof Error ? err.message : String(err) });
   console.error(err);
 });

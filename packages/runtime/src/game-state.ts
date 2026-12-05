@@ -6,6 +6,9 @@
 export interface QuestDef {
   questId: string;
   title: string;
+  /** M35: localization key for the title (display layers resolve it;
+   *  `title` remains the fallback literal). */
+  titleKey?: string;
   objectiveKind: 'collect' | 'reach' | 'talk';
   targetId: string;
   count: number;
@@ -56,6 +59,8 @@ export interface SaveData {
    * (set by ui.setObjective). Absent in older saves — those load with
    * the scene's initial objective and no error. */
   objective?: string;
+  /** M35: player accessibility/language settings persisted with the save. */
+  settings?: { locale?: string; hudScale?: number; subtitles?: boolean; reducedMotion?: boolean };
 }
 
 export interface SaveStorage {

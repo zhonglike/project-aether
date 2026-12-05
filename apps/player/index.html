@@ -6,49 +6,92 @@
 <title>Aether Player — Riverside Town</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body { height: 100%; overflow: hidden; background: #0a0a0a; color: #f2f2f2; font-family: "Segoe UI", system-ui, sans-serif; }
+  :root { --hud-scale: 1; --subtitle-scale: 1; }
+  html, body { height: 100%; overflow: hidden; background: #0a0a0a; color: #f2f2f2; font-family: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; }
   #game { position: fixed; inset: 0; }
   canvas { display: block; width: 100%; height: 100%; }
   .hud { position: fixed; z-index: 10; pointer-events: none; }
-  #quests { top: 16px; left: 16px; background: rgba(10,10,10,.72); border: 1px solid #333; border-radius: 10px; padding: 12px 14px; min-width: 230px; }
-  #quests h2 { font-size: 13px; letter-spacing: .12em; color: #bbb; margin-bottom: 8px; font-weight: 600; }
-  .quest { font-size: 14px; margin: 4px 0; display: flex; justify-content: space-between; gap: 16px; }
+  #quests { top: 16px; left: 16px; background: rgba(10,10,10,.72); border: 1px solid #333; border-radius: 10px; padding: 12px 14px; min-width: 230px; max-width: min(420px, 70vw); }
+  #quests h2 { font-size: calc(13px * var(--hud-scale)); letter-spacing: .12em; color: #bbb; margin-bottom: 8px; font-weight: 600; }
+  .quest { font-size: calc(14px * var(--hud-scale)); margin: 4px 0; display: flex; justify-content: space-between; gap: 16px; }
+  .quest span:first-child { overflow-wrap: anywhere; }
   .quest.done { color: #8f8; text-decoration: line-through; }
-  .quest .prog { color: #ddd; font-variant-numeric: tabular-nums; }
-  #inventory { bottom: 16px; left: 16px; background: rgba(10,10,10,.72); border: 1px solid #333; border-radius: 10px; padding: 10px 14px; font-size: 14px; }
-  #prompt { left: 50%; bottom: 18%; transform: translateX(-50%); background: rgba(10,10,10,.8); border: 1px solid #555; border-radius: 999px; padding: 8px 18px; font-size: 15px; display: none; }
+  .quest .prog { color: #ddd; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #inventory { bottom: 16px; left: 16px; background: rgba(10,10,10,.72); border: 1px solid #333; border-radius: 10px; padding: 10px 14px; font-size: calc(14px * var(--hud-scale)); max-width: 70vw; overflow-wrap: anywhere; }
+  #prompt { left: 50%; bottom: 18%; transform: translateX(-50%); background: rgba(10,10,10,.8); border: 1px solid #555; border-radius: 999px; padding: 8px 18px; font-size: calc(15px * var(--hud-scale)); display: none; max-width: 80vw; text-align: center; overflow-wrap: anywhere; }
   #prompt b { color: #7fd4ff; }
   #crosshair { left: 50%; top: 50%; transform: translate(-50%,-50%); width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,.85); box-shadow: 0 0 0 2px rgba(0,0,0,.35); }
-  #toast { left: 50%; top: 12%; transform: translateX(-50%); background: rgba(10,10,10,.85); border: 1px solid #555; border-radius: 10px; padding: 10px 20px; font-size: 16px; display: none; max-width: 70%; text-align: center; }
-  #objective { left: 50%; top: 64px; transform: translateX(-50%); background: rgba(10,10,10,.72); border: 1px solid #3a5a3a; border-radius: 999px; padding: 7px 18px; font-size: 14px; color: #cfe8cf; display: none; max-width: 80%; text-align: center; }
-  #status { top: 16px; right: 16px; text-align: right; font-size: 13px; color: #bbb; background: rgba(10,10,10,.6); border: 1px solid #333; border-radius: 10px; padding: 10px 12px; }
-  #help { bottom: 16px; right: 16px; font-size: 12px; color: #999; text-align: right; line-height: 1.7; }
-  #pause { inset: 0; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.55); pointer-events: auto; }
-  #pause .panel { background: #111; border: 1px solid #444; border-radius: 14px; padding: 28px 34px; text-align: center; min-width: 300px; }
+  #toast { left: 50%; top: 12%; transform: translateX(-50%); background: rgba(10,10,10,.85); border: 1px solid #555; border-radius: 10px; padding: 10px 20px; font-size: calc(16px * var(--hud-scale)); display: none; max-width: 70vw; text-align: center; overflow-wrap: anywhere; }
+  #objective { left: 50%; top: 64px; transform: translateX(-50%); background: rgba(10,10,10,.72); border: 1px solid #3a5a3a; border-radius: 999px; padding: 7px 18px; font-size: calc(14px * var(--hud-scale)); color: #cfe8cf; display: none; max-width: min(80vw, 720px); text-align: center; overflow-wrap: anywhere; }
+  #status { top: 16px; right: 16px; text-align: right; font-size: calc(13px * var(--hud-scale)); color: #bbb; background: rgba(10,10,10,.6); border: 1px solid #333; border-radius: 10px; padding: 10px 12px; max-width: 60vw; }
+  #help { bottom: 16px; right: 16px; font-size: calc(12px * var(--hud-scale)); color: #999; text-align: right; line-height: 1.7; max-width: 70vw; }
+  #subtitles { left: 50%; bottom: 9%; transform: translateX(-50%); display: none; flex-direction: column; align-items: center; gap: 4px; max-width: min(86vw, 760px); }
+  #subtitles .cue { background: rgba(0,0,0,.78); border-radius: 6px; padding: 5px 14px; font-size: calc(15px * var(--subtitle-scale)); text-align: center; overflow-wrap: anywhere; }
+  #pause { inset: 0; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.55); pointer-events: auto; overflow-y: auto; }
+  #pause .panel { background: #111; border: 1px solid #444; border-radius: 14px; padding: 28px 34px; text-align: center; min-width: 300px; max-width: min(560px, 94vw); max-height: 94vh; overflow-y: auto; }
   #pause h1 { font-size: 20px; margin-bottom: 6px; letter-spacing: .06em; }
   #pause p { color: #aaa; font-size: 13px; margin-bottom: 18px; }
-  #pause button { display: block; width: 100%; margin: 8px 0; padding: 11px; font-size: 15px; background: #f2f2f2; color: #111; border: none; border-radius: 8px; cursor: pointer; }
+  #pause button { display: block; width: 100%; margin: 8px 0; padding: 11px; font-size: 15px; background: #f2f2f2; color: #111; border: none; border-radius: 8px; cursor: pointer; overflow-wrap: anywhere; }
   #pause button.secondary { background: #222; color: #eee; border: 1px solid #444; }
+  #pause button:focus-visible, #pause select:focus-visible, #pause input:focus-visible { outline: 3px solid #7fd4ff; outline-offset: 2px; }
+  #settings { margin-top: 18px; border-top: 1px solid #333; padding-top: 14px; text-align: left; }
+  #settings h2 { font-size: 15px; margin-bottom: 10px; }
+  #settings .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 0; font-size: 14px; }
+  #settings select, #settings input[type="range"] { accent-color: #7fd4ff; }
+  #settings select { background: #222; color: #eee; border: 1px solid #444; border-radius: 6px; padding: 5px 8px; }
+  #bindings { margin-top: 8px; }
+  #bindings .bind { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 5px 0; font-size: 13px; }
+  #bindings .bind button { width: auto; margin: 0; padding: 5px 12px; font-size: 13px; min-width: 110px; }
+  #bindings .bind button.capturing { outline: 3px solid #fbbf24; }
+  #binding-conflict { color: #fbbf24; font-size: 12px; min-height: 16px; margin-top: 6px; }
   #loading { inset: 0; display: flex; align-items: center; justify-content: center; background: #0a0a0a; font-size: 16px; color: #bbb; }
+  body.reduced-motion * { animation: none !important; transition: none !important; }
+  @media (max-width: 640px) {
+    #quests { min-width: 0; max-width: 62vw; }
+    #status { display: none; }
+    #objective { top: 110px; }
+  }
 </style>
 </head>
 <body>
 <div id="game"></div>
-<div class="hud" id="quests"><h2>任务</h2><div id="quest-list"></div></div>
+<div class="hud" id="quests"><h2 id="quests-title">任务</h2><div id="quest-list"></div></div>
 <div class="hud" id="inventory">背包：空</div>
 <div class="hud" id="prompt"></div>
 <div class="hud" id="crosshair"></div>
 <div class="hud" id="toast"></div>
 <div class="hud" id="objective"></div>
+<div class="hud" id="subtitles" aria-live="polite"></div>
 <div class="hud" id="status"></div>
-<div class="hud" id="help">WASD 移动 · Shift 疾跑 · 空格 跳跃<br/>E 交互 · C 视角 · F2 截图 · 鼠标拖动/锁定视角 · Esc 暂停</div>
-<div class="hud" id="pause"><div class="panel">
-  <h1>已暂停</h1><p>Aether Player · Riverside Town</p>
+<div class="hud" id="help"></div>
+<div class="hud" id="pause"><div class="panel" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+  <h1 id="pause-title">已暂停</h1><p>Aether Player · Riverside Town</p>
   <button id="btn-resume">继续游戏</button>
   <button id="btn-save" class="secondary">保存进度</button>
   <button id="btn-load" class="secondary">读取进度</button>
   <button id="btn-restart" class="secondary">重新开始</button>
   <button id="btn-screenshot" class="secondary">保存截图（F2）</button>
+  <div id="settings">
+    <h2 id="settings-title">设置</h2>
+    <div class="row"><label for="set-language" id="lbl-language">语言</label>
+      <select id="set-language">
+        <option value="zh-CN">中文</option>
+        <option value="en">English</option>
+        <option value="de">Deutsch</option>
+      </select></div>
+    <div class="row"><label for="set-hud-scale" id="lbl-hud-scale">HUD 缩放</label>
+      <input id="set-hud-scale" type="range" min="0.8" max="1.6" step="0.05" /></div>
+    <div class="row"><label for="set-subtitles" id="lbl-subtitles">字幕</label>
+      <input id="set-subtitles" type="checkbox" /></div>
+    <div class="row"><label for="set-subtitle-scale" id="lbl-subtitle-scale">字幕缩放</label>
+      <input id="set-subtitle-scale" type="range" min="0.8" max="1.6" step="0.05" /></div>
+    <div class="row"><label for="set-reduced-motion" id="lbl-reduced-motion">减少动态效果</label>
+      <input id="set-reduced-motion" type="checkbox" /></div>
+    <div class="row"><span id="lbl-keybindings">按键绑定</span></div>
+    <div id="bindings"></div>
+    <div id="binding-conflict" role="alert"></div>
+    <button id="btn-reset-bindings" class="secondary">恢复默认按键</button>
+  </div>
 </div></div>
 <div class="hud" id="loading">正在加载世界…</div>
 <script type="module" src="/src/main.ts"></script>

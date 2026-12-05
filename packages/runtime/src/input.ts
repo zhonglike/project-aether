@@ -52,6 +52,10 @@ export class InputSource {
 
   constructor(private map: InputMap = new InputMap()) {}
 
+  /** M35: swap the binding map live (key remapping without restart). */
+  setMap(map: InputMap): void { this.map = map; this.heldKeys.clear(); this.pressedKeys.clear(); }
+  getMap(): InputMap { return this.map; }
+
   keyDown(code: string): void {
     if (!this.heldKeys.has(code)) this.pressedKeys.add(code);
     this.heldKeys.add(code);
