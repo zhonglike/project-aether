@@ -24,7 +24,7 @@ import { PluginStore } from './store.js';
 import { PluginGate, type GateHost } from './gate.js';
 import { PluginProcess } from './sandbox.js';
 import { resolveDependencies } from './deps.js';
-import type { PluginBundle as SdkBundle, PluginHostServices, PluginLifecycleState, PluginStatus } from './types.js';
+import type { AuditEntry, PluginBundle as SdkBundle, PluginHostServices, PluginLifecycleState, PluginStatus } from './types.js';
 
 export interface PluginManagerOptions {
   hostCapabilities?: HostCapabilities;
@@ -501,5 +501,13 @@ export class PluginManager implements GateHost {
     for (const rt of this.runtime.values()) {
       if (rt.process) await rt.process.stop();
     }
+  }
+
+  auditTail(limit = 100, pluginId?: string): AuditEntry[] {
+    return this.store.auditTail(limit, pluginId);
+  }
+
+  verifyAuditChain(): { ok: boolean; entries: number; error?: string } {
+    return this.store.verifyAuditChain();
   }
 }

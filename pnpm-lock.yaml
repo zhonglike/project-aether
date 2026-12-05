@@ -634,6 +634,12 @@ importers:
       '@aether/perf-lab':
         specifier: workspace:*
         version: link:../../packages/perf-lab
+      '@aether/plugin-host':
+        specifier: workspace:*
+        version: link:../../packages/plugin-host
+      '@aether/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../packages/plugin-sdk
       '@aether/providers':
         specifier: workspace:*
         version: link:../../packages/providers
