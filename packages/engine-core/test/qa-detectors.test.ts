@@ -6,7 +6,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import {
   CommandExecutor, MemoryPersistence, builtinRegistry, emptyScene,
-  createGrid, setVertex, diagnoseQa, qaReportAsDiagnosticReport, planBatchFix,
+  createGrid, setVertex, diagnoseQa, diagnoseScene, qaReportAsDiagnosticReport, planBatchFix,
   sceneSnapshotHash, QA_DETECTOR_VERSION,
   type SceneData, type EntityData, type CommandEnvelope, type TransactionEnvelope,
 } from '../src/index.js';
@@ -122,6 +122,38 @@ describe('M32 collision detector', () => {
     expect(diagnoseQa(at, 1, { assetIndex: [] }).issues.filter((i) => i.detectorClass === 'collision')).toHaveLength(0);
     const over = flatScene([spawn(), box('a', 0, 0.5, 5), box('b', 0.84, 0.5, 5)]);
     expect(diagnoseQa(over, 1, { assetIndex: [] }).issues.filter((i) => i.detectorClass === 'collision')).toHaveLength(1);
+  });
+
+  it('GUIDE-FIX-02: collision fix separates horizontally (never lifts), so the diagnose-repair loop converges instead of oscillating with FLOATING/BURIED', async () => {
+    // b overlaps a mostly vertically: oy=0.2 is the min axis, so the old
+    // min-axis fix lifted b +0.22m; the geometry fix then re-grounded it
+    // back into the pair forever (observed on generated vegetation).
+    const scene = flatScene([spawn(), box('a', 0, 0.5, 5), box('b', 0.2, 1.3, 5)]);
+    const r = diagnoseQa(scene, 1, { assetIndex: [] });
+    const issue = r.issues.find((i) => i.type === 'COLLISION_INTERPENETRATION')!;
+    expect(issue).toBeDefined();
+    expect(issue.objectId).toBe('b');
+    expect(issue.fix.targetPosition!.y).toBeCloseTo(1.3, 5); // no vertical move
+    expect(issue.fix.targetPosition!.x).toBeGreaterThan(0.2); // separated along +x
+
+    const { exec, submitTx } = await makeExecutor(scene);
+    let rounds = 0;
+    for (;;) {
+      const geo = diagnoseScene(exec.getState(), exec.revision);
+      const qa = diagnoseQa(exec.getState(), exec.revision, { assetIndex: [] });
+      // Track the two fault classes at any severity (penetration 0.2m is a warning).
+      const geoBad = geo.issues.filter((i) => i.type === 'FLOATING' || i.type === 'BURIED');
+      const qaBad = qa.issues.filter((i) => i.type === 'COLLISION_INTERPENETRATION');
+      if (geoBad.length + qaBad.length === 0) break;
+      rounds++;
+      expect(rounds).toBeLessThanOrEqual(3);
+      const commands: { type: string; params: Record<string, unknown> }[] = [];
+      if (geoBad.length) commands.push(...planBatchFix(geo, geoBad.map((i) => i.issueId), exec.getState(), exec.revision).commands);
+      if (qaBad.length) commands.push(...planBatchFix(qaReportAsDiagnosticReport(qa), qaBad.map((i) => i.issueId), exec.getState(), exec.revision).commands);
+      const tx = await submitTx(commands);
+      expect(tx.status).toBe('committed');
+    }
+    expect(rounds).toBeGreaterThanOrEqual(1);
   });
 
   it('M32-T13 incomplete: entities without bounds are skipped, no crash, no fabricated findings', () => {

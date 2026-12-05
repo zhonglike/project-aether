@@ -199,11 +199,18 @@ function detectCollision(ctx: QaCtx, issues: QaIssue[]): number {
         if (penetration <= ctx.cfg.collisionPenetration + 1e-9) continue;
         // Deterministic mover: lexicographically later entity id.
         const [mover, other] = a.e.id < b.e.id ? [b, a] : [a, b];
-        const axis = penetration === ox ? 'x' : penetration === oy ? 'y' : 'z';
-        const dir = (axis === 'x' ? mover.center.x - other.center.x : axis === 'y' ? mover.center.y - other.center.y : mover.center.z - other.center.z) >= 0 ? 1 : -1;
+        // Fix axis: horizontal separation only. Vertical separation
+        // ungrounds terrain-sited objects (trees, rocks, buildings) and
+        // oscillates with FLOATING/BURIED repairs (the geometry fix
+        // re-grounds the mover back into the pair). Horizontal separation
+        // always resolves AABB interpenetration — penetration > threshold
+        // implies overlap on every axis — while preserving grounding.
+        const axis = ox <= oz ? 'x' : 'z';
+        const separation = (axis === 'x' ? ox : oz) + 0.02;
+        const dir = (axis === 'x' ? mover.center.x - other.center.x : mover.center.z - other.center.z) >= 0 ? 1 : -1;
         const pos = ctx.geo.worldPosition(mover.e.id);
         const target = { ...pos };
-        target[axis] += dir * (penetration + 0.02);
+        target[axis] += dir * separation;
         const mid = {
           x: (Math.max(a.min.x, b.min.x) + Math.min(a.max.x, b.max.x)) / 2,
           y: (Math.max(a.min.y, b.min.y) + Math.min(a.max.y, b.max.y)) / 2,
@@ -217,7 +224,7 @@ function detectCollision(ctx: QaCtx, issues: QaIssue[]): number {
           { penetration: r3(penetration), overlapX: r3(ox), overlapY: r3(oy), overlapZ: r3(oz) },
           Math.min(1, 0.5 + (penetration - ctx.cfg.collisionPenetration) / 2),
           `${mover.e.id} interpenetrates ${other.e.id} by ${penetration.toFixed(2)}m (overlap ${ox.toFixed(2)}x${oy.toFixed(2)}x${oz.toFixed(2)}m)`,
-          positionFix(ctx, mover.e, target, `沿 ${axis.toUpperCase()} 轴分离 ${(penetration + 0.02).toFixed(2)}m 解除穿插`)));
+          positionFix(ctx, mover.e, target, `沿 ${axis.toUpperCase()} 轴分离 ${separation.toFixed(2)}m 解除穿插`)));
       }
     }
   }
