@@ -140,6 +140,24 @@ describe('M2 format detection', () => {
     expect(detectFormat(new TextEncoder().encode(OBJ_TEXT), 'a.obj')).toBe('obj');
     expect(detectFormat(new TextEncoder().encode('{"asset":{"version":"2.0"}}'), 'a.gltf')).toBe('gltf');
   });
+
+  it('detects WebM/MP4 video containers; Matroska stays unknown', () => {
+    const webm = new Uint8Array(256);
+    webm.set([0x1a, 0x45, 0xdf, 0xa3], 0);
+    webm.set(new TextEncoder().encode('webm'), 40);
+    webm.set([0x18, 0x53, 0x80, 0x67], 100);
+    expect(detectFormat(webm, 'op.webm')).toBe('webm');
+    expect(validateAsset('webm', webm).ok).toBe(true);
+    const mkv = new Uint8Array(256);
+    mkv.set([0x1a, 0x45, 0xdf, 0xa3], 0);
+    mkv.set(new TextEncoder().encode('matroska'), 40);
+    expect(detectFormat(mkv, 'movie.mkv')).toBe('unknown');
+    const mp4 = new Uint8Array(64);
+    new DataView(mp4.buffer).setUint32(0, 32);
+    mp4.set(new TextEncoder().encode('ftypisom'), 4);
+    expect(detectFormat(mp4, 'clip.mp4')).toBe('mp4');
+    expect(validateAsset('mp4', mp4).ok).toBe(true);
+  });
 });
 
 describe('M2 validation', () => {

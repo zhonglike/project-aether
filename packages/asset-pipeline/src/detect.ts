@@ -1,6 +1,6 @@
 // Format detection by magic bytes (extension only as tiebreaker).
-export type AssetFormat = 'glb' | 'gltf' | 'obj' | 'stl' | 'png' | 'jpeg' | 'webp' | 'wav' | 'mp3' | 'ogg' | 'json' | 'text' | 'unknown';
-export type AssetKind = 'model' | 'image' | 'audio' | 'data' | 'unknown';
+export type AssetFormat = 'glb' | 'gltf' | 'obj' | 'stl' | 'png' | 'jpeg' | 'webp' | 'wav' | 'mp3' | 'ogg' | 'webm' | 'mp4' | 'json' | 'text' | 'unknown';
+export type AssetKind = 'model' | 'image' | 'audio' | 'video' | 'data' | 'unknown';
 
 export function detectFormat(bytes: Uint8Array, name: string): AssetFormat {
   const ext = name.toLowerCase().split('.').pop() ?? '';
@@ -18,6 +18,16 @@ export function detectFormat(bytes: Uint8Array, name: string): AssetFormat {
   if (text.startsWith('RIFF') && text.slice(8, 12) === 'WEBP') return 'webp';
   // OGG
   if (text.startsWith('OggS')) return 'ogg';
+  // WebM: EBML header (1A 45 DF A3) with DocType "webm" in the header area.
+  // Matroska shares the EBML magic; its DocType is "matroska" and stays
+  // unrecognized here (browsers do not play it natively).
+  if (head[0] === 0x1a && head[1] === 0x45 && head[2] === 0xdf && head[3] === 0xa3) {
+    const headerText = new TextDecoder('utf-8', { fatal: false }).decode(bytes.subarray(0, 512));
+    if (headerText.includes('webm')) return 'webm';
+    return 'unknown';
+  }
+  // MP4/MOV: 'ftyp' box at offset 4.
+  if (text.slice(4, 8) === 'ftyp') return 'mp4';
   // MP3: ID3 or frame sync
   if (text.startsWith('ID3') || (head[0] === 0xff && (head[1]! & 0xe0) === 0xe0)) return 'mp3';
   // STL binary: size = 84 + 50 * triangleCount
@@ -50,6 +60,7 @@ export function kindOf(format: AssetFormat): AssetKind {
     case 'glb': case 'gltf': case 'obj': case 'stl': return 'model';
     case 'png': case 'jpeg': case 'webp': return 'image';
     case 'wav': case 'mp3': case 'ogg': return 'audio';
+    case 'webm': case 'mp4': return 'video';
     case 'json': case 'text': return 'data';
     default: return 'unknown';
   }
@@ -67,6 +78,8 @@ export const FORMAT_SUPPORT: Record<string, { level: 'native' | 'convert' | 'uns
   wav: { level: 'native', note: 'WAV PCM' },
   mp3: { level: 'native', note: 'MP3 (header validation; decode by runtime)' },
   ogg: { level: 'native', note: 'OGG container (header validation)' },
+  webm: { level: 'native', note: 'WebM video (EBML + DocType header validation; decode by runtime/browser)' },
+  mp4: { level: 'native', note: 'MP4 video (ftyp header validation; decode by runtime/browser)' },
   json: { level: 'native', note: 'JSON data asset (parse validation; tool reports)' },
   text: { level: 'native', note: 'UTF-8 text data asset (tool reports/logs)' },
   fbx: { level: 'convert', note: 'FBX requires external converter (Blender path, A6 decision pending)' },

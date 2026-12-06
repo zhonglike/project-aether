@@ -31,6 +31,8 @@ export function validateAsset(format: AssetFormat, bytes: Uint8Array): Validatio
     case 'wav': return validateWav(bytes);
     case 'mp3': return validateMp3(bytes);
     case 'ogg': return validateOgg(bytes);
+    case 'webm': return validateWebm(bytes);
+    case 'mp4': return validateMp4(bytes);
     case 'json': return validateJson(bytes);
     case 'text': return validateText(bytes);
     default: return fail([`unsupported or unrecognized format (first bytes: ${[...bytes.subarray(0, 4)].map((b) => b.toString(16)).join(' ')})`]);
@@ -390,6 +392,34 @@ function validateOgg(bytes: Uint8Array): ValidationResult {
   if (bytes.length < 27) return fail(['OGG page header truncated']);
   const codec = text.includes('OpusHead') ? 'opus' : text.includes('vorbis') ? 'vorbis' : 'unknown';
   return pass({ codec });
+}
+
+// ---- video (WebM / MP4): container header validation; decode by runtime ----
+
+function validateWebm(bytes: Uint8Array): ValidationResult {
+  if (bytes.length < 64) return fail(['WebM EBML header truncated']);
+  if (!(bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3)) {
+    return fail(['WebM EBML magic missing']);
+  }
+  const headerText = new TextDecoder('utf-8', { fatal: false }).decode(bytes.subarray(0, 512));
+  if (!headerText.includes('webm')) return fail(['EBML DocType is not "webm" (Matroska is not browser-playable)']);
+  // Segment element (18 53 80 67) must appear shortly after the header.
+  let hasSegment = false;
+  for (let i = 4; i < Math.min(bytes.length - 4, 4096); i++) {
+    if (bytes[i] === 0x18 && bytes[i + 1] === 0x53 && bytes[i + 2] === 0x80 && bytes[i + 3] === 0x67) { hasSegment = true; break; }
+  }
+  if (!hasSegment) return fail(['WebM Segment element not found in first 4 KiB']);
+  return pass({ container: 'webm', bytes: bytes.length });
+}
+
+function validateMp4(bytes: Uint8Array): ValidationResult {
+  if (bytes.length < 16) return fail(['MP4 ftyp box truncated']);
+  const text = new TextDecoder('utf-8', { fatal: false }).decode(bytes.subarray(0, 64));
+  if (text.slice(4, 8) !== 'ftyp') return fail(['MP4 ftyp box missing']);
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const boxSize = dv.getUint32(0);
+  if (boxSize < 16 || boxSize > bytes.length) return fail([`MP4 ftyp box size ${boxSize} out of range`]);
+  return pass({ container: 'mp4', brand: text.slice(8, 12), bytes: bytes.length });
 }
 
 // ---- data assets (JSON / text tool reports) --------------------------------
