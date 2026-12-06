@@ -9,3 +9,16 @@
 - 2026-12-06 01:38 CST: bridge #27 (M27 report + P6 checkpoint request) was sent and GPT reply generated, but transcription is pending: device-browser route hit OpenAI IP block, cloud route reached the conversation but login card expired twice without user login. Next step: user logs in via secure card (cnzhong), then re-run read-only transcription of the #27 reply in conversation (6) — do NOT resend #27. M27 remains unapproved until verdict is transcribed and archived. Incident: commit 1eb85ee accidentally deleted M27 files (master ref moved without worktree checkout; push staged worktree deletions) — reverted in 8e6ab8a, tree restored; lesson: never move master ref without syncing the worktree, and never use push.sh from a desynced worktree.
 
 - 2026-12-07 01:03 CST: bridge #27 verdict retrieved (device browser): M27 PASS WITH ACTIONS closed, P6 PASS WITH ACTIONS, Phase 6 formally closed, Phase 7 approved (M18 first). Archived docs/reviews/M27_P6_REVIEW_BRIDGE_027.md. Conversation (6) at context limit — next bridge opens (7) with continuity summary. Owner ordered galgame/VN support + sample game as engine 1.1 (fast) on 2026-12-07; VN track runs before M18.
+
+## 2026-12-07 — VN 2.2.0 post-merge regression (VN-A02)
+
+- Bridge #28 verdict: PASS WITH ACTIONS (archive: docs/reviews/VN_220_REVIEW_BRIDGE_028.md).
+- Post-merge regression at 0ec6f30 (release-prep docs at 4df696d):
+  visual-novel 42/42, engine-core 249/249, e2e-vn-galgame PASS,
+  full-workspace `tsc --noEmit` exit 0.
+- VN-A04: `--commercial` export exits 2 (license gate blocks all
+  unverified sample assets incl. voice files).
+- VN-A05: release package + SHA256SUMS prepared
+  (project-aether-v2.2.0.zip, letters-of-the-tide-web.zip).
+- Pending: owner fine-grained PAT for push; owner approval for
+  public Release v2.2.0 + preview refresh.
