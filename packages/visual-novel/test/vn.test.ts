@@ -48,6 +48,10 @@ describe('VN-T01 hash', () => {
   it('canonicalJson is key-order independent', () => {
     expect(canonicalJson({ b: 1, a: { d: 2, c: 3 } })).toBe(canonicalJson({ a: { c: 3, d: 2 }, b: 1 }));
   });
+  it('canonicalJson matches JSON round-trip semantics (undefined dropped)', () => {
+    const obj = { a: 1, text: undefined, nested: { b: undefined, c: [undefined, 2] } };
+    expect(canonicalJson(obj)).toBe(canonicalJson(JSON.parse(JSON.stringify(obj))));
+  });
 });
 
 describe('VN-T02 flags', () => {
@@ -201,6 +205,14 @@ describe('VN-T05 save/restore', () => {
     const rt2 = new VnRuntime(miniStory(), { now: FIXED_NOW });
     expect(() => rt2.restore(tampered)).toThrowError(VnError);
     try { rt2.restore(tampered); } catch (e) { expect((e as VnError).code).toBe('SAVE_INTEGRITY'); }
+  });
+  it('save integrity survives JSON round-trip (localStorage path)', () => {
+    const rt0 = new VnRuntime(miniStory(), { now: FIXED_NOW });
+    rt0.start(); rt0.advance();
+    const roundTripped = JSON.parse(JSON.stringify(rt0.snapshot())) as ReturnType<VnRuntime['snapshot']>;
+    const rtR = new VnRuntime(miniStory(), { now: FIXED_NOW });
+    rtR.restore(roundTripped); // must not throw
+    expect(rtR.view().line?.textKey).toBe('s1.2');
   });
   it('wrong-story save is rejected', () => {
     const rt = new VnRuntime(miniStory(), { now: FIXED_NOW });

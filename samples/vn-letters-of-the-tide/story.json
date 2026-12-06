@@ -1,0 +1,1285 @@
+{
+  "formatVersion": 1,
+  "id": "letters-of-the-tide",
+  "titleKey": "vn.tide.title",
+  "version": "1.0.0",
+  "startScene": "ch1_open",
+  "characters": [
+    {
+      "id": "linxi",
+      "nameKey": "vn.tide.char.linxi",
+      "color": "#ffd9a0",
+      "expressions": {
+        "normal": "art/linxi-normal.webp",
+        "smile": "art/linxi-smile.webp"
+      }
+    },
+    {
+      "id": "chenyu",
+      "nameKey": "vn.tide.char.chenyu",
+      "color": "#a8d8ff",
+      "expressions": {
+        "normal": "art/chenyu-normal.webp"
+      }
+    }
+  ],
+  "scenes": [
+    {
+      "id": "ch1_open",
+      "lines": [
+        {
+          "textKey": "vn.tide.ch1_open.0"
+        },
+        {
+          "textKey": "vn.tide.ch1_open.1"
+        },
+        {
+          "textKey": "vn.tide.ch1_open.2",
+          "speaker": "linxi",
+          "voice": {
+            "zh-CN": "voice/ch1_open-2-zh.ogg",
+            "en": "voice/ch1_open-2-en.ogg"
+          }
+        },
+        {
+          "textKey": "vn.tide.ch1_open.3"
+        },
+        {
+          "textKey": "vn.tide.ch1_open.4",
+          "speaker": "linxi",
+          "voice": {
+            "zh-CN": "voice/ch1_open-4-zh.ogg",
+            "en": "voice/ch1_open-4-en.ogg"
+          }
+        },
+        {
+          "textKey": "vn.tide.ch1_open.5"
+        },
+        {
+          "textKey": "vn.tide.ch1_open.6",
+          "speaker": "linxi",
+          "voice": {
+            "zh-CN": "voice/ch1_open-6-zh.ogg",
+            "en": "voice/ch1_open-6-en.ogg"
+          }
+        },
+        {
+          "textKey": "vn.tide.ch1_open.7"
+        }
+      ],
+      "background": "art/bg-lighthouse-interior.webp",
+      "bgm": "tide-day",
+      "sprites": [
+        {
+          "character": "linxi",
+          "expression": "normal",
+          "position": "center"
+        }
+      ],
+      "choices": [
+        {
+          "textKey": "vn.tide.c.open_now",
+          "target": "ch1_open_now",
+          "effects": [
+            {
+              "flag": "opened_early",
+              "op": "set",
+              "value": true
+            }
+          ]
+        },
+        {
+          "textKey": "vn.tide.c.wait",
+          "target": "ch1_wait",
+          "effects": [
+            {
+              "flag": "waited",
+              "op": "set",
+              "value": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ch1_open_now",
+      "lines": [
+        {
+          "textKey": "vn.tide.ch1_open_now.0"
+        },
+        {
+          "textKey": "vn.tide.ch1_open_now.1",
+          "speaker": "linxi",
+          "voice": {
+            "zh-CN": "voice/ch1_open_now-1-zh.ogg",
+            "en": "voice/ch1_open_now-1-en.ogg"
+          }
+        },
+        {
+          "textKey": "vn.tide.ch1_open_now.2",
+          "speaker": "linxi",
+          "voice": {
+            "zh-CN": "voice/ch1_open_now-2-zh.ogg",
+            "en": "voice/ch1_open_now-2-en.ogg"
+          }
+        },
+        {
+          "textKey": "vn.tide.ch1_open_now.3"
+        },
+        {
+          "textKey": "vn.tide.ch1_open_now.4",
+          "speaker": "linxi",
+          "voice": {
+            "zh-CN": "voice/ch1_open_now-4-zh.ogg",
+            "en": "voice/ch1_open_now-4-en.ogg"
+          }
+        }
+      ],
+      "background": "art/bg-lighthouse-interior.webp",
+      "bgm": "tide-day",
+      "sprites": [
+        {
+          "character": "linxi",
+          "expression": "normal",
+          "position": "center"
+        }
+      ],
+      "next": "ch1_letter"
+    },
+    {
+      "id": "ch1_wait",
+      "lines": [
+        {
+          "textKey": "vn.tide.ch1_wait.0"
+        },
+        {
+          "textKey": "vn.tide.ch1_wait.1"
+        },
+        {
+          "textKey": "vn.tide.ch1_wait.2",
+          "speaker": "linxi",
+          "voice": {
+            "zh-CN": "voice/ch1_wait-2-zh.ogg",
+            "en": "voice/ch1_wait-2-en.ogg"
+          }
+        },
+        {
+          "textKey": "vn.tide.ch1_wait.3",
+          "speaker": "linxi",
+          "voice": {
+            "zh-CN": "voice/ch1_wait-3-zh.ogg",
+            "en": "voice/ch1_wait-3-en.ogg"
+          }
+        },
+        {
+          "textKey": "vn.tide.ch1_wait.4"
+        }
+      ],
+      "background": "art/bg-lighthouse-interior.webp",
+      "bgm": "tide-day",
+      "sprites": [
+        {
+          "character": "linxi",
+          "expression": "normal",
+          "position": "center"
+        }
+      ],
+      "next": "ch1_letter"
+    },
+    {
+      "id": "ch1_letter",
+      "lines": [
+        {
+          "textKey": "vn.tide.ch1_letter.0",
+          "speaker": "linxi",
+          "voice": {
+            "zh-CN": "voice/ch1_letter-0-zh.ogg",
+            "en": "voice/ch1_letter-0-en.ogg"
+          }
+        },
+        {
+          "textKey": "vn.tide.ch1_letter.1"
+        },
+        {
+          "textKey": "vn.tide.ch1_letter.2",
+          "speaker": "linxi",
+          "voice": {
+            "zh-CN": "voice/ch1_letter-2-zh.ogg",
+            "en": "voice/ch1_letter-2-en.ogg"
+          }
+        },
+        {
+          "textKey": "vn.tide.ch1_letter.3"
+        }
+      ],
+      "background": "art/bg-lighthouse-interior.webp",
+      "bgm": "tide-day",
+      "sprites": [
+        {
+          "character": "linxi",
+          "expression": "normal",
+          "position": "center"
+        }
+      ],
+      "choices": [
+        {
+          "textKey": "vn.tide.c.tell",
+          "target": "ch2_told",
+          "effects": [
+            {
+              "flag": "told_chenyu",
+              "op": "set",
+              "value": true
+            },
+            {
+              "flag": "trust",
+              "op": "add",
+              "value": 1
+            }
+          ]
+        },
+        {
+          "textKey": "vn.tide.c.secret",
+          "target": "ch2_secret",
+          "effects": [
+            {
+              "flag": "told_chenyu",
+              "op": "set",
+              "value": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ch2_told",
+      "lines": [
+        {
+          "textKey": "vn.tide.ch2_told.0"
+        },
+        {
+          "textKey": "vn.tide.ch2_told.1",
+          "speaker": "chenyu",
+          "voice": {
+            "zh-CN": "voice/ch2_told-1-zh.ogg",
+            "en": "voice/ch2_told-1-en.ogg"
+          }
+        },
+        {
+          "textKey": "vn.tide.ch2_told.2",
+          "speaker": "linxi",
+          "voice": {
+            "zh-CN": "voice/ch2_told-2-zh.ogg",
+            "en": "voice/ch2_told-2-en.ogg"
+          }
+        },
+        {
+          "textKey": "vn.tide.ch2_told.3",
+          "speaker": "chenyu",
+          "voice": {
+            "zh-CN": "voice/ch2_told-3-zh.ogg",
+            "en": "voice/ch2_told-3-en.ogg"
+          }
+        },
+        {
+          "textKey": "vn.tide.ch2_told.4"
+        },
+        {
+          "textKey": "vn.tide.ch2_told.5",
+          "speaker": "chenyu",
+          "voice": {
+            "zh-CN": "voice/ch2_told-5-zh.ogg",
+            "en": "voice/ch2_told-5-en.ogg"
+          }
+        },
+        {
+          "textKey": "vn.tide.ch2_told.6",
+          "speaker": "linxi",
+          "voice": {
+            "zh-CN": "voice/ch2_told-6-zh.ogg",
+            "en": "voice/ch2_told-6-en.ogg"
+          }
+        },
+        {
+          "textKey": "vn.tide.ch2_told.7",
+          "speaker": "chenyu",
+          "voice": {
+            "zh-CN": "voice/ch2_told-7-zh.ogg",
+            "en": "voice/ch2_told-7-en.ogg"
+          }
+        },
+        {
+          "textKey": "vn.tide.ch2_told.8",
+          "speaker": "linxi",
+          "voice": {
+            "zh-CN": "voice/ch2_told-8-zh.ogg",
+            "en": "voice/ch2_told-8-en.ogg"
+          },
+          "sprites": [
+            {
+              "character": "linxi",
+              "expression": "smile",
+              "position": "left"
+            },
+            {
+              "character": "chenyu",
+              "expression": "normal",
+              "position": "right"
+            }
+          ]
+        },
+        {
+          "textKey": "vn.tide.ch2_told.9",
+          "speaker": "chenyu",
+          "voice": {
+            "zh-CN": "voice/ch2_told-9-zh.ogg",
+            "en": "voice/ch2_told-9-en.ogg"
+          }
+        }
+      ],
+      "background": "art/bg-harbor-street.webp",
+      "bgm": "tide-day",
+      "sprites": [
+        {
+          "character": "linxi",
+          "expression": "normal",
+          "position": "left"
+        },
+        {
+          "character": "chenyu",
+          "expression": "normal",
+          "position": "right"
+        }
+      ],
+      "next": "ch2_pier_told"
+    },
+    {
+      "id": "ch2_secret",
+      "lines": [
+        {
+          "textKey": "vn.tide.ch2_secret.0"
+        },
+        {
+          "textKey": "vn.tide.ch2_secret.1",
+          "speaker": "chenyu",
+          "voice": {
+            "zh-CN": "voice/ch2_secret-1-zh.ogg",
+            "en": "voice/ch2_secret-1-en.ogg"
+          }
+        },
+        {
+          "textKey": "vn.tide.ch2_secret.2"
+        },
+        {
+          "textKey": "vn.tide.ch2_secret.3",
+          "speaker": "linxi",
+          "voice": {
+            "zh-CN": "voice/ch2_secret-3-zh.ogg",
+            "en": "voice/ch2_secret-3-en.ogg"
+          }
+        },
+        {
+          "textKey": "vn.tide.ch2_secret.4"
+        }
+      ],
+      "background": "art/bg-harbor-street.webp",
+      "bgm": "tide-day",
+      "sprites": [
+        {
+          "character": "linxi",
+          "expression": "normal",
+          "position": "center"
+        }
+      ],
+      "next": "ch2_pier_secret"
+    },
+    {
+      "id": "ch2_pier_told",
+      "lines": [
+        {
+          "textKey": "vn.tide.ch2_pier_told.0"
+        },
+        {
+          "textKey": "vn.tide.ch2_pier_told.1",
+          "speaker": "chenyu",
+          "voice": {
+            "zh-CN": "voice/ch2_pier_told-1-zh.ogg",
+            "en": "voice/ch2_pier_told-1-en.ogg"
+          }
+        },
+        {
+          "textKey": "vn.tide.ch2_pier_told.2"
+        },
+        {
+          "textKey": "vn.tide.ch2_pier_told.3",
+          "speaker": "chenyu",
+          "voice": {
+            "zh-CN": "voice/ch2_pier_told-3-zh.ogg",
+            "en": "voice/ch2_pier_told-3-en.ogg"
+          }
+        },
+        {
+          "textKey": "vn.tide.ch2_pier_told.4",
+          "speaker": "linxi",
+          "voice": {
+            "zh-CN": "voice/ch2_pier_told-4-zh.ogg",
+            "en": "voice/ch2_pier_told-4-en.ogg"
+          }
+        },
+        {
+          "textKey": "vn.tide.ch2_pier_told.5",
+          "speaker": "chenyu",
+          "voice": {
+            "zh-CN": "voice/ch2_pier_told-5-zh.ogg",
+            "en": "voice/ch2_pier_told-5-en.ogg"
+          }
+        },
+        {
+          "textKey": "vn.tide.ch2_pier_told.6",
+          "speaker": "chenyu",
+          "voice": {
+            "zh-CN": "voice/ch2_pier_told-6-zh.ogg",
+            "en": "voice/ch2_pier_told-6-en.ogg"
+          },
+          "sprites": [
+            {
+              "character": "linxi",
+              "expression": "smile",
+              "position": "left"
+            },
+            {
+              "character": "chenyu",
+              "expression": "normal",
+              "position": "right"
+            }
+          ]
+        },
+        {
+          "textKey": "vn.tide.ch2_pier_told.7"
+        },
+        {
+          "textKey": "vn.tide.ch2_pier_told.8"
+        }
+      ],
+      "background": "art/bg-harbor-dusk.webp",
+      "bgm": "tide-dusk",
+      "sprites": [
+        {
+          "character": "linxi",
+          "expression": "normal",
+          "position": "left"
+        },
+        {
+          "character": "chenyu",
+          "expression": "normal",
+          "position": "right"
+        }
+      ],
+      "next": "ch2_evening"
+    },
+    {
+      "id": "ch2_pier_secret",
+      "lines": [
+        {
+          "textKey": "vn.tide.ch2_pier_secret.0"
+        },
+        {
+          "textKey": "vn.tide.ch2_pier_secret.1"
+        },
+        {
+          "textKey": "vn.tide.ch2_pier_secret.2",
+          "speaker": "linxi",
+          "voice": {
+            "zh-CN": "voice/ch2_pier_secret-2-zh.ogg",
+            "en": "voice/ch2_pier_secret-2-en.ogg"
+          }
+        }
+      ],
+      "background": "art/bg-harbor-dusk.webp",
+      "bgm": "tide-dusk",
+      "sprites": [
+        {
+          "character": "linxi",
+          "expression": "normal",
+          "position": "left"
+        },
+        {
+          "character": "chenyu",
+          "expression": "normal",
+          "position": "right"
+        }
+      ],
+      "choices": [
+        {
+          "textKey": "vn.tide.c.shout",
+          "target": "ch2_shout",
+          "effects": [
+            {
+              "flag": "trust",
+              "op": "add",
+              "value": 1
+            },
+            {
+              "flag": "shouted",
+              "op": "set",
+              "value": true
+            }
+          ]
+        },
+        {
+          "textKey": "vn.tide.c.silent",
+          "target": "ch2_silent",
+          "effects": [
+            {
+              "flag": "chenyu_hurt",
+              "op": "set",
+              "value": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ch2_shout",
+      "lines": [
+        {
+          "textKey": "vn.tide.ch2_shout.0",
+          "speaker": "linxi",
+          "voice": {
+            "zh-CN": "voice/ch2_shout-0-zh.ogg",
+            "en": "voice/ch2_shout-0-en.ogg"
+          }
+        },
+        {
+          "textKey": "vn.tide.ch2_shout.1"
+        },
+        {
+          "textKey": "vn.tide.ch2_shout.2",
+          "speaker": "chenyu",
+          "voice": {
+            "zh-CN": "voice/ch2_shout-2-zh.ogg",
+            "en": "voice/ch2_shout-2-en.ogg"
+          }
+        },
+        {
+          "textKey": "vn.tide.ch2_shout.3"
+        },
+        {
+          "textKey": "vn.tide.ch2_shout.4",
+          "speaker": "chenyu",
+          "voice": {
+            "zh-CN": "voice/ch2_shout-4-zh.ogg",
+            "en": "voice/ch2_shout-4-en.ogg"
+          }
+        },
+        {
+          "textKey": "vn.tide.ch2_shout.5",
+          "speaker": "linxi",
+          "voice": {
+            "zh-CN": "voice/ch2_shout-5-zh.ogg",
+            "en": "voice/ch2_shout-5-en.ogg"
+          }
+        },
+        {
+          "textKey": "vn.tide.ch2_shout.6",
+          "speaker": "chenyu",
+          "voice": {
+            "zh-CN": "voice/ch2_shout-6-zh.ogg",
+            "en": "voice/ch2_shout-6-en.ogg"
+          }
+        },
+        {
+          "textKey": "vn.tide.ch2_shout.7",
+          "speaker": "linxi",
+          "voice": {
+            "zh-CN": "voice/ch2_shout-7-zh.ogg",
+            "en": "voice/ch2_shout-7-en.ogg"
+          },
+          "sprites": [
+            {
+              "character": "linxi",
+              "expression": "smile",
+              "position": "left"
+            },
+            {
+              "character": "chenyu",
+              "expression": "normal",
+              "position": "right"
+            }
+          ]
+        }
+      ],
+      "background": "art/bg-harbor-dusk.webp",
+      "bgm": "tide-dusk",
+      "sprites": [
+        {
+          "character": "linxi",
+          "expression": "normal",
+          "position": "left"
+        },
+        {
+          "character": "chenyu",
+          "expression": "normal",
+          "position": "right"
+        }
+      ],
+      "next": "ch2_evening"
+    },
+    {
+      "id": "ch2_silent",
+      "lines": [
+        {
+          "textKey": "vn.tide.ch2_silent.0"
+        },
+        {
+          "textKey": "vn.tide.ch2_silent.1"
+        },
+        {
+          "textKey": "vn.tide.ch2_silent.2",
+          "speaker": "chenyu",
+          "voice": {
+            "zh-CN": "voice/ch2_silent-2-zh.ogg",
+            "en": "voice/ch2_silent-2-en.ogg"
+          }
+        },
+        {
+          "textKey": "vn.tide.ch2_silent.3",
+          "speaker": "linxi",
+          "voice": {
+            "zh-CN": "voice/ch2_silent-3-zh.ogg",
+            "en": "voice/ch2_silent-3-en.ogg"
+          }
+        },
+        {
+          "textKey": "vn.tide.ch2_silent.4",
+          "speaker": "chenyu",
+          "voice": {
+            "zh-CN": "voice/ch2_silent-4-zh.ogg",
+            "en": "voice/ch2_silent-4-en.ogg"
+          }
+        },
+        {
+          "textKey": "vn.tide.ch2_silent.5"
+        },
+        {
+          "textKey": "vn.tide.ch2_silent.6",
+          "speaker": "chenyu",
+          "voice": {
+            "zh-CN": "voice/ch2_silent-6-zh.ogg",
+            "en": "voice/ch2_silent-6-en.ogg"
+          }
+        },
+        {
+          "textKey": "vn.tide.ch2_silent.7",
+          "speaker": "linxi",
+          "voice": {
+            "zh-CN": "voice/ch2_silent-7-zh.ogg",
+            "en": "voice/ch2_silent-7-en.ogg"
+          }
+        },
+        {
+          "textKey": "vn.tide.ch2_silent.8"
+        }
+      ],
+      "background": "art/bg-harbor-dusk.webp",
+      "bgm": "tide-dusk",
+      "sprites": [
+        {
+          "character": "linxi",
+          "expression": "normal",
+          "position": "left"
+        },
+        {
+          "character": "chenyu",
+          "expression": "normal",
+          "position": "right"
+        }
+      ],
+      "next": "ch2_evening"
+    },
+    {
+      "id": "ch2_evening",
+      "lines": [
+        {
+          "textKey": "vn.tide.ch2_evening.0"
+        },
+        {
+          "textKey": "vn.tide.ch2_evening.1",
+          "speaker": "linxi",
+          "voice": {
+            "zh-CN": "voice/ch2_evening-1-zh.ogg",
+            "en": "voice/ch2_evening-1-en.ogg"
+          }
+        },
+        {
+          "textKey": "vn.tide.ch2_evening.2"
+        },
+        {
+          "textKey": "vn.tide.ch2_evening.3",
+          "speaker": "linxi",
+          "voice": {
+            "zh-CN": "voice/ch2_evening-3-zh.ogg",
+            "en": "voice/ch2_evening-3-en.ogg"
+          }
+        },
+        {
+          "textKey": "vn.tide.ch2_evening.4"
+        },
+        {
+          "textKey": "vn.tide.ch2_evening.5",
+          "speaker": "linxi",
+          "voice": {
+            "zh-CN": "voice/ch2_evening-5-zh.ogg",
+            "en": "voice/ch2_evening-5-en.ogg"
+          }
+        },
+        {
+          "textKey": "vn.tide.ch2_evening.6"
+        },
+        {
+          "textKey": "vn.tide.ch2_evening.7",
+          "speaker": "linxi",
+          "voice": {
+            "zh-CN": "voice/ch2_evening-7-zh.ogg",
+            "en": "voice/ch2_evening-7-en.ogg"
+          }
+        }
+      ],
+      "background": "art/bg-lighthouse-interior.webp",
+      "bgm": "tide-night",
+      "sprites": [
+        {
+          "character": "linxi",
+          "expression": "normal",
+          "position": "center"
+        }
+      ],
+      "next": "ch3_letter2"
+    },
+    {
+      "id": "ch3_letter2",
+      "lines": [
+        {
+          "textKey": "vn.tide.ch3_letter2.0"
+        },
+        {
+          "textKey": "vn.tide.ch3_letter2.1",
+          "speaker": "linxi",
+          "voice": {
+            "zh-CN": "voice/ch3_letter2-1-zh.ogg",
+            "en": "voice/ch3_letter2-1-en.ogg"
+          }
+        },
+        {
+          "textKey": "vn.tide.ch3_letter2.2",
+          "speaker": "linxi",
+          "voice": {
+            "zh-CN": "voice/ch3_letter2-2-zh.ogg",
+            "en": "voice/ch3_letter2-2-en.ogg"
+          }
+        },
+        {
+          "textKey": "vn.tide.ch3_letter2.3",
+          "speaker": "linxi",
+          "voice": {
+            "zh-CN": "voice/ch3_letter2-3-zh.ogg",
+            "en": "voice/ch3_letter2-3-en.ogg"
+          }
+        },
+        {
+          "textKey": "vn.tide.ch3_letter2.4"
+        },
+        {
+          "textKey": "vn.tide.ch3_letter2.5",
+          "speaker": "linxi",
+          "voice": {
+            "zh-CN": "voice/ch3_letter2-5-zh.ogg",
+            "en": "voice/ch3_letter2-5-en.ogg"
+          }
+        },
+        {
+          "textKey": "vn.tide.ch3_letter2.6"
+        }
+      ],
+      "background": "art/bg-lighthouse-interior.webp",
+      "bgm": "tide-night",
+      "sprites": [
+        {
+          "character": "linxi",
+          "expression": "normal",
+          "position": "center"
+        }
+      ],
+      "choices": [
+        {
+          "textKey": "vn.tide.c.truth",
+          "target": "ch3_truth",
+          "effects": [
+            {
+              "flag": "truth_told",
+              "op": "set",
+              "value": true
+            },
+            {
+              "flag": "trust",
+              "op": "add",
+              "value": 1
+            }
+          ]
+        },
+        {
+          "textKey": "vn.tide.c.alone",
+          "target": "ch3_alone",
+          "effects": [
+            {
+              "flag": "truth_told",
+              "op": "set",
+              "value": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ch3_truth",
+      "lines": [
+        {
+          "textKey": "vn.tide.ch3_truth.0",
+          "speaker": "chenyu",
+          "voice": {
+            "zh-CN": "voice/ch3_truth-0-zh.ogg",
+            "en": "voice/ch3_truth-0-en.ogg"
+          }
+        },
+        {
+          "textKey": "vn.tide.ch3_truth.1",
+          "speaker": "linxi",
+          "voice": {
+            "zh-CN": "voice/ch3_truth-1-zh.ogg",
+            "en": "voice/ch3_truth-1-en.ogg"
+          }
+        },
+        {
+          "textKey": "vn.tide.ch3_truth.2",
+          "speaker": "chenyu",
+          "voice": {
+            "zh-CN": "voice/ch3_truth-2-zh.ogg",
+            "en": "voice/ch3_truth-2-en.ogg"
+          }
+        },
+        {
+          "textKey": "vn.tide.ch3_truth.3",
+          "speaker": "linxi",
+          "voice": {
+            "zh-CN": "voice/ch3_truth-3-zh.ogg",
+            "en": "voice/ch3_truth-3-en.ogg"
+          }
+        },
+        {
+          "textKey": "vn.tide.ch3_truth.4",
+          "speaker": "chenyu",
+          "voice": {
+            "zh-CN": "voice/ch3_truth-4-zh.ogg",
+            "en": "voice/ch3_truth-4-en.ogg"
+          }
+        },
+        {
+          "textKey": "vn.tide.ch3_truth.5",
+          "speaker": "chenyu",
+          "voice": {
+            "zh-CN": "voice/ch3_truth-5-zh.ogg",
+            "en": "voice/ch3_truth-5-en.ogg"
+          },
+          "sprites": [
+            {
+              "character": "linxi",
+              "expression": "smile",
+              "position": "left"
+            },
+            {
+              "character": "chenyu",
+              "expression": "normal",
+              "position": "right"
+            }
+          ]
+        },
+        {
+          "textKey": "vn.tide.ch3_truth.6"
+        },
+        {
+          "textKey": "vn.tide.ch3_truth.7",
+          "unlockCg": "cg_lamp"
+        },
+        {
+          "textKey": "vn.tide.ch3_truth.8",
+          "speaker": "chenyu",
+          "voice": {
+            "zh-CN": "voice/ch3_truth-8-zh.ogg",
+            "en": "voice/ch3_truth-8-en.ogg"
+          }
+        },
+        {
+          "textKey": "vn.tide.ch3_truth.9"
+        },
+        {
+          "textKey": "vn.tide.ch3_truth.10"
+        },
+        {
+          "textKey": "vn.tide.ch3_truth.11",
+          "speaker": "linxi",
+          "voice": {
+            "zh-CN": "voice/ch3_truth-11-zh.ogg",
+            "en": "voice/ch3_truth-11-en.ogg"
+          }
+        },
+        {
+          "textKey": "vn.tide.ch3_truth.12",
+          "speaker": "chenyu",
+          "voice": {
+            "zh-CN": "voice/ch3_truth-12-zh.ogg",
+            "en": "voice/ch3_truth-12-en.ogg"
+          }
+        }
+      ],
+      "background": "art/bg-lighthouse-interior.webp",
+      "bgm": "tide-night",
+      "sprites": [
+        {
+          "character": "linxi",
+          "expression": "normal",
+          "position": "left"
+        },
+        {
+          "character": "chenyu",
+          "expression": "normal",
+          "position": "right"
+        }
+      ],
+      "next": "end_good"
+    },
+    {
+      "id": "ch3_alone",
+      "lines": [
+        {
+          "textKey": "vn.tide.ch3_alone.0"
+        },
+        {
+          "textKey": "vn.tide.ch3_alone.1"
+        },
+        {
+          "textKey": "vn.tide.ch3_alone.2"
+        },
+        {
+          "textKey": "vn.tide.ch3_alone.3"
+        },
+        {
+          "textKey": "vn.tide.ch3_alone.4",
+          "speaker": "linxi",
+          "voice": {
+            "zh-CN": "voice/ch3_alone-4-zh.ogg",
+            "en": "voice/ch3_alone-4-en.ogg"
+          }
+        },
+        {
+          "textKey": "vn.tide.ch3_alone.5"
+        },
+        {
+          "textKey": "vn.tide.ch3_alone.6"
+        },
+        {
+          "textKey": "vn.tide.ch3_alone.7",
+          "speaker": "linxi",
+          "voice": {
+            "zh-CN": "voice/ch3_alone-7-zh.ogg",
+            "en": "voice/ch3_alone-7-en.ogg"
+          }
+        },
+        {
+          "textKey": "vn.tide.ch3_alone.8"
+        },
+        {
+          "textKey": "vn.tide.ch3_alone.9"
+        }
+      ],
+      "background": "art/bg-lighthouse-interior.webp",
+      "bgm": "tide-night",
+      "sprites": [
+        {
+          "character": "linxi",
+          "expression": "normal",
+          "position": "center"
+        }
+      ],
+      "next": "end_normal"
+    },
+    {
+      "id": "end_good",
+      "lines": [
+        {
+          "textKey": "vn.tide.end_good.0"
+        },
+        {
+          "textKey": "vn.tide.end_good.1",
+          "speaker": "chenyu",
+          "voice": {
+            "zh-CN": "voice/end_good-1-zh.ogg",
+            "en": "voice/end_good-1-en.ogg"
+          }
+        },
+        {
+          "textKey": "vn.tide.end_good.2",
+          "speaker": "linxi",
+          "voice": {
+            "zh-CN": "voice/end_good-2-zh.ogg",
+            "en": "voice/end_good-2-en.ogg"
+          }
+        },
+        {
+          "textKey": "vn.tide.end_good.3",
+          "speaker": "chenyu",
+          "voice": {
+            "zh-CN": "voice/end_good-3-zh.ogg",
+            "en": "voice/end_good-3-en.ogg"
+          }
+        },
+        {
+          "textKey": "vn.tide.end_good.4",
+          "speaker": "linxi",
+          "voice": {
+            "zh-CN": "voice/end_good-4-zh.ogg",
+            "en": "voice/end_good-4-en.ogg"
+          }
+        },
+        {
+          "textKey": "vn.tide.end_good.5",
+          "speaker": "chenyu",
+          "voice": {
+            "zh-CN": "voice/end_good-5-zh.ogg",
+            "en": "voice/end_good-5-en.ogg"
+          }
+        },
+        {
+          "textKey": "vn.tide.end_good.6"
+        },
+        {
+          "textKey": "vn.tide.end_good.7"
+        }
+      ],
+      "background": "art/bg-harbor-dusk.webp",
+      "bgm": "tide-dusk",
+      "sprites": [
+        {
+          "character": "linxi",
+          "expression": "smile",
+          "position": "left"
+        },
+        {
+          "character": "chenyu",
+          "expression": "normal",
+          "position": "right"
+        }
+      ],
+      "ending": "good"
+    },
+    {
+      "id": "end_normal",
+      "lines": [
+        {
+          "textKey": "vn.tide.end_normal.0"
+        },
+        {
+          "textKey": "vn.tide.end_normal.1"
+        },
+        {
+          "textKey": "vn.tide.end_normal.2",
+          "speaker": "linxi",
+          "voice": {
+            "zh-CN": "voice/end_normal-2-zh.ogg",
+            "en": "voice/end_normal-2-en.ogg"
+          }
+        },
+        {
+          "textKey": "vn.tide.end_normal.3"
+        },
+        {
+          "textKey": "vn.tide.end_normal.4",
+          "speaker": "linxi",
+          "voice": {
+            "zh-CN": "voice/end_normal-4-zh.ogg",
+            "en": "voice/end_normal-4-en.ogg"
+          }
+        },
+        {
+          "textKey": "vn.tide.end_normal.5"
+        },
+        {
+          "textKey": "vn.tide.end_normal.6"
+        }
+      ],
+      "background": "art/bg-harbor-dusk.webp",
+      "bgm": "tide-dusk",
+      "sprites": [
+        {
+          "character": "linxi",
+          "expression": "normal",
+          "position": "center"
+        }
+      ],
+      "ending": "normal"
+    }
+  ],
+  "endings": [
+    {
+      "id": "good",
+      "titleKey": "vn.tide.end.good",
+      "kind": "good"
+    },
+    {
+      "id": "normal",
+      "titleKey": "vn.tide.end.normal",
+      "kind": "normal"
+    }
+  ],
+  "cgs": [
+    {
+      "id": "cg_lamp",
+      "titleKey": "vn.tide.cg.lamp",
+      "asset": "art/cg-lighthouse-letter.webp"
+    }
+  ],
+  "assets": [
+    "art/bg-harbor-dusk.webp",
+    "art/bg-harbor-street.webp",
+    "art/bg-lighthouse-interior.webp",
+    "art/cg-lighthouse-letter.webp",
+    "art/chenyu-normal.webp",
+    "art/linxi-normal.webp",
+    "art/linxi-smile.webp",
+    "voice/ch1_letter-0-en.ogg",
+    "voice/ch1_letter-0-zh.ogg",
+    "voice/ch1_letter-2-en.ogg",
+    "voice/ch1_letter-2-zh.ogg",
+    "voice/ch1_open-2-en.ogg",
+    "voice/ch1_open-2-zh.ogg",
+    "voice/ch1_open-4-en.ogg",
+    "voice/ch1_open-4-zh.ogg",
+    "voice/ch1_open-6-en.ogg",
+    "voice/ch1_open-6-zh.ogg",
+    "voice/ch1_open_now-1-en.ogg",
+    "voice/ch1_open_now-1-zh.ogg",
+    "voice/ch1_open_now-2-en.ogg",
+    "voice/ch1_open_now-2-zh.ogg",
+    "voice/ch1_open_now-4-en.ogg",
+    "voice/ch1_open_now-4-zh.ogg",
+    "voice/ch1_wait-2-en.ogg",
+    "voice/ch1_wait-2-zh.ogg",
+    "voice/ch1_wait-3-en.ogg",
+    "voice/ch1_wait-3-zh.ogg",
+    "voice/ch2_evening-1-en.ogg",
+    "voice/ch2_evening-1-zh.ogg",
+    "voice/ch2_evening-3-en.ogg",
+    "voice/ch2_evening-3-zh.ogg",
+    "voice/ch2_evening-5-en.ogg",
+    "voice/ch2_evening-5-zh.ogg",
+    "voice/ch2_evening-7-en.ogg",
+    "voice/ch2_evening-7-zh.ogg",
+    "voice/ch2_pier_secret-2-en.ogg",
+    "voice/ch2_pier_secret-2-zh.ogg",
+    "voice/ch2_pier_told-1-en.ogg",
+    "voice/ch2_pier_told-1-zh.ogg",
+    "voice/ch2_pier_told-3-en.ogg",
+    "voice/ch2_pier_told-3-zh.ogg",
+    "voice/ch2_pier_told-4-en.ogg",
+    "voice/ch2_pier_told-4-zh.ogg",
+    "voice/ch2_pier_told-5-en.ogg",
+    "voice/ch2_pier_told-5-zh.ogg",
+    "voice/ch2_pier_told-6-en.ogg",
+    "voice/ch2_pier_told-6-zh.ogg",
+    "voice/ch2_secret-1-en.ogg",
+    "voice/ch2_secret-1-zh.ogg",
+    "voice/ch2_secret-3-en.ogg",
+    "voice/ch2_secret-3-zh.ogg",
+    "voice/ch2_shout-0-en.ogg",
+    "voice/ch2_shout-0-zh.ogg",
+    "voice/ch2_shout-2-en.ogg",
+    "voice/ch2_shout-2-zh.ogg",
+    "voice/ch2_shout-4-en.ogg",
+    "voice/ch2_shout-4-zh.ogg",
+    "voice/ch2_shout-5-en.ogg",
+    "voice/ch2_shout-5-zh.ogg",
+    "voice/ch2_shout-6-en.ogg",
+    "voice/ch2_shout-6-zh.ogg",
+    "voice/ch2_shout-7-en.ogg",
+    "voice/ch2_shout-7-zh.ogg",
+    "voice/ch2_silent-2-en.ogg",
+    "voice/ch2_silent-2-zh.ogg",
+    "voice/ch2_silent-3-en.ogg",
+    "voice/ch2_silent-3-zh.ogg",
+    "voice/ch2_silent-4-en.ogg",
+    "voice/ch2_silent-4-zh.ogg",
+    "voice/ch2_silent-6-en.ogg",
+    "voice/ch2_silent-6-zh.ogg",
+    "voice/ch2_silent-7-en.ogg",
+    "voice/ch2_silent-7-zh.ogg",
+    "voice/ch2_told-1-en.ogg",
+    "voice/ch2_told-1-zh.ogg",
+    "voice/ch2_told-2-en.ogg",
+    "voice/ch2_told-2-zh.ogg",
+    "voice/ch2_told-3-en.ogg",
+    "voice/ch2_told-3-zh.ogg",
+    "voice/ch2_told-5-en.ogg",
+    "voice/ch2_told-5-zh.ogg",
+    "voice/ch2_told-6-en.ogg",
+    "voice/ch2_told-6-zh.ogg",
+    "voice/ch2_told-7-en.ogg",
+    "voice/ch2_told-7-zh.ogg",
+    "voice/ch2_told-8-en.ogg",
+    "voice/ch2_told-8-zh.ogg",
+    "voice/ch2_told-9-en.ogg",
+    "voice/ch2_told-9-zh.ogg",
+    "voice/ch3_alone-4-en.ogg",
+    "voice/ch3_alone-4-zh.ogg",
+    "voice/ch3_alone-7-en.ogg",
+    "voice/ch3_alone-7-zh.ogg",
+    "voice/ch3_letter2-1-en.ogg",
+    "voice/ch3_letter2-1-zh.ogg",
+    "voice/ch3_letter2-2-en.ogg",
+    "voice/ch3_letter2-2-zh.ogg",
+    "voice/ch3_letter2-3-en.ogg",
+    "voice/ch3_letter2-3-zh.ogg",
+    "voice/ch3_letter2-5-en.ogg",
+    "voice/ch3_letter2-5-zh.ogg",
+    "voice/ch3_truth-0-en.ogg",
+    "voice/ch3_truth-0-zh.ogg",
+    "voice/ch3_truth-1-en.ogg",
+    "voice/ch3_truth-1-zh.ogg",
+    "voice/ch3_truth-11-en.ogg",
+    "voice/ch3_truth-11-zh.ogg",
+    "voice/ch3_truth-12-en.ogg",
+    "voice/ch3_truth-12-zh.ogg",
+    "voice/ch3_truth-2-en.ogg",
+    "voice/ch3_truth-2-zh.ogg",
+    "voice/ch3_truth-3-en.ogg",
+    "voice/ch3_truth-3-zh.ogg",
+    "voice/ch3_truth-4-en.ogg",
+    "voice/ch3_truth-4-zh.ogg",
+    "voice/ch3_truth-5-en.ogg",
+    "voice/ch3_truth-5-zh.ogg",
+    "voice/ch3_truth-8-en.ogg",
+    "voice/ch3_truth-8-zh.ogg",
+    "voice/end_good-1-en.ogg",
+    "voice/end_good-1-zh.ogg",
+    "voice/end_good-2-en.ogg",
+    "voice/end_good-2-zh.ogg",
+    "voice/end_good-3-en.ogg",
+    "voice/end_good-3-zh.ogg",
+    "voice/end_good-4-en.ogg",
+    "voice/end_good-4-zh.ogg",
+    "voice/end_good-5-en.ogg",
+    "voice/end_good-5-zh.ogg",
+    "voice/end_normal-2-en.ogg",
+    "voice/end_normal-2-zh.ogg",
+    "voice/end_normal-4-en.ogg",
+    "voice/end_normal-4-zh.ogg"
+  ]
+}

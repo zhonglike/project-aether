@@ -267,6 +267,9 @@ importers:
       '@aether/runtime':
         specifier: workspace:*
         version: link:../../packages/runtime
+      '@aether/visual-novel':
+        specifier: workspace:*
+        version: link:../../packages/visual-novel
     devDependencies:
       vite:
         specifier: ^6.4.6
@@ -578,6 +581,12 @@ importers:
       '@aether/engine-core':
         specifier: workspace:*
         version: link:../engine-core
+    devDependencies:
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.19.4
+
+  packages/visual-novel:
     devDependencies:
       '@types/node':
         specifier: ^24.0.0

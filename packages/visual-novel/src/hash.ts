@@ -55,11 +55,15 @@ export function sha256Hex(input: string): string {
   return [h0, h1, h2, h3, h4, h5, h6, h7].map((x) => x.toString(16).padStart(8, '0')).join('');
 }
 
-/** Canonical JSON: sorted keys, stable across runs — the hash input. */
+/** Canonical JSON: sorted keys, stable across runs — the hash input.
+ *  Must match JSON round-trip semantics exactly (undefined object values
+ *  are dropped, undefined array items become null), otherwise a save
+ *  hashed in memory would fail verification after JSON.parse. */
 export function canonicalJson(value: unknown): string {
   if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null';
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
-  const keys = Object.keys(value as Record<string, unknown>).sort();
-  const parts = keys.map((k) => `${JSON.stringify(k)}:${canonicalJson((value as Record<string, unknown>)[k])}`);
+  if (Array.isArray(value)) return `[${value.map((v) => (v === undefined ? 'null' : canonicalJson(v))).join(',')}]`;
+  const rec = value as Record<string, unknown>;
+  const keys = Object.keys(rec).filter((k) => rec[k] !== undefined).sort();
+  const parts = keys.map((k) => `${JSON.stringify(k)}:${canonicalJson(rec[k])}`);
   return `{${parts.join(',')}}`;
 }

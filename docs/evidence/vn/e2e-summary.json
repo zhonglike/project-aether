@@ -1,0 +1,67 @@
+{
+  "evidenceClass": "local-real (headless Chrome; VN presentation is DOM/CSS; GPU NOT VERIFIED)",
+  "checks": [
+    "title screen shows story title (潮汐信)",
+    "dialogue shows first line",
+    "one sprite on stage (1)",
+    "backlog accumulated (5 entries)",
+    "save/load restores position (ch1_open:4)",
+    "choices presented (2)",
+    "voice ogg decodes in browser (duration 12.1s)",
+    "good-zh reaches good ending",
+    "good-zh mid-game save/restore verified",
+    "good-zh CG unlocked",
+    "normal-zh reaches normal ending",
+    "normal-zh mid-game save/restore verified",
+    "good-en reaches good ending",
+    "good-en mid-game save/restore verified",
+    "good-en CG unlocked",
+    "gallery persists CG unlock",
+    "gallery persists both endings"
+  ],
+  "runs": {
+    "good-zh": {
+      "ending": "good",
+      "cgs": [
+        "cg_lamp"
+      ],
+      "flags": {
+        "opened_early": true,
+        "told_chenyu": true,
+        "trust": 2,
+        "truth_told": true
+      },
+      "lines": 72,
+      "savedRestored": true,
+      "locale": "zh-CN"
+    },
+    "normal-zh": {
+      "ending": "normal",
+      "cgs": [],
+      "flags": {
+        "chenyu_hurt": true,
+        "told_chenyu": false,
+        "truth_told": false,
+        "waited": true
+      },
+      "lines": 66,
+      "savedRestored": true,
+      "locale": "zh-CN"
+    },
+    "good-en": {
+      "ending": "good",
+      "cgs": [
+        "cg_lamp"
+      ],
+      "flags": {
+        "opened_early": true,
+        "told_chenyu": true,
+        "trust": 2,
+        "truth_told": true
+      },
+      "lines": 72,
+      "savedRestored": true,
+      "locale": "en"
+    }
+  }
+}

@@ -110,6 +110,14 @@ async function fetchScene(id: string): Promise<SceneData> {
 }
 
 async function main(): Promise<void> {
+  // VN (galgame) mode: ?vn=<storyId> mounts the visual-novel player and
+  // skips the 3D runtime entirely.
+  const vnId = new URLSearchParams(location.search).get('vn');
+  if (vnId) {
+    const { mountVn } = await import('./vn.js');
+    await mountVn(vnId);
+    return;
+  }
   const container = $('game');
   const canvas = document.createElement('canvas');
   container.appendChild(canvas);
