@@ -66,8 +66,11 @@ export async function runAetherBehavior(graph: GraphDocument, events: ScriptEven
           break;
         }
         case 'game.switchScene': recorded.push({ kind: 'switchScene', detail: { sceneId: String(p.sceneId ?? '') } }); break;
-        case 'scene.setComponentField': recorded.push({ kind: 'setComponentField', detail: { entityId: String(p.entityId ?? ''), component: String(p.component ?? ''), field: String(p.field ?? ''), value: p.value } }); break;
-        case 'scene.setPersistentField': recorded.push({ kind: 'setPersistentField', detail: { entityId: String(p.entityId ?? ''), component: String(p.component ?? ''), field: String(p.field ?? ''), value: p.value } }); break;
+        // C13 fix (2026-12-06): executor intent params carry
+        // `componentType`; reading `component` recorded '' and made G4
+        // report a false mismatch against the converted host.
+        case 'scene.setComponentField': recorded.push({ kind: 'setComponentField', detail: { entityId: String(p.entityId ?? ''), component: String(p.componentType ?? p.component ?? ''), field: String(p.field ?? ''), value: p.value } }); break;
+        case 'scene.setPersistentField': recorded.push({ kind: 'setPersistentField', detail: { entityId: String(p.entityId ?? ''), component: String(p.componentType ?? p.component ?? ''), field: String(p.field ?? ''), value: p.value } }); break;
         case 'scene.setVisible': recorded.push({ kind: 'setVisible', detail: { entityId: String(p.entityId ?? ''), visible: Boolean(p.visible ?? true) } }); break;
         // C13 fix (2026-12-06): setTransform intents fell into default
         // (kind 'scene.setTransform', filtered out), so G4 never compared
