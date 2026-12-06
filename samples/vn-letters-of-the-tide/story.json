@@ -12,6 +12,15 @@
       "expressions": {
         "normal": "art/linxi-normal.webp",
         "smile": "art/linxi-smile.webp"
+      },
+      "layered": {
+        "base": "art/linxi-base.webp",
+        "faces": {
+          "normal": "art/linxi-face-normal.webp",
+          "smile": "art/linxi-face-smile.webp"
+        },
+        "blinkFace": "art/linxi-face-blink.webp",
+        "blinkEveryMs": 4200
       }
     },
     {
@@ -23,6 +32,21 @@
       }
     }
   ],
+  "macros": {
+    "log_note": {
+      "params": [
+        "key"
+      ],
+      "lines": [
+        {
+          "textKey": "${key}"
+        },
+        {
+          "textKey": "vn.tide.macro.tide"
+        }
+      ]
+    }
+  },
   "scenes": [
     {
       "id": "ch1_open",
@@ -99,7 +123,12 @@
             }
           ]
         }
-      ]
+      ],
+      "movie": {
+        "src": "movie/op.webm",
+        "skippable": true
+      },
+      "chapterKey": "vn.tide.ch.1"
     },
     {
       "id": "ch1_open_now",
@@ -144,7 +173,8 @@
           "position": "center"
         }
       ],
-      "next": "ch1_letter"
+      "next": "ch1_letter",
+      "chapterKey": "vn.tide.ch.1"
     },
     {
       "id": "ch1_wait",
@@ -184,7 +214,8 @@
           "position": "center"
         }
       ],
-      "next": "ch1_letter"
+      "next": "ch1_letter",
+      "chapterKey": "vn.tide.ch.1"
     },
     {
       "id": "ch1_letter",
@@ -236,7 +267,19 @@
               "op": "add",
               "value": 1
             }
-          ]
+          ],
+          "image": {
+            "zh-CN": {
+              "normal": "art/btn-tell-zh-normal.png",
+              "hover": "art/btn-tell-zh-hover.png",
+              "pressed": "art/btn-tell-zh-pressed.png"
+            },
+            "en": {
+              "normal": "art/btn-tell-en-normal.png",
+              "hover": "art/btn-tell-en-hover.png",
+              "pressed": "art/btn-tell-en-pressed.png"
+            }
+          }
         },
         {
           "textKey": "vn.tide.c.secret",
@@ -247,9 +290,22 @@
               "op": "set",
               "value": false
             }
-          ]
+          ],
+          "image": {
+            "zh-CN": {
+              "normal": "art/btn-secret-zh-normal.png",
+              "hover": "art/btn-secret-zh-hover.png",
+              "pressed": "art/btn-secret-zh-pressed.png"
+            },
+            "en": {
+              "normal": "art/btn-secret-en-normal.png",
+              "hover": "art/btn-secret-en-hover.png",
+              "pressed": "art/btn-secret-en-pressed.png"
+            }
+          }
         }
-      ]
+      ],
+      "chapterKey": "vn.tide.ch.1"
     },
     {
       "id": "ch2_told",
@@ -351,7 +407,8 @@
           "position": "right"
         }
       ],
-      "next": "ch2_pier_told"
+      "next": "ch2_pier_told",
+      "chapterKey": "vn.tide.ch.2"
     },
     {
       "id": "ch2_secret",
@@ -391,7 +448,8 @@
           "position": "center"
         }
       ],
-      "next": "ch2_pier_secret"
+      "next": "ch2_pier_secret",
+      "chapterKey": "vn.tide.ch.2"
     },
     {
       "id": "ch2_pier_told",
@@ -475,7 +533,20 @@
           "position": "right"
         }
       ],
-      "next": "ch2_evening"
+      "next": "ch2_evening",
+      "transition": {
+        "kind": "universal",
+        "rule": "blinds",
+        "timeMs": 1400,
+        "vague": 80
+      },
+      "particles": {
+        "kind": "petals",
+        "count": 26,
+        "speed": 1.0
+      },
+      "chapterKey": "vn.tide.ch.2",
+      "bgmFadeMs": 1500
     },
     {
       "id": "ch2_pier_secret",
@@ -537,7 +608,8 @@
             }
           ]
         }
-      ]
+      ],
+      "chapterKey": "vn.tide.ch.2"
     },
     {
       "id": "ch2_shout",
@@ -551,7 +623,12 @@
           }
         },
         {
-          "textKey": "vn.tide.ch2_shout.1"
+          "textKey": "vn.tide.ch2_shout.1",
+          "quake": {
+            "x": 9,
+            "y": 6,
+            "durationMs": 650
+          }
         },
         {
           "textKey": "vn.tide.ch2_shout.2",
@@ -623,7 +700,8 @@
           "position": "right"
         }
       ],
-      "next": "ch2_evening"
+      "next": "ch2_evening",
+      "chapterKey": "vn.tide.ch.2"
     },
     {
       "id": "ch2_silent",
@@ -632,7 +710,12 @@
           "textKey": "vn.tide.ch2_silent.0"
         },
         {
-          "textKey": "vn.tide.ch2_silent.1"
+          "textKey": "vn.tide.ch2_silent.1",
+          "quake": {
+            "x": 7,
+            "y": 5,
+            "durationMs": 550
+          }
         },
         {
           "textKey": "vn.tide.ch2_silent.2",
@@ -695,7 +778,8 @@
           "position": "right"
         }
       ],
-      "next": "ch2_evening"
+      "next": "ch2_evening",
+      "chapterKey": "vn.tide.ch.2"
     },
     {
       "id": "ch2_evening",
@@ -742,6 +826,27 @@
           "voice": {
             "zh-CN": "voice/ch2_evening-7-zh.ogg",
             "en": "voice/ch2_evening-7-en.ogg"
+          },
+          "label": "window"
+        },
+        {
+          "textKey": "vn.tide.ch2_evening.8",
+          "when": {
+            "flag": "opened_early",
+            "op": "truthy"
+          },
+          "condGroup": "early"
+        },
+        {
+          "textKey": "vn.tide.ch2_evening.9",
+          "elseOf": true,
+          "condGroup": "early"
+        },
+        {
+          "textKey": "",
+          "macro": "log_note",
+          "args": {
+            "key": "vn.tide.ch2_evening.lognote"
           }
         }
       ],
@@ -754,7 +859,22 @@
           "position": "center"
         }
       ],
-      "next": "ch3_letter2"
+      "next": "ch3_letter2",
+      "transition": {
+        "kind": "crossfade",
+        "timeMs": 900
+      },
+      "regions": [
+        {
+          "x": 58,
+          "y": 8,
+          "w": 38,
+          "h": 52,
+          "target": "ch2_evening:window"
+        }
+      ],
+      "chapterKey": "vn.tide.ch.2",
+      "bgmFadeMs": 2000
     },
     {
       "id": "ch3_letter2",
@@ -828,6 +948,32 @@
           ]
         },
         {
+          "textKey": "vn.tide.c.together",
+          "target": "ch3_truth",
+          "condition": {
+            "flag": "trust",
+            "op": "gte",
+            "value": 1
+          },
+          "effects": [
+            {
+              "flag": "truth_told",
+              "op": "set",
+              "value": true
+            },
+            {
+              "flag": "trust",
+              "op": "add",
+              "value": 1
+            },
+            {
+              "flag": "read_together",
+              "op": "set",
+              "value": true
+            }
+          ]
+        },
+        {
           "textKey": "vn.tide.c.alone",
           "target": "ch3_alone",
           "effects": [
@@ -838,7 +984,13 @@
             }
           ]
         }
-      ]
+      ],
+      "transition": {
+        "kind": "scroll",
+        "direction": "left",
+        "timeMs": 900
+      },
+      "chapterKey": "vn.tide.ch.3"
     },
     {
       "id": "ch3_truth",
@@ -908,7 +1060,11 @@
         },
         {
           "textKey": "vn.tide.ch3_truth.7",
-          "unlockCg": "cg_lamp"
+          "unlockCg": "cg_lamp",
+          "flash": {
+            "color": "#000000",
+            "durationMs": 500
+          }
         },
         {
           "textKey": "vn.tide.ch3_truth.8",
@@ -919,7 +1075,11 @@
           }
         },
         {
-          "textKey": "vn.tide.ch3_truth.9"
+          "textKey": "vn.tide.ch3_truth.9",
+          "flash": {
+            "color": "#ffca7a",
+            "durationMs": 350
+          }
         },
         {
           "textKey": "vn.tide.ch3_truth.10"
@@ -955,7 +1115,13 @@
           "position": "right"
         }
       ],
-      "next": "end_good"
+      "next": "end_good",
+      "particles": {
+        "kind": "rain",
+        "count": 70,
+        "speed": 1.4
+      },
+      "chapterKey": "vn.tide.ch.3"
     },
     {
       "id": "ch3_alone",
@@ -970,7 +1136,11 @@
           "textKey": "vn.tide.ch3_alone.2"
         },
         {
-          "textKey": "vn.tide.ch3_alone.3"
+          "textKey": "vn.tide.ch3_alone.3",
+          "flash": {
+            "color": "#000000",
+            "durationMs": 500
+          }
         },
         {
           "textKey": "vn.tide.ch3_alone.4",
@@ -1010,7 +1180,13 @@
           "position": "center"
         }
       ],
-      "next": "end_normal"
+      "next": "end_normal",
+      "particles": {
+        "kind": "rain",
+        "count": 70,
+        "speed": 1.4
+      },
+      "chapterKey": "vn.tide.ch.3"
     },
     {
       "id": "end_good",
@@ -1079,7 +1255,12 @@
           "position": "right"
         }
       ],
-      "ending": "good"
+      "ending": "good",
+      "transition": {
+        "kind": "mosaic",
+        "timeMs": 1100
+      },
+      "chapterKey": "vn.tide.ch.3"
     },
     {
       "id": "end_normal",
@@ -1125,7 +1306,8 @@
           "position": "center"
         }
       ],
-      "ending": "normal"
+      "ending": "normal",
+      "chapterKey": "vn.tide.ch.3"
     }
   ],
   "endings": [
@@ -1151,10 +1333,27 @@
     "art/bg-harbor-dusk.webp",
     "art/bg-harbor-street.webp",
     "art/bg-lighthouse-interior.webp",
+    "art/btn-secret-en-hover.png",
+    "art/btn-secret-en-normal.png",
+    "art/btn-secret-en-pressed.png",
+    "art/btn-secret-zh-hover.png",
+    "art/btn-secret-zh-normal.png",
+    "art/btn-secret-zh-pressed.png",
+    "art/btn-tell-en-hover.png",
+    "art/btn-tell-en-normal.png",
+    "art/btn-tell-en-pressed.png",
+    "art/btn-tell-zh-hover.png",
+    "art/btn-tell-zh-normal.png",
+    "art/btn-tell-zh-pressed.png",
     "art/cg-lighthouse-letter.webp",
     "art/chenyu-normal.webp",
+    "art/linxi-base.webp",
+    "art/linxi-face-blink.webp",
+    "art/linxi-face-normal.webp",
+    "art/linxi-face-smile.webp",
     "art/linxi-normal.webp",
     "art/linxi-smile.webp",
+    "movie/op.webm",
     "voice/ch1_letter-0-en.ogg",
     "voice/ch1_letter-0-zh.ogg",
     "voice/ch1_letter-2-en.ogg",

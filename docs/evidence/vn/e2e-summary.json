@@ -2,22 +2,45 @@
   "evidenceClass": "local-real (headless Chrome; VN presentation is DOM/CSS; GPU NOT VERIFIED)",
   "checks": [
     "title screen shows story title (潮汐信)",
-    "dialogue shows first line",
-    "one sprite on stage (1)",
-    "backlog accumulated (5 entries)",
-    "save/load restores position (ch1_open:4)",
-    "choices presented (2)",
+    "movie layer (OP) plays on scene entry",
+    "ruby annotation rendered (2)",
+    "name window hidden during narration",
+    "choices presented as buttons (2)",
+    "keyboard 1 chose branch (ch1_open_now)",
+    "backlog records chosen option (▸ 选择：现在就拆开)",
+    "separate name window shows speaker (林汐)",
+    "layered character composited (base + face)",
+    "save thumbnail captured (canvas snapshot)",
+    "save carries chapter label (第一章 · 明天的信)",
+    "H hides UI",
+    "click restores UI",
+    "image-button choice presented",
+    "image button chose branch (ch2_told)",
+    "universal transition completed (universal)",
+    "particle layer active (petals)",
+    "auto mode advances without clicks",
+    "clickable region present (1)",
+    "region jumps to label line (vn.tide.ch2_evening.7)",
+    "flag-conditional line shows opened_early variant",
+    "trust-gated choice shown on high-trust path (3)",
+    "read lines persisted in system vars (48)",
+    "read-tracking survives reload (48)",
     "voice ogg decodes in browser (duration 12.1s)",
     "good-zh reaches good ending",
     "good-zh mid-game save/restore verified",
+    "good-zh backlog choice entries recorded",
     "good-zh CG unlocked",
     "normal-zh reaches normal ending",
     "normal-zh mid-game save/restore verified",
+    "normal-zh backlog choice entries recorded",
     "good-en reaches good ending",
     "good-en mid-game save/restore verified",
+    "good-en backlog choice entries recorded",
     "good-en CG unlocked",
-    "gallery persists CG unlock",
-    "gallery persists both endings"
+    "skip fast-forwards and stops at choices",
+    "trust-gated choice hidden on low-trust path (2)",
+    "recollection replays scene from its first line",
+    "CG fullscreen view opens"
   ],
   "runs": {
     "good-zh": {
@@ -31,20 +54,33 @@
         "trust": 2,
         "truth_told": true
       },
-      "lines": 72,
+      "lines": 78,
+      "choiceEntries": [
+        "vn.tide.c.open_now",
+        "vn.tide.c.tell",
+        "vn.tide.c.truth"
+      ],
       "savedRestored": true,
       "locale": "zh-CN"
     },
     "normal-zh": {
       "ending": "normal",
-      "cgs": [],
+      "cgs": [
+        "cg_lamp"
+      ],
       "flags": {
         "chenyu_hurt": true,
         "told_chenyu": false,
         "truth_told": false,
         "waited": true
       },
-      "lines": 66,
+      "lines": 73,
+      "choiceEntries": [
+        "vn.tide.c.wait",
+        "vn.tide.c.secret",
+        "vn.tide.c.silent",
+        "vn.tide.c.alone"
+      ],
       "savedRestored": true,
       "locale": "zh-CN"
     },
@@ -59,7 +95,12 @@
         "trust": 2,
         "truth_told": true
       },
-      "lines": 72,
+      "lines": 78,
+      "choiceEntries": [
+        "vn.tide.c.open_now",
+        "vn.tide.c.tell",
+        "vn.tide.c.truth"
+      ],
       "savedRestored": true,
       "locale": "en"
     }

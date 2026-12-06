@@ -85,7 +85,7 @@ describe('VN-T03 validator', () => {
     s.scenes[0]!.choices![0]!.target = 'nowhere';
     const r = validateStory(s);
     expect(r.ok).toBe(false);
-    expect(r.issues.some((i) => i.code === 'CHOICE_TARGET' && i.path === '$.scenes[0].choices[0].target')).toBe(true);
+    expect(r.issues.some((i) => i.code === 'TARGET_SCENE' && i.path === '$.scenes[0].choices[0].target')).toBe(true);
   });
   it('rejects duplicate scene ids and dead ends', () => {
     const s = miniStory();

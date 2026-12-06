@@ -1,0 +1,213 @@
+{
+  "evidenceClass": "local-real (M16 LibraryStore governed import)",
+  "generatedAt": "2026-12-06T18:24:26.607Z",
+  "outcomes": [
+    {
+      "name": "art/bg-harbor-dusk.webp",
+      "ok": true,
+      "duplicate": true,
+      "assetId": "3ef4a11b-b176-4964-b862-744654527db6",
+      "menu": "unverified"
+    },
+    {
+      "name": "art/bg-harbor-street.webp",
+      "ok": true,
+      "duplicate": true,
+      "assetId": "b16af59a-4e94-42b5-9f16-378d4edd5601",
+      "menu": "unverified"
+    },
+    {
+      "name": "art/bg-lighthouse-interior.webp",
+      "ok": true,
+      "duplicate": true,
+      "assetId": "7e7bdc83-a184-4c88-9b05-5ec5daafd729",
+      "menu": "unverified"
+    },
+    {
+      "name": "art/btn-secret-en-hover.png",
+      "ok": true,
+      "duplicate": true,
+      "assetId": "8377f338-f4ad-4cdc-b0ad-8fcc981ffb74",
+      "menu": "unverified"
+    },
+    {
+      "name": "art/btn-secret-en-normal.png",
+      "ok": true,
+      "duplicate": true,
+      "assetId": "db3fecbc-a0f0-49aa-91a6-78a22a6497d4",
+      "menu": "unverified"
+    },
+    {
+      "name": "art/btn-secret-en-pressed.png",
+      "ok": true,
+      "duplicate": true,
+      "assetId": "7d1e63b0-2cae-4b34-9eb1-72c0146e1f6c",
+      "menu": "unverified"
+    },
+    {
+      "name": "art/btn-secret-zh-hover.png",
+      "ok": true,
+      "duplicate": true,
+      "assetId": "bee67302-1b0e-47ed-8f4c-b7b7a8c34f08",
+      "menu": "unverified"
+    },
+    {
+      "name": "art/btn-secret-zh-normal.png",
+      "ok": true,
+      "duplicate": true,
+      "assetId": "c399924e-94c9-440a-b2aa-632d8642ad34",
+      "menu": "unverified"
+    },
+    {
+      "name": "art/btn-secret-zh-pressed.png",
+      "ok": true,
+      "duplicate": true,
+      "assetId": "b6ef2699-e0dc-478d-b971-91f4f1d24760",
+      "menu": "unverified"
+    },
+    {
+      "name": "art/btn-tell-en-hover.png",
+      "ok": true,
+      "duplicate": true,
+      "assetId": "0e4f5ed9-4ccc-43cb-86f8-464517a98eb7",
+      "menu": "unverified"
+    },
+    {
+      "name": "art/btn-tell-en-normal.png",
+      "ok": true,
+      "duplicate": true,
+      "assetId": "5f068d44-c1a9-45ee-82d3-76f8cf9a441b",
+      "menu": "unverified"
+    },
+    {
+      "name": "art/btn-tell-en-pressed.png",
+      "ok": true,
+      "duplicate": true,
+      "assetId": "2ff48430-a67d-4678-8977-7de09afd3c51",
+      "menu": "unverified"
+    },
+    {
+      "name": "art/btn-tell-zh-hover.png",
+      "ok": true,
+      "duplicate": true,
+      "assetId": "f79725d9-faee-440e-80a9-eb121c70da64",
+      "menu": "unverified"
+    },
+    {
+      "name": "art/btn-tell-zh-normal.png",
+      "ok": true,
+      "duplicate": true,
+      "assetId": "bb543dd1-59cd-4459-b45e-912a89e48095",
+      "menu": "unverified"
+    },
+    {
+      "name": "art/btn-tell-zh-pressed.png",
+      "ok": true,
+      "duplicate": true,
+      "assetId": "e4046141-3b2f-4fb2-9e4c-668eeb79bd4f",
+      "menu": "unverified"
+    },
+    {
+      "name": "art/cg-lighthouse-letter.webp",
+      "ok": true,
+      "duplicate": true,
+      "assetId": "11b17092-9123-45da-8d4d-9136fcc8f687",
+      "menu": "unverified"
+    },
+    {
+      "name": "art/chenyu-normal.webp",
+      "ok": true,
+      "duplicate": true,
+      "assetId": "bfda9c94-c3ba-4f98-acd4-3feead3d18ed",
+      "menu": "unverified"
+    },
+    {
+      "name": "art/linxi-base.webp",
+      "ok": true,
+      "duplicate": true,
+      "assetId": "49b2dcd0-0e6d-4bc6-82e3-f02310213790",
+      "menu": "unverified"
+    },
+    {
+      "name": "art/linxi-face-blink.webp",
+      "ok": true,
+      "duplicate": true,
+      "assetId": "d531b171-8a07-438a-b07a-243adf2d9b5c",
+      "menu": "unverified"
+    },
+    {
+      "name": "art/linxi-face-normal.webp",
+      "ok": true,
+      "duplicate": true,
+      "assetId": "9e77b1ba-ee1c-4455-9228-417eaa286021",
+      "menu": "unverified"
+    },
+    {
+      "name": "art/linxi-face-smile.webp",
+      "ok": true,
+      "duplicate": true,
+      "assetId": "7fdbe5af-48fd-4121-90bb-a92a2e7a4c0f",
+      "menu": "unverified"
+    },
+    {
+      "name": "art/linxi-normal.webp",
+      "ok": true,
+      "duplicate": true,
+      "assetId": "f6f1f9d7-17ef-4abe-96d5-720b1f690271",
+      "menu": "unverified"
+    },
+    {
+      "name": "art/linxi-smile.webp",
+      "ok": true,
+      "duplicate": true,
+      "assetId": "95ecf6b0-0061-421b-9bdd-fd8576a9b182",
+      "menu": "unverified"
+    },
+    {
+      "name": "movie/op.webm",
+      "ok": true,
+      "duplicate": false,
+      "assetId": "17fe1f13-3e06-4d16-a404-bd83f32b5efa",
+      "menu": "unverified"
+    }
+  ],
+  "counts": {
+    "commercial": 0,
+    "noncommercial": 0,
+    "unverified": 24
+  },
+  "commercialExport": {
+    "ok": false,
+    "blocked": [
+      "art/btn-tell-en-hover.png",
+      "art/cg-lighthouse-letter.webp",
+      "movie/op.webm",
+      "art/btn-tell-en-pressed.png",
+      "art/bg-harbor-dusk.webp",
+      "art/linxi-base.webp",
+      "art/btn-tell-en-normal.png",
+      "art/btn-secret-en-pressed.png",
+      "art/bg-lighthouse-interior.webp",
+      "art/linxi-face-smile.webp",
+      "art/btn-secret-en-hover.png",
+      "art/linxi-smile.webp",
+      "art/linxi-face-normal.webp",
+      "art/bg-harbor-street.webp",
+      "art/btn-secret-zh-pressed.png",
+      "art/btn-tell-zh-normal.png",
+      "art/btn-secret-zh-hover.png",
+      "art/chenyu-normal.webp",
+      "art/btn-secret-zh-normal.png",
+      "art/linxi-face-blink.webp",
+      "art/btn-secret-en-normal.png",
+      "art/btn-tell-zh-pressed.png",
+      "art/linxi-normal.webp",
+      "art/btn-tell-zh-hover.png"
+    ]
+  },
+  "nonCommercialExport": {
+    "ok": true,
+    "checkedCount": 24,
+    "licensesManifest": "THIRD-PARTY ASSET LICENSES\n==========================\n\nAssets: 24\n\nAsset: art/btn-tell-en-hover.png (0e4f5ed9-4ccc-43cb-86f8-464517a98eb7)\n  Content hash: 68dda5c4fb8bd8bae32949d3d2461f0cabd59482a4a1bc924ee58ac645106c7a\n  Author: (not recorded)\n  Source: (not recorded)\n  License: Unknown license (unknown)\n  Commercial use: NOT allowed (menu: unverified)\n\nAsset: art/cg-lighthouse-letter.webp (11b17092-9123-45da-8d4d-9136fcc8f687)\n  Content hash: f4e61dd74369d62690fcc675ec8c35321759fe395e60676404f7503da5fc06aa\n  Author: (not recorded)\n  Source: (not recorded)\n  License: Unknown license (unknown)\n  Commercial use: NOT allowed (menu: unverified)\n\nAsset: movie/op.webm (17fe1f13-3e06-4d16-a404-bd83f32b5efa)\n  Content hash: d73222168a1ca21dc2bbbd0f9f1609a78354f723fe9ea70d150e29776a16925e\n  Author: (not recorded)\n  Source: (not recorded)\n  License: Unknown license (unknown)\n  Commercial use: NOT allowed (menu: unverified)\n\nAsset: art/btn-tell-en-pressed.png (2ff48430-a67d-4678-8977-7de09afd3c51)\n  Content hash: ab93812ed3e84a61dcc6f2f3ff533f0de694fd6d3ea02de0805da7daa75ff442\n  Author: (not recorded)\n  Source: (not recorded)\n  License: Unknown license (unknown)\n  Commercial use: NOT allowed (menu: unverified)\n\nAsset: art/bg-harbor-dusk.webp (3ef4a11b-b176-4964-b862-744654527db6)\n  Content hash: 1672a1cdf848e75b7db0443576e041c69301b95b21009b72abaee98482dc883f\n  Author: (not recorded)\n  Source: (not recorded)\n  License: Unknown license (unknown)\n  Commercial use: NOT allowed (menu: unverified)\n\nAsset: art/linxi-base.webp (49b2dcd0-0e6d-4bc6-82e3-f02310213790)\n  Content hash: 217c6bbb5ace8837a88a1543235af68b39efe52aee3d4feaf8ff94b56d7c1b43\n  Author: (not recorded)\n  Source: (not recorded)\n  License: Unknown license (unknown)\n  Commercial use: NOT allowed (menu: unverified)\n\nAsset: art/btn-tell-en-normal.png (5f068d44-c1a9-45ee-82d3-76f8cf9a441b)\n  Content hash: 7f9c45a2d7944b9ae75e48a3e934f498bb0706295d6c8b619db09e533d043ad9\n  Author: (not recorded)\n  Source: (not recorded)\n  License: Unknown license (unknown)\n  Commercial use: NOT allowed (menu: unverified)\n\nAsset: art/btn-secret-en-pressed.png (7d1e63b0-2cae-4b34-9eb1-72c0146e1f6c)\n  Content hash: 5d654d445387021c6bcb009b2f1e8fd3b972a8a851db501c522afc35d27525d5\n  Author: (not recorded)\n  Source: (not recorded)\n  License: Unknown license (unknown)\n  Commercial use: NOT allowed (menu: unverified)\n\nAsset: art/bg-lighthouse-interior.webp (7e7bdc83-a184-4c88-9b05-5ec5daafd729)\n  Content hash: 8bfa0cfa2f4cb910438b3f41337eff4b7379075a84a32f0c3f7382b8e90135a1\n  Author: (not recorded)\n  Source: (not recorded)\n  License: Unknown license (unknown)\n  Commercial use: NOT allowed (menu: unverified)\n\nAsset: art/linxi-face-smile.webp (7fdbe5af-48fd-4121-90bb-a92a2e7a4c0f)\n  Content hash: af1e401d18698f42f32e5af3a9d3bb856a260dd8b3e3c2e23aa28873075dd397\n  Author: (not recorded)\n  Source: (not recorded)\n  License: Unknown license (unknown)\n  Commercial use: NOT allowed (menu: unverified)\n\nAsset: art/btn-secret-en-hover.png (8377f338-f4ad-4cdc-b0ad-8fcc981ffb74)\n  Content hash: 0c3321ddcd5c5af428f1ae209a6ed3a86d834a31ff6764a287c8c6826b38467e\n  Author: (not recorded)\n  Source: (not recorded)\n  License: Unknown license (unknown)\n  Commercial use: NOT allowed (menu: unverified)\n\nAsset: art/linxi-smile.webp (95ecf6b0-0061-421b-9bdd-fd8576a9b182)\n  Content hash: 9739d0e4c8bf5ace6e68a62792486601387928788d2be396700abcaeadaefc0a\n  Author: (not recorded)\n  Source: (not recorded)\n  License: Unknown license (unknown)\n  Commercial use: NOT allowed (menu: unverified)\n\nAsset: art/linxi-face-normal.webp (9e77b1ba-ee1c-4455-9228-417eaa286021)\n  Content hash: 5157ea6dea706facc4e62774239d5464d193effdb23ee2f6e674cc471022a2fd\n  Author: (not recorded)\n  Source: (not recorded)\n  License: Unknown license (unknown)\n  Commercial use: NOT allowed (menu: unverified)\n\nAsset: art/bg-harbor-street.webp (b16af59a-4e94-42b5-9f16-378d4edd5601)\n  Content hash: f354147487d35afb2445421ab34f7c45bca2f63be41e9ec21577fb6d3680086f\n  Author: (not recorded)\n  Source: (not recorded)\n  License: Unknown license (unknown)\n  Commercial use: NOT allowed (menu: unverified)\n\nAsset: art/btn-secret-zh-pressed.png (b6ef2699-e0dc-478d-b971-91f4f1d24760)\n  Content hash: 207baf9dfcdd21985f5a3a883870a146d3cb6b15b4b7208eaa98303afa2b3cdc\n  Author: (not recorded)\n  Source: (not recorded)\n  License: Unknown license (unknown)\n  Commercial use: NOT allowed (menu: unverified)\n\nAsset: art/btn-tell-zh-normal.png (bb543dd1-59cd-4459-b45e-912a89e48095)\n  Content hash: 0a0a5d63c6eec9403a01e09ffbbb78773434e4eceb761aa8f4f2f121007326a7\n  Author: (not recorded)\n  Source: (not recorded)\n  License: Unknown license (unknown)\n  Commercial use: NOT allowed (menu: unverified)\n\nAsset: art/btn-secret-zh-hover.png (bee67302-1b0e-47ed-8f4c-b7b7a8c34f08)\n  Content hash: 0ec9b2329c217683ad896bbb2e6e18cb37a3d1e87868a4602dcec00a98474af8\n  Author: (not recorded)\n  Source: (not recorded)\n  License: Unknown license (unknown)\n  Commercial use: NOT allowed (menu: unverified)\n\nAsset: art/chenyu-normal.webp (bfda9c94-c3ba-4f98-acd4-3feead3d18ed)\n  Content hash: 8a88fec3ff587229801c397a93341197b330c4fc601809f7700cc57c8783d2d7\n  Author: (not recorded)\n  Source: (not recorded)\n  License: Unknown license (unknown)\n  Commercial use: NOT allowed (menu: unverified)\n\nAsset: art/btn-secret-zh-normal.png (c399924e-94c9-440a-b2aa-632d8642ad34)\n  Content hash: af39693dc153740ffe759c3417e96eaebcd4d1f161c95588a06a76c1463a0641\n  Author: (not recorded)\n  Source: (not recorded)\n  License: Unknown license (unknown)\n  Commercial use: NOT allowed (menu: unverified)\n\nAsset: art/linxi-face-blink.webp (d531b171-8a07-438a-b07a-243adf2d9b5c)\n  Content hash: 77b5cf135327f0cabd9907ca50ca391b1bc9abf1adfb799daf47b413097ee489\n  Author: (not recorded)\n  Source: (not recorded)\n  License: Unknown license (unknown)\n  Commercial use: NOT allowed (menu: unverified)\n\nAsset: art/btn-secret-en-normal.png (db3fecbc-a0f0-49aa-91a6-78a22a6497d4)\n  Content hash: b9c7ad70fcfc7c4f31dcc89a16bc3eaaef2e012e1038e07eba34836f88cb7dd7\n  Author: (not recorded)\n  Source: (not recorded)\n  License: Unknown license (unknown)\n  Commercial use: NOT allowed (menu: unverified)\n\nAsset: art/btn-tell-zh-pressed.png (e4046141-3b2f-4fb2-9e4c-668eeb79bd4f)\n  Content hash: 4fb9e75fa7973330c357516aa3de2f1b993538b8e7a30efeb3a9c4908c9546cd\n  Author: (not recorded)\n  Source: (not recorded)\n  License: Unknown license (unknown)\n  Commercial use: NOT allowed (menu: unverified)\n\nAsset: art/linxi-normal.webp (f6f1f9d7-17ef-4abe-96d5-720b1f690271)\n  Content hash: 20df24b48a05da671e42a648279d2822a4fb1f05df0a69d5eb8ae15bf11520d1\n  Author: (not recorded)\n  Source: (not recorded)\n  License: Unknown license (unknown)\n  Commercial use: NOT allowed (menu: unverified)\n\nAsset: art/btn-tell-zh-hover.png (f79725d9-faee-440e-80a9-eb121c70da64)\n  Content hash: aaa1e88e84d4490b8a182a38661a89ebaff55fe1f5598cf77626173694d63c5d\n  Author: (not recorded)\n  Source: (not recorded)\n  License: Unknown license (unknown)\n  Commercial use: NOT allowed (menu: unverified)\n"
+  }
+}

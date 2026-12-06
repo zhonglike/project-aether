@@ -3,7 +3,8 @@
 // `error` issues block play; `warning` issues (e.g. missing locale keys)
 // do not.
 
-import { VN_CAPS, VN_FORMAT_VERSION, type VnStory } from './model.js';
+import { VN_CAPS, VN_FORMAT_VERSION, VN_RULE_PATTERNS, parseTarget, type VnStory } from './model.js';
+import { expandMacros } from './macros.js';
 
 export interface VnIssue {
   severity: 'error' | 'warning';
@@ -50,7 +51,10 @@ export function validateStory(input: unknown, opts: VnValidateOptions = {}): VnV
     err('STORY_NOT_OBJECT', '$', 'story root must be an object');
     return { ok: false, issues };
   }
-  const s = raw as unknown as VnStory;
+  const rawStory = raw as unknown as VnStory;
+  const expanded = expandMacros(rawStory);
+  for (const mi of expanded.issues) err('MACRO', `$.${mi.path}`, mi.message);
+  const s = expanded.story;
 
   if (s.formatVersion !== VN_FORMAT_VERSION) {
     err('FORMAT_VERSION', '$.formatVersion', `formatVersion must be ${VN_FORMAT_VERSION}, got ${String(s.formatVersion)}`);
@@ -78,6 +82,23 @@ export function validateStory(input: unknown, opts: VnValidateOptions = {}): VnV
     for (const n of names) {
       if (typeof exprs[n] !== 'string' || !exprs[n]) err('EXPRESSION_ASSET', `${p}.expressions.${n}`, 'expression asset must be a non-empty path');
       else if (opts.knownAssets && !opts.knownAssets.has(exprs[n] as string)) warn('ASSET_MISSING', `${p}.expressions.${n}`, `asset "${exprs[n]}" not in known asset set`);
+    }
+    // Layered characters: face names are valid expressions too.
+    const layered = isObj(c.layered) ? c.layered : undefined;
+    if (layered) {
+      const checkAsset = (v: unknown, path: string) => {
+        if (typeof v !== 'string' || !v) err('LAYER_ASSET', path, 'layer asset must be a non-empty path');
+        else if (opts.knownAssets && !opts.knownAssets.has(v)) warn('ASSET_MISSING', path, `asset "${v}" not in known asset set`);
+      };
+      checkAsset(layered.base, `${p}.layered.base`);
+      const faces = isObj(layered.faces) ? layered.faces : {};
+      if (!isObj(layered.faces)) err('LAYER_FACES', `${p}.layered.faces`, 'faces must be an object');
+      for (const fn of Object.keys(faces)) {
+        checkAsset(faces[fn], `${p}.layered.faces.${fn}`);
+        names.push(fn);
+      }
+      if (layered.dress !== undefined) checkAsset(layered.dress, `${p}.layered.dress`);
+      if (layered.blinkFace !== undefined) checkAsset(layered.blinkFace, `${p}.layered.blinkFace`);
     }
     if (typeof c.id === 'string') charExpressions.set(c.id, new Set(names));
   });
@@ -113,12 +134,32 @@ export function validateStory(input: unknown, opts: VnValidateOptions = {}): VnV
   if (scenes.length === 0) err('NO_SCENES', '$.scenes', 'story must contain at least one scene');
   if (scenes.length > VN_CAPS.scenes) err('TOO_MANY_SCENES', '$.scenes', `scenes exceed cap ${VN_CAPS.scenes}`);
   const sceneIds = new Set<string>();
+  const sceneLabels = new Map<string, Set<string>>();
   scenes.forEach((sc, i) => {
     if (isObj(sc) && typeof sc.id === 'string' && sc.id) {
       if (sceneIds.has(sc.id)) err('DUPLICATE_SCENE', `$.scenes[${i}].id`, `duplicate scene id "${sc.id}"`);
       sceneIds.add(sc.id);
+      const labels = new Set<string>();
+      if (Array.isArray(sc.lines)) {
+        sc.lines.forEach((ln, j) => {
+          if (isObj(ln) && typeof ln.label === 'string' && ln.label) {
+            if (labels.has(ln.label)) err('DUPLICATE_LABEL', `$.scenes[${i}].lines[${j}].label`, `duplicate label "${ln.label}" in scene "${sc.id}"`);
+            labels.add(ln.label);
+          }
+        });
+      }
+      sceneLabels.set(sc.id, labels);
     }
   });
+
+  const checkTarget = (target: unknown, path: string) => {
+    if (typeof target !== 'string' || !target) { err('TARGET', path, 'target must be a non-empty string'); return; }
+    const t = parseTarget(target);
+    if (!sceneIds.has(t.sceneId)) { err('TARGET_SCENE', path, `target scene "${t.sceneId}" does not exist`); return; }
+    if (t.label && !sceneLabels.get(t.sceneId)?.has(t.label)) {
+      err('TARGET_LABEL', path, `label "${t.label}" does not exist in scene "${t.sceneId}"`);
+    }
+  };
 
   if (typeof s.startScene !== 'string' || !sceneIds.has(s.startScene)) {
     err('START_SCENE', '$.startScene', `startScene "${String(s.startScene)}" does not match any scene id`);
@@ -167,17 +208,55 @@ export function validateStory(input: unknown, opts: VnValidateOptions = {}): VnV
       err('SCENE_CG', `${p}.unlockCg`, `unknown cg "${String(sc.unlockCg)}"`);
     }
     checkSprites(sc.sprites, `${p}.sprites`);
+    // Transition / movie / regions structural checks.
+    if (sc.transition !== undefined) {
+      const tr = sc.transition as unknown as Record<string, unknown>;
+      if (!isObj(tr) || !['none', 'crossfade', 'universal', 'scroll', 'mosaic'].includes(String(tr.kind))) {
+        err('TRANSITION_KIND', `${p}.transition.kind`, 'transition kind must be none|crossfade|universal|scroll|mosaic');
+      } else if (tr.kind === 'universal') {
+        const rule = typeof tr.rule === 'string' ? tr.rule : 'gradient-down';
+        if (!(VN_RULE_PATTERNS as readonly string[]).includes(rule) && opts.knownAssets && !opts.knownAssets.has(rule)) {
+          warn('ASSET_MISSING', `${p}.transition.rule`, `rule image "${rule}" not in known asset set`);
+        }
+      }
+    }
+    if (sc.movie !== undefined) {
+      const mv = sc.movie as Record<string, unknown>;
+      if (!isObj(mv) || typeof mv.src !== 'string' || !mv.src) err('MOVIE_SRC', `${p}.movie.src`, 'movie src must be a non-empty path');
+      else if (opts.knownAssets && !opts.knownAssets.has(mv.src)) warn('ASSET_MISSING', `${p}.movie.src`, `asset "${mv.src}" not in known asset set`);
+    }
+    if (sc.regions !== undefined) {
+      if (!Array.isArray(sc.regions)) err('REGIONS_SHAPE', `${p}.regions`, 'regions must be an array');
+      else sc.regions.forEach((r, j) => {
+        const rp = `${p}.regions[${j}]`;
+        if (!isObj(r)) { err('REGION_SHAPE', rp, 'region must be an object'); return; }
+        for (const k of ['x', 'y', 'w', 'h']) {
+          const v = r[k];
+          if (typeof v !== 'number' || v < 0 || v > 100) err('REGION_BOUNDS', `${rp}.${k}`, 'region coordinates must be numbers in 0..100');
+        }
+        checkTarget(r.target, `${rp}.target`);
+      });
+    }
 
     const lines = Array.isArray(sc.lines) ? sc.lines : [];
     if (!Array.isArray(sc.lines)) err('SCENE_LINES', `${p}.lines`, 'lines must be an array');
     if (lines.length > VN_CAPS.linesPerScene) err('TOO_MANY_LINES', `${p}.lines`, `lines exceed cap ${VN_CAPS.linesPerScene}`);
+    const condGroupsSeen = new Set<string>();
     lines.forEach((ln, j) => {
       const lp = `${p}.lines[${j}]`;
       if (!isObj(ln)) { err('LINE_SHAPE', lp, 'line must be an object'); return; }
       if (ln.speaker !== undefined && ln.speaker !== null && !charIds.has(String(ln.speaker))) {
         err('LINE_SPEAKER', `${lp}.speaker`, `unknown speaker "${String(ln.speaker)}"`);
       }
-      checkKey(ln.textKey, `${lp}.textKey`, ln.text);
+      const isControl = typeof ln.call === 'string' || ln.return === true;
+      if (!isControl) checkKey(ln.textKey, `${lp}.textKey`, ln.text);
+      if (typeof ln.call === 'string') checkTarget(ln.call, `${lp}.call`);
+      if (ln.when !== undefined && typeof ln.condGroup === 'string') condGroupsSeen.add(ln.condGroup);
+      if (ln.elseOf === true) {
+        if (typeof ln.condGroup !== 'string' || !condGroupsSeen.has(ln.condGroup)) {
+          err('ELSE_WITHOUT_WHEN', lp, 'elseOf line has no earlier when-line with the same condGroup in this scene');
+        }
+      }
       if (ln.unlockCg !== undefined && !cgIds.has(String(ln.unlockCg))) {
         err('LINE_CG', `${lp}.unlockCg`, `unknown cg "${String(ln.unlockCg)}"`);
       }
@@ -197,14 +276,22 @@ export function validateStory(input: unknown, opts: VnValidateOptions = {}): VnV
         const cp = `${p}.choices[${j}]`;
         if (!isObj(ch)) { err('CHOICE_SHAPE', cp, 'choice must be an object'); return; }
         checkKey(ch.textKey, `${cp}.textKey`, ch.text);
-        if (typeof ch.target !== 'string' || !sceneIds.has(ch.target)) {
-          err('CHOICE_TARGET', `${cp}.target`, `choice target "${String(ch.target)}" is not a scene id`);
+        checkTarget(ch.target, `${cp}.target`);
+        if (ch.image !== undefined && opts.knownAssets) {
+          const collect = (img: unknown, ip: string) => {
+            if (!isObj(img)) return;
+            for (const k of ['normal', 'hover', 'pressed']) {
+              const v = img[k];
+              if (typeof v === 'string' && !opts.knownAssets!.has(v)) warn('ASSET_MISSING', `${ip}.${k}`, `asset "${v}" not in known asset set`);
+            }
+          };
+          const img = ch.image as Record<string, unknown>;
+          if (typeof img.normal === 'string') collect(img, `${cp}.image`);
+          else for (const [loc, set] of Object.entries(img)) collect(set, `${cp}.image.${loc}`);
         }
       });
     }
-    if (sc.next !== undefined && (typeof sc.next !== 'string' || !sceneIds.has(sc.next))) {
-      err('SCENE_NEXT', `${p}.next`, `next "${String(sc.next)}" is not a scene id`);
-    }
+    if (sc.next !== undefined) checkTarget(sc.next, `${p}.next`);
     if (sc.ending !== undefined && !endingIds.has(String(sc.ending))) {
       err('SCENE_ENDING', `${p}.ending`, `unknown ending "${String(sc.ending)}"`);
     }
@@ -225,7 +312,8 @@ export function storyTextKeys(story: VnStory): string[] {
   for (const e of story.endings) keys.add(e.titleKey);
   for (const c of story.cgs) keys.add(c.titleKey);
   for (const sc of story.scenes) {
-    for (const ln of sc.lines) keys.add(ln.textKey);
+    if (sc.chapterKey) keys.add(sc.chapterKey);
+    for (const ln of sc.lines) if (ln.textKey) keys.add(ln.textKey);
     for (const ch of sc.choices ?? []) keys.add(ch.textKey);
   }
   return [...keys].sort();
@@ -234,16 +322,40 @@ export function storyTextKeys(story: VnStory): string[] {
 /** Collect every asset path a story references (export closure input). */
 export function storyAssetRefs(story: VnStory): string[] {
   const refs = new Set<string>();
-  for (const c of story.characters) for (const a of Object.values(c.expressions)) refs.add(a);
+  for (const c of story.characters) {
+    for (const a of Object.values(c.expressions)) refs.add(a);
+    if (c.layered) {
+      refs.add(c.layered.base);
+      for (const a of Object.values(c.layered.faces)) refs.add(a);
+      if (c.layered.dress) refs.add(c.layered.dress);
+      if (c.layered.blinkFace) refs.add(c.layered.blinkFace);
+    }
+  }
   for (const c of story.cgs) refs.add(c.asset);
   for (const sc of story.scenes) {
     if (sc.background) refs.add(sc.background);
-    if (typeof sc.bgm === 'string') refs.add(sc.bgm);
+    if (typeof sc.bgm === 'string' && (sc.bgm.includes('/') || sc.bgm.includes('.'))) refs.add(sc.bgm);
+    if (sc.movie?.src) refs.add(sc.movie.src);
+    if (sc.transition?.kind === 'universal' && sc.transition.rule && !(VN_RULE_PATTERNS as readonly string[]).includes(sc.transition.rule)) refs.add(sc.transition.rule);
+    for (const ch of sc.choices ?? []) {
+      if (!ch.image) continue;
+      const sets = typeof (ch.image as { normal?: unknown }).normal === 'string'
+        ? [ch.image as { normal: string; hover?: string; pressed?: string }]
+        : Object.values(ch.image as Record<string, { normal: string; hover?: string; pressed?: string }>);
+      for (const set of sets) {
+        refs.add(set.normal);
+        if (set.hover) refs.add(set.hover);
+        if (set.pressed) refs.add(set.pressed);
+      }
+    }
     for (const ln of sc.lines) {
       if (typeof ln.voice === 'string') refs.add(ln.voice);
       else if (ln.voice) for (const v of Object.values(ln.voice)) refs.add(v);
       if (ln.sfx && (ln.sfx.includes('/') || ln.sfx.includes('.'))) refs.add(ln.sfx);
+      if (ln.se?.src) refs.add(ln.se.src);
+      for (const sp of ln.sprites ?? []) if (sp.dress) refs.add(sp.dress);
     }
+    for (const sp of sc.sprites ?? []) if (sp.dress) refs.add(sp.dress);
   }
   return [...refs].sort();
 }

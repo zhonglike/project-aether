@@ -18,32 +18,38 @@ def K(key, zh, en):
 # (speaker, zh, en) | ('@sprites', [(char, expr, pos)...]) | ('@fx', effects) | ('@cg', cgid)
 SCENES = []
 
-def scene(sid, bg, bgm, sprites, lines, choices=None, next_=None, ending=None, unlock_cg=None):
+def scene(sid, bg, bgm, sprites, lines, choices=None, next_=None, ending=None, unlock_cg=None, **kw):
     SCENES.append(dict(id=sid, bg=bg, bgm=bgm, sprites=sprites, lines=lines,
-                       choices=choices, next=next_, ending=ending, unlock_cg=unlock_cg))
+                       choices=choices, next=next_, ending=ending, unlock_cg=unlock_cg, **kw))
 
 def L(sp, zh, en): return (sp, zh, en)
 def SP(*items): return ('@sprites', list(items))
 def FX(*effects): return ('@fx', list(effects))
 def CG(cgid): return ('@cg', cgid)
+def WHEN(cond, group): return ('@when', cond, group)
+def ELSE(group): return ('@else', group)
+def QUAKE(x, y, ms): return ('@quake', {'x': x, 'y': y, 'durationMs': ms})
+def FLASH(color, ms): return ('@flash', {'color': color, 'durationMs': ms})
+def LABEL(name): return ('@label', name)
+def MACRO(name, args): return ('@macro', name, args)
 
 # ---------- Chapter 1 ----------
 scene('ch1_open', 'art/bg-lighthouse-interior.webp', 'tide-day',
       [('linxi', 'normal', 'center')],
       [
-        L(None, '临汐镇的灯塔，是这片海湾最老的一座灯塔。', 'The lighthouse of Linxi Town is the oldest in this bay.'),
+        L(None, '临汐镇的[灯塔|dēngtǎ]，是这片海湾最老的一座[灯塔|dēngtǎ]。', 'The [lighthouse|ˈlaɪthaʊs] of Linxi Town is the oldest in this bay.'),
         L(None, '守塔人是我爷爷。他走了以后，这盏灯，就归我管了。', 'My grandfather kept it. After he passed, the light became mine to tend.'),
         L('linxi', '我叫林汐。每天清晨擦透镜，傍晚点灯，半夜巡一圈塔——这是我的日子。', "I'm Lin Xi. Polish the lens at dawn, light the lamp at dusk, walk the tower at midnight — that's my life."),
         L(None, '那天退潮的时候，塔下的信箱里，多了一封信。', 'That day, at low tide, there was a letter in the box below the tower.'),
         L('linxi', '奇怪……邮差明明说过，这周的船班停了，不送信。', "Strange… the postman said the ferry is suspended this week. No mail."),
         L(None, '信封没有寄件人。只有一枚邮戳——', 'No sender on the envelope. Only a postmark —'),
         L('linxi', '邮戳的日期……是明天？', "The postmark date… is tomorrow?"),
-        L(None, '明天的邮戳。提前一天，躺在我的信箱里。', "Tomorrow's postmark, sitting in my mailbox a day early."),
+        L(None, '[color=#ffd9a0]明天的邮戳[/color]。[shake]提前一天[/shake]，躺在我的信箱里。', "[color=#ffd9a0]Tomorrow's postmark[/color], sitting in my mailbox [shake]a day early[/shake]."),
       ],
       choices=[
           ('vn.tide.c.open_now', '现在就拆开', 'Open it now', 'ch1_open_now', None, [('opened_early', 'set', True)]),
           ('vn.tide.c.wait', '等到明天再拆', 'Wait until tomorrow', 'ch1_wait', None, [('waited', 'set', True)]),
-      ])
+      ], movie={'src': 'movie/op.webm', 'skippable': True}, chapter='vn.tide.ch.1')
 
 scene('ch1_open_now', 'art/bg-lighthouse-interior.webp', 'tide-day',
       [('linxi', 'normal', 'center')],
@@ -74,9 +80,9 @@ scene('ch1_letter', 'art/bg-lighthouse-interior.webp', 'tide-day',
           L(None, '窗外，潮水正在退。下午三点，还有六个小时。', 'Outside, the tide is going out. Three o\'clock is six hours away.'),
       ],
       choices=[
-          ('vn.tide.c.tell', '去告诉陈屿', 'Go tell Chen Yu', 'ch2_told', None, [('told_chenyu', 'set', True), ('trust', 'add', 1)]),
-          ('vn.tide.c.secret', '先不说，自己盯着', 'Keep it secret and watch', 'ch2_secret', None, [('told_chenyu', 'set', False)]),
-      ])
+          ('vn.tide.c.tell', '去告诉陈屿', 'Go tell Chen Yu', 'ch2_told', None, [('told_chenyu', 'set', True), ('trust', 'add', 1)], 'tell'),
+          ('vn.tide.c.secret', '先不说，自己盯着', 'Keep it secret and watch', 'ch2_secret', None, [('told_chenyu', 'set', False)], 'secret'),
+      ], chapter='vn.tide.ch.1')
 
 # ---------- Chapter 2 ----------
 scene('ch2_told', 'art/bg-harbor-street.webp', 'tide-day',
@@ -118,7 +124,8 @@ scene('ch2_pier_told', 'art/bg-harbor-dusk.webp', 'tide-dusk',
           L('chenyu', '谢谢你肯说出来。换个人，怕被笑话，就不说了。', 'Thank you for telling me. Someone else might have stayed quiet, afraid of being laughed at.'),
           L(None, '他换上了新绳子。下午三点，货箱稳稳地吊上了船。', 'He fitted a new rope. At three, the crate rose steady onto the boat.'),
           L(None, '什么都没有发生。而这，正是那封信想要的。', 'Nothing happened. And that is exactly what the letter wanted.'),
-      ], next_='ch2_evening')
+      ], next_='ch2_evening', transition={'kind': 'universal', 'rule': 'blinds', 'timeMs': 1400, 'vague': 80},
+      particles={'kind': 'petals', 'count': 26, 'speed': 1.0}, bgm_fade=1500, chapter='vn.tide.ch.2')
 
 scene('ch2_pier_secret', 'art/bg-harbor-dusk.webp', 'tide-dusk',
       [('linxi', 'normal', 'left'), ('chenyu', 'normal', 'right')],
@@ -136,6 +143,7 @@ scene('ch2_shout', 'art/bg-harbor-dusk.webp', 'tide-dusk',
       [('linxi', 'normal', 'left'), ('chenyu', 'normal', 'right')],
       [
           L('linxi', '陈屿！躲开——绳子要断了！', 'Chen Yu! Move — the rope is going!'),
+          QUAKE(9, 6, 650),
           L(None, '他几乎是本能地扑向一边。下一秒，绳子断了，货箱轰地砸进水里，溅起一人高的浪。', 'He threw himself aside on instinct. A second later the rope snapped and the crate crashed into the water, throwing up a man-high spray.'),
           L('chenyu', '……你怎么知道的？', '…How did you know?'),
           L(None, '我把信递给他。他的手还有点抖。', 'I handed him the letter. His hand was still shaking a little.'),
@@ -150,6 +158,7 @@ scene('ch2_silent', 'art/bg-harbor-dusk.webp', 'tide-dusk',
       [('linxi', 'normal', 'left'), ('chenyu', 'normal', 'right')],
       [
           L(None, '声音卡在喉咙里。就是那么一瞬——绳子断了。', 'The shout stuck in my throat. One instant — and the rope snapped.'),
+          QUAKE(7, 5, 550),
           L(None, '货箱擦着陈屿的肩膀砸进水里。他被带倒在甲板上，左手腕扭伤了。', 'The crate grazed Chen Yu\'s shoulder and crashed into the water. He went down on the deck, left wrist sprained.'),
           L('chenyu', '嘶……没事，没事。就是手腕……', 'Ow… I\'m fine, I\'m fine. Just the wrist…'),
           L('linxi', '陈屿！对不起，我——我明明知道的！', "Chen Yu! I'm sorry — I knew! I knew and I—"),
@@ -171,8 +180,15 @@ scene('ch2_evening', 'art/bg-lighthouse-interior.webp', 'tide-night',
           L(None, '爷爷……你也收到过这样的信吗？', 'Grandfather… did you receive letters like this too?'),
           L('linxi', '「说出口的话，才算数。烂在心里的话，潮水会收回去。」', '"Words spoken aloud count. Words left to rot in the heart, the tide takes back."'),
           L(None, '我合上日志。窗外，灯塔的光一圈一圈扫过海面，像一句没有说完的话。', 'I closed the log. Outside, the beam swept the sea round and round, like a sentence left unfinished.'),
+          LABEL('window'),
           L('linxi', '替明天把话说出口……我记住了，爷爷。', "Speak for tomorrow… I'll remember, Grandfather."),
-      ], next_='ch3_letter2')
+          WHEN({'flag': 'opened_early', 'op': 'truthy'}, 'early'),
+          L(None, '（日志的边角，我补了一行小字：那天我立刻拆开了信。拆开的那一刻，事情就开始了——而我庆幸它开始了。）', '(In the margin I added a small note: that day I opened the letter at once. The moment I did, everything began — and I am glad it began.)'),
+          ELSE('early'),
+          L(None, '（日志的边角，我补了一行小字：那封信在镇纸下压了整整一天。那一天里我无数次想拆开它——下一次，我不会等了。）', '(In the margin I added a small note: the letter sat under the paperweight for a whole day, and a hundred times I nearly opened it. Next time, I will not wait.)'),
+          MACRO('log_note', {'key': 'vn.tide.ch2_evening.lognote'}),
+      ], next_='ch3_letter2', transition={'kind': 'crossfade', 'timeMs': 900}, bgm_fade=2000, chapter='vn.tide.ch.2',
+      regions=[{'x': 58, 'y': 8, 'w': 38, 'h': 52, 'target': 'ch2_evening:window'}])
 
 # ---------- Chapter 3 ----------
 scene('ch3_letter2', 'art/bg-lighthouse-interior.webp', 'tide-night',
@@ -188,8 +204,9 @@ scene('ch3_letter2', 'art/bg-lighthouse-interior.webp', 'tide-night',
       ],
       choices=[
           ('vn.tide.c.truth', '把两封信的事全告诉陈屿', 'Tell Chen Yu everything', 'ch3_truth', None, [('truth_told', 'set', True), ('trust', 'add', 1)]),
+          ('vn.tide.c.together', '和陈屿一起读这封信', 'Read this letter together with Chen Yu', 'ch3_truth', {'flag': 'trust', 'op': 'gte', 'value': 1}, [('truth_told', 'set', True), ('trust', 'add', 1), ('read_together', 'set', True)]),
           ('vn.tide.c.alone', '一个人守灯', 'Keep the light alone', 'ch3_alone', None, [('truth_told', 'set', False)]),
-      ])
+      ], transition={'kind': 'scroll', 'direction': 'left', 'timeMs': 900}, chapter='vn.tide.ch.3')
 
 scene('ch3_truth', 'art/bg-lighthouse-interior.webp', 'tide-night',
       [('linxi', 'normal', 'left'), ('chenyu', 'normal', 'right')],
@@ -203,13 +220,15 @@ scene('ch3_truth', 'art/bg-lighthouse-interior.webp', 'tide-night',
           L('chenyu', '你说过，下次第一个告诉我。你做到了。', 'You promised to tell me first. You kept that promise.'),
           L(None, '涨潮时分，雾漫了上来。旋转灯的光柱，一圈一圈扫过海面。', 'At high tide the fog rolled in. The rotating beam swept the sea, round and round.'),
           CG('cg_lamp'),
+          FLASH('#000000', 500),
           L(None, '然后——灯，灭了。', 'Then — the light went out.'),
           L('chenyu', '油灯！就是现在！', 'The oil lamp! Now!'),
+          FLASH('#ffca7a', 350),
           L(None, '火柴擦亮的瞬间，我听见雾里传来船的汽笛，远远的，正在转向。', 'As the match flared, I heard a ship\'s horn in the fog, far off, turning away.'),
           L(None, '十分钟后，旋转灯重新亮起。海面上，什么都没有发生。', 'Ten minutes later the great lamp lit again. On the sea, nothing had happened.'),
           L('linxi', '……它看见了。它看见我们的油灯了。', '…It saw us. It saw our little oil lamp.'),
           L('chenyu', '嗯。一盏小灯，也能把船带回家。', 'Yeah. Even a small light can bring a ship home.'),
-      ], next_='end_good')
+      ], next_='end_good', particles={'kind': 'rain', 'count': 70, 'speed': 1.4}, chapter='vn.tide.ch.3')
 
 scene('ch3_alone', 'art/bg-lighthouse-interior.webp', 'tide-night',
       [('linxi', 'normal', 'center')],
@@ -217,6 +236,7 @@ scene('ch3_alone', 'art/bg-lighthouse-interior.webp', 'tide-night',
           L(None, '我没有去找陈屿。他的手腕还缠着绷带——我不想再欠他什么。', "I didn't go to Chen Yu. His wrist was still bandaged — I didn't want to owe him more."),
           L(None, '我备好了油灯，擦亮了备用透镜，一个人爬上灯塔。', 'I readied the oil lamp, polished the spare lens, and climbed the tower alone.'),
           L(None, '涨潮时分，雾漫了上来。旋转灯的光柱，一圈一圈扫过海面。', 'At high tide the fog rolled in. The rotating beam swept the sea, round and round.'),
+          FLASH('#000000', 500),
           L(None, '然后——灯，灭了。', 'Then — the light went out.'),
           L('linxi', '油灯……油灯在哪儿？！', 'The oil lamp… where did I put it?!'),
           L(None, '黑暗里，我摸索了很久。汽笛声越来越近，近得能听见船身擦过礁石的闷响。', 'In the dark I fumbled for a long time. The horn grew closer — close enough to hear a hull scrape the reef.'),
@@ -224,7 +244,7 @@ scene('ch3_alone', 'art/bg-lighthouse-interior.webp', 'tide-night',
           L('linxi', '……差一点。只差一点。', '…So close. So close.'),
           L(None, '十分钟后，旋转灯重新亮起。我坐在塔顶，看着天一点点亮起来。', 'Ten minutes later the great lamp lit again. I sat at the top of the tower and watched the sky pale.'),
           L(None, '有些话，不说出口，就会变成一个人的夜晚。', 'Some things, left unsaid, become a night you spend alone.'),
-      ], next_='end_normal')
+      ], next_='end_normal', particles={'kind': 'rain', 'count': 70, 'speed': 1.4}, chapter='vn.tide.ch.3')
 
 scene('end_good', 'art/bg-harbor-dusk.webp', 'tide-dusk',
       [('linxi', 'smile', 'left'), ('chenyu', 'normal', 'right')],
@@ -237,7 +257,7 @@ scene('end_good', 'art/bg-harbor-dusk.webp', 'tide-dusk',
           L('chenyu', '守塔的，灯塔的光，从来不是一个人点的。', "Keeper — a lighthouse light was never lit by one person alone."),
           L(None, '潮水退去，又涨起。灯塔的光，一圈一圈，扫过归航的海。', 'The tide ebbs and returns. The lighthouse beam sweeps the homeward sea, round and round.'),
           L(None, '——《潮汐信》· 好结局「灯塔的光」', '— Letters of the Tide · Good Ending: "The Lighthouse Light"'),
-      ], ending='good')
+      ], ending='good', transition={'kind': 'mosaic', 'timeMs': 1100})
 
 scene('end_normal', 'art/bg-harbor-dusk.webp', 'tide-dusk',
       [('linxi', 'normal', 'center')],
@@ -258,12 +278,18 @@ K('vn.tide.char.chenyu', '陈屿', 'Chen Yu')
 K('vn.tide.end.good', '好结局 · 灯塔的光', 'Good Ending · The Lighthouse Light')
 K('vn.tide.end.normal', '普通结局 · 退潮之后', 'Normal Ending · After the Ebb')
 K('vn.tide.cg.lamp', '灯塔之夜', 'The Night of the Lamp')
+K('vn.tide.ch.1', '第一章 · 明天的信', 'Chapter 1 · Tomorrow\'s Letter')
+K('vn.tide.ch.2', '第二章 · 第三根缆桩', 'Chapter 2 · The Third Post')
+K('vn.tide.ch.3', '第三章 · 守灯之夜', 'Chapter 3 · The Night Watch')
+K('vn.tide.ch2_evening.lognote', '日志写完，墨迹未干。', 'The log entry is done; the ink is still wet.')
+K('vn.tide.macro.tide', '窗外，潮声一遍遍漫过礁石。', 'Outside, the tide washed over the reef, again and again.')
 
 story_scenes = []
 voice_assets = []
 for sc in SCENES:
     lines = []
     pending_fx, pending_cg = [], None
+    pending_extra = {}
     for i, item in enumerate(sc['lines']):
         if item[0] == '@sprites':
             lines.append({'@sprites': item[1]}); continue
@@ -271,8 +297,20 @@ for sc in SCENES:
             pending_fx.extend(item[1]); continue
         if item[0] == '@cg':
             pending_cg = item[1]; continue
+        if item[0] == '@when':
+            pending_extra['when'] = item[1]; pending_extra['condGroup'] = item[2]; continue
+        if item[0] == '@else':
+            pending_extra['elseOf'] = True; pending_extra['condGroup'] = item[1]; continue
+        if item[0] == '@quake':
+            pending_extra['quake'] = item[1]; continue
+        if item[0] == '@flash':
+            pending_extra['flash'] = item[1]; continue
+        if item[0] == '@label':
+            pending_extra['label'] = item[1]; continue
+        if item[0] == '@macro':
+            lines.append({'textKey': '', 'macro': item[1], 'args': item[2]}); continue
         sp, zh, en = item
-        key = f"vn.tide.{sc['id']}.{len([l for l in lines if '@sprites' not in l])}"
+        key = f"vn.tide.{sc['id']}.{len([l for l in lines if '@sprites' not in l and not l.get('macro')])}"
         K(key, zh, en)
         line = {'textKey': key}
         if sp: line['speaker'] = sp
@@ -284,6 +322,8 @@ for sc in SCENES:
             line['effects'] = [{'flag': f, 'op': op, 'value': v} for f, op, v in pending_fx]; pending_fx = []
         if pending_cg:
             line['unlockCg'] = pending_cg; pending_cg = None
+        if pending_extra:
+            line.update(pending_extra); pending_extra = {}
         lines.append(line)
     # fold @sprites markers into the following line
     folded, pending_sprites = [], None
@@ -301,15 +341,33 @@ for sc in SCENES:
         out['sprites'] = [{'character': c, 'expression': e, 'position': p} for c, e, p in sc['sprites']]
     if sc['choices']:
         out['choices'] = []
-        for key, zh, en, target, cond, fx in sc['choices']:
+        for choice in sc['choices']:
+            key, zh, en, target, cond, fx = choice[:6]
+            image_id = choice[6] if len(choice) > 6 else None
             K(key, zh, en)
             ch = {'textKey': key, 'target': target}
             if cond: ch['condition'] = cond
             if fx: ch['effects'] = [{'flag': f, 'op': op, 'value': v} for f, op, v in fx]
+            if image_id:
+                ch['image'] = {
+                    loc: {'normal': f'art/btn-{image_id}-{lang}-normal.png',
+                          'hover': f'art/btn-{image_id}-{lang}-hover.png',
+                          'pressed': f'art/btn-{image_id}-{lang}-pressed.png'}
+                    for loc, lang in [('zh-CN', 'zh'), ('en', 'en')]
+                }
             out['choices'].append(ch)
     if sc['next']: out['next'] = sc['next']
     if sc['ending']: out['ending'] = sc['ending']
     if sc['unlock_cg']: out['unlockCg'] = sc['unlock_cg']
+    if sc.get('transition'): out['transition'] = sc['transition']
+    if sc.get('particles'): out['particles'] = sc['particles']
+    if sc.get('movie'): out['movie'] = sc['movie']
+    if sc.get('regions'): out['regions'] = sc['regions']
+    if sc.get('chapter'): out['chapterKey'] = sc['chapter']
+    elif sc['id'].startswith('ch1'): out['chapterKey'] = 'vn.tide.ch.1'
+    elif sc['id'].startswith('ch2'): out['chapterKey'] = 'vn.tide.ch.2'
+    else: out['chapterKey'] = 'vn.tide.ch.3'
+    if sc.get('bgm_fade'): out['bgmFadeMs'] = sc['bgm_fade']
     story_scenes.append(out)
 
 story = {
@@ -320,10 +378,19 @@ story = {
     'startScene': 'ch1_open',
     'characters': [
         {'id': 'linxi', 'nameKey': 'vn.tide.char.linxi', 'color': '#ffd9a0',
-         'expressions': {'normal': 'art/linxi-normal.webp', 'smile': 'art/linxi-smile.webp'}},
+         'expressions': {'normal': 'art/linxi-normal.webp', 'smile': 'art/linxi-smile.webp'},
+         'layered': {'base': 'art/linxi-base.webp',
+                     'faces': {'normal': 'art/linxi-face-normal.webp', 'smile': 'art/linxi-face-smile.webp'},
+                     'blinkFace': 'art/linxi-face-blink.webp', 'blinkEveryMs': 4200}},
         {'id': 'chenyu', 'nameKey': 'vn.tide.char.chenyu', 'color': '#a8d8ff',
          'expressions': {'normal': 'art/chenyu-normal.webp'}},
     ],
+    'macros': {
+        'log_note': {'params': ['key'], 'lines': [
+            {'textKey': '${key}'},
+            {'textKey': 'vn.tide.macro.tide'},
+        ]},
+    },
     'scenes': story_scenes,
     'endings': [
         {'id': 'good', 'titleKey': 'vn.tide.end.good', 'kind': 'good'},
@@ -333,8 +400,11 @@ story = {
 }
 story['assets'] = sorted(set(
     ['art/linxi-normal.webp', 'art/linxi-smile.webp', 'art/chenyu-normal.webp',
+     'art/linxi-base.webp', 'art/linxi-face-normal.webp', 'art/linxi-face-smile.webp', 'art/linxi-face-blink.webp',
      'art/bg-lighthouse-interior.webp', 'art/bg-harbor-street.webp', 'art/bg-harbor-dusk.webp',
-     'art/cg-lighthouse-letter.webp'] + voice_assets))
+     'art/cg-lighthouse-letter.webp', 'movie/op.webm'] +
+    [f'art/btn-{b}-{lang}-{st}.png' for b in ('tell', 'secret') for lang in ('zh', 'en') for st in ('normal', 'hover', 'pressed')] +
+    voice_assets))
 
 os.makedirs(os.path.join(ROOT, 'locales'), exist_ok=True)
 json.dump(story, open(os.path.join(ROOT, 'story.json'), 'w'), ensure_ascii=False, indent=2)
