@@ -57,15 +57,25 @@ export async function runAetherBehavior(graph: GraphDocument, events: ScriptEven
           break;
         }
         case 'game.setFlag': {
-          const name = String(p.name ?? ''); const value = Boolean(p.value ?? true);
+          // C13 fix (2026-12-06): executor intent params carry `flag`;
+          // reading `name` recorded every flag as '' and made G4 flag
+          // comparison vacuous.
+          const name = String(p.flag ?? p.name ?? ''); const value = Boolean(p.value ?? true);
           state.flags.set(name, value);
           recorded.push({ kind: 'setFlag', detail: { name, value } });
           break;
         }
         case 'game.switchScene': recorded.push({ kind: 'switchScene', detail: { sceneId: String(p.sceneId ?? '') } }); break;
-        case 'scene.setComponentField': recorded.push({ kind: 'setComponentField', detail: { entityId: String(p.entityId ?? ''), component: String(p.component ?? ''), field: String(p.field ?? ''), value: p.value } }); break;
-        case 'scene.setPersistentField': recorded.push({ kind: 'setPersistentField', detail: { entityId: String(p.entityId ?? ''), component: String(p.component ?? ''), field: String(p.field ?? ''), value: p.value } }); break;
+        // C13 fix (2026-12-06): executor intent params carry
+        // `componentType`; reading `component` recorded '' and made G4
+        // report a false mismatch against the converted host.
+        case 'scene.setComponentField': recorded.push({ kind: 'setComponentField', detail: { entityId: String(p.entityId ?? ''), component: String(p.componentType ?? p.component ?? ''), field: String(p.field ?? ''), value: p.value } }); break;
+        case 'scene.setPersistentField': recorded.push({ kind: 'setPersistentField', detail: { entityId: String(p.entityId ?? ''), component: String(p.componentType ?? p.component ?? ''), field: String(p.field ?? ''), value: p.value } }); break;
         case 'scene.setVisible': recorded.push({ kind: 'setVisible', detail: { entityId: String(p.entityId ?? ''), visible: Boolean(p.visible ?? true) } }); break;
+        // C13 fix (2026-12-06): setTransform intents fell into default
+        // (kind 'scene.setTransform', filtered out), so G4 never compared
+        // transforms. Record with the converted host's kind/detail shape.
+        case 'scene.setTransform': recorded.push({ kind: 'setTransform', detail: { entityId: String(p.entityId ?? ''), pos: p.position } }); break;
         case 'ui.showMessage': recorded.push({ kind: 'showMessage', detail: { text: String(p.text ?? '') } }); break;
         case 'ui.setObjective': recorded.push({ kind: 'setObjective', detail: { text: String(p.text ?? '') } }); break;
         case 'npc.talk': recorded.push({ kind: 'npcTalk', detail: { npcId: String(p.npcId ?? ''), text: String(p.text ?? '') } }); break;
@@ -79,7 +89,7 @@ export async function runAetherBehavior(graph: GraphDocument, events: ScriptEven
     now: () => 0,
     query(kind: string, params: Record<string, unknown>): unknown {
       switch (kind) {
-        case 'game.getFlag': return state.flags.get(String(params.name ?? '')) ?? false;
+        case 'game.getFlag': return state.flags.get(String(params.flag ?? params.name ?? '')) ?? false;
         case 'game.getItemCount': return state.inventory.get(String(params.itemId ?? '')) ?? 0;
         case 'game.getQuestStatus': return state.quests.get(String(params.questId ?? '')) ?? 'active';
         case 'scene.getPosition': return { x: 0, y: 0, z: 0 };
@@ -146,7 +156,7 @@ for (const ev of events) {
     ev.type === 'questComplete' ? { type: 'questComplete', questId: String(p.questId ?? '') } :
     ev.type === 'trigger' ? { type: 'trigger', entityId: String(p.entityId ?? '') } :
     ev.type === 'tick' ? { type: 'tick', dt: Number(p.dt ?? 0) } :
-    { type: 'custom', channel: String(p.channel ?? ''), payload: p.payload };
+    { type: 'custom', channel: String(p.channel ?? p.name ?? ''), payload: p.payload };
   handleEvent(host, mapped as never);
 }
 console.log(JSON.stringify(host.events));

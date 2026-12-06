@@ -137,7 +137,10 @@ export function convertGraphToTs(graph: GraphDocument): GraphConversion {
   pev('logic.or', `out.result = Boolean(input(node.id, 'a', false)) || Boolean(input(node.id, 'b', false));`);
   pev('logic.not', `out.result = !input(node.id, 'a', false);`);
   pev('var.get', `out.value = host.getVar(String(node.params.variableId ?? ''));`);
-  pev('game.getFlag', `out.value = host.getFlag(String(node.params.name ?? ''));`);
+  // C13 game-blocking fix (2026-12-06, voxel M1 probe): node param is
+  // `flag` (manifest + executor intent), converter read `name` and every
+  // converted setFlag/getFlag collapsed to flag ''.
+  pev('game.getFlag', `out.value = host.getFlag(String(node.params.flag ?? node.params.name ?? ''));`);
   pev('game.getItemCount', `out.count = host.getItemCount(String(node.params.itemId ?? ''));`);
   pev('game.getQuestStatus', `out.status = host.getQuestStatus(String(node.params.questId ?? ''));`);
   pev('scene.getPosition', `out.position = host.getPosition(String(node.params.entityId ?? ''));`);
@@ -159,7 +162,7 @@ export function convertGraphToTs(graph: GraphDocument): GraphConversion {
   emit('flow.emitCustom', `host.emitCustom(String(node.params.name ?? ''), input(node.id, 'payload', null)); next();`);
   emit('var.set', `host.setVar(String(node.params.variableId ?? ''), input(node.id, 'value', null)); next();`);
   emit('var.increment', `const name = String(node.params.variableId ?? ''); host.setVar(name, Number(host.getVar(name) ?? 0) + Number(input(node.id, 'by', 1))); next();`);
-  emit('game.setFlag', `host.setFlag(String(node.params.name ?? ''), Boolean(input(node.id, 'value', true))); next();`);
+  emit('game.setFlag', `host.setFlag(String(node.params.flag ?? node.params.name ?? ''), Boolean(input(node.id, 'value', true))); next();`);
   emit('game.giveItem', `host.giveItem(String(node.params.itemId ?? ''), Number(input(node.id, 'count', 1))); next();`);
   emit('game.completeQuest', `host.completeQuest(String(node.params.questId ?? '')); next();`);
   emit('game.switchScene', `host.switchScene(String(node.params.sceneId ?? '')); next();`);
@@ -189,8 +192,21 @@ export function convertGraphToTs(graph: GraphDocument): GraphConversion {
   lines.push(`      (entry.eventType === 'questComplete' && ev.type === 'questComplete' && (!f.questId || f.questId === ev.questId)) ||`);
   lines.push(`      (entry.eventType === 'trigger' && ev.type === 'trigger' && (!f.entityId || f.entityId === ev.entityId)) ||`);
   lines.push(`      (entry.eventType === 'tick' && ev.type === 'tick') ||`);
-  lines.push(`      (entry.eventType === 'custom' && ev.type === 'custom' && (!f.channel || f.channel === ev.channel));`);
-  lines.push(`    if (matches) exec(entry.nodeId, 0);`);
+  // C13 game-blocking fix (2026-12-06, voxel M1 probe): plan entry
+  // filter for onCustom carries `name`, not `channel`; reading f.channel
+  // made every custom entry match every custom event. Entry outputs
+  // (payload/entity/itemId/questId) were also never seeded, so
+  // onCustom.payload read as undefined in converted graphs.
+  lines.push(`      (entry.eventType === 'custom' && ev.type === 'custom' && (!(f.channel ?? f.name) || (f.channel ?? f.name) === ev.channel));`);
+  lines.push(`    if (matches) {`);
+  lines.push(`      const seed: Record<string, unknown> = {};`);
+  lines.push(`      if (ev.type === 'custom') seed.payload = ev.payload;`);
+  lines.push(`      if (ev.type === 'interact' || ev.type === 'trigger') seed.entity = ev.entityId;`);
+  lines.push(`      if (ev.type === 'pickup') { seed.itemId = ev.itemId; seed.count = 1; }`);
+  lines.push(`      if (ev.type === 'questComplete') seed.questId = ev.questId;`);
+  lines.push(`      cache.set(entry.nodeId, seed);`);
+  lines.push(`      exec(entry.nodeId, 0);`);
+  lines.push(`    }`);
   lines.push(`  }`);
   lines.push(`}`);
   void tsIdent;
