@@ -1,0 +1,52 @@
+{
+  "media-generation-bg-harbor-street-1796576621.json": {
+    "snapshot_id": "0b3e37a1-f245-419a-8409-0e50c4ba15be:vdjqqt",
+    "status": "ok",
+    "note": "signed CDN url + media_handle redacted per M4 precedent"
+  },
+  "media-generation-bg-lighthouse-interior-1796576620.json": {
+    "snapshot_id": "38cbb257-f224-43e7-afa1-fa2c70b04617:1bf5ll",
+    "status": "ok",
+    "note": "signed CDN url + media_handle redacted per M4 precedent"
+  },
+  "media-generation-linxi-sprite-smile-1796576621.json": {
+    "snapshot_id": "fd0b9813-bb76-45b8-9a91-bc773f5dd634:lgyv3d",
+    "status": "ok",
+    "note": "signed CDN url + media_handle redacted per M4 precedent"
+  },
+  "bg-harbor-dusk.webp": {
+    "sha256": "1672a1cdf848e75b7db0443576e041c69301b95b21009b72abaee98482dc883f",
+    "bytes": 757564,
+    "source": "agent media generation (license unverified -> M16 quarantine)"
+  },
+  "bg-harbor-street.webp": {
+    "sha256": "f354147487d35afb2445421ab34f7c45bca2f63be41e9ec21577fb6d3680086f",
+    "bytes": 652556,
+    "source": "agent media generation (license unverified -> M16 quarantine)"
+  },
+  "bg-lighthouse-interior.webp": {
+    "sha256": "8bfa0cfa2f4cb910438b3f41337eff4b7379075a84a32f0c3f7382b8e90135a1",
+    "bytes": 562454,
+    "source": "agent media generation (license unverified -> M16 quarantine)"
+  },
+  "cg-lighthouse-letter.webp": {
+    "sha256": "f4e61dd74369d62690fcc675ec8c35321759fe395e60676404f7503da5fc06aa",
+    "bytes": 538180,
+    "source": "agent media generation (license unverified -> M16 quarantine)"
+  },
+  "chenyu-sprite.webp": {
+    "sha256": "4c574fdd365cc21b80be45bef9343d6ecea8738d329a3fd7a581a2e362e00d7b",
+    "bytes": 209792,
+    "source": "agent media generation (license unverified -> M16 quarantine)"
+  },
+  "linxi-sprite-smile.webp": {
+    "sha256": "f34e462b3cff242c35dca128dea44065a790eb22a0abc0b3130066e4e2e6cf2c",
+    "bytes": 263974,
+    "source": "agent media generation (license unverified -> M16 quarantine)"
+  },
+  "linxi-sprite.webp": {
+    "sha256": "9bfc6fd1b0834e1141f79d534cde7bf76fbb377fad2e3eb40c3d0dabc2125e91",
+    "bytes": 230764,
+    "source": "agent media generation (license unverified -> M16 quarantine)"
+  }
+}
