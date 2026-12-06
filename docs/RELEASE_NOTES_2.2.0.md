@@ -1,9 +1,24 @@
-# Project Aether 2.2.0 — Release Notes (DRAFT)
+# Project Aether 2.2.0 — Release Notes
 
-> Status: draft prepared 2026-12-07. Not published. Publishing happens
-> after independent review.
+> Status: reviewed (bridge #28, PASS WITH ACTIONS, 2026-12-07);
+> prepared for owner-approved public release.
 >
-> 状态：草稿，2026-12-07 拟定。尚未发布；经独立审查后再发布。
+> 状态：已经独立审查（桥接第 28 条，PASS WITH ACTIONS，
+> 2026-12-07）；待所有者批准后公开发布。
+
+## Platform verification status
+
+| Platform | Status | What is verified |
+|---|---|---|
+| Web (static server) | VERIFIED | Sample game completes end-to-end (automated E2E) |
+| Web (`file://`) | VERIFIED | Sample game completes from local files (automated E2E) |
+| Windows portable | EXPERIMENTAL | Package structure verified; real Windows run NOT VERIFIED |
+| Android | EXPERIMENTAL | Wrapper project verified; APK build NOT VERIFIED (no Android SDK in the build environment), real-device run NOT VERIFIED |
+
+The visual-novel feature surface is mapped against Kirikiri2/KAG in
+`docs/VN_KIRIKIRI_PARITY.md`. This is a feature-parity mapping, not
+compatibility: TJS2, XP3/TLG formats, native plugins and Live2D are
+not supported.
 
 ## English
 
@@ -51,7 +66,11 @@ Honest boundaries:
 - Background music is a procedural WebAudio loop, not recorded
   music.
 - Sprites are static layered images (no Live2D/rigs). Sprite
-  transparency is extracted from plain white backgrounds.
+  transparency is extracted from plain white backgrounds (flood
+  fill from the border; interior white is preserved). Blinking is a
+  two-frame toggle; the male lead ships with a single expression;
+  the editor's embedded preview does not render presentation
+  effects (transitions/particles/movie are player-only).
 - Windows portable packages are structure-verified only; a real
   Windows run is not yet verified. Android exports generate a
   complete wrapper project; building the APK requires an Android SDK
@@ -95,7 +114,9 @@ Aether 现在可以端到端制作 2D 视觉小说（galgame）：
 - 示例语音为本地合成语音（espeak-ng）——可懂但机械。语音播放
   路径可直接换用真人录音。
 - 背景音乐为程序化 WebAudio 循环，非录制音乐。
-- 立绘为静态分层图（无 Live2D/骨骼绑定）；透明提取要求纯白背景。
+- 立绘为静态分层图（无 Live2D/骨骼绑定）；透明提取为白底边框
+  洪泛（内白保留）。眨眼为两帧切换；男主只有一个表情；编辑器
+  内嵌预览不渲染呈现效果（转场/粒子/影片仅播放器）。
 - Windows 便携包仅做结构验证，真实 Windows 运行尚未验证；
   Android 导出生成完整封装工程，APK 构建需 Android SDK、尚未
   验证。
