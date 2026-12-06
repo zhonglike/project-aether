@@ -1,6 +1,6 @@
 {
   "name": "@aether/engine-core",
-  "version": "0.1.0",
+  "version": "2.2.0",
   "private": true,
   "description": "ECS, scene data model, serialization, command pipeline (zero DOM/Three deps)",
   "type": "module",

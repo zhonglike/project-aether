@@ -1,6 +1,6 @@
 {
   "name": "@aether/agent-tools",
-  "version": "0.1.0",
+  "version": "2.2.0",
   "private": true,
   "description": "Agent tool definitions shared by Gateway/CLI/MCP",
   "type": "module",

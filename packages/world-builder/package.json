@@ -1,6 +1,6 @@
 {
   "name": "@aether/world-builder",
-  "version": "0.1.0",
+  "version": "2.2.0",
   "private": true,
   "type": "module",
   "description": "M5 AI World Building: World Blueprint planning, deterministic world generation via M0, M13 quality loop",

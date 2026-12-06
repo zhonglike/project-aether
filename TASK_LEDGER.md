@@ -108,3 +108,9 @@
 - FID-01..04：已修复并回归；FID-03 导出阻断策略待桥接裁决。
 - 报告：docs/M17_REPORT.md。
 
+## VN 视觉小说（引擎 2.2.0，2026-12-07，分支 vn-galgame，待桥接审查）
+
+- 状态：IMPLEMENTED + TESTED（未自批；不推送、不发布 Release，待桥接裁决）。
+- 内容：@aether/visual-novel（故事格式 v1/校验器/确定性运行时/Kirikiri 对标脚本：标签、call/return、条件行、宏、区域、影片）；播放器 VN 模式全呈现面（转场/分层立绘/粒子/影片/注音/自动跳过/12 存档位缩略图/CG+场景回想/图片按钮）；编辑器 VN 面板（含平台选择）；多平台导出（web 静态+file:// 已验、Windows 结构验、Android 封装工程生成/APK NOT VERIFIED）；示例游戏《潮汐信》双结局；资产管线新增 WebM/MP4 识别。
+- 证据：visual-novel 42/42；E2E vn-galgame / vn-export / vn-editor PASS；docs/VN_REPORT.md、docs/VN_KIRIKIRI_PARITY.md、docs/evidence/vn/。
+- 边界：示例美术隔离登记（非商用）；语音为 espeak-ng 机器人声；BGM 程序化；Windows 真机运行与 Android APK 构建 NOT VERIFIED。

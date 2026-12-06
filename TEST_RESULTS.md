@@ -346,3 +346,13 @@
 | 回归 E2E | m38 PASS、m14-gameplay PASS、editor-m14 PASS、m32-qa PASS、m5-world PASS | 各 docs/evidence/（截图为复跑产物，未纳入提交） |
 | `tools/generate-capability-manifest.mts` + `tools/verify-agent-guide.mts` | manifest 新增 plugins 段；guide verification OK（15 files、46 commands、64 nodes、97 routes） | docs/ai-authoring/ |
 | 失败记录（保留） | 首轮并行回归 SIGTERM（资源争用，非断言失败，单独复跑全绿）；M27-T40 首轮在并行负载下撞脚本执行时限（显式 maxTimeMs 预算修复，断言不变）；T24/T26/T29/T30 首跑失败均为测试/实现真实问题并已修复（WAL epoch 证明、超时状态标记、Transform vec3 对象形、事务崩溃双侧线性化断言） | 本表 + M27_REPORT §3 |
+
+## 2026-12-07 — VN 2.2.0 回归（分支 vn-galgame）
+
+- typecheck：exit 0（全包）。
+- pnpm test：visual-novel 42/42、engine-core 249/249、scripting 52/52、runtime 54/54（递归跑 vitest RPC 超时一次、单独重跑干净）、asset-pipeline 20/20（缩略图测试需 google-chrome 在 PATH）、asset-library 35+3 跳过、localization 18/18、multiplayer 28/28、modeling 54/54、external-tools 38/38、build-export 20/20、perf-lab 42/42、preview 24/24、qa-lab 23/23、world-builder 36/36、plugin-host 28/28（批跑 M27-T27 计时失败一次、单独重跑过）、plugin-sdk 7/7、cli 16/16、editor-ui 4/4、physics 10/10、terrain 15/15、renderer 13/13、providers 17/17。
+- core-host：LOCK-T15/T16/T17/T18 轮换失败（批跑 T15+T16；单独 T15+T17+T18；单文件 T18；T18 单独跑 6.7s 通过、失败跑 25.3s）——1.5 核 VM 兄弟任务负载（load≈5.8）下的看门狗/栅栏计时抖动；本分支 core-host 仅改版本号（src diff 为空）。未削弱断言；安静环境复跑归桥接审查。
+- engine-core 首跑 ENOSPC（/tmp 512MB tmpfs 与兄弟任务共享）；改 workspace TMPDIR 后 249/249。
+- 后端 pytest：17/17（主工作区 venv 链接入 worktree 后；首跑 2 个重启测试因 worktree 无 .venv 路径失败，属环境）。
+- E2E：e2e-vn-galgame PASS（双结局/转场/自动跳过/条件选项/已读持久化/回想/CG 全屏）；e2e-vn-export PASS（静态+file:// 通关、Windows/Android 结构）；e2e-vn-editor PASS；e2e-editor PASS；e2e-m15-preview PASS。
+- 能力清单重生 + verify-agent-guide OK（16 文件/46 命令/64 节点/97 路由）。

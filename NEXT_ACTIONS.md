@@ -87,3 +87,8 @@ ForgeAX 转换器归 Phase 5 M8 子模块 M8-FX — ForgeAX Export Adapter，顺
 - Web/Linux 证据完成并提交（a856bdb、477748a；矩阵+README 见本提交）：Linux SUPPORTED（GPU 性能 NOT VERIFIED 边界明示）、Web EXPERIMENTAL（无头 Chromium+SwiftShader 非真 GPU 硬件、单浏览器引擎）、Windows EXPERIMENTAL 待所有者 PC、macOS/Android/iOS UNSUPPORTED。
 - 所有者 PC 仍待办（Windows 升 SUPPORTED 的全部剩余项）：docs/WINDOWS_REMEDIATION_REPORT.md §10 清单（部署复跑、场景全链路哈希校验、winlock W1–W6 + verify-winlock 回传、walLockMechanism 报告、Windows pytest 回传）；另 Web 真 GPU/多浏览器验证需所有者 PC 或真机浏览器证据。
 - docs/M17_REPORT.md 由主 Agent 在合并 A+B 后撰写；M17 完成送 P 检查点裁决（桥接 #23）。
+
+## VN 2.2.0 交接（2026-12-07）
+
+- 分支 vn-galgame 已完成全部单元（核心/播放器/编辑器/导出/示例/文档），报告 docs/VN_REPORT.md + docs/VN_KIRIKIRI_PARITY.md 就绪，待主 Agent 送桥接审查；审查通过后再合并 master、推送并发布 GitHub Release v2.2.0（草稿 docs/RELEASE_NOTES_2.2.0.md）。
+- 审查后待办：所有者 PC 验证 Windows 便携包真机运行；有 Android SDK 的机器构建 APK 并真机运行（关闭 TD-036 对应项）；Phase 7 的 M18 在 VN 2.2 落地后启动。

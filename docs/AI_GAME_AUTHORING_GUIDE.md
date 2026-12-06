@@ -126,6 +126,8 @@ the manifest `platforms` section.
 | [10-api-reference](ai-authoring/10-api-reference.md) | Exact names/params/routes (generated) |
 | [11-multiplayer](ai-authoring/11-multiplayer.md) | Authoritative multiplayer: host a session, join by address, coop design |
 | [12-localization-accessibility](ai-authoring/12-localization-accessibility.md) | String tables, script text keys, player language/accessibility settings, review-gated translation |
+| [13-plugins](ai-authoring/13-plugins.md) | Sandboxed local plugins: permissions, scene tools, script nodes, panels |
+| [14-visual-novel](ai-authoring/14-visual-novel.md) | Visual novels: story format, validator, runtime, player mode, editor panel, web export |
 
 A complete worked game built by following this guide (the self-scored exam
 dogfood) lives in `ai-authoring/examples/exam-adventure/` with evidence under

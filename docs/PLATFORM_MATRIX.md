@@ -8,7 +8,8 @@ States: **SUPPORTED**（有真机证据：安装/启动/IPC/文件系统/持久�
 | Windows 10/11 x64 | EXPERIMENTAL | 所有者 PC 实测可运行但降级（2026-12-05 TRAE CN 报告）：IPC/锁/fsync/close_scene 修复已完成并在 Linux 回归（docs/WINDOWS_REMEDIATION_REPORT.md）；TD-010 LockFileEx 助手已实现待真机验收（W1–W6 + 故障注入 + 接管）；真实安装/场景全链路/后端 pytest 待所有者 PC 证据（报告 §10 清单）。升 SUPPORTED 需真机全项通过。 |
 | Web (browser, static player/editor) | EXPERIMENTAL | 真浏览器功能证据齐全（2026-12-05，见下表与 docs/evidence/m17-web/：生产编辑器加载、哈希校验的撤销/重做、实时预览游玩、导出游戏在无后端静态服务器上完成任务）。**未升 SUPPORTED 的原因**：SUPPORTED 按定义需真机证据；本轮为无头 Chromium + SwiftShader 软件渲染，非真实 GPU 硬件，且仅单一浏览器引擎（Firefox/Safari 未测）。真实 GPU 渲染与帧率 NOT VERIFIED。 |
 | macOS | UNSUPPORTED | 未验证；代码路径以 POSIX 为主，锁/IPC 需在真实 macOS 硬件上单独验证后方可宣称（无 mac 硬件可测）。 |
-| Android / iOS | UNSUPPORTED | 未实现（无移动运行时目标；导出目标仅预留，见 M17 后续）。 |
+| Android | EXPERIMENTAL | VN/网页导出可生成完整 Android 封装工程（Kotlin WebView 全屏外壳、网页构建离线打包进 assets、存档经 WebView localStorage 持久化；`tools/vn-export.mts --platform android`）。结构与打包载荷由自动测试验证（tests/e2e-vn-export.mts：工程文件齐全、MainActivity 载荷路径、assets 含 VN 构建）。**APK 构建 NOT VERIFIED**：生成环境无 Android SDK/JDK，未产出 APK；发布者须按工程 README 在有 SDK 的机器上 `./gradlew assembleDebug` 并真机运行后方可宣称 APK 可用。引擎宿主（编辑器/后端）不在 Android 上运行，本行仅指导出游戏的封装目标。 |
+| iOS | UNSUPPORTED | 未实现（无 iOS 运行时/封装目标）。 |
 
 ## Linux 十域证据（2026-12-05 复核，docs/evidence/m17-linux/）
 
@@ -41,6 +42,15 @@ States: **SUPPORTED**（有真机证据：安装/启动/IPC/文件系统/持久�
 | security | PASS | 导出包无后端凭据/URL（模式扫描零命中、相对路径）；游玩期间零外部请求 |
 
 维护规则：状态变更须附证据链接（测试报告/真机记录）；降级模式必须明示，不得以 EXPERIMENTAL 冒充 SUPPORTED。
+
+## 视觉小说导出（2.2.0，2026-12-07）
+
+| 目标 | 状态 | 证据与边界 |
+|---|---|---|
+| HTML/Web（静态服务器） | VERIFIED（样本范围） | 导出包在无头 Chrome 中从静态服务器完成 标题→选项→结局 通关（tests/e2e-vn-export.mts PASS）；经典脚本单文件束 + 剧情数据内联，无后端依赖。 |
+| HTML/Web（file:// 本地文件） | VERIFIED（样本范围） | 同一导出包经 file:// 直接打开完成通关（同上 E2E）；存档走 localStorage（file:// 下可用性依浏览器而定，失败时静默降级不崩溃）。 |
+| Windows 便携包 | EXPERIMENTAL | 结构验证通过（启动器 .bat + launch.html + VN 网页载荷 + NOT VERIFIED 说明文件）；**真实 Windows 运行 NOT VERIFIED**（Linux 上制备，与 M8 windows-portable 同口径）。 |
+| Android 封装工程 | EXPERIMENTAL | 工程结构与 assets 载荷验证通过；**APK 构建 NOT VERIFIED**（无 Android SDK，未产出 APK；构建步骤见工程 README）。 |
 
 ## 联机（M34，2026-12-05）
 

@@ -547,3 +547,13 @@
 - 单元 4（0b0a0a3）：Core Host 集成（PluginManager 初始化降级模式、IPC plugins* 管理 scene.admin/调用读 scene.edit、插件提交走 checkpoint+权威丢失处理、关停停沙箱）+ 后端 /plugins 路由（含 samples 包）；preview node-transport err 类型修复（宿主 typecheck 暴露的存量问题）。backend 17/17。
 - 单元 5（2ea6aba）：编辑器插件管理面板（示例/包安装、清单+权限风险视图、授予/撤销、生命周期、声明式面板、命令调用、审计日志+链状态）、api 客户端、App 标签接线、脚本面板插件节点调色板/搜索/编译集成、en/zh-CN 50 键。编辑器构建绿，localization 18/18。
 - 单元 6（0ebe969）：E2E tests/e2e-m27-plugins.mts 32 项 PASS（API 生命周期+默认拒绝+撤销+升级/回滚+节点 defs+恶意包拒绝+审计链+浏览器面板驱动，截图 docs/evidence/m27/）；意卸载误计崩溃修复+回归断言。文档：docs/M27_REPORT.md、docs/PLUGIN_SDK.md、ai-authoring 第 13 章、capability-manifest 新增 plugins 段（生成器+schema+校验器同步）、PLATFORM_MATRIX 插件行、TD-035。边界：本地限定（无市场/托管/自动更新/付费）、原生插件不支持、Windows 沙箱 NOT VERIFIED、沙箱进程级非内核隔离。桥接 #27 待送，未推送、未自批；Phase 6 三模块齐备，#27 通过后送 P6 检查点。
+
+## 2026-12-07 — VN 视觉小说 2.2.0（分支 vn-galgame）
+
+- U1 核心 @aether/visual-novel（f993a3f）：故事格式/校验/确定性运行时/存档哈希/skip 语义；两处真实 bug 经测试修复（skip-read 快照语义、canonical JSON 与 JSON 往返一致）。
+- U2/U3 播放器+示例+E2E（b8fb354）：《潮汐信》16 场景双结局、espeak-ng 126 语音、边框洪泛立绘抠图、双结局 E2E。
+- U4 编辑器+导出+治理：VN 面板（实时校验/预览/平台选择）、vn-export 多平台（web 静态+file://、Windows 便携、Android WebView 封装工程）、美术 24/24 隔离登记、资产管线新增 WebM/MP4。
+- U5 Kirikiri 对标：转场（通用规则图等）、分层立绘+眨眼、粒子、影片层、注音/行内效果、自动/跳过/已读持久化、12 存档位缩略图、系统变量、CG+场景回想、图片按钮、区域跳转、标签/call-return/宏/条件行；示例内容全覆盖练习；42/42 单测 + 三件 E2E PASS。
+- U6 文档/版本/状态：版本 2.2.0、VN_REPORT、VN_KIRIKIRI_PARITY、发布说明草稿（未发布）、指南第 14 章、能力清单重生、PLATFORM_MATRIX Android→EXPERIMENTAL、README 双语「部署到 AI 智能体里」。
+- 回归：typecheck 全绿；pnpm test 全包通过（core-host LOCK-T15–T18 为负载敏感计时抖动，轮换失败、单独跑通过，本分支未改 core-host 源码，记录保留）；后端 pytest 17/17；e2e-editor、e2e-m15-preview PASS。
+- 状态：IMPLEMENTED+TESTED，待桥接审查；未推送、未发布。

@@ -46,6 +46,7 @@ import {
   MP_PROTOCOL_VERSION, MP_ERR, parseClientMessage, listenTcp, listenWs,
   connectTcp, connectWs, createInProcessPair, ROLE_CAPABILITIES, SIM_TICK_RATE,
 } from '../packages/multiplayer/src/index.js';
+import { VnRuntime, validateStory, evalCondition, VN_FORMAT_VERSION, VN_CAPS } from '../packages/visual-novel/src/index.js';
 import {
   generateWorld, demoBlueprint, PRESET_TEMPLATES, buildPresetBlueprint,
   planFromRequirement, parseBlueprint, BLUEPRINT_FORMAT_VERSION,
@@ -289,7 +290,7 @@ function parsePlatforms(): { platform: string; state: string; evidence: string }
 
 // ---- package dependencies ---------------------------------------------------------
 function parsePackageDeps(): Record<string, string[]> {
-  const dirs = ['packages/agent-tools', 'packages/asset-library', 'packages/asset-pipeline', 'packages/build-export', 'packages/editor-ui', 'packages/engine-core', 'packages/external-tools', 'packages/modeling', 'packages/multiplayer', 'packages/perf-lab', 'packages/physics', 'packages/preview', 'packages/providers', 'packages/qa-lab', 'packages/renderer', 'packages/runtime', 'packages/scripting', 'packages/terrain', 'packages/world-builder', 'apps/editor', 'apps/player'];
+  const dirs = ['packages/agent-tools', 'packages/asset-library', 'packages/asset-pipeline', 'packages/build-export', 'packages/editor-ui', 'packages/engine-core', 'packages/external-tools', 'packages/modeling', 'packages/multiplayer', 'packages/perf-lab', 'packages/physics', 'packages/preview', 'packages/providers', 'packages/qa-lab', 'packages/renderer', 'packages/runtime', 'packages/scripting', 'packages/terrain', 'packages/visual-novel', 'packages/world-builder', 'apps/editor', 'apps/player'];
   const out: Record<string, string[]> = {};
   for (const d of dirs) {
     const p = join(ROOT, d, 'package.json');
@@ -504,6 +505,18 @@ const manifest = {
     ],
     notes: 'Authoritative model: clients submit intents; the Core Host validates and commits scene changes only as M0 commands (clients never write scene state directly). Session tokens are hashed at rest; intents carry seq + idempotency keys with anti-replay and bounded reorder; revocation blocks writes at session and M0 layers immediately. Scope: localhost/LAN. Internet NAT traversal and TLS termination are out of scope. Exported static web builds cannot host (browsers cannot listen); hosting requires a running Core Host, browser players join over WebSocket.',
   },
+  visualNovel: {
+    formatVersion: VN_FORMAT_VERSION,
+    caps: VN_CAPS,
+    classes: { VnRuntime: protoSurface(VnRuntime) },
+    functions: ['validateStory', 'evalCondition'].filter((n) => {
+      mustFn(n, { validateStory, evalCondition }[n]);
+      return true;
+    }),
+    playerEntry: 'player build with ?vn=<storyId> (static files under vn/<storyId>/story.json + locales + art + voice)',
+    sample: 'samples/vn-letters-of-the-tide (Letters of the Tide, 16 scenes, 2 endings, zh/en)',
+    notes: 'Story format v1: JSON scenes with backgrounds, sprite placements (left/center/right, expression swap, layered base/face/dress characters with blink), lines (speaker, textKey, per-locale voice refs, labels, conditional when/else lines, quake/flash/SE), choices with flag conditions/effects and optional per-locale image buttons, jumps and call/return to scene:label targets, endings, CG unlocks, macros with parameter substitution, transitions (crossfade/universal rule-image/scroll/mosaic), sprite motion and filters, weather particles, movie layers, clickable regions, BGM crossfades and file-track loop points. Validator rejects dangling targets/labels, duplicate ids and dead ends with located issues; unknown fields are preserved. Runtime is deterministic: backlog ring (cap 500) recording chosen options, skip off/read/all (read-set snapshot semantics, persisted read tracking), save snapshots carry a SHA-256 integrity hash over canonical JSON and restore flags exactly including mid-choice saves. Flag conditions mirror the visual-scripting comparison truth table with strict-type equality. Player VN mode: title screen, separate name window, typewriter dialogue with ruby/inline effects, choices (click/touch/keys 1-9), voice-aware auto mode, Ctrl-hold skip stopping at choices, wheel backlog with voice replay, 12 save slots with thumbnails + quick save/load, persistent system variables, CG gallery with fullscreen view and scene recollection, hide-UI, config (text speed, auto delay, skip-unread, BGM/SE/Voice volumes, window opacity, fullscreen, zh/en runtime switching), voice playback, procedural WebAudio BGM (labeled in settings; not recorded music). Editor VN panel edits scenes/lines/choices with live validation, an embedded runtime preview, and a platform choice (HTML/Windows/Android) wired to tools/vn-export.mts, which builds governed packages through the build path with the license gate enforced: web (static server and file:// both E2E-verified), windows portable (structure-verified, real run NOT VERIFIED), android WebView wrapper project (APK build NOT VERIFIED without an Android SDK). Limits: sprite alpha comes from white-background flood-fill extraction (tools/vn-sprite-alpha.py) — sprites must be generated on plain white backgrounds; sample voices are local espeak-ng TTS (robotic, honestly labeled); no Live2D/skeletal rigs; one story per package in format v1; sample art is license-unverified and quarantined (non-commercial sample). Kirikiri2 parity mapping: docs/VN_KIRIKIRI_PARITY.md.',
+  },
   performance: {
     qualityPresets: QUALITY_PRESETS,
     evidenceClasses: ['VALID', 'CONTAMINATED', 'INVALID'],
@@ -533,6 +546,7 @@ const manifest = {
       { area: 'editor', status: 'VERIFIED', evidence: 'review #11 P3 (M9 editor); e2e editor suites', limits: 'Editor is a read-only mirror; Core Host holds authoritative state.' },
       { area: 'export disposition (severity/disposition separation, waivers)', status: 'VERIFIED', evidence: 'packages/engine-core/test/export-disposition.test.ts; packages/build-export FID03-B tests; tests/e2e-fid03-disposition.mts; review #23 FID-03 ruling', limits: 'Core blocks are not waivable by design. Unknown issue types default to warn, never silent allow.' },
       { area: 'multiplayer (authoritative sessions, intents, sync)', status: 'VERIFIED', evidence: 'packages/multiplayer/test/ (28 tests); tests/e2e-m34-multiplayer.mts multi-process PASS; tests/m34-stress.mts 8/16 clients; tests/e2e-m34-browser.mts panel+player PASS', limits: 'Localhost/LAN scope. NAT traversal/TLS out of scope. Gameplay collision is AABB approximation, not Rapier. Talk-quest progress is session-only. Windows multiplayer NOT real-device verified (Node net is platform-neutral; evidence is Linux).' },
+      { area: 'visual novel (story format, runtime, player mode, editor panel, sample game, platform export)', status: 'VERIFIED', evidence: 'packages/visual-novel/test/ (42 tests: validator, determinism, save integrity incl. JSON round-trip, backlog choice records, flags, skip modes, labels/call-return, conditionals, macros, regions, movie blocking, mid-choice save/restore, A-vs-B divergence on the real sample); tests/e2e-vn-galgame.mts PASS (both endings zh+en, transitions, auto/skip, conditional choices, read-tracking persistence, recollection, CG fullscreen, voice decode); tests/e2e-vn-export.mts PASS (web static + file:// playthroughs, Windows/Android structure); tests/e2e-vn-editor.mts (editor VN tab + platform selector); docs/evidence/vn/', limits: 'Sprite alpha via white-background flood-fill extraction. Sample voices are local espeak-ng TTS (robotic). BGM is procedural WebAudio, not recorded music (loop points apply to file tracks). Blink is a two-frame toggle. Editor preview does not render presentation effects. Windows portable real run NOT VERIFIED; Android APK build NOT VERIFIED (no SDK in evidence environment). Sample art license-unverified, quarantined, non-commercial sample only. Real-device/GPU checks NOT VERIFIED (headless Chrome evidence).' },
     ],
   },
   autoVerificationHooks: [

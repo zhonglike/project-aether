@@ -1,6 +1,6 @@
-LOCK-T19c evidence 2026-12-04T15:06:14.873Z
-{"at":"2026-12-04T15:06:16.535Z","event":"A ready","epoch":1,"hostPid":1926906,"walHelperPid":1927123}
-{"at":"2026-12-04T15:06:16.555Z","event":"A ACK after helper death (frame durable first)","epoch":1,"walHelperPid":1927123,"walOffset":798,"commandId":"t19c-a","revision":1}
-{"at":"2026-12-04T15:06:16.813Z","event":"A second submit refused (holder dead), exit 4","epoch":1,"commandId":"t19c-a2"}
-{"at":"2026-12-04T15:06:18.330Z","event":"B recovered ACKed frame exactly once","epoch":2,"revision":2,"stateHash":"2bd775c64f6d38bb1c74d9e1089d83586394213c94433bf1a4346260f720d3d5"}
+LOCK-T19c evidence 2026-12-06T19:26:48.098Z
+{"at":"2026-12-06T19:26:52.403Z","event":"A ready","epoch":1,"hostPid":111323,"walHelperPid":111373}
+{"at":"2026-12-06T19:26:52.495Z","event":"A ACK after helper death (frame durable first)","epoch":1,"walHelperPid":111373,"walOffset":798,"commandId":"t19c-a","revision":1}
+{"at":"2026-12-06T19:26:52.837Z","event":"A second submit refused (holder dead), exit 4","epoch":1,"commandId":"t19c-a2"}
+{"at":"2026-12-06T19:26:57.095Z","event":"B recovered ACKed frame exactly once","epoch":2,"revision":2,"stateHash":"2bd775c64f6d38bb1c74d9e1089d83586394213c94433bf1a4346260f720d3d5"}
 LOCK-T19c PASS: helper death after durable append keeps ACK truthful; subsequent writes refused; successor recovers ACKed frame exactly once

@@ -1,7 +1,7 @@
 // @aether/engine-core — ECS, scene model, serialization, command pipeline.
 // Zero DOM/Three dependencies (ADR-004).
 export const PACKAGE_NAME = '@aether/engine-core';
-export const PACKAGE_VERSION = '0.1.0';
+export const PACKAGE_VERSION = '2.2.0';
 
 export * from './errors.js';
 export * from './ids.js';

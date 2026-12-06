@@ -221,6 +221,9 @@ importers:
       '@aether/terrain':
         specifier: workspace:*
         version: link:../../packages/terrain
+      '@aether/visual-novel':
+        specifier: workspace:*
+        version: link:../../packages/visual-novel
       react:
         specifier: ^19.0.0
         version: 19.3.1

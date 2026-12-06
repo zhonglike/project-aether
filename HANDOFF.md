@@ -94,3 +94,10 @@
 - 平台状态：Linux SUPPORTED（GPU NOT VERIFIED）、Web EXPERIMENTAL、Windows EXPERIMENTAL（所有者 PC §10 清单待验）、macOS/Android/iOS UNSUPPORTED。M26-ACTION-02 证据提交待桥接关闭。
 - 待主 Agent：推送上述提交；送桥接 #23（P5 裁决：M17 验收 + ACTION-02 关闭 + FID-03 导出阻断策略 + QA 错误阻断导出的发布策略问题）。未宣称 Phase 5 完成。
 - 未验证：Windows 真机全项、真实 GPU、Firefox/Safari、造化宿主兼容。考试游戏关卡软性 KI-2026-12-05-EXAM-GATE 待指南维护者处理。
+
+## VN 2.2.0 交接（2026-12-07）
+
+- 分支 vn-galgame（worktree ~/workspace/aether-vn），基线 master ebd0e58；主工作区 Tidefront WIP 未触碰。
+- 交付：视觉小说全链（核心/播放器/编辑器/多平台导出/示例《潮汐信》）；报告 docs/VN_REPORT.md + docs/VN_KIRIKIRI_PARITY.md；发布说明草稿 docs/RELEASE_NOTES_2.2.0.md（未发布）。
+- 待办：桥接审查 → 合并/推送/发布 v2.2.0；所有者 PC 验 Windows 便携包；有 SDK 机器构建 Android APK（TD-036）；M18 在 VN 落地后启动。
+- 环境备注：worktree 无后端 .venv（已软链主工作区 venv，gitignored）；/tmp tmpfs 512MB 易满，测试用 workspace TMPDIR；pnpm 12.25.1 已重装（VM 重启会丢）。

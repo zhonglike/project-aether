@@ -38,6 +38,8 @@ const screaming = new Set<string>([
   ...manifest.scripting.diagnosticCodes,
   ...(manifest.plugins?.errorCodes ?? []),
   'PLUGIN_SDK', // docs/PLUGIN_SDK.md (real file name)
+  'VN_KIRIKIRI_PARITY', 'PLATFORM_MATRIX', // real docs file names
+  'VN_CAPS', 'VN_FORMAT_VERSION', // real @aether/visual-novel exports (manifest generator imports them)
   'LICENSES', 'HRTF',
   ...manifest.buildExport.buildStates,
   ...manifest.performance.evidenceClasses,

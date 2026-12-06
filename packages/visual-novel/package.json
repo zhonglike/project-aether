@@ -1,1 +1,21 @@
-{"dependencies":{},"description":"Visual novel (galgame) support: story script model + validator, deterministic VN runtime (flags, backlog, save slots, CG unlocks, skip/auto modes). Zero DOM deps in core.","devDependencies":{"@types/node":"^24.0.0"},"exports":{".":"./src/index.ts"},"license":"Apache-2.0","main":"src/index.ts","name":"@aether/visual-novel","private":true,"scripts":{"test":"vitest run","typecheck":"tsc --noEmit -p tsconfig.json"},"type":"module","types":"src/index.ts","version":"2.2.0"}
+{
+  "dependencies": {},
+  "description": "Visual novel (galgame) support: story script model + validator, deterministic VN runtime (flags, backlog, save slots, CG unlocks, skip/auto modes). Zero DOM deps in core.",
+  "devDependencies": {
+    "@types/node": "^24.0.0"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "license": "Apache-2.0",
+  "main": "src/index.ts",
+  "name": "@aether/visual-novel",
+  "private": true,
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "type": "module",
+  "types": "src/index.ts",
+  "version": "2.2.0"
+}

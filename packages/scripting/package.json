@@ -1,6 +1,6 @@
 {
   "name": "@aether/scripting",
-  "version": "0.1.0",
+  "version": "2.2.0",
   "private": true,
   "description": "M14 visual scripting: graph format, compiler/validator, runtime executor, M0 command adapter",
   "type": "module",

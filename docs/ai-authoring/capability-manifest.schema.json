@@ -858,6 +858,9 @@
     },
     "plugins": {
       "type": "object"
+    },
+    "visualNovel": {
+      "type": "object"
     }
   },
   "required": [
@@ -883,7 +886,8 @@
     "autoVerificationHooks",
     "counts",
     "multiplayer",
-    "plugins"
+    "plugins",
+    "visualNovel"
   ],
   "title": "Aether capability manifest",
   "type": "object"
