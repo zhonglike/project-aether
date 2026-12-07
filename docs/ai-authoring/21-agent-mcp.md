@@ -85,7 +85,7 @@ drift-checked with `--check`).
 | `aether_command_status` | edit/admin† | Safe retry resolving a command's terminal result. |
 | `aether_scene_transaction` | edit/admin† | Atomic ≤64 commands, one undo step. |
 | `aether_scene_undo` / `aether_scene_redo` | edit | Own actor's edits only; force is never exposed. |
-| `aether_asset_import` | edit | Base64 ≤8MB decoded; M2 pipeline only (staging → license → publish). Idempotent. |
+| `aether_asset_import` | edit | Base64 ≤8MB decoded; M2 pipeline + library registration (unverified license → quarantine: non-commercial export OK, commercial blocked until a human records a real license). Idempotent. |
 | `aether_asset_list` | read | Assets registered in the scene. |
 | `aether_qa_run` | read (disposition: admin) | Registered checks only: `world-quality`, `export-disposition`. |
 | `aether_export_build` | admin | Controlled build flow; `waivers` rejected. Idempotent. |
