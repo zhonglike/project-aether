@@ -255,6 +255,9 @@ importers:
 
   apps/player:
     dependencies:
+      '@aether/animation':
+        specifier: workspace:*
+        version: link:../../packages/animation
       '@aether/engine-core':
         specifier: workspace:*
         version: link:../../packages/engine-core
@@ -284,6 +287,19 @@ importers:
         specifier: workspace:*
         version: link:../engine-core
 
+  packages/animation:
+    dependencies:
+      '@aether/engine-core':
+        specifier: workspace:*
+        version: link:../engine-core
+    devDependencies:
+      '@aether/modeling':
+        specifier: workspace:*
+        version: link:../modeling
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.19.4
+
   packages/asset-library:
     dependencies:
       '@aether/asset-pipeline':
@@ -299,6 +315,9 @@ importers:
 
   packages/asset-pipeline:
     dependencies:
+      '@aether/animation':
+        specifier: workspace:*
+        version: link:../animation
       '@aether/engine-core':
         specifier: workspace:*
         version: link:../engine-core
@@ -536,6 +555,9 @@ importers:
 
   packages/renderer:
     dependencies:
+      '@aether/animation':
+        specifier: workspace:*
+        version: link:../animation
       '@aether/engine-core':
         specifier: workspace:*
         version: link:../engine-core
@@ -552,6 +574,9 @@ importers:
 
   packages/runtime:
     dependencies:
+      '@aether/animation':
+        specifier: workspace:*
+        version: link:../animation
       '@aether/engine-core':
         specifier: workspace:*
         version: link:../engine-core

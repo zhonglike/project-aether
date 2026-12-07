@@ -328,5 +328,22 @@ export function builtinRegistry(): ComponentRegistry {
       once: { type: 'boolean', default: true },
     },
   });
+  // ---- G3 skeletal animation (2.3.0) ------------------------------------
+  r.register({
+    type: 'Animator',
+    fields: {
+      // AnimStateMachineDef (see animation.ts) or null for direct clip.
+      stateMachine: { type: 'any', default: null },
+      // Direct clip playback when stateMachine is null.
+      clip: { type: 'string', default: '' },
+      // Authored current state (runtime playback state is presentation).
+      currentState: { type: 'string', default: '' },
+      // Parameter values by name (float|bool|trigger).
+      parameters: { type: 'any', default: {} },
+      playing: { type: 'boolean', default: true },
+      speed: { type: 'number', default: 1, min: 0 },
+      rootMotion: { type: 'boolean', default: false },
+    },
+  });
   return r;
 }

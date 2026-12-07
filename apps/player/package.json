@@ -12,6 +12,7 @@
     "build": "vite build"
   },
   "dependencies": {
+    "@aether/animation": "workspace:*",
     "@aether/engine-core": "workspace:*",
     "@aether/multiplayer": "workspace:*",
     "@aether/renderer": "workspace:*",

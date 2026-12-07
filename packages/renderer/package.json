@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "three": "^0.187.0",
+    "@aether/animation": "workspace:*",
     "@aether/engine-core": "workspace:*",
     "@aether/terrain": "workspace:*"
   },

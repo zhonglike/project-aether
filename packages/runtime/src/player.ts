@@ -52,6 +52,11 @@ export class PlayerController {
   cameraMode: CameraMode = 'third';
   animState: AnimState = 'idle';
   speed = 0; // current horizontal speed (for animation/HUD)
+  /** G3: root-motion drive scale applied to commanded speed (1 = off). */
+  speedScale = 1;
+  /** G3: true on the update where the character leaves the ground upward. */
+  justJumped = false;
+  private wasGrounded = true;
   private animTime = 0;
 
   constructor(
@@ -65,6 +70,7 @@ export class PlayerController {
 
   get position(): Vec3 { return this.character.state.position; }
   get grounded(): boolean { return this.character.state.grounded; }
+  get verticalVelocity(): number { return this.character.state.velocityY; }
 
   teleport(pos: Vec3, yaw: number, pitch = 0): void {
     this.character.state.position = { ...pos };
@@ -99,7 +105,7 @@ export class PlayerController {
     if (input.held.has('moveLeft')) ix -= 1;
     const len = Math.hypot(ix, iz);
     const sprint = input.held.has('sprint') && len > 0;
-    const speed = this.config.walkSpeed * (sprint ? this.config.sprintMultiplier : 1);
+    const speed = this.config.walkSpeed * (sprint ? this.config.sprintMultiplier : 1) * this.speedScale;
     this.speed = len > 0 ? speed : 0;
 
     const f = this.forward();
@@ -115,6 +121,8 @@ export class PlayerController {
 
     // Animation state from physics truth (not input intent).
     const vy = this.character.state.velocityY;
+    this.justJumped = this.wasGrounded && !this.grounded && vy > 0.5;
+    this.wasGrounded = this.grounded;
     if (!this.grounded) this.animState = vy > 0.5 ? 'jump' : 'fall';
     else if (this.speed === 0) this.animState = 'idle';
     else this.animState = sprint ? 'run' : 'walk';

@@ -1,7 +1,7 @@
 // Three.js WebGL2 backend. WebGPU/ray-tracing/upscaling are reported honestly
 // as unsupported on this backend (native/WebGPU backends are separate slots).
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { SkeletalAnimator, type SkeletalEntityInfo, type AnimationPreviewOverride } from './skeletal-animation.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import type { EntityData, SceneData } from '@aether/engine-core';
 import type { AssetResolver, BackendCapabilities, IRenderBackend, QualitySettings, RenderStats } from './backend.js';
@@ -123,9 +123,8 @@ export class ThreeBackend implements IRenderBackend {
   private scene = new THREE.Scene();
   private camera: THREE.PerspectiveCamera;
   private groups = new Map<string, THREE.Group>();
-  private mixers = new Map<string, THREE.AnimationMixer>();
-  private loader = new GLTFLoader();
-  private loadedAssets = new Map<string, THREE.Object3D>();
+  /** G3: skeletal animation (per-entity clones + mixers + state machines). */
+  private skeletal = new SkeletalAnimator();
   private clock = new FrameClock();
   private lastFrameMs = 0;
   private fpsEma = 60;
@@ -239,12 +238,16 @@ export class ThreeBackend implements IRenderBackend {
     for (const entity of Object.values(scene.entities)) {
       await this.syncEntityContent(entity, resolveAsset);
     }
+    // Pass 3.5 (G3): authored Animator changes re-sync without mesh rebuilds.
+    for (const entity of Object.values(scene.entities)) {
+      if (entity.components['Animator']) this.skeletal.syncAnimator(entity.id, entity.components['Animator']);
+    }
     // Remove stale
     for (const [id, group] of this.groups) {
       if (!seen.has(id)) {
         group.parent?.remove(group);
         this.groups.delete(id);
-        this.mixers.delete(id);
+        this.skeletal.detach(id);
       }
     }
     // Scene camera component (first found) when no editor override
@@ -300,11 +303,12 @@ export class ThreeBackend implements IRenderBackend {
     });
     if (group.userData['contentSig'] === sig) return;
     group.userData['contentSig'] = sig;
-    // Clear previous content (keep child entity groups)
+    // Clear previous content (keep child entity groups). G3: animated
+    // clones are owned by SkeletalAnimator — detach disposes them.
     for (const child of [...group.children]) {
       if (!child.userData['entityId']) group.remove(child);
     }
-    this.mixers.delete(entity.id);
+    this.skeletal.detach(entity.id);
 
     const mr = entity.components['MeshRenderer'];
     if (mr) {
@@ -318,7 +322,7 @@ export class ThreeBackend implements IRenderBackend {
       this.builtMaterials.push(built);
       let object: THREE.Object3D | null = null;
       if (meshRef?.assetId) {
-        object = await this.loadAssetObject(meshRef.assetId, resolveAsset, entity.id);
+        object = await this.loadAssetObject(meshRef.assetId, resolveAsset, entity);
       }
       if (!object) {
         const primitive = typeof mr['primitive'] === 'string' && mr['primitive'] ? mr['primitive'] : (meshRef as { primitive?: string } | undefined)?.primitive;
@@ -362,31 +366,25 @@ export class ThreeBackend implements IRenderBackend {
     }
   }
 
-  private async loadAssetObject(assetId: string, resolveAsset: AssetResolver, entityId: string): Promise<THREE.Object3D | null> {
-    const cached = this.loadedAssets.get(assetId);
-    if (cached) return cached.clone(true);
-    const bytes = await resolveAsset(assetId);
-    if (!bytes) return null;
-    try {
-      const gltf = await this.loader.parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer, '');
-      const obj = gltf.scene;
-      this.loadedAssets.set(assetId, obj);
-      if (gltf.animations.length > 0) {
-        const mixer = new THREE.AnimationMixer(obj);
-        for (const clip of gltf.animations) mixer.clipAction(clip).play();
-        this.mixers.set(entityId, mixer);
+  private async loadAssetObject(assetId: string, resolveAsset: AssetResolver, entity: EntityData): Promise<THREE.Object3D | null> {
+    // G3: assets load once into SkeletalAnimator; each entity receives
+    // its own skeleton-aware clone with its own mixer/state machine.
+    if (!this.skeletal.hasAsset(assetId)) {
+      const bytes = await resolveAsset(assetId);
+      if (!bytes) {
+        this.skeletal.attach(entity.id, assetId, entity.components['Animator']);
+        return null;
       }
-      return obj.clone(true);
-    } catch {
-      return null;
+      await this.skeletal.loadAsset(assetId, bytes);
     }
+    return this.skeletal.attach(entity.id, assetId, entity.components['Animator']);
   }
 
   render(): void {
     if (!this.renderer) return;
     const start = performance.now();
     const dt = this.clock.getDelta();
-    for (const mixer of this.mixers.values()) mixer.update(dt);
+    this.skeletal.update(dt);
     for (const built of this.builtMaterials) built.tick(this.clock.elapsedTime);
     const cam = this.editorCamera ?? this.camera;
     this.terrain.update({ x: cam.position.x, z: cam.position.z }, this.clock.elapsedTime);
@@ -619,7 +617,38 @@ export class ThreeBackend implements IRenderBackend {
   }
 
   dispose(): void {
+    this.skeletal.dispose();
     this.renderer?.dispose();
     this.renderer = null;
+  }
+
+  // ---- G3 skeletal animation -------------------------------------------
+  animationInfo(entityId: string): SkeletalEntityInfo | null {
+    return this.skeletal.info(entityId);
+  }
+
+  setAnimationPreview(entityId: string, preview: AnimationPreviewOverride | null): void {
+    this.skeletal.setPreview(entityId, preview);
+  }
+
+  setAnimationParams(entityId: string, params: Record<string, number | boolean>): void {
+    this.skeletal.setRuntimeParams(entityId, params);
+  }
+
+  triggerAnimation(entityId: string, name: string): void {
+    this.skeletal.triggerRuntime(entityId, name);
+  }
+
+  animationStats(): { animatedEntities: number; mixers: number; loadedAssets: number } {
+    return {
+      animatedEntities: this.skeletal.animatedEntityCount,
+      mixers: this.skeletal.mixerCount,
+      loadedAssets: this.skeletal.loadedAssetCount,
+    };
+  }
+
+  /** G3: unload an animation asset (entities using it detach first). */
+  unloadAnimationAsset(assetId: string): void {
+    this.skeletal.unloadAsset(assetId);
   }
 }

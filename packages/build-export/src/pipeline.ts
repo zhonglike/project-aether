@@ -290,6 +290,14 @@ export function buildProject(project: BuildProject, opts: BuildOptions): BuildRe
       if (bytes) cacheHits++; else { cacheMisses++; bytes = a.bytes; cache.put(inputHash, bytes); }
       writeOut(`assets/${a.assetId}.${a.ext}`, bytes, 'asset');
     }
+    // G3: asset index so the player can resolve assetId → file without
+    // guessing extensions (skeletal models are binary GLB payloads).
+    const assetIndex: Record<string, string> = {};
+    for (const ca of closure.assets) {
+      const a = assetById.get(ca.assetId)!;
+      assetIndex[a.assetId] = `${a.assetId}.${a.ext}`;
+    }
+    writeOut('assets/index.json', new TextEncoder().encode(JSON.stringify(assetIndex, null, 2)), 'asset-index');
     writeOut('LICENSES.txt', new TextEncoder().encode(lic.licensesManifest), 'license');
     // M35: locale resources ship with the game (game tables; the player
     // bundle also embeds them, but loose files let authors patch text

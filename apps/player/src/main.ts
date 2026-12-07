@@ -8,7 +8,8 @@ import {
   GameRuntime, InputSource, InputMap, DEFAULT_BINDINGS, AudioEngine,
   type ActionName, type InputFrame, type SaveStorage,
 } from '@aether/runtime';
-import type { SceneData } from '@aether/engine-core';
+import type { SceneData, AnimClipInfo } from '@aether/engine-core';
+import { inspectGltfAnimation } from '@aether/animation';
 import {
   StringTableSet, SubtitleTrack, normalizeA11y, rebind, validateBindings,
   translate as coreTranslate, type LocaleTable,
@@ -147,6 +148,45 @@ async function main(): Promise<void> {
       if (npc && typeof npc['displayNameKey'] === 'string' && typeof npc['displayName'] === 'string') npcNameKeys.set(npc['displayName'], npc['displayNameKey']);
     }
   };
+  // G3: asset resolution (exported games ship assets/index.json +
+  // assets/<assetId>.<ext>). Bytes are cached; clip metadata is
+  // registered with the runtime before load so animators can build.
+  const assetBytesCache = new Map<string, Uint8Array | null>();
+  let assetIndex: Record<string, string> | null = null;
+  const resolveAsset = async (assetId: string): Promise<Uint8Array | null> => {
+    if (assetBytesCache.has(assetId)) return assetBytesCache.get(assetId)!;
+    if (!assetIndex) {
+      try {
+        const r = await fetch('assets/index.json');
+        assetIndex = r.ok ? (await r.json()) as Record<string, string> : {};
+      } catch { assetIndex = {}; }
+    }
+    const candidates = assetIndex[assetId]
+      ? [`assets/${assetIndex[assetId]}`]
+      : [`assets/${assetId}.glb`, `assets/${assetId}.gltf`];
+    let bytes: Uint8Array | null = null;
+    for (const url of candidates) {
+      try {
+        const r = await fetch(url);
+        if (r.ok) { bytes = new Uint8Array(await r.arrayBuffer()); break; }
+      } catch { /* try next candidate */ }
+    }
+    assetBytesCache.set(assetId, bytes);
+    return bytes;
+  };
+  const collectAnimationClips = async (scene: SceneData): Promise<Map<string, AnimClipInfo[]>> => {
+    const map = new Map<string, AnimClipInfo[]>();
+    const assetIds = new Set<string>();
+    for (const e of Object.values(scene.entities)) {
+      const assetId = (e.components['MeshRenderer']?.['mesh'] as { assetId?: string } | undefined)?.assetId;
+      if (assetId && e.components['Animator']) assetIds.add(assetId);
+    }
+    for (const assetId of assetIds) {
+      const bytes = await resolveAsset(assetId);
+      if (bytes) map.set(assetId, inspectGltfAnimation(bytes).clips);
+    }
+    return map;
+  };
   const loadSceneById = async (id: string, keepState: boolean) => {
     let scene = sceneCache.get(id);
     if (!scene) {
@@ -154,7 +194,8 @@ async function main(): Promise<void> {
       sceneCache.set(id, scene);
     }
     indexSceneKeys(scene);
-    await runtime.load(structuredClone(scene), { keepState });
+    const animationClips = await collectAnimationClips(scene);
+    await runtime.load(structuredClone(scene), { keepState, animationClips });
   };
   await loadSceneById('scene1', false);
   $('loading').style.display = 'none';
@@ -418,11 +459,15 @@ async function main(): Promise<void> {
   const auto = qs.get('auto') === '1' || qs.get('auto') === 'win';
   const autoWin = qs.get('auto') === 'win';
   const speed = Math.max(1, Math.min(30, Number(qs.get('speed') ?? 1) || 1));
-  const winTargets = [
-    { x: 10, z: 5 },
-    { x: -20, z: -8 },
-    { x: 84, z: 4 },
-  ];
+  // G3: scenes may declare their own auto-play targets (settings.autoTargets).
+  const sceneTargets = runtime.renderScene?.settings?.['autoTargets'];
+  const winTargets = Array.isArray(sceneTargets) && sceneTargets.length > 0
+    ? (sceneTargets as { x: number; z: number }[])
+    : [
+      { x: 10, z: 5 },
+      { x: -20, z: -8 },
+      { x: 84, z: 4 },
+    ];
   let winStage = 0;
   let autoInteracted = false;
 
@@ -437,6 +482,16 @@ async function main(): Promise<void> {
     })),
     win: [...runtime.state.quests.values()].every((q) => q.status === 'complete'),
     diagnostics: tables.getDiagnostics().map((d) => d.kind),
+    // G3: skeletal animation evidence for tests/diagnostics.
+    animation: {
+      player: backend.animationInfo('__player'),
+      stats: backend.animationStats(),
+      runtimePlayer: runtime.animatorState('__player'),
+      errors: runtime.animationErrors,
+    },
+    playerPos: runtime.player ? { ...runtime.player.position } : null,
+    playerAnimState: runtime.player?.animState ?? null,
+    renderStats: backend.stats(),
   });
 
   let last = performance.now();
@@ -524,7 +579,7 @@ async function main(): Promise<void> {
     updateHud();
     renderSubtitles();
     if (runtime.renderScene) {
-      void backend.syncScene(runtime.renderScene, async () => null).then(() => backend.render());
+      void backend.syncScene(runtime.renderScene, resolveAsset).then(() => backend.render());
     }
   };
 

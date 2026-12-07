@@ -12,6 +12,10 @@ import { riverWaterLevel, bridgeDeckHeight, planTown, type BuildingPlan } from '
 import { generateTerrain, terrainFromDescription, type TerrainPreset } from './terrain-gen.js';
 import type { Footprint, Scope } from './footprints.js';
 import { stateHash, validateSceneData } from './serialize.js';
+import {
+  validateStateMachine, validateAnimatorComponent, normalizeStateMachine,
+  defaultAnimParameters, type AnimStateMachineDef,
+} from './animation.js';
 
 export interface AssetRef { assetId: string; contentHash?: string | undefined }
 
@@ -1546,6 +1550,141 @@ export const BUILTIN_COMMANDS: CommandDef[] = [
       const pos = params['position'] as { x: number; y: number; z: number } | undefined;
       if (pos && typeof pos.x === 'number') e.components['Transform']!['position'] = { x: pos.x, y: pos.y ?? 0, z: pos.z ?? 0 };
       state.entities[e.id] = e;
+    },
+  },
+  // ---- G3 skeletal animation (2.3.0) -------------------------------------
+  // Authoritative animation state changes. Playback clocks stay
+  // presentation-local; what M0 owns is the definition + commanded
+  // state/parameters/playback flags, all WAL-committed and undoable.
+  {
+    type: 'animation.setStateMachine',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params) => ({
+      read: [{ kind: 'existence', entityId: str(params, 'entityId') }],
+      write: [{ kind: 'component', entityId: str(params, 'entityId'), componentType: 'Animator' }],
+    }),
+    validate: (params, state) => {
+      mustUnlocked(state, str(params, 'entityId'));
+      const sm = params['stateMachine'];
+      if (sm !== null) {
+        const errors = validateStateMachine(sm);
+        if (errors.length > 0) throw new AetherError(ERR.VALIDATION, errors.join('; '), { errors });
+      }
+    },
+    apply: (params, state, ctx) => {
+      const e = mustEntity(state, str(params, 'entityId'));
+      const existing = e.components['Animator'] ?? ctx.registry.create('Animator');
+      const sm = params['stateMachine'];
+      if (sm === null) {
+        e.components['Animator'] = { ...existing, stateMachine: null, currentState: '' };
+      } else {
+        const def = normalizeStateMachine(structuredClone(sm) as AnimStateMachineDef);
+        e.components['Animator'] = {
+          ...existing,
+          stateMachine: def,
+          currentState: def.initialState,
+          parameters: defaultAnimParameters(def),
+        };
+      }
+    },
+  },
+  {
+    type: 'animation.setState',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params) => ({
+      read: [{ kind: 'existence', entityId: str(params, 'entityId') }],
+      write: [{ kind: 'field', entityId: str(params, 'entityId'), componentType: 'Animator', field: 'currentState' }],
+    }),
+    validate: (params, state) => {
+      mustUnlocked(state, str(params, 'entityId'));
+      const e = mustEntity(state, str(params, 'entityId'));
+      const anim = e.components['Animator'];
+      if (!anim) throw new AetherError(ERR.VALIDATION, `entity ${str(params, 'entityId')} has no Animator component`);
+      const target = str(params, 'state');
+      const sm = anim['stateMachine'] as AnimStateMachineDef | null;
+      if (sm) {
+        if (!sm.states.some((s) => s.name === target)) {
+          throw new AetherError(ERR.VALIDATION, `state '${target}' is not defined in the entity's state machine`);
+        }
+      } else if (typeof anim['clip'] !== 'string' || anim['clip'] === '') {
+        throw new AetherError(ERR.VALIDATION, 'entity Animator has neither a state machine nor a direct clip');
+      }
+    },
+    apply: (params, state, ctx) => {
+      const e = mustEntity(state, str(params, 'entityId'));
+      const existing = e.components['Animator'] ?? ctx.registry.create('Animator');
+      const sm = existing['stateMachine'] as AnimStateMachineDef | null;
+      e.components['Animator'] = sm
+        ? { ...existing, currentState: str(params, 'state') }
+        : { ...existing, clip: str(params, 'state') };
+    },
+  },
+  {
+    type: 'animation.setParameter',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params) => ({
+      read: [{ kind: 'existence', entityId: str(params, 'entityId') }],
+      write: [{ kind: 'field', entityId: str(params, 'entityId'), componentType: 'Animator', field: 'parameters' }],
+    }),
+    validate: (params, state) => {
+      mustUnlocked(state, str(params, 'entityId'));
+      const e = mustEntity(state, str(params, 'entityId'));
+      const anim = e.components['Animator'];
+      if (!anim) throw new AetherError(ERR.VALIDATION, `entity ${str(params, 'entityId')} has no Animator component`);
+      const name = str(params, 'name');
+      const value = params['value'];
+      if (typeof value !== 'number' && typeof value !== 'boolean') {
+        throw new AetherError(ERR.VALIDATION, 'param value must be a number or boolean');
+      }
+      if (typeof value === 'number' && !Number.isFinite(value)) throw new AetherError(ERR.VALIDATION, 'param value must be finite');
+      const sm = anim['stateMachine'] as AnimStateMachineDef | null;
+      if (sm) {
+        const pdef = sm.parameters.find((p) => p.name === name);
+        if (!pdef) throw new AetherError(ERR.VALIDATION, `parameter '${name}' is not defined in the entity's state machine`);
+        if (pdef.type === 'float' && typeof value !== 'number') throw new AetherError(ERR.VALIDATION, `parameter '${name}' is float; value must be a number`);
+        if (pdef.type !== 'float' && typeof value !== 'boolean') throw new AetherError(ERR.VALIDATION, `parameter '${name}' is ${pdef.type}; value must be a boolean`);
+      }
+    },
+    apply: (params, state, ctx) => {
+      const e = mustEntity(state, str(params, 'entityId'));
+      const existing = e.components['Animator'] ?? ctx.registry.create('Animator');
+      const parameters = { ...((existing['parameters'] ?? {}) as Record<string, unknown>) };
+      parameters[str(params, 'name')] = params['value'];
+      e.components['Animator'] = { ...existing, parameters };
+    },
+  },
+  {
+    type: 'animation.setPlayback',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params) => ({
+      read: [{ kind: 'existence', entityId: str(params, 'entityId') }],
+      write: [{ kind: 'component', entityId: str(params, 'entityId'), componentType: 'Animator' }],
+    }),
+    validate: (params, state) => {
+      mustUnlocked(state, str(params, 'entityId'));
+      const e = mustEntity(state, str(params, 'entityId'));
+      if (!e.components['Animator']) throw new AetherError(ERR.VALIDATION, `entity ${str(params, 'entityId')} has no Animator component`);
+      const merged = { ...e.components['Animator'] };
+      if (params['playing'] !== undefined) merged['playing'] = params['playing'];
+      if (params['speed'] !== undefined) merged['speed'] = params['speed'];
+      if (params['rootMotion'] !== undefined) merged['rootMotion'] = params['rootMotion'];
+      if (params['clip'] !== undefined) merged['clip'] = params['clip'];
+      const errors = validateAnimatorComponent(merged);
+      if (errors.length > 0) throw new AetherError(ERR.VALIDATION, errors.join('; '), { errors });
+    },
+    apply: (params, state, ctx) => {
+      const e = mustEntity(state, str(params, 'entityId'));
+      const existing = e.components['Animator'] ?? ctx.registry.create('Animator');
+      const next = { ...existing };
+      if (params['playing'] !== undefined) next['playing'] = params['playing'];
+      if (params['speed'] !== undefined) next['speed'] = params['speed'];
+      if (params['rootMotion'] !== undefined) next['rootMotion'] = params['rootMotion'];
+      if (params['clip'] !== undefined) next['clip'] = params['clip'];
+      e.components['Animator'] = next;
     },
   },
   {

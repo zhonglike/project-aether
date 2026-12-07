@@ -1,0 +1,26 @@
+{
+  "failures": 0,
+  "evidence": {
+    "m18RestoreHash": "95a1b7431933bb258f5c762c590582ba5e56ce519c71aae9d46795aa261628e9",
+    "m28BackupId": "b1-47898b9e",
+    "rootMotion": {
+      "walked": 4.2044443702325225,
+      "rootSum": 4.143333249141769
+    },
+    "visitedStates": [
+      "idle",
+      "walk",
+      "run",
+      "jump",
+      "fall"
+    ],
+    "robotState": {
+      "state": "walk",
+      "stateTime": 6.1499999999999835,
+      "params": {
+        "speed": 1.4999999999999944
+      }
+    },
+    "boneMovementM": 0.7941147325862112
+  }
+}

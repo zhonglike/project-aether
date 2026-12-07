@@ -1,0 +1,88 @@
+{
+  "generator": "tools/generate-g3-characters.mts",
+  "assets": {
+    "hero.glb": {
+      "sha256": "ee4671973ca9a7e81c859c4dd3eb707ca70d9fe1ba0b8d3234e45140c6b9d6d1",
+      "bytes": 49592,
+      "joints": 16,
+      "jointNames": [
+        "root",
+        "spine",
+        "chest",
+        "head",
+        "shoulderL",
+        "elbowL",
+        "handL",
+        "shoulderR",
+        "elbowR",
+        "handR",
+        "hipL",
+        "kneeL",
+        "footL",
+        "hipR",
+        "kneeR",
+        "footR"
+      ],
+      "clips": [
+        {
+          "name": "idle",
+          "duration": 2,
+          "hasRootMotion": true
+        },
+        {
+          "name": "walk",
+          "duration": 0.800000011920929,
+          "hasRootMotion": true
+        },
+        {
+          "name": "run",
+          "duration": 0.550000011920929,
+          "hasRootMotion": true
+        },
+        {
+          "name": "jump",
+          "duration": 0.6000000238418579,
+          "hasRootMotion": true
+        },
+        {
+          "name": "fall",
+          "duration": 0.5,
+          "hasRootMotion": true
+        }
+      ],
+      "provenance": "original procedural generation (this script); no external assets"
+    },
+    "robot.glb": {
+      "sha256": "dc3f8528329ccf38533e585f57aeaeea501ddd8d143d974cea2cf3ad50337a30",
+      "bytes": 35904,
+      "joints": 12,
+      "jointNames": [
+        "root",
+        "body",
+        "head",
+        "antenna",
+        "legFL",
+        "shinFL",
+        "legFR",
+        "shinFR",
+        "legBL",
+        "shinBL",
+        "legBR",
+        "shinBR"
+      ],
+      "clips": [
+        {
+          "name": "idle",
+          "duration": 2.4000000953674316,
+          "hasRootMotion": true
+        },
+        {
+          "name": "walk",
+          "duration": 0.699999988079071,
+          "hasRootMotion": true
+        }
+      ],
+      "provenance": "original procedural generation (this script); no external assets"
+    }
+  }
+}
