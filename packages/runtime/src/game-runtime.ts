@@ -16,7 +16,7 @@
 import type { EntityData, SceneData } from '@aether/engine-core';
 import { sampleHeight, type AnimClipInfo, type AnimStateMachineDef } from '@aether/engine-core';
 import { AnimatorRuntime } from '@aether/animation';
-import { PhysicsWorld } from '@aether/physics';
+import { PhysicsWorld, headingDegFromQuaternion } from '@aether/physics';
 import { PlayerController, playerConfigFromScene } from './player.js';
 import { GameState, parseSave, type QuestDef, type SaveData, type SaveStorage } from './game-state.js';
 import { NpcAgent, buildNavGrid, type NpcConfig } from './npc-agent.js';
@@ -266,11 +266,46 @@ export class GameRuntime {
     if (!race) return null;
     const displayNames: Record<string, string> = {};
     for (const e of this.racing.entryList) displayNames[e.racerId] = e.displayName;
-    return buildRacingView(race, this.racing.state().vehicles, this.racing.humanRacerId, {
+    const vehicles: Record<string, { speedKmh: number; position: { x: number; z: number }; headingDeg: number }> = {};
+    for (const [id, v] of Object.entries(this.racing.state().vehicles)) {
+      vehicles[id] = {
+        speedKmh: v.speedKmh,
+        position: { x: v.position.x, z: v.position.z },
+        headingDeg: headingDegFromQuaternion(v.quaternion),
+      };
+    }
+    const checkpointPositions: Record<string, { x: number; z: number }> = {};
+    for (const cp of this.racing.currentTrack?.checkpoints ?? []) {
+      checkpointPositions[cp.id] = { x: cp.position.x, z: cp.position.z };
+    }
+    return buildRacingView(race, vehicles, this.racing.humanRacerId, {
       displayNames,
       nowStep: this.racing.mirrorStep,
       countdownLeft: this.racing.countdownLeftLive,
+      checkpointPositions,
     });
+  }
+
+  /**
+   * G5 U5: HUD pause button path. Toggles the authoritative race
+   * pause through the same session calls the keyboard 'pause'
+   * action uses in step() (racing.pause / racing.resume M0
+   * commands); returns the core rejection message or null.
+   */
+  async racingTogglePause(): Promise<string | null> {
+    if (!this.racing) return 'no racing session';
+    return this.racing.isPaused ? this.racing.resume() : this.racing.pause();
+  }
+
+  /**
+   * G5 U5: HUD respawn button path. Manual respawn of the human
+   * racer via the session API (racing.respawn M0 command +
+   * teleport to the last passed checkpoint); returns the core
+   * rejection message or null.
+   */
+  async racingRespawnHuman(): Promise<string | null> {
+    if (!this.racing) return 'no racing session';
+    return this.racing.respawn(this.racing.humanRacerId);
   }
 
   private buildAnimator(entityId: string, animator: Record<string, unknown> | undefined, assetId: string): void {

@@ -21,6 +21,7 @@ import { captureScreenshot, downloadBytes, type ScreenshotResult } from './scree
 import { PlayerMultiplayer, mountJoinUi } from './multiplayer.js';
 import { mountRpgUi, type RpgUi } from './rpg-ui.js';
 import { mountCardsUi, type CardsUi } from './cards-ui.js';
+import { mountRacingUi, type RacingUi } from './racing-ui.js';
 import { chooseCardsAction } from '@aether/cards';
 
 // ---------- M35 localization + settings ----------
@@ -520,6 +521,9 @@ async function main(): Promise<void> {
     rpgBot: { busy: rpgBotBusy, error: rpgBotError, target: rpgBotTarget },
     // G4: cards session evidence for tests/diagnostics.
     cards: runtime.cardsState(),
+    // G5: racing session + HUD view evidence for tests/diagnostics.
+    racing: runtime.racingState(),
+    racingView: runtime.racingView(),
     renderStats: backend.stats(),
   });
 
@@ -535,6 +539,13 @@ async function main(): Promise<void> {
   const ensureCardsUi = () => {
     if (runtime.cards && !cardsUi) cardsUi = mountCardsUi(runtime, (key, vars) => t(key, vars));
     if (!runtime.cards && cardsUi) { cardsUi.dispose(); cardsUi = null; }
+  };
+
+  // G5: racing HUD overlay (mounted lazily when a racing scene loads).
+  let racingUi: RacingUi | null = null;
+  const ensureRacingUi = () => {
+    if (runtime.racing && !racingUi) racingUi = mountRacingUi(runtime, (key, vars) => t(key, vars));
+    if (!runtime.racing && racingUi) { racingUi.dispose(); racingUi = null; }
   };
 
   // G4: settings.autoBot='cards' — drives the human seat with the
@@ -989,6 +1000,11 @@ async function main(): Promise<void> {
     if (rpgUi && runtime.rpg) rpgUi.update(runtime.rpgState()!);
     ensureCardsUi();
     if (cardsUi && runtime.cards) cardsUi.update(runtime.cardsState()!);
+    ensureRacingUi();
+    if (racingUi && runtime.racing) {
+      const view = runtime.racingView();
+      if (view) racingUi.update(view);
+    }
     if (runtime.renderScene) {
       // Guard against overlapping syncs: scene sync is async (asset
       // loads); launching one per frame piles up redundant work and

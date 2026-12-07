@@ -250,6 +250,34 @@ describe('G5 racing view', () => {
     expect(view.lapTimeSteps).toBe(90);
     expect(view.nextCheckpointId).toBe('cp1');
   });
+
+  it('next-checkpoint hint: bearing is driver-relative (+90 = right), distance is XZ metres', () => {
+    const race = raceWithProgress(); // r1 next owes cp2 at (40, 40)
+    const checkpointPositions = Object.fromEntries(TRACK.checkpoints.map((c) => [c.id, { x: c.position.x, z: c.position.z }]));
+    // Facing +Z (heading 0) from (40,-40): cp2 straight ahead.
+    const ahead = buildRacingView(race, { r1: { speedKmh: 0, position: { x: 40, z: -40 }, headingDeg: 0 } }, 'r1', { nowStep: 260, checkpointPositions });
+    expect(ahead.nextCheckpointBearingDeg).toBeCloseTo(0, 6);
+    expect(ahead.nextCheckpointDistanceM).toBeCloseTo(80, 6);
+    // Facing +X (heading 90) from (40,-40): cp2 (+Z) is to the
+    // driver's right — chase-camera screen right is +Z when
+    // facing +X, and the AI steer for this geometry is +1 (right).
+    const right = buildRacingView(race, { r1: { speedKmh: 0, position: { x: 40, z: -40 }, headingDeg: 90 } }, 'r1', { nowStep: 260, checkpointPositions });
+    expect(right.nextCheckpointBearingDeg).toBeCloseTo(90, 6);
+    // Facing -X (heading -90): cp2 to the driver's left — -90.
+    const left = buildRacingView(race, { r1: { speedKmh: 0, position: { x: 40, z: -40 }, headingDeg: -90 } }, 'r1', { nowStep: 260, checkpointPositions });
+    expect(left.nextCheckpointBearingDeg).toBeCloseTo(-90, 6);
+    // Facing -Z (heading 180): cp2 behind.
+    const behind = buildRacingView(race, { r1: { speedKmh: 0, position: { x: 40, z: -40 }, headingDeg: 180 } }, 'r1', { nowStep: 260, checkpointPositions });
+    expect(Math.abs(behind.nextCheckpointBearingDeg!)).toBeCloseTo(180, 6);
+    // No pose data: hint is null, never fabricated.
+    const noPose = buildRacingView(race, { r1: { speedKmh: 10 } }, 'r1', { nowStep: 260, checkpointPositions });
+    expect(noPose.nextCheckpointBearingDeg).toBeNull();
+    expect(noPose.nextCheckpointDistanceM).toBeNull();
+    expect(noPose.stepsPerSecond).toBe(60);
+    expect(noPose.raceStep).toBe(260);
+    expect(noPose.humanRacerId).toBe('r1');
+    expect(noPose.lapTimesSteps).toEqual([]);
+  });
 });
 
 describe('G5 racing save slice', () => {

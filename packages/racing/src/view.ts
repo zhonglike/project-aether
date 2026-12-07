@@ -9,9 +9,13 @@ import {
   type RacePhase, type RaceResult, type RaceState, type RacerState,
 } from '@aether/engine-core';
 
-/** Minimal vehicle slice the view needs (physics VehicleState fits). */
+/** Minimal vehicle slice the view needs (physics VehicleState fits;
+ *  position/headingDeg feed the next-checkpoint direction hint). */
 export interface RacingVehicleView {
   speedKmh: number;
+  position?: { x: number; z: number };
+  /** Heading in degrees: 0 = +Z, +90 = +X (physics convention). */
+  headingDeg?: number;
 }
 
 export interface RacingStanding {
@@ -38,9 +42,25 @@ export interface RacingView {
   lapTimeSteps: number;
   lastLapSteps: number | null;
   bestLapSteps: number | null;
+  /** Human racer's completed lap durations (append-only copy). */
+  lapTimesSteps: number[];
   countdownLeft: number;
   phase: RacePhase;
   nextCheckpointId: string | null;
+  /** Relative bearing to the next checkpoint: 0 = straight ahead,
+   *  +90 = to the driver's right (chase-camera screen right, the
+   *  same side a +1 steer input turns toward), -90 = left,
+   *  ±180 = behind. Null when pose/checkpoint data is unavailable
+   *  or the human racer has finished. */
+  nextCheckpointBearingDeg: number | null;
+  /** Straight-line XZ distance to the next checkpoint (metres). */
+  nextCheckpointDistanceM: number | null;
+  /** Race step the view was built at (live mirror step). */
+  raceStep: number;
+  /** Fixed steps per second (60); the HUD converts steps to time. */
+  stepsPerSecond: number;
+  humanRacerId: string;
+  displayNames: Record<string, string>;
   standings: RacingStanding[];
   /** Present once the race is settled (phase finished). */
   results?: RaceResult[];
@@ -55,6 +75,41 @@ export interface RacingViewOptions {
   /** Live countdown override (session physics steps remaining);
    *  race.countdownLeft is frozen between core events. */
   countdownLeft?: number;
+  /** Checkpoint XZ positions by id (track def), for the
+   *  next-checkpoint direction hint. */
+  checkpointPositions?: Record<string, { x: number; z: number }>;
+  /** Fixed steps per second; defaults to the session's 60. */
+  stepsPerSecond?: number;
+}
+
+function wrapDeg180(deg: number): number {
+  let d = deg % 360;
+  if (d > 180) d -= 360;
+  if (d <= -180) d += 360;
+  return d === 0 ? 0 : d;
+}
+
+/**
+ * Bearing/distance from the human vehicle to its next checkpoint.
+ * Heading convention (physics): heading = atan2(f.x, f.z), so the
+ * heading that faces a target is atan2(dx, dz). A positive
+ * (targetHeading - heading) diff needs a LEFT steer (AI driver:
+ * steerRaw = clamp(-diff/...), steer +1 = right turn), so the
+ * driver-relative bearing (positive = right) is the negated diff.
+ */
+function checkpointHint(
+  vehicle: RacingVehicleView | undefined,
+  target: { x: number; z: number } | undefined,
+): { bearingDeg: number | null; distanceM: number | null } {
+  if (!vehicle?.position || vehicle.headingDeg === undefined || !target) {
+    return { bearingDeg: null, distanceM: null };
+  }
+  const dx = target.x - vehicle.position.x;
+  const dz = target.z - vehicle.position.z;
+  const distanceM = Math.hypot(dx, dz);
+  const targetHeadingDeg = (Math.atan2(dx, dz) * 180) / Math.PI;
+  const bearingDeg = wrapDeg180(-(targetHeadingDeg - vehicle.headingDeg));
+  return { bearingDeg, distanceM };
 }
 
 function totalPassed(racer: RacerState, checkpointCount: number): number {
@@ -132,6 +187,10 @@ export function buildRacingView(
     gapSteps: gapEstimate(leader, r, n, nowStep),
   }));
   const position = standings.find((s) => s.racerId === human.racerId)?.position ?? 1;
+  const nextCheckpointId = human.finished ? null : (race.checkpointIds[human.nextCheckpoint] ?? null);
+  const hint = nextCheckpointId
+    ? checkpointHint(vehicles[human.racerId], opts?.checkpointPositions?.[nextCheckpointId])
+    : { bearingDeg: null, distanceM: null };
   return {
     speedKmh: vehicles[human.racerId]?.speedKmh ?? 0,
     lap: Math.min(human.lap, race.lapsRequired),
@@ -141,9 +200,16 @@ export function buildRacingView(
     lapTimeSteps: human.finished ? 0 : Math.max(0, nowStep - human.lapStartStep),
     lastLapSteps: human.lapTimesSteps.length > 0 ? human.lapTimesSteps[human.lapTimesSteps.length - 1]! : null,
     bestLapSteps: human.bestLapSteps,
+    lapTimesSteps: [...human.lapTimesSteps],
     countdownLeft: opts?.countdownLeft ?? race.countdownLeft,
     phase: race.phase,
-    nextCheckpointId: human.finished ? null : (race.checkpointIds[human.nextCheckpoint] ?? null),
+    nextCheckpointId,
+    nextCheckpointBearingDeg: hint.bearingDeg,
+    nextCheckpointDistanceM: hint.distanceM,
+    raceStep: nowStep,
+    stepsPerSecond: opts?.stepsPerSecond ?? 60,
+    humanRacerId: human.racerId,
+    displayNames: { ...(opts?.displayNames ?? {}) },
     standings,
     ...(race.results ? { results: race.results } : {}),
   };
