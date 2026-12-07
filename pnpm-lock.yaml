@@ -589,6 +589,16 @@ importers:
         specifier: ^24.0.0
         version: 24.19.4
 
+  packages/versioning:
+    dependencies:
+      '@aether/engine-core':
+        specifier: workspace:*
+        version: link:../engine-core
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.11
+        version: 26.6.11
+
   packages/visual-novel:
     devDependencies:
       '@types/node':

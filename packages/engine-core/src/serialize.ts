@@ -65,9 +65,15 @@ export function validateSceneData(raw: unknown): SceneData {
 // Each step upgrades formatVersion N -> N+1. Migrations are pure functions on
 // plain data; the store backs up the pre-migration file before persisting.
 
-type Migration = (data: Record<string, unknown>) => Record<string, unknown>;
+export type SceneMigration = (data: Record<string, unknown>) => Record<string, unknown>;
 
-const MIGRATIONS: Record<number, Migration> = {
+/**
+ * Scene format migration steps (M18): step N upgrades formatVersion N -> N+1.
+ * Exported so the versioning framework can register them with ids, audit
+ * records and failure-safe execution; `migrateToCurrent` remains the direct
+ * in-memory chain used by deserialization.
+ */
+export const SCENE_MIGRATIONS: Record<number, SceneMigration> = {
   // v0 (pre-release legacy): entities as array, no settings/terrain.
   0: (data) => {
     const out: Record<string, unknown> = { ...data };
@@ -130,7 +136,7 @@ export function migrateToCurrent(data: Record<string, unknown>): Record<string, 
   let current = data;
   let version = typeof current['formatVersion'] === 'number' ? (current['formatVersion'] as number) : 0;
   while (version < CURRENT_FORMAT_VERSION) {
-    const step = MIGRATIONS[version];
+    const step = SCENE_MIGRATIONS[version];
     if (!step) throw new AetherError(ERR.MIGRATION_FAILED, `no migration from formatVersion ${version}`, { version });
     current = step(current);
     version = current['formatVersion'] as number;
