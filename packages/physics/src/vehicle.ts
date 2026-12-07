@@ -23,9 +23,14 @@
 //   DRAG_COEFF at 1200 kg), not a tuning field: without it the
 //   raycast model accelerates without bound (~165 m/s measured).
 //   Promoting it to VehicleTuning is a U3+ decision.
-// - setState teleports the chassis body; Rapier does not expose
-//   wheel suspension/rotation internals for restore, so snapshot
-//   restore is exact for body state only (session-level TD).
+// - setState teleports the chassis body (respawn). Snapshot
+//   restore does NOT use setState: it restores the whole Rapier
+//   world from serialized bytes (PhysicsWorld.restorePhysicsSnapshot)
+//   and rebinds a fresh controller to the restored body
+//   (RaycastVehicle.rebind). Teleport-rebuild restore lost the
+//   contact caches and diverged from uninterrupted runs
+//   (TD-044(4)); world-snapshot restore is bit-exact (verified by
+//   tests/e2e-g5-continuity.mts).
 import RAPIER from '@dimforge/rapier3d-compat';
 import { sha256Hex, type VehicleTuning } from '@aether/engine-core';
 import type { PhysicsWorld, Vec3 } from './world.js';
@@ -99,38 +104,67 @@ export class RaycastVehicle {
     world: PhysicsWorld,
     tuning: VehicleTuning,
     spawn: { position: Vec3; yawDeg: number },
+    existingBody?: RAPIER.RigidBody,
   ) {
     this.tuning = { ...tuning };
     const rapier = world.rapierWorld;
-    const width = tuning.trackWidth + 0.4;
-    const length = tuning.wheelBase + 0.9;
-    const m = tuning.mass;
-    // Solid-box principal inertia for the chassis box.
-    const inertia = {
-      x: (m / 12) * (CHASSIS_HEIGHT ** 2 + length ** 2),
-      y: (m / 12) * (width ** 2 + length ** 2),
-      z: (m / 12) * (width ** 2 + CHASSIS_HEIGHT ** 2),
-    };
-    const desc = RAPIER.RigidBodyDesc.dynamic()
-      .setTranslation(spawn.position.x, spawn.position.y, spawn.position.z)
-      .setRotation(quaternionForYawDeg(spawn.yawDeg))
-      .setCcdEnabled(true)
-      .setCanSleep(false);
-    desc.setAdditionalMassProperties(
-      m,
-      { x: 0, y: tuning.centerOfMassY, z: 0 },
-      inertia,
-      { x: 0, y: 0, z: 0, w: 1 },
-    );
-    this.body = rapier.createRigidBody(desc);
-    rapier.createCollider(
-      RAPIER.ColliderDesc.cuboid(width / 2, CHASSIS_HEIGHT / 2, length / 2)
-        .setDensity(0)
-        .setFriction(0.4)
-        .setRestitution(0),
-      this.body,
-    );
+    if (existingBody) {
+      // Rebind path: the body (with its collider and full solver
+      // state) comes from a restored physics snapshot; only the
+      // JS-side controller is recreated.
+      this.body = existingBody;
+    } else {
+      const width = tuning.trackWidth + 0.4;
+      const length = tuning.wheelBase + 0.9;
+      const m = tuning.mass;
+      // Solid-box principal inertia for the chassis box.
+      const inertia = {
+        x: (m / 12) * (CHASSIS_HEIGHT ** 2 + length ** 2),
+        y: (m / 12) * (width ** 2 + length ** 2),
+        z: (m / 12) * (width ** 2 + CHASSIS_HEIGHT ** 2),
+      };
+      const desc = RAPIER.RigidBodyDesc.dynamic()
+        .setTranslation(spawn.position.x, spawn.position.y, spawn.position.z)
+        .setRotation(quaternionForYawDeg(spawn.yawDeg))
+        .setCcdEnabled(true)
+        .setCanSleep(false);
+      desc.setAdditionalMassProperties(
+        m,
+        { x: 0, y: tuning.centerOfMassY, z: 0 },
+        inertia,
+        { x: 0, y: 0, z: 0, w: 1 },
+      );
+      this.body = rapier.createRigidBody(desc);
+      rapier.createCollider(
+        RAPIER.ColliderDesc.cuboid(width / 2, CHASSIS_HEIGHT / 2, length / 2)
+          .setDensity(0)
+          .setFriction(0.4)
+          .setRestitution(0),
+        this.body,
+      );
+    }
     this.controller = rapier.createVehicleController(this.body);
+    this.setupWheels(tuning);
+  }
+
+  /**
+   * Rebind a vehicle to an existing body in a restored physics
+   * world (snapshot restore). Wheel geometry/parameters are
+   * re-applied from tuning exactly as at construction; the
+   * controller's per-step outputs (suspension/contact/impulses)
+   * are recomputed from body state on the next update(), which
+   * is what makes world-snapshot restore bit-exact.
+   */
+  static rebind(world: PhysicsWorld, tuning: VehicleTuning, bodyHandle: number): RaycastVehicle {
+    const body = world.rapierWorld.getRigidBody(bodyHandle);
+    if (!body) throw new Error(`RaycastVehicle.rebind: rigid body handle ${bodyHandle} not found in world`);
+    return new RaycastVehicle(world, tuning, { position: { x: 0, y: 0, z: 0 }, yawDeg: 0 }, body);
+  }
+
+  /** Rapier handle of the chassis body (snapshot bookkeeping). */
+  get bodyHandle(): number { return this.body.handle; }
+
+  private setupWheels(tuning: VehicleTuning): void {
     this.controller.setIndexForwardAxis = 2;
     const direction = { x: 0, y: -1, z: 0 };
     const axle = { x: -1, y: 0, z: 0 };
@@ -249,8 +283,10 @@ export class RaycastVehicle {
     };
   }
 
-  /** Teleport the chassis (respawn / snapshot restore). Wheel
-   *  suspension internals are not resettable through Rapier. */
+  /** Teleport the chassis (respawn; legacy snapshot placement).
+   *  Teleporting invalidates contact warm-start state for this
+   *  body — continuity-preserving restore uses world snapshots
+   *  + rebind instead (see header). */
   setState(state: Pick<VehicleState, 'position' | 'quaternion' | 'linvel' | 'angvel'>): void {
     this.body.setTranslation(state.position, true);
     this.body.setRotation(state.quaternion, true);

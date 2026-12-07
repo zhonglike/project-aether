@@ -130,15 +130,23 @@ and surfaced as events — never swallowed.
   hard failure.
 - **Snapshot/restore contract.** `snapshot()` captures the
   authoritative world, per-vehicle body state, step counters,
-  and log lengths. `restore` installs it through a validated
-  executor swap with a fresh physics world. Two restores of one
-  snapshot with the same subsequent inputs agree **exactly**.
-  A restored run may diverge from an *uninterrupted* run at
-  float level, because Rapier does not expose wheel
-  suspension/rotation internals and contact caches are not
-  restored; body state (position/quaternion/velocities) is
-  restored exactly. This is a registered limitation, not a
-  silent approximation.
+  log lengths, session edge-detection state, and a Rapier world
+  snapshot (bodies, colliders, contact graph, solver state).
+  `restore` validates the scene, installs the physics world
+  from those bytes, rebinds vehicle controllers to the
+  restored bodies, and swaps the executor — all-or-nothing. A
+  restored run continues **bit-identically** to an
+  uninterrupted run with the same subsequent inputs
+  (checkpoint events, lap times, finishing positions, winner,
+  and `raceHash`; verified by `tests/e2e-g5-continuity.mts`).
+  Restore refuses by name (`RACING_RESTORE_PHYSICS_INVALID`,
+  `RACING_RESTORE_VEHICLE_STATE_MISMATCH`) when the physics
+  bytes are unusable or disagree with the snapshot's declared
+  vehicle states. Snapshots without physics bytes (legacy
+  saves, or snapshots deliberately edited for fault injection)
+  restore through the named `legacy-rebuild` mode (fresh world
+  + teleports; `session.lastRestoreMode` reports which mode
+  ran) and carry no continuity guarantee.
 - **Respawn rules.** Manual respawn (HUD/keyboard) and automatic
   respawn share one path: the core records the respawn
   (`respawnCount` +1, event logged) and the vehicle teleports
@@ -180,9 +188,9 @@ ceiling is a registered limitation.
 ## Saves
 
 Saves carry a `RacingSaveSlice` (format 1): the session
-snapshot (world + vehicle states + counters) and the full
-input log, integrity-hashed with SHA-256 over the canonical
-payload. Loading checks format → integrity → deep validation
+snapshot (world + vehicle states + counters + Rapier world
+snapshot bytes) and the full input log, integrity-hashed with
+SHA-256 over the canonical payload. Loading checks format → integrity → deep validation
 (`validateRacingWorld` + `validateRaceState` against the scene
 database) → snapshot/log coherence; any defect is a named
 refusal (`RACING_SAVE_INTEGRITY_MISMATCH`,

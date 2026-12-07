@@ -21,11 +21,15 @@
 //
 // Determinism contract: same scene + same input log (including
 // recorded controls: pause/resume/manual respawn/settle) =>
-// same raceHash and vehicle hashes. Snapshot restore rebuilds a
-// fresh physics world, so two restores of one snapshot with the
-// same subsequent inputs agree exactly; divergence from an
-// uninterrupted run at float level (Rapier contact caches are
-// not restored) is a known limitation (TD candidate).
+// same raceHash and vehicle hashes. Snapshot restore installs
+// the Rapier world snapshot captured with the snapshot (bodies,
+// colliders, contact graph, solver state) and rebinds fresh
+// vehicle controllers to the restored bodies, so a restored run
+// continues bit-identically to an uninterrupted run with the
+// same subsequent inputs (TD-044(4), verified by
+// tests/e2e-g5-continuity.mts). Legacy snapshots without physics
+// bytes restore via rebuild+teleport (named legacy-rebuild mode)
+// and carry no continuity guarantee.
 import {
   CommandExecutor, MemoryPersistence, builtinRegistry, racingWorldOfScene,
   racingEntryList, raceHash, validateSceneData, trackDef, vehicleDef,
@@ -38,8 +42,9 @@ import {
   type DriverInput, type VehicleState,
 } from '@aether/physics';
 import {
-  decodeRacingSaveSlice, encodeRacingSaveSlice,
-  type AiView, type RacingSaveSlice,
+  base64ToBytes, bytesToBase64, decodeRacingSaveSlice, encodeRacingSaveSlice,
+  RACING_RESTORE_ERR,
+  type AiView, type RacingPhysicsMeta, type RacingSaveSlice,
 } from '@aether/racing';
 
 export interface RacingRejection {
@@ -78,6 +83,20 @@ export interface RacingSnapshot {
   paused: boolean;
   settled: boolean;
   trackId: string | null;
+  /**
+   * Base64 Rapier world snapshot captured with this snapshot
+   * (TD-044(4)); null when no physics world existed at capture
+   * or on legacy snapshots. Restore verifies the restored body
+   * states against `vehicles` bitwise (=== per component) and
+   * refuses on mismatch, so editing `vehicles` after capture
+   * requires clearing these fields (legacy-rebuild placement).
+   */
+  physicsSnapshot: string | null;
+  physicsMeta: RacingPhysicsMeta | null;
+  inside: Record<string, string[]> | null;
+  strandedSteps: Record<string, number> | null;
+  cmdSeq: number | null;
+  pendingControls: string[] | null;
 }
 
 const FIXED_DT = 1 / 60;
@@ -91,6 +110,22 @@ const GRID_ROW_SPACING = 5;
 export function isRacingScene(scene: SceneData): boolean {
   const w = racingWorldOfScene(scene);
   return !!w && w.enabled && w.database !== null;
+}
+
+/**
+ * Component-wise body-state equality (=== per component; ===
+ * equates -0/0, which JSON round-trips may flip — the physics
+ * bytes, not this check, carry the exact f32 state).
+ */
+function vehicleBodyStatesEqual(
+  a: Pick<VehicleState, 'position' | 'quaternion' | 'linvel' | 'angvel'>,
+  b: Pick<VehicleState, 'position' | 'quaternion' | 'linvel' | 'angvel'>,
+): boolean {
+  return a.position.x === b.position.x && a.position.y === b.position.y && a.position.z === b.position.z
+    && a.quaternion.x === b.quaternion.x && a.quaternion.y === b.quaternion.y
+    && a.quaternion.z === b.quaternion.z && a.quaternion.w === b.quaternion.w
+    && a.linvel.x === b.linvel.x && a.linvel.y === b.linvel.y && a.linvel.z === b.linvel.z
+    && a.angvel.x === b.angvel.x && a.angvel.y === b.angvel.y && a.angvel.z === b.angvel.z;
 }
 
 type SubmitOutcome = { ok: true } | { ok: false; code: string; message: string };
@@ -113,6 +148,14 @@ export class RacingSession {
   private strandedSteps = new Map<string, number>();
   private pendingControls: string[] = [];
   private eventCursor = 0;
+  /**
+   * How the last successful restore installed physics:
+   * 'world-snapshot' (bit-exact continuity) or 'legacy-rebuild'
+   * (fresh world + teleports; no continuity guarantee). Null
+   * before any restore. Explicit so degraded restores are never
+   * mistaken for continuity-preserving ones.
+   */
+  lastRestoreMode: 'world-snapshot' | 'legacy-rebuild' | null = null;
   readonly rejections: RacingRejection[] = [];
   readonly events: RacingSessionEvent[] = [];
   readonly inputsLog: RacingInputLogEntry[] = [];
@@ -525,6 +568,24 @@ export class RacingSession {
     const world = racingWorldOfScene(this.execState())!;
     const vehicles: Record<string, VehicleState> = {};
     for (const [id, v] of this.vehicles) vehicles[id] = v.getState();
+    let physicsSnapshot: string | null = null;
+    let physicsMeta: RacingPhysicsMeta | null = null;
+    if (this.physics) {
+      const ps = this.physics.takePhysicsSnapshot();
+      physicsSnapshot = bytesToBase64(ps.data);
+      const vehicleBodies: Record<string, number> = {};
+      for (const [id, v] of this.vehicles) vehicleBodies[id] = v.bodyHandle;
+      physicsMeta = {
+        entityBodies: ps.entityBodies,
+        terrainCollider: ps.terrainCollider,
+        groundBody: ps.groundBody,
+        vehicleBodies,
+      };
+    }
+    const inside: Record<string, string[]> = {};
+    for (const [id, set] of this.inside) inside[id] = [...set];
+    const strandedSteps: Record<string, number> = {};
+    for (const [id, n] of this.strandedSteps) strandedSteps[id] = n;
     return {
       world: structuredClone(world),
       vehicles,
@@ -536,6 +597,12 @@ export class RacingSession {
       paused: this.paused,
       settled: this.settled,
       trackId: this.track?.id ?? null,
+      physicsSnapshot,
+      physicsMeta,
+      inside,
+      strandedSteps,
+      cmdSeq: this.cmdSeq,
+      pendingControls: [...this.pendingControls],
     };
   }
 
@@ -543,10 +610,23 @@ export class RacingSession {
    * Restore a snapshot through the authoritative path (mirrors
    * CardsSession.importSaveSlice): build the replacement scene,
    * deep-validate it (validateSceneData re-validates the racing
-   * world), swap the executor, then rebuild physics fresh and
-   * teleport vehicles. All-or-nothing on validation failure.
-   * Rapier contact caches are not restored; the fresh-world
-   * rebuild makes repeated restores mutually deterministic.
+   * world), then install physics, then swap the executor.
+   * All-or-nothing: every validation runs before any live state
+   * changes.
+   *
+   * Physics install has two named modes (lastRestoreMode):
+   * - 'world-snapshot' (snapshot carries Rapier world bytes):
+   *   the world is restored from bytes into a fresh PhysicsWorld
+   *   and vehicle controllers are rebound to the restored
+   *   bodies. The restored body states must equal the snapshot's
+   *   declared vehicle states component-wise (===); a mismatch
+   *   (snapshot edited after capture, bytes from another world)
+   *   is a named refusal. On success the restored run continues
+   *   bit-identically to an uninterrupted run (TD-044(4)).
+   * - 'legacy-rebuild' (no physics bytes: legacy snapshots, or
+   *   snapshots deliberately edited for fault injection): fresh
+   *   world from the scene + vehicle teleports, the pre-fix
+   *   behavior. No continuity guarantee.
    */
   async restore(snap: RacingSnapshot): Promise<string | null> {
     const next = structuredClone(this.execState());
@@ -556,24 +636,117 @@ export class RacingSession {
     } catch (err) {
       return `restore refused: ${(err as Error).message}`;
     }
+    const newDb = snap.world.database ?? this.db;
+    const newTrack = snap.trackId ? (trackDef(newDb, snap.trackId) ?? null) : null;
+    let mode: 'world-snapshot' | 'legacy-rebuild' = 'legacy-rebuild';
+    if (snap.physicsSnapshot != null && snap.physicsMeta != null) {
+      const err = await this.restorePhysicsFromSnapshot(snap, newDb);
+      if (err) return err;
+      mode = 'world-snapshot';
+    }
     this.executor = new CommandExecutor({
       initialScene: next, registry: builtinRegistry(), persistence: new MemoryPersistence(next),
       initialGrants: { player: ['scene.edit'] },
     });
     this.raceCacheRevision = -1; // new executor: revision numbers restart
     this.raceCache = null;
-    if (snap.world.database) this.db = snap.world.database;
-    this.track = snap.trackId ? (trackDef(this.db, snap.trackId) ?? null) : null;
-    await this.rebuildPhysics(snap.vehicles);
+    this.db = newDb;
+    this.track = newTrack;
+    if (mode === 'legacy-rebuild') {
+      await this.rebuildPhysics(snap.vehicles);
+    }
     this.physStep = snap.physStep;
     this.paused = snap.paused;
     this.settled = snap.settled;
     this.started = snap.world.race !== null;
+    if (snap.inside) {
+      this.inside = new Map(Object.entries(snap.inside).map(([k, v]) => [k, new Set(v)]));
+      this.strandedSteps = snap.strandedSteps ? new Map(Object.entries(snap.strandedSteps)) : new Map();
+    } else if (mode === 'world-snapshot') {
+      this.recomputeInside();
+    }
+    if (snap.cmdSeq != null) this.cmdSeq = snap.cmdSeq;
+    this.pendingControls = snap.pendingControls ? [...snap.pendingControls] : [];
+    this.lastRestoreMode = mode;
     this.inputsLog.length = Math.min(this.inputsLog.length, snap.inputsLogLength);
     this.rejections.length = Math.min(this.rejections.length, snap.rejectionsLength);
     this.events.length = Math.min(this.events.length, snap.eventsLength);
     this.eventCursor = this.events.length;
-    this.pendingControls = [];
+    return null;
+  }
+
+  /**
+   * Install physics from a snapshot's Rapier world bytes.
+   * Builds the replacement world and vehicles fully on the side;
+   * the live physics/vehicles swap only after every check
+   * passes, so a refusal leaves the session untouched. The swap
+   * itself is synchronous (no await between clearing vehicles
+   * and assigning the replacements), so render sync can never
+   * observe a disposed body.
+   */
+  private async restorePhysicsFromSnapshot(snap: RacingSnapshot, db: RacingDatabase): Promise<string | null> {
+    const meta = snap.physicsMeta!;
+    // Scene coherence: the snapshot's static-body set must be
+    // this scene's collider/bridge entity set (bytes from
+    // another scene would install foreign geometry).
+    const sceneBodyIds = Object.values(this.scene.entities)
+      .filter((e) => e.components['Collider'] || e.components['Bridge'])
+      .map((e) => e.id)
+      .sort();
+    const metaBodyIds = Object.keys(meta.entityBodies).sort();
+    if (JSON.stringify(sceneBodyIds) !== JSON.stringify(metaBodyIds)) {
+      return `restore refused: ${RACING_RESTORE_ERR.PHYSICS_INVALID}: physics snapshot entity set [${metaBodyIds.join(', ')}] does not match scene collider entities [${sceneBodyIds.join(', ')}]`;
+    }
+    const hasTerrain = !!this.scene.terrain?.grid;
+    if (hasTerrain !== (meta.terrainCollider !== null)) {
+      return `restore refused: ${RACING_RESTORE_ERR.PHYSICS_INVALID}: physics snapshot terrain presence contradicts scene`;
+    }
+    let bytes: Uint8Array;
+    try {
+      bytes = base64ToBytes(snap.physicsSnapshot!);
+    } catch (err) {
+      return `restore refused: ${RACING_RESTORE_ERR.PHYSICS_INVALID}: physicsSnapshot is not decodable base64 (${(err as Error).message})`;
+    }
+    const physics = new PhysicsWorld();
+    try {
+      await physics.restorePhysicsSnapshot({
+        data: bytes,
+        entityBodies: meta.entityBodies,
+        terrainCollider: meta.terrainCollider,
+        groundBody: meta.groundBody,
+      });
+    } catch (err) {
+      return `restore refused: ${RACING_RESTORE_ERR.PHYSICS_INVALID}: ${(err as Error).message}`;
+    }
+    const vehicles = new Map<string, RaycastVehicle>();
+    if (snap.world.race !== null) {
+      const entryIds = this.entries.map((e) => e.racerId).sort();
+      const metaVehicleIds = Object.keys(meta.vehicleBodies).sort();
+      if (JSON.stringify(entryIds) !== JSON.stringify(metaVehicleIds)) {
+        physics.dispose();
+        return `restore refused: ${RACING_RESTORE_ERR.PHYSICS_INVALID}: physics snapshot vehicle bodies [${metaVehicleIds.join(', ')}] do not match scene entries [${entryIds.join(', ')}]`;
+      }
+      for (const entry of this.entries) {
+        const tuning = vehicleDef(db, entry.vehicleId)!.tuning;
+        let vehicle: RaycastVehicle;
+        try {
+          vehicle = RaycastVehicle.rebind(physics, tuning, meta.vehicleBodies[entry.racerId]!);
+        } catch (err) {
+          physics.dispose();
+          return `restore refused: ${RACING_RESTORE_ERR.PHYSICS_INVALID}: ${(err as Error).message}`;
+        }
+        const expected = snap.vehicles[entry.racerId];
+        if (!expected || !vehicleBodyStatesEqual(vehicle.getState(), expected)) {
+          physics.dispose();
+          return `restore refused: ${RACING_RESTORE_ERR.VEHICLE_STATE_MISMATCH}: restored body state for '${entry.racerId}' disagrees with snapshot vehicle state (snapshot edited after capture, or physics bytes from another world)`;
+        }
+        vehicles.set(entry.racerId, vehicle);
+      }
+    }
+    this.vehicles.clear();
+    this.physics?.dispose();
+    this.physics = physics;
+    this.vehicles = vehicles;
     return null;
   }
 
@@ -662,8 +835,8 @@ export class RacingSession {
    * Install a save slice: decode (named refusal on any defect,
    * live state untouched), then restore through the authoritative
    * validated path and adopt the slice's input log so replay
-   * continues from the saved history. Async because physics is
-   * rebuilt fresh (Rapier init); callers await racingPump().
+   * continues from the saved history. Async because physics
+   * restore awaits Rapier init; callers await racingPump().
    */
   async importSaveSlice(raw: unknown): Promise<string | null> {
     const decoded = this.decodeSlice(raw);
@@ -722,6 +895,7 @@ export class RacingSession {
     inputsLogLength: number;
     humanRacerId: string;
     revision: number;
+    lastRestoreMode: 'world-snapshot' | 'legacy-rebuild' | null;
     errors: { message: string }[];
   } {
     const vehicles: Record<string, VehicleState> = {};
@@ -740,6 +914,7 @@ export class RacingSession {
       inputsLogLength: this.inputsLog.length,
       humanRacerId: this.humanRacerId,
       revision: this.revision,
+      lastRestoreMode: this.lastRestoreMode,
       errors: [...this.errors],
     };
   }

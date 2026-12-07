@@ -1,5 +1,12 @@
 # DEVELOPMENT_LOG.md — 开发日志（时间序）
 
+## 2026-12-08 — TD-044(4) 连续性修复（桥接 #40 前置，G8 门）
+
+- 验证（55cf171）：tests/e2e-g5-continuity.mts 双赛道 8 条恢复路径权威结果全不一致（Dune S2 胜者翻转、最大偏差 168.18m），根因 restore 重建物理世界丢接触缓存；负结果证据保留 docs/evidence/g5/continuity-prefix.json。
+- 探针：Rapier 0.21 World.takeSnapshot/restoreSnapshot 可用；世界快照+控制器 rebind 后 600 步逐字一致（偏差 0），旧重建路径同探针 15503 处不一致（探针有效性对照）。
+- 修复：PhysicsWorld.takePhysicsSnapshot/restorePhysicsSnapshot（句柄全验后换、失败活世界不动、腐败字节具名拒绝）；RaycastVehicle.rebind；RacingSnapshot 增物理字节（base64）+句柄簿记+会话边沿状态；restore 校验车身状态与物理字节逐字相等（RACING_RESTORE_VEHICLE_STATE_MISMATCH 拒绝）；无物理字节旧快照走具名 legacy-rebuild（lastRestoreMode 暴露）；存档切片 SHA-256 不变、32MiB 上限前置守卫。
+- 复测：连续性 8/8 逐字一致、最大位置/速度偏差精确 0；闭环框架修正为驾驶员 feed 阶段锁步推进（状态在快照步精确对齐，断言不变）。回归：physics 21/21、racing 18/18、runtime 会话 16/16、engine-core racing 61/61、e2e-g5-racing 291 检查全过、g1/g2/g3/m34 全过、g4 修复清单误报后全过（CARD-16 误报源于 G5 清单 "(unverified)" 字样，措辞修正、守卫不变）；engine-core 全套 375/377（2 例 TD-026 类 5s 超时，隔离复跑通过）。清单重生 --check 干净、指南验证 OK。TD-044(4) 关闭（其余子项 OPEN）。未推送、未发桥接，待父 Agent 送桥接 #41 后启动 G8。
+
 ## 2026-12-07 — G1 RPG（2.3.0 模块 3，分支 g1-rpg，待桥接 #35）
 
 - U1 核心（8eacade）：engine-core rpg.ts——定义/实例分离、全局唯一 instanceId、单一所有权结算路径（create/transfer/terminate/split）、终态审计账本（qr-/bs- 结算标识、1000 条上限+pruned 计数）、纯函数 deriveStats（基础+成长→装备平加→装备百分比→状态百分比→钳制，最终属性永不落盘）、任务状态机、确定性回合战斗（mulberry32 随机态入组件、回合原子存档点、结算分离恰一次）；25 条 rpg.* M0 命令+深校验（component.set/entity.create/scene.setSetting/scene 加载）；engine-core 293/293。

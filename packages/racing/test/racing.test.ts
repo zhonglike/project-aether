@@ -5,13 +5,13 @@
 // tamper rejection, forged-state rejection).
 import { describe, expect, it } from 'vitest';
 import {
-  createRace, recordCheckpointPassAt,
+  canonicalStringify, createRace, recordCheckpointPassAt, sha256Hex,
   type RacingDatabase, type TrackDef,
 } from '@aether/engine-core';
 import { createAiDriver, type AiView } from '../src/ai.js';
 import { buildRacingView } from '../src/view.js';
 import {
-  decodeRacingSaveSlice, encodeRacingSaveSlice,
+  bytesToBase64, decodeRacingSaveSlice, encodeRacingSaveSlice, MAX_PHYSICS_SNAPSHOT_BYTES,
   type RacingSnapshotData,
 } from '../src/save.js';
 
@@ -298,6 +298,9 @@ describe('G5 racing save slice', () => {
       vehicles: { r1: veh, r2: { ...veh, position: { x: 0, y: 0.6, z: -40 } } },
       physStep: 160, mirrorStep: 100, inputsLogLength: 2, rejectionsLength: 0, eventsLength: 3,
       paused: false, settled: false, trackId: 'test-ring',
+      physicsSnapshot: null, physicsMeta: null,
+      inside: { r1: ['cp1'], r2: [] }, strandedSteps: { r1: 0, r2: 0 },
+      cmdSeq: 7, pendingControls: [],
     };
   }
   const LOG = [
@@ -355,4 +358,76 @@ describe('G5 racing save slice', () => {
     expect(decodeRacingSaveSlice({ format: 2 }, DB).ok).toBe(false);
     expect(decodeRacingSaveSlice({ format: 1 }, DB).ok).toBe(false);
   });
+
+  it('legacy slices without physics fields decode with nulls (TD-044(4))', () => {
+    const slice = encodeRacingSaveSlice(makeSnapshot(), LOG);
+    const legacy = structuredClone(slice) as unknown as Record<string, unknown>;
+    const snap = legacy['snapshot'] as Record<string, unknown>;
+    for (const k of ['physicsSnapshot', 'physicsMeta', 'inside', 'strandedSteps', 'cmdSeq', 'pendingControls']) {
+      delete snap[k];
+    }
+    // Recompute integrity the way a pre-fix encoder would have.
+    const { integrity: _drop, ...rest } = legacy;
+    legacy['integrity'] = sha256Hex(canonicalStringify(rest));
+    const r = decodeRacingSaveSlice(legacy, DB);
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.slice.snapshot.physicsSnapshot).toBeNull();
+      expect(r.slice.snapshot.physicsMeta).toBeNull();
+      expect(r.slice.snapshot.inside).toBeNull();
+      expect(r.slice.snapshot.cmdSeq).toBeNull();
+    }
+  });
+
+  it('physics snapshot fields round-trip; malformed physics data is refused', () => {
+    const withPhysics = makeSnapshot();
+    withPhysics.physicsSnapshot = bytesToBase64(new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]));
+    withPhysics.physicsMeta = {
+      entityBodies: { ground: { body: 1.5e-323, collider: 2e-323, kinematic: false } },
+      terrainCollider: null,
+      groundBody: null,
+      vehicleBodies: { r1: 3e-323, r2: 4e-323 },
+    };
+    const ok = decodeRacingSaveSlice(encodeRacingSaveSlice(withPhysics, LOG), DB);
+    expect(ok.ok).toBe(true);
+    if (ok.ok) {
+      expect(ok.slice.snapshot.physicsSnapshot).toBe(withPhysics.physicsSnapshot);
+      expect(ok.slice.snapshot.physicsMeta?.vehicleBodies).toEqual({ r1: 3e-323, r2: 4e-323 });
+    }
+
+    const badB64 = makeSnapshot();
+    badB64.physicsSnapshot = 'not!base64';
+    badB64.physicsMeta = withPhysics.physicsMeta;
+    const r1 = decodeRacingSaveSlice(encodeRacingSaveSlice(badB64, LOG), DB);
+    expect(r1.ok).toBe(false);
+    if (!r1.ok) expect(r1.error).toContain('RACING_SAVE_SNAPSHOT_INVALID');
+
+    const noMeta = makeSnapshot();
+    noMeta.physicsSnapshot = bytesToBase64(new Uint8Array([9, 9, 9, 9]));
+    const r2 = decodeRacingSaveSlice(encodeRacingSaveSlice(noMeta, LOG), DB);
+    expect(r2.ok).toBe(false);
+    if (!r2.ok) expect(r2.error).toContain('RACING_SAVE_SNAPSHOT_INVALID');
+
+    const mismatched = makeSnapshot();
+    mismatched.physicsSnapshot = bytesToBase64(new Uint8Array([9, 9, 9, 9]));
+    mismatched.physicsMeta = {
+      entityBodies: {}, terrainCollider: null, groundBody: null,
+      vehicleBodies: { r1: 3e-323 }, // r2 missing
+    };
+    const r3 = decodeRacingSaveSlice(encodeRacingSaveSlice(mismatched, LOG), DB);
+    expect(r3.ok).toBe(false);
+    if (!r3.ok) expect(r3.error).toContain('RACING_SAVE_INCOHERENT');
+
+    // Oversized physics payload: refused by the pre-integrity
+    // size guard (constructed manually; no 44 MB hash needed).
+    const oversizedSnap = makeSnapshot();
+    oversizedSnap.physicsSnapshot = 'A'.repeat(4 * (MAX_PHYSICS_SNAPSHOT_BYTES / 3 + 4));
+    oversizedSnap.physicsMeta = withPhysics.physicsMeta;
+    const r4 = decodeRacingSaveSlice(
+      { format: 1, snapshot: oversizedSnap, inputsLog: LOG, integrity: 'deadbeef' }, DB,
+    );
+    expect(r4.ok).toBe(false);
+    if (!r4.ok) expect(r4.error).toContain('RACING_SAVE_SNAPSHOT_INVALID');
+    if (!r4.ok) expect(r4.error).toContain('exceeds');
+  }, 30_000);
 });

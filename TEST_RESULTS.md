@@ -2,6 +2,22 @@
 
 只记真实执行过的测试。格式：日期 / 阶段 / 命令 / 结果 / 证据路径。
 
+## 2026-12-08 — TD-044(4) 连续性修复（Rapier 世界级快照恢复）
+
+| # | 命令 | 结果 | 证据 |
+|---|---|---|---|
+| TD44-1 | tsx tests/e2e-g5-continuity.mts（修复前，55cf171） | INCONSISTENT：8/8 路径权威不一致，maxPosDev 168.18m，Dune S2 胜者翻转 | docs/evidence/g5/continuity-prefix.json |
+| TD44-2 | 物理探针（世界快照+rebind，600 步×2 车） | 逐字一致（偏差 0）；旧重建对照 15503 处不一致 | .tmp/probe-continuity.mts（会话探针，结论入 G5_REPORT） |
+| TD44-3 | tsx tests/e2e-g5-continuity.mts（修复后） | CONSISTENT：8/8 逐字一致，maxPosDev 0、maxVelDev 0（精确零） | docs/evidence/g5/continuity.json |
+| TD44-4 | pnpm test（packages/physics） | 21/21（含世界快照逐字恢复、腐败字节拒绝） | packages/physics/test/vehicle.test.ts |
+| TD44-5 | pnpm test（packages/racing） | 18/18（含物理字段往返/具名拒绝、旧切片兼容） | packages/racing/test/racing.test.ts |
+| TD44-6 | vitest racing-session+racing-u3（runtime） | 16/16（含恢复连续性、篡改拒绝、legacy-rebuild）；runtime 全套 86/95，9 例 TD-026 类超时（game/scripting/cards/boundaries/racing-session）隔离复跑全过 | packages/runtime/test/ |
+| TD44-7 | vitest racing.test.ts（engine-core） | 61/61；全套 375/377（2 例 TD-026 类 5s 超时，隔离复跑通过） | .tmp/engine-core-test.log |
+| TD44-8 | tsx tests/e2e-g5-racing.mts | ALL PASS（291 检查，RACE-01…16） | docs/evidence/g5/e2e-g5-racing.json |
+| TD44-9 | tsx tests/e2e-g5-browser.mts | PASS（50 检查，跨运行时 raceHash 逐字相等） | docs/evidence/g5/e2e-g5-browser.json |
+| TD44-10 | 回归 e2e-g1/g2/g3/g4/m34 | 全过（g4 首跑 CARD-16 误报源于 G5 清单 "(unverified)"，措辞修正后全过） | docs/evidence/g1…g4、m34 |
+| TD44-11 | generate-capability-manifest.mts + --check；verify-agent-guide.mts | 94 命令/32 组件；check OK；guide OK（24 文件） | docs/ai-authoring/capability-manifest.json |
+
 ## 2026-12-07 — G1 RPG
 
 | # | 命令 | 结果 | 证据 |

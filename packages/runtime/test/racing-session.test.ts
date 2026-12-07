@@ -308,6 +308,52 @@ describe('G5 racing session', () => {
     expect(future2).toEqual(future1);
   }, 60_000);
 
+  it('restore continuity: restored run matches the uninterrupted run exactly (TD-044(4))', async () => {
+    const scene = buildRacingScene();
+    // Path A: uninterrupted run; snapshot mid-race, keep driving
+    // and record the future inputs + terminal authoritative state.
+    const a = await makeSession(scene);
+    await driveUntil(a, () => racer(a, 'r1').nextCheckpoint === 3, 3000, { r1: 18, r2: 15 });
+    const snap = a.snapshot();
+    expect(snap.physicsSnapshot).not.toBeNull();
+    expect(snap.physicsMeta).not.toBeNull();
+    const hashAtSnap = a.raceHashNow();
+    await drive(a, 500, { r1: 18, r2: 15 });
+    const futureInputs = a.inputsLog.slice(snap.inputsLogLength).map((e) => e.inputs);
+    expect(futureInputs).toHaveLength(500);
+
+    // Path B: fresh session restored from the snapshot, fed the
+    // recorded inputs verbatim. Authoritative state and vehicle
+    // hashes must equal path A exactly.
+    const b = await makeSession(scene);
+    expect(await b.restore(structuredClone(snap))).toBeNull();
+    expect(b.lastRestoreMode).toBe('world-snapshot');
+    expect(b.raceHashNow()).toBe(hashAtSnap);
+    for (const inputs of futureInputs) await b.step(inputs);
+    expect(b.raceHashNow()).toBe(a.raceHashNow());
+    expect(b.vehicleHashes()).toEqual(a.vehicleHashes());
+    expect(b.race()).toEqual(a.race());
+
+    // A snapshot edited after capture (vehicle moved, physics
+    // bytes intact) is refused by name; live state untouched.
+    const edited = structuredClone(snap);
+    edited.vehicles['r1']!.position.x += 1;
+    const hashBefore = b.raceHashNow();
+    const err = await b.restore(edited);
+    expect(err).toContain('RACING_RESTORE_VEHICLE_STATE_MISMATCH');
+    expect(b.raceHashNow()).toBe(hashBefore);
+
+    // The same edit with physics bytes cleared is the explicit
+    // legacy-rebuild placement path (fault injection / old saves).
+    const legacy = structuredClone(snap);
+    legacy.vehicles['r1']!.position.x += 1;
+    legacy.physicsSnapshot = null;
+    legacy.physicsMeta = null;
+    expect(await b.restore(legacy)).toBeNull();
+    expect(b.lastRestoreMode).toBe('legacy-rebuild');
+    expect(b.raceHashNow()).toBe(hashAtSnap);
+  }, 120_000);
+
   it('replay: the recorded input log reproduces race and vehicle hashes', async () => {
     const scene = buildRacingScene();
     const session = await makeSession(scene);

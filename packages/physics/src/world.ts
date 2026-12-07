@@ -13,6 +13,28 @@ export interface CollisionEvent {
   started: boolean;
 }
 
+/**
+ * Full physics-world snapshot (TD-044(4) continuity fix): the
+ * Rapier serialization of bodies, colliders, joints, island and
+ * narrow-phase contact state (including warm-start manifold
+ * data), plus the wrapper's entity-handle bookkeeping needed to
+ * rebind after restore. Restoring this reproduces the physics
+ * state bit-for-bit on the same Rapier build, unlike rebuilding
+ * bodies from scene + body states (which loses contact caches
+ * and diverges from an uninterrupted run). Vehicle controllers
+ * are JS-side in Rapier and are NOT part of the serialization;
+ * RaycastVehicle.rebind recreates them on the restored bodies
+ * (their per-step outputs are recomputed from body state).
+ */
+export interface PhysicsSnapshotData {
+  /** Rapier world snapshot bytes. */
+  data: Uint8Array;
+  /** Scene-entity body/collider handles at snapshot time. */
+  entityBodies: Record<string, { body: number; collider: number; kinematic: boolean }>;
+  terrainCollider: number | null;
+  groundBody: number | null;
+}
+
 interface BodyEntry {
   entityId: string;
   body: RAPIER.RigidBody;
@@ -337,6 +359,86 @@ export class PhysicsWorld {
 
   bodyCount(): number {
     return this.bodies.size;
+  }
+
+  /** Capture the full physics state (see PhysicsSnapshotData). */
+  takePhysicsSnapshot(): PhysicsSnapshotData {
+    if (!this.world) throw new Error('PhysicsWorld not initialized');
+    const entityBodies: PhysicsSnapshotData['entityBodies'] = {};
+    for (const [entityId, entry] of this.bodies) {
+      entityBodies[entityId] = {
+        body: entry.body.handle,
+        collider: entry.collider.handle,
+        kinematic: entry.kinematic,
+      };
+    }
+    return {
+      data: this.world.takeSnapshot(),
+      entityBodies,
+      terrainCollider: this.terrainCollider?.handle ?? null,
+      groundBody: this.groundBody?.handle ?? null,
+    };
+  }
+
+  /**
+   * Replace this world's physics state with a snapshot's.
+   * All-or-nothing: the snapshot is deserialized and every
+   * recorded handle is verified to resolve BEFORE the live world
+   * is freed; any defect throws with the live world untouched.
+   * Works on an uninitialized instance (RAPIER.init is awaited).
+   * The character controller (lazily recreated, config-only) and
+   * the step accumulator reset; collision events are drained per
+   * step and start empty.
+   */
+  async restorePhysicsSnapshot(snap: PhysicsSnapshotData): Promise<void> {
+    await RAPIER.init();
+    let restored: RAPIER.World;
+    try {
+      restored = RAPIER.World.restoreSnapshot(snap.data);
+    } catch (err) {
+      throw new Error(`physics snapshot deserialization failed: ${(err as Error).message}`);
+    }
+    try {
+      // Rapier's restoreSnapshot on corrupt bytes may return a
+      // structurally broken world instead of throwing; treat any
+      // failure below as a snapshot defect, never a raw TypeError.
+      if (!restored.bodies || !restored.colliders) {
+        throw new Error('physics snapshot deserialization produced an incomplete world');
+      }
+      const bodies = new Map<string, BodyEntry>();
+      for (const [entityId, h] of Object.entries(snap.entityBodies)) {
+        const body = restored.getRigidBody(h.body);
+        const collider = restored.getCollider(h.collider);
+        if (!body || !collider) {
+          throw new Error(`physics snapshot: entity '${entityId}' body/collider handle unresolved`);
+        }
+        bodies.set(entityId, { entityId, body, collider, kinematic: h.kinematic });
+      }
+      let terrainCollider: RAPIER.Collider | null = null;
+      if (snap.terrainCollider !== null) {
+        terrainCollider = restored.getCollider(snap.terrainCollider);
+        if (!terrainCollider) throw new Error('physics snapshot: terrain collider handle unresolved');
+      }
+      let groundBody: RAPIER.RigidBody | null = null;
+      if (snap.groundBody !== null) {
+        groundBody = restored.getRigidBody(snap.groundBody);
+        if (!groundBody) throw new Error('physics snapshot: ground body handle unresolved');
+      }
+      // Every check passed: swap.
+      this.world?.free();
+      this.world = restored;
+      this.eventQueue = new RAPIER.EventQueue(true);
+      this.bodies = bodies;
+      this.terrainCollider = terrainCollider;
+      this.groundBody = groundBody;
+      this.characterController = null;
+      this.accumulator = 0;
+      this.collisions = [];
+    } catch (err) {
+      try { restored.free(); } catch { /* broken world: nothing to free */ }
+      if (err instanceof Error && err.message.startsWith('physics snapshot')) throw err;
+      throw new Error(`physics snapshot restore failed: ${(err as Error).message}`);
+    }
   }
 
   dispose(): void {

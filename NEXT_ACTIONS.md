@@ -6,11 +6,15 @@
 
 更新：2026-12-08（G5 竞速已验收合并：桥接 #40 PASS WITH ACTIONS，合并提交 16a478c；存档 docs/reviews/G5_REVIEW_BRIDGE_040.md。G8 原则批准，**TD-044(4) 连续性验证（恢复运行 vs 不中断运行权威结果一致性）通过后正式启动 G8**，验证进行中。G5 边界：单机竞速运行时/本地 AI/编辑器/HUD+导出 VERIFIED（软件路径）；联网竞技 NOT VERIFIED 待 G13；GPU/真机 NOT VERIFIED；TD-044-01…08 全 OPEN（07 的 512 上限不得影响 WAL/审计/结算/M18/M28 数据）；TD-026 继续 OPEN；VN 既有失败保留 KNOWN_ISSUES）
 
+更新：2026-12-08（**TD-044(4) 已修复关闭**：Rapier 世界级快照恢复（takePhysicsSnapshot/restorePhysicsSnapshot + RaycastVehicle.rebind），连续性复测双赛道 8/8 恢复路径权威结果逐字一致、浮点偏差精确为 0（证据 docs/evidence/g5/continuity.json；修复前负结果保留 continuity-prefix.json）；旧快照走具名 legacy-rebuild 降级（无连续性保证）；TD-044 其余子项保持 OPEN。G8 前置条件已满足，待桥接 #41 对修复送审后启动 G8）
+
 更新：2026-12-07（G14 Agent Integration（MCP）已验收合并：桥接 #39 PASS WITH ACTIONS，合并提交 f6db542；存档 docs/reviews/G14_REVIEW_BRIDGE_039.md。下一步按 2.3.0 序启动 **G5 竞速**。G14 边界：整体 PARTIALLY VERIFIED——MCP 协议/工具映射/M0 权威路径/双层权限撤权/DSH 接入/DSH 独立考试（91/100）VERIFIED；每 Agent 审计 PARTIAL；Codex/Claude Code NOT VERIFIED 待所有者登录实连；同 OS 用户 Shell 隔离 NOT VERIFIED 待 M29；TD-043-01…07 全部 OPEN（03 须单实例锁或事务化审计追加、07 考试授权时间线证据）；TD-026 继续 OPEN；G5 不得依赖未验证的 Codex/Claude Code 能力，不得把 PARTIALLY VERIFIED 宣传为完整 Agent 生态支持）
 
 更新：2026-12-07（G4 卡牌/桌游 IMPLEMENTED+TESTED，分支 g4-card-board，报告 docs/G4_REPORT.md，待桥接 #37；TD-042 残留；联网竞技 NOT VERIFIED 待 G13；未推送）
 
 更新：2026-12-07（G1 RPG IMPLEMENTED+TESTED，分支 g1-rpg，报告 docs/G1_REPORT.md，待桥接 #35；TD-041 残留；未推送）
+
+0-TD044. **TD-044(4) 连续性修复已完成，待桥接 #41 送审**：Rapier 世界级快照恢复使中途 snapshot/restore 与不间断运行权威结果逐字一致（8/8 路径、偏差精确 0）；#41 PASS 后按 2.3.0 序正式启动 **G8 塔防基础**。边界：逐字等价以同一 Rapier 构建/平台为范围；legacy-rebuild 旧快照无连续性保证；TD-044(1)(2)(3)(5)(6)(7)(8) 保持 OPEN。
 
 0-G5. **G5 竞速已完成待裁决**：docs/G5_REPORT.md 送桥接 #41（分支 g5-racing，未推送，待主 Agent 合并+送桥）；#41 PASS 后按 2.3.0 序进 **G8 塔防基础**（G5 不过不启 G8）。G5 边界：单机竞速运行时（raycast 车辆+调校界、顺序检查点、圈速只追加、确定性回放、M0 权威、M18/M28 精确恢复）VERIFIED、本地 AI 对手（AiView 隔离）VERIFIED、编辑器创作 VERIFIED、玩家 HUD 与导出玩家通关 VERIFIED（SwiftShader）；联网/竞技竞速 NOT VERIFIED 待 G13-Core+G13-Detection（竞技成熟度 ≤ G13 集成成熟度，TD-044(1)）；GPU/真机 NOT VERIFIED（TD-044(2)）；阻力模型常数、restore 浮点边界、AI 强度上限、程序化低模、事件日志 512 上限、M0 submit 大场景成本（TD-044(3)–(8) 全部 OPEN）；跨运行时哈希逐字相等仅 Node↔浏览器 SwiftShader 实测口径，不得扩展宣称全平台逐字确定；VN 转场竞态既有失败（merge-base 复现）已登记 KNOWN_ISSUES、非 G5 回归，修复归 VN 后续。
 

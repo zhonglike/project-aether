@@ -12,8 +12,14 @@
 //     restore into a fresh session, then keep feeding the same
 //     recorded inputs to the end of the log.
 //   Path B (closed-loop, supplementary): same restore point, but
-//     AI drivers (state snapshotted in path A at that step) drive
-//     the remainder — the realistic save/load gameplay shape.
+//     AI drivers drive the remainder — the realistic save/load
+//     gameplay shape. Driver state must match path A at the
+//     snapshot step exactly, so during the feed phase the
+//     drivers are advanced in lockstep (called with the feed
+//     session's views each step, outputs discarded in favor of
+//     the recorded inputs); feed views are identical to path A
+//     by open-loop determinism, so driver state at the snapshot
+//     step is identical too.
 //
 // Authoritative comparison is zero-tolerance: checkpoint events
 // (id+step), lap counts, lap times, finishing positions, winner
@@ -183,7 +189,6 @@ interface PathAResult {
   inputsLog: RacingSession['inputsLog'];
   trajectory: Trajectory;
   raceHashAtStep: Map<number, string | null>;
-  driverStatesAtStep: Map<number, Map<string, ReturnType<AiDriver['snapshot']>>>;
   progressAtStep: Map<number, { lap: number; nextCheckpoint: number }[]>;
   countdownTotal: number;
   finalRace: RaceState;
@@ -195,7 +200,6 @@ async function runPathA(scene: SceneData, laps: number): Promise<PathAResult> {
   const drivers = makeDrivers(session);
   const trajectory: Trajectory = new Map();
   const raceHashAtStep = new Map<number, string | null>();
-  const driverStatesAtStep = new Map<number, Map<string, ReturnType<AiDriver['snapshot']>>>();
   const progressAtStep = new Map<number, { lap: number; nextCheckpoint: number }[]>();
   recordTraj(session, trajectory);
   raceHashAtStep.set(session.physicsStep, session.raceHashNow());
@@ -207,16 +211,11 @@ async function runPathA(scene: SceneData, laps: number): Promise<PathAResult> {
     raceHashAtStep.set(session.physicsStep, session.raceHashNow());
     const race = session.race()!;
     progressAtStep.set(session.physicsStep, race.racers.map((r) => ({ lap: r.lap, nextCheckpoint: r.nextCheckpoint })));
-    if (session.physicsStep % 25 === 0 || session.isSettled) {
-      const states = new Map<string, ReturnType<AiDriver['snapshot']>>();
-      for (const [id, d] of drivers) states.set(id, d.snapshot());
-      driverStatesAtStep.set(session.physicsStep, states);
-    }
   }
   return {
     summary: summarize(session),
     inputsLog: structuredClone(session.inputsLog),
-    trajectory, raceHashAtStep, driverStatesAtStep, progressAtStep,
+    trajectory, raceHashAtStep, progressAtStep,
     countdownTotal: session.countdownTotal,
     finalRace: structuredClone(session.race()!),
   };
@@ -258,6 +257,7 @@ interface PathBResult {
   postRestoreRaceHash: string | null;
   settledWithinLog: boolean;
   stepsFed: number;
+  physicsSnapshotBytes: number | null;
 }
 
 async function runPathBOpenLoop(
@@ -292,21 +292,27 @@ async function runPathBOpenLoop(
     summary: summarize(session), trajectory,
     preRestoreRaceHash, postRestoreRaceHash,
     settledWithinLog: session.isSettled, stepsFed: idx,
+    physicsSnapshotBytes: snap.physicsSnapshot ? Math.floor(snap.physicsSnapshot.length / 4) * 3 : null,
   };
 }
 
 async function runPathBClosedLoop(
   scene: SceneData, laps: number, inputsLog: RacingSession['inputsLog'], snapPhysStep: number,
-  driverStates: Map<string, ReturnType<AiDriver['snapshot']>> | undefined,
 ): Promise<PathBResult> {
   const feed = new RacingSession(scene);
   await feed.init(undefined, laps);
+  // Drivers advance in lockstep with path A during the feed
+  // phase: called with the feed session's views each step
+  // (outputs discarded; recorded inputs drive the session), so
+  // driver state at the snapshot step equals path A's exactly.
+  const drivers = makeDrivers(feed);
   const trajectory: Trajectory = new Map();
   recordTraj(feed, trajectory);
   let idx = 0;
   while (feed.physicsStep < snapPhysStep && idx < inputsLog.length) {
     const entry = inputsLog[idx++]!;
     await applyControls(feed, entry.controls);
+    aiInputs(feed, drivers);
     await feed.step(entry.inputs);
     recordTraj(feed, trajectory);
   }
@@ -317,10 +323,6 @@ async function runPathBClosedLoop(
   const restoreErr = await session.restore(structuredClone(snap));
   if (restoreErr !== null) throw new Error(`restore refused: ${restoreErr}`);
   const postRestoreRaceHash = session.raceHashNow();
-  const drivers = makeDrivers(session);
-  if (driverStates) {
-    for (const [id, st] of driverStates) drivers.get(id)?.restore(structuredClone(st));
-  }
   recordTraj(session, trajectory);
   let guard = 0;
   while (!session.isSettled && guard < 30000) {
@@ -332,6 +334,7 @@ async function runPathBClosedLoop(
     summary: summarize(session), trajectory,
     preRestoreRaceHash, postRestoreRaceHash,
     settledWithinLog: session.isSettled, stepsFed: idx + guard,
+    physicsSnapshotBytes: snap.physicsSnapshot ? Math.floor(snap.physicsSnapshot.length / 4) * 3 : null,
   };
 }
 
@@ -363,13 +366,9 @@ async function runTrack(label: string, scene: SceneData, db: typeof HARBOR_DB, l
     assert(bOpen.settledWithinLog, `${label} ${snapPoint.id} open-loop: restored race settles within the recorded input log`);
     console.log(`    open-loop float deviation: maxPos ${trajOpen.maxPosDevM.toFixed(4)} m @step ${trajOpen.maxPosDevAt?.step} (${trajOpen.maxPosDevAt?.racerId}), maxVel ${trajOpen.maxVelDevMps.toFixed(4)} m/s, compared ${trajOpen.comparedSteps} steps`);
 
-    // Closed-loop supplementary (driver states from path A at/before snapshot step).
-    let driverStates: Map<string, ReturnType<AiDriver['snapshot']>> | undefined;
-    let bestStep = -1;
-    for (const [step, states] of a.driverStatesAtStep) {
-      if (step <= snapPoint.physStep && step > bestStep) { bestStep = step; driverStates = states; }
-    }
-    const bClosed = await runPathBClosedLoop(scene, laps, a.inputsLog, snapPoint.physStep, driverStates);
+    // Closed-loop supplementary (drivers advanced in lockstep
+    // during the feed phase; state exact at the snapshot step).
+    const bClosed = await runPathBClosedLoop(scene, laps, a.inputsLog, snapPoint.physStep);
     assert(bClosed.preRestoreRaceHash === hashAAtSnap, `${label} ${snapPoint.id} closed-loop: pre-restore raceHash equals path A at snapshot step`);
     assert(bClosed.postRestoreRaceHash === hashAAtSnap, `${label} ${snapPoint.id} closed-loop: post-restore raceHash equals snapshot hash`);
     const diffsClosed = diffAuthoritative(a.summary, bClosed.summary);
@@ -386,7 +385,8 @@ async function runTrack(label: string, scene: SceneData, db: typeof HARBOR_DB, l
       snapshotPhysStep: snapPoint.physStep,
       snapshotRaceStep: snapPoint.physStep - a.countdownTotal,
       raceHashAtSnapshot: hashAAtSnap,
-      driverStateStepUsed: bestStep >= 0 ? bestStep : null,
+      physicsSnapshotBytes: bOpen.physicsSnapshotBytes,
+      driverAdvance: 'lockstep during feed phase (driver state exact at snapshot step)',
       openLoop: {
         authoritativeMatch: openMatch,
         diffs: diffsOpen,
@@ -439,8 +439,12 @@ const maxVelOverall = Math.max(...results.flatMap((r) => (r['snapshots'] as Reco
 
 const evidence = {
   test: 'TD-044(4) continuity determinism: snapshot/restore vs uninterrupted run (bridge #40 pre-G8 verification)',
+  history: {
+    preFixResult: 'docs/evidence/g5/continuity-prefix.json — pre-fix run 2026-12-08: INCONSISTENT (8/8 restore paths diverged; maxPosDev 168.18 m; Dune Sprint S2 open-loop winner flipped). Preserved verbatim; not overwritten by this file.',
+    fix: 'Rapier world-snapshot restore (PhysicsWorld.takePhysicsSnapshot/restorePhysicsSnapshot) + RaycastVehicle.rebind + session edge-detection state in the snapshot; legacy snapshots restore via the named legacy-rebuild mode. TD-044(4) in TECHNICAL_DEBT.md.',
+  },
   date: new Date().toISOString(),
-  method: 'Path A: AI-driven uninterrupted race with verbatim input recording. Path B open-loop: recorded inputs replayed verbatim, snapshot+restore at chosen steps, same inputs continued. Path B closed-loop (supplementary): same restore points, AI drivers restored from path-A driver states drive the remainder. Authoritative comparison zero-tolerance (checkpoint events id+step, lap counts/times, positions, winner, raceHash).',
+  method: 'Path A: AI-driven uninterrupted race with verbatim input recording. Path B open-loop: recorded inputs replayed verbatim, snapshot+restore at chosen steps, same inputs continued. Path B closed-loop (supplementary): same restore points; AI drivers advanced in lockstep during the feed phase so driver state is exact at the snapshot step, then drive the remainder. Authoritative comparison zero-tolerance (checkpoint events id+step, lap counts/times, positions, winner, raceHash).',
   tolerance: { positionM: POS_TOLERANCE_M, velocityMps: VEL_TOLERANCE_MPS, rationale: TOLERANCE_RATIONALE },
   conclusion: consistent
     ? 'CONSISTENT: authoritative race outcomes are verbatim identical between uninterrupted and snapshot/restore runs at every tested snapshot point on both tracks; float deviation is confined to physics-internal state (see max deviations).'

@@ -544,9 +544,11 @@ areas + guide chapter 22).
   still owed, as for G1–G4.
 - **Drag is a model constant**, not a tuning field (top-speed
   control is not authorable per vehicle).
-- **Restore float boundary**: restored vs uninterrupted runs
-  may diverge at float level (contact caches); twin restores
-  are exact.
+- **Restore continuity (TD-044(4), closed 2026-12-08)**:
+  world-snapshot restore is bit-exact vs uninterrupted runs
+  (see the TD-044(4) section below); legacy snapshots without
+  physics bytes restore via `legacy-rebuild` with no
+  continuity guarantee.
 - **AI ceiling**: pure pursuit + braking curve; no
   defensive/overtaking strategy, no rubber-banding.
 - **Sample art**: procedural low-poly vehicles/tracks, not
@@ -560,3 +562,75 @@ areas + guide chapter 22).
   pre-existing; per-package suites above are the G5
   evidence). The VN transition race (KNOWN_ISSUES) is
   pre-existing at merge-base `1a096d3`, not a G5 regression.
+
+## TD-044(4) continuity verification + fix (2026-12-08, bridge #40 pre-G8)
+
+**Pre-fix verification (negative result, preserved).**
+`tests/e2e-g5-continuity.mts` ran path A (uninterrupted
+AI-driven race, verbatim input recording) against path B
+(same inputs replayed, snapshot+restore at two points per
+track — lap-1 mid-race and 5 steps after a checkpoint event —
+open-loop continuation, plus closed-loop AI continuation).
+All 8 restore paths diverged authoritatively: checkpoint
+event steps off by ±1–9, lap times off by 1–17 steps, every
+raceHash different; Dune Sprint S2 open-loop flipped the
+winner (A: ai-rune 2787 steps; B: you 2785); both S1
+open-loop paths failed to settle within the recorded input
+log (trajectory deviation 157.5 m / 168.2 m; max position
+deviation 168.18 m, max velocity deviation 29.62 m/s).
+Root cause: restore rebuilt a fresh Rapier world and
+teleported bodies via `setState`; contact caches / warm-start
+manifold state were lost, and the resulting float differences
+amplified over thousands of steps. Pre-fix evidence is
+preserved verbatim in `docs/evidence/g5/continuity-prefix.json`
+(commit `55cf171`); the result triggered HF-03/HF-05
+re-evaluation and paused G8.
+
+**Fix: Rapier world-snapshot restore.**
+`PhysicsWorld.takePhysicsSnapshot()` captures
+`world.takeSnapshot()` bytes (bodies, colliders, contact
+graph, solver state) plus handle bookkeeping;
+`restorePhysicsSnapshot()` installs them via
+`World.restoreSnapshot`, verifying every handle resolves
+before swapping (any failure leaves the live world
+untouched). `RaycastVehicle.rebind()` recreates the
+(JS-side) vehicle controllers on the restored bodies —
+Rapier 0.21 controllers are not serialized and recompute
+per-step outputs from body state, which the probe and the
+continuity retest prove sufficient for bit-exactness.
+`RacingSession.snapshot()` stores the physics bytes (base64;
+123–140 KB on the sample tracks), handle metadata, and the
+session edge-detection state (`inside`, `strandedSteps`,
+`cmdSeq`, `pendingControls`). Restore verifies the restored
+body states against the snapshot's declared vehicle states
+component-wise; a mismatch is refused by name
+(`RACING_RESTORE_VEHICLE_STATE_MISMATCH`) with live state
+untouched — physics bytes are the truth, never silently
+teleported over. Snapshots without physics bytes (legacy
+saves) restore via the explicitly named `legacy-rebuild`
+mode (`session.lastRestoreMode` exposes which ran) with no
+continuity guarantee. Save-slice SHA-256 integrity is
+unchanged; the physics payload carries a 32 MiB cap checked
+before integrity hashing.
+
+**Retest (evidence `docs/evidence/g5/continuity.json`).**
+All 8 restore paths (2 tracks × 2 snapshot points ×
+open-loop/closed-loop) are now **verbatim identical** to the
+uninterrupted run: checkpoint event steps, lap times,
+positions, winner, and raceHash all equal; maximum position
+and velocity deviation are **exactly 0** (not merely within
+the 0.1 m / 0.25 m/s band). One harness correction was
+needed for the closed-loop paths: driver states had been
+sampled from up to 24 steps before the snapshot step; the
+harness now advances drivers in lockstep during the feed
+phase so driver state is exact at the snapshot step
+(assertions unchanged).
+
+**Boundaries.** Bit-exactness is scoped to the same Rapier
+build/platform; byte-identical determinism across other
+CPUs/engines remains not established. `legacy-rebuild`
+restores carry no continuity guarantee. Physics-bytes
+forgery with a recomputed slice hash is bounded by race
+validation plus the vehicle-state equality check; no
+anti-forgery property is claimed. TD-044(4) is closed; the
+remaining TD-044 sub-items stay OPEN.

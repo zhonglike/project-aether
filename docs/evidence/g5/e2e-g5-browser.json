@@ -17,9 +17,9 @@
     "harbor: winner lap times within tolerance (deltas 0, 0, 0 steps; tol max(180, 8%))",
     "harbor: settlement screen lists 4 racers",
     "dune: racing HUD mounted in exported player",
-    "dune: HUD speed readout live (97 km/h)",
+    "dune: HUD speed readout live (93 km/h)",
     "dune: HUD standings list shows 3 racers",
-    "dune: next-checkpoint arrow rotated (rotate(0.4deg))",
+    "dune: next-checkpoint arrow rotated (rotate(1.5deg))",
     "dune: race settled in exported player (2892 mirror steps)",
     "dune: countdown big-number HUD observed during countdown phase",
     "dune: mid-race HUD observed while running",
@@ -32,7 +32,7 @@
     "dune: winner lap times within tolerance (deltas 0, 0 steps; tol max(180, 8%))",
     "dune: settlement screen lists 3 racers",
     "perf samples collected during Harbor race (40)",
-    "perf baseline recorded (avg 74.92ms, p95 131.4ms, 132 draws)",
+    "perf baseline recorded (avg 153.34ms, p95 272.8ms, 125 draws)",
     "racing database + entries authored via M0 API",
     "RacingPanel renders racing database (track list with harbor-loop)",
     "vehicles section button clicked",
@@ -144,7 +144,7 @@
         "respawnCount": 0
       }
     ],
-    "elapsedMs": 158178
+    "elapsedMs": 269672
   },
   "dunePlaythrough": {
     "browserSteps": 2892,
@@ -213,17 +213,17 @@
         "respawnCount": 0
       }
     ],
-    "elapsedMs": 69998
+    "elapsedMs": 195198
   },
   "perf": {
     "renderer": "SwiftShader (software WebGL2, headless Chrome) — GPU NOT VERIFIED; software-render baseline, not a performance pass",
     "scene": "Harbor Loop: 4 cars racing (player + 3 AI), 321-entity track scene",
     "samples": 40,
-    "frameMsAvg": 74.92,
-    "frameMsP95": 131.4,
-    "drawCalls": 132,
-    "triangles": 2540,
-    "fps": 10
+    "frameMsAvg": 153.34,
+    "frameMsP95": 272.8,
+    "drawCalls": 125,
+    "triangles": 2456,
+    "fps": 11
   },
   "editor": {
     "revisionBefore": 5,

@@ -49,7 +49,7 @@ describe('G5 raycast vehicle', () => {
     expect(s.position.y).toBeGreaterThan(0.5);
     expect(s.position.y).toBeLessThan(1.1);
     world.dispose();
-  });
+  }, 30_000);
 
   it('accelerates on flat ground: speed threshold + monotonic displacement', async () => {
     const { world, vehicle } = await makeVehicle();
@@ -194,4 +194,77 @@ describe('G5 raycast vehicle', () => {
     expect(y1).toBeGreaterThan(y0 - 0.05);
     world.dispose();
   });
+
+  it('world-snapshot restore continues bit-identically (TD-044(4))', async () => {
+    // Two vehicles with wall contact in the script: the restored
+    // run must match the uninterrupted run on every body-state
+    // component at every step (===), not just hash-quantized.
+    const script = (s: number, car: number): DriverInput => {
+      const phase = Math.floor(s / 90) % 4;
+      if (phase === 0) return { steer: 0.3 + car * 0.2, throttle: 1, brake: 0 };
+      if (phase === 1) return { steer: -0.7, throttle: 0.6, brake: 0.3 };
+      if (phase === 2) return { steer: 0.1, throttle: -1, brake: 0 };
+      return { steer: 0.8, throttle: 0.9, brake: 0 };
+    };
+    const flat = (v: RaycastVehicle): number[] => {
+      const s = v.getState();
+      return [
+        s.position.x, s.position.y, s.position.z,
+        s.quaternion.x, s.quaternion.y, s.quaternion.z, s.quaternion.w,
+        s.linvel.x, s.linvel.y, s.linvel.z,
+        s.angvel.x, s.angvel.y, s.angvel.z,
+      ];
+    };
+    const makePair = async (): Promise<{ world: PhysicsWorld; vehicles: RaycastVehicle[] }> => {
+      const world = new PhysicsWorld();
+      await world.init();
+      world.addGroundPlane(0, 1.0);
+      const vehicles = [
+        new RaycastVehicle(world, TUNING, { position: { x: -4, y: vehicleSpawnY(TUNING, 0), z: -10 }, yawDeg: 20 }),
+        new RaycastVehicle(world, TUNING, { position: { x: 5, y: vehicleSpawnY(TUNING, 0), z: -14 }, yawDeg: -10 }),
+      ];
+      return { world, vehicles };
+    };
+    const stepPair = (rig: { world: PhysicsWorld; vehicles: RaycastVehicle[] }, s: number): void => {
+      rig.vehicles.forEach((v, i) => v.applyInput(script(s, i)));
+      rig.vehicles.forEach((v) => v.update(DT));
+      rig.world.stepFixed();
+    };
+
+    const a = await makePair();
+    for (let s = 0; s < 360; s++) stepPair(a, s);
+    const snap = a.world.takePhysicsSnapshot();
+    const handles = a.vehicles.map((v) => v.bodyHandle);
+    const trajA: number[][][] = [];
+    for (let s = 360; s < 960; s++) {
+      stepPair(a, s);
+      trajA.push(a.vehicles.map(flat));
+    }
+
+    const bWorld = new PhysicsWorld();
+    await bWorld.restorePhysicsSnapshot(snap);
+    const b = { world: bWorld, vehicles: handles.map((h) => RaycastVehicle.rebind(bWorld, TUNING, h)) };
+    for (let s = 360; s < 960; s++) {
+      stepPair(b, s);
+      b.vehicles.forEach((v, i) => {
+        expect(flat(v)).toEqual(trajA[s - 360]![i]);
+      });
+    }
+    a.world.dispose();
+    b.world.dispose();
+  }, 60_000);
+
+  it('restorePhysicsSnapshot refuses corrupt bytes and keeps the live world', async () => {
+    const { world, vehicle } = await makeVehicle();
+    settle(world, vehicle);
+    const before = vehicle.stateHash();
+    const snap = world.takePhysicsSnapshot();
+    const corrupt = { ...snap, data: new Uint8Array([1, 2, 3, 4]) };
+    await expect(world.restorePhysicsSnapshot(corrupt)).rejects.toThrow(/physics snapshot/);
+    expect(vehicle.stateHash()).toBe(before);
+    // World still steps after the refused restore.
+    drive(world, vehicle, 30, { steer: 0, throttle: 1, brake: 0 });
+    expect(vehicle.getState().position.z).toBeGreaterThan(0);
+    world.dispose();
+  }, 30_000);
 });

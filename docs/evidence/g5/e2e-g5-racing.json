@@ -38,8 +38,8 @@
     "perf": {
       "scene": "Harbor Loop, 4 cars, laps=2 (session.step = physics + core commands; AI driver compute excluded)",
       "steps": 2946,
-      "meanMsPerStep": 3.584,
-      "p95MsPerStep": 5.305,
+      "meanMsPerStep": 6.477,
+      "p95MsPerStep": 6.568,
       "environment": "VM ~1.5 shared cores, pure simulation cost (no rendering)"
     },
     "RACE-02": {
@@ -64,8 +64,10 @@
     },
     "RACE-08": {
       "hashAtSnap": "3c5eb59170854bcaab4d7dacde0f45d6bb1df58fe37c9f18f05e88b0acf120ad",
-      "finalHash": "7ff2d937cdf8a7682de06ed9b361b2fc22daa2fc10cd2f84bbd90bec9dc6bdf5",
-      "mirrorStepAtSnap": 1348
+      "finalHash": "d39e8a355b5c3f77d5d5c4d64c59d9f990ee21795663cf2946f00008a69e1684",
+      "mirrorStepAtSnap": 1348,
+      "restoreMode": "world-snapshot",
+      "editedSnapshotError": "restore refused: RACING_RESTORE_VEHICLE_STATE_MISMATCH: restored body state for 'ai-mira' disagrees with snapshot vehicle state (snapshot edited after capture, or physics bytes from another world)"
     },
     "RACE-09": {
       "tamperError": "RACING_SAVE_INTEGRITY_MISMATCH: racing save slice integrity hash mismatch (corrupt or tampered save)",

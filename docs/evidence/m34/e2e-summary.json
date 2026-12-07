@@ -13,7 +13,7 @@
     "scene build: create exit",
     "scene build: create guard",
     "scene build: create editable",
-    "mpStart bound tcp=39005 ws=46375",
+    "mpStart bound tcp=43259 ws=46753",
     "roles: Host=host, Guest=player",
     "both clients snapshot at host revision",
     "P1 mirror hash == host stateHash",
@@ -44,8 +44,8 @@
   ],
   "sceneRevision": 13,
   "addresses": {
-    "tcp": "127.0.0.1:39005",
-    "ws": "ws://127.0.0.1:46375/"
+    "tcp": "127.0.0.1:43259",
+    "ws": "ws://127.0.0.1:46753/"
   },
   "coopRevision": 17,
   "crashResumeCommits": {

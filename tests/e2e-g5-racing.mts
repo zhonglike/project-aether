@@ -379,6 +379,7 @@ await section('RACE-08/09', 'snapshot restore determinism + corrupt/forged save 
     await s.init(undefined, 2);
     const restoreErr = await s.restore(structuredClone(snap));
     assert(restoreErr === null, `RACE-08: restore #${k + 1} accepted`);
+    assert(s.lastRestoreMode === 'world-snapshot', `RACE-08: restore #${k + 1} used world-snapshot physics (TD-044(4))`);
     assert(s.raceHashNow() === hashAtSnap, `RACE-08: restore #${k + 1} raceHash equals snapshot hash`);
     const d = makeDrivers(s);
     await drive(s, d, 12000);
@@ -386,7 +387,19 @@ await section('RACE-08/09', 'snapshot restore determinism + corrupt/forged save 
     finals.push(s.raceHashNow()!);
   }
   assert(finals[0] === finals[1], 'RACE-08: two restores + same subsequent inputs reach identical final raceHash');
-  evidence['RACE-08'] = { hashAtSnap, finalHash: finals[0], mirrorStepAtSnap: snap.mirrorStep };
+  // TD-044(4) strictness: a snapshot edited after capture (vehicle
+  // moved, physics bytes intact) is refused by name, live state
+  // untouched; continuity vs an uninterrupted run is covered by
+  // tests/e2e-g5-continuity.mts.
+  const editedSnap = structuredClone(snap);
+  editedSnap.vehicles['ai-mira']!.position.x += 1;
+  const editTarget = new RacingSession(harborScene);
+  await editTarget.init(undefined, 2);
+  const editLiveHash = editTarget.raceHashNow();
+  const editErr = await editTarget.restore(editedSnap);
+  assert(editErr !== null && /RACING_RESTORE_VEHICLE_STATE_MISMATCH/.test(editErr), `RACE-08: edited snapshot refused by name (${editErr})`);
+  assert(editTarget.raceHashNow() === editLiveHash, 'RACE-08: live state untouched after edited-snapshot refusal');
+  evidence['RACE-08'] = { hashAtSnap, finalHash: finals[0], mirrorStepAtSnap: snap.mirrorStep, restoreMode: 'world-snapshot', editedSnapshotError: editErr };
   evidence['RACE-09'] = { tamperError: err1, forgedError: err2, directErrors: directErrors.slice(0, 3) };
   evidence['F-reenter'] = { hashAtSnap, mirrorBefore };
 });
@@ -400,8 +413,13 @@ await section('F-faults', 'fall + flip auto-respawn, NaN input clamping', async 
   await drive(session, drivers, 400);
 
   // Fall: drop ai-mira below the fall threshold via snapshot manipulation.
+  // Editing vehicles after capture deliberately breaks physics
+  // continuity, so the placement goes through the explicit
+  // legacy-rebuild path (physics bytes cleared, TD-044(4)).
   const snapFall = session.snapshot();
   snapFall.vehicles['ai-mira']!.position.y = -8;
+  snapFall.physicsSnapshot = null;
+  snapFall.physicsMeta = null;
   assert(await session.restore(snapFall) === null, 'F-fall setup: restore with dropped vehicle accepted');
   const respawnsBefore = session.race()!.racers.find((r) => r.racerId === 'ai-mira')!.respawnCount;
   await drive(session, drivers, 60, { until: (s) => s.events.some((e) => e.kind === 'autoRespawn' && e.racerId === 'ai-mira') });
@@ -420,6 +438,8 @@ await section('F-faults', 'fall + flip auto-respawn, NaN input clamping', async 
   vex.position.y += 1.5;
   vex.linvel = { x: 0, y: 0, z: 0 };
   vex.angvel = { x: 0, y: 0, z: 0 };
+  snapFlip.physicsSnapshot = null;
+  snapFlip.physicsMeta = null;
   assert(await session.restore(snapFlip) === null, 'F-flip setup: restore with inverted vehicle accepted');
   const flipRespawnsBefore = session.race()!.racers.find((r) => r.racerId === 'ai-vex')!.respawnCount;
   await drive(session, drivers, 400, {
@@ -471,6 +491,9 @@ await section('RACE-04-session', 'scripted shortcut car triggers a future checkp
   you.quaternion = quaternionForYawDeg(yawDegForDirection(dx, dz));
   you.linvel = { x: 0, y: 0, z: 0 };
   you.angvel = { x: 0, y: 0, z: 0 };
+  // Deliberate placement edit: legacy-rebuild path (TD-044(4)).
+  snap.physicsSnapshot = null;
+  snap.physicsMeta = null;
   assert(await session.restore(snap) === null, 'RACE-04-session setup: shortcut placement restored');
   assert(session.race()!.racers.find((r) => r.racerId === 'you')!.nextCheckpoint === 1, 'RACE-04-session setup: scripted car still owes checkpoint 1');
   await drive(session, drivers, 300, {
@@ -630,6 +653,9 @@ await section('RACE-15', 'AI information isolation (AiView structure + invarianc
   // Teleport a different racer far away; ai-vex's view must not change.
   const snap = session.snapshot();
   snap.vehicles['you']!.position = { x: -200, y: 3, z: 200 };
+  // Deliberate placement edit: legacy-rebuild path (TD-044(4)).
+  snap.physicsSnapshot = null;
+  snap.physicsMeta = null;
   assert(await session.restore(snap) === null, 'RACE-15 setup: rival teleport restore accepted');
   const viewB = session.buildAiView('ai-vex')!;
   assert(JSON.stringify(viewB) === JSON.stringify(viewA), 'RACE-15: rival teleport leaves ai-vex AiView byte-identical');

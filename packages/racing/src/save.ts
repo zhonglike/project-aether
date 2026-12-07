@@ -1,7 +1,8 @@
 // G5 racing save slice (2.3.0 U3): the race portion of a game
 // save. A self-contained, integrity-hashed snapshot of the
 // session state (authoritative race world + vehicle body states +
-// step counters) plus the full input log for replay. The input
+// step counters + Rapier world snapshot bytes for bit-exact
+// physics restore, TD-044(4)) plus the full input log for replay. The input
 // log is saved in full (no truncation): a 3-lap sample race is
 // ~6k steps x 4 racers x 3 floats, roughly 1-2 MB of JSON —
 // acceptable for a save slot, and truncation would break replay
@@ -51,6 +52,36 @@ export interface RacingSnapshotData {
   paused: boolean;
   settled: boolean;
   trackId: string | null;
+  /**
+   * Base64 Rapier world snapshot (bodies/colliders/contact graph
+   * /solver state) captured with the snapshot. Restoring it
+   * reproduces the physics state bit-for-bit, so a restored race
+   * continues identically to an uninterrupted run (TD-044(4)).
+   * Null on legacy snapshots captured before world snapshots
+   * existed; those restore via the named legacy-rebuild path
+   * (fresh world + vehicle teleports), which does NOT guarantee
+   * continuity with an uninterrupted run.
+   */
+  physicsSnapshot: string | null;
+  /** Handle bookkeeping for physicsSnapshot; null iff it is. */
+  physicsMeta: RacingPhysicsMeta | null;
+  /** Checkpoint edge-detection sets per racer; null on legacy. */
+  inside: Record<string, string[]> | null;
+  /** Sustained stranded-step counters per racer; null on legacy. */
+  strandedSteps: Record<string, number> | null;
+  /** M0 command sequence counter; null on legacy. */
+  cmdSeq: number | null;
+  /** Controls recorded but not yet flushed to the input log. */
+  pendingControls: string[] | null;
+}
+
+/** Rapier handle bookkeeping captured with a physics snapshot. */
+export interface RacingPhysicsMeta {
+  entityBodies: Record<string, { body: number; collider: number; kinematic: boolean }>;
+  terrainCollider: number | null;
+  groundBody: number | null;
+  /** racerId -> chassis rigid-body handle in the snapshot. */
+  vehicleBodies: Record<string, number>;
 }
 
 export interface RacingSaveSlice {
@@ -72,6 +103,41 @@ export const RACING_SAVE_ERR = {
   LOG_INVALID: 'RACING_SAVE_LOG_INVALID',
   INCOHERENT: 'RACING_SAVE_INCOHERENT',
 } as const;
+
+/**
+ * Named refusals from RacingSession.restore's physics path
+ * (live state untouched on any of these).
+ */
+export const RACING_RESTORE_ERR = {
+  /** Physics snapshot bytes unusable (bad base64, Rapier
+   *  deserialization failure, unresolved handles, scene mismatch). */
+  PHYSICS_INVALID: 'RACING_RESTORE_PHYSICS_INVALID',
+  /** Restored body state disagrees with the snapshot's declared
+   *  vehicle states (snapshot edited after capture, or bytes from
+   *  another world/scene). */
+  VEHICLE_STATE_MISMATCH: 'RACING_RESTORE_VEHICLE_STATE_MISMATCH',
+} as const;
+
+/** Chunked base64 for physics snapshot bytes (Node + browser). */
+export function bytesToBase64(bytes: Uint8Array): string {
+  let bin = '';
+  const CHUNK = 0x8000;
+  for (let i = 0; i < bytes.length; i += CHUNK) {
+    bin += String.fromCharCode(...bytes.subarray(i, i + CHUNK));
+  }
+  return btoa(bin);
+}
+
+export function base64ToBytes(b64: string): Uint8Array {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+/** Decoded-size cap for physics snapshots (sample tracks measure
+ *  well under 1 MB; the cap only refuses absurd payloads). */
+export const MAX_PHYSICS_SNAPSHOT_BYTES = 32 * 1024 * 1024;
 
 function fail(code: string, detail: string): { ok: false; error: string } {
   return { ok: false, error: `${code}: ${detail}` };
@@ -130,6 +196,13 @@ export function decodeRacingSaveSlice(
   if (value['format'] !== 1) {
     return fail(RACING_SAVE_ERR.BAD_FORMAT, `racing save slice format ${String(value['format'])} unsupported (expected 1)`);
   }
+  // Resource guard before integrity hashing: an absurd physics
+  // payload is refused by size without hashing tens of MB first.
+  const rawSnap = value['snapshot'];
+  if (isRecord(rawSnap) && typeof rawSnap['physicsSnapshot'] === 'string'
+    && (rawSnap['physicsSnapshot'].length / 4) * 3 > MAX_PHYSICS_SNAPSHOT_BYTES) {
+    return fail(RACING_SAVE_ERR.SNAPSHOT_INVALID, `racing save slice physicsSnapshot exceeds ${MAX_PHYSICS_SNAPSHOT_BYTES} bytes`);
+  }
   const { integrity, ...rest } = value;
   if (typeof integrity !== 'string' || integrity.length === 0) {
     return fail(RACING_SAVE_ERR.INTEGRITY_MISSING, 'racing save slice missing integrity hash');
@@ -152,6 +225,71 @@ export function decodeRacingSaveSlice(
   }
   if (snap.trackId !== null && typeof snap.trackId !== 'string') {
     return fail(RACING_SAVE_ERR.SNAPSHOT_INVALID, 'racing save slice snapshot.trackId invalid');
+  }
+  // Physics snapshot + session-state fields (TD-044(4)). Absent
+  // fields are legacy snapshots (pre world-snapshot format) and
+  // normalize to null; present fields must be well-formed.
+  snap.physicsSnapshot = snap.physicsSnapshot ?? null;
+  snap.physicsMeta = snap.physicsMeta ?? null;
+  snap.inside = snap.inside ?? null;
+  snap.strandedSteps = snap.strandedSteps ?? null;
+  snap.cmdSeq = snap.cmdSeq ?? null;
+  snap.pendingControls = snap.pendingControls ?? null;
+  if (snap.physicsSnapshot !== null) {
+    if (typeof snap.physicsSnapshot !== 'string'
+      || !/^[A-Za-z0-9+/]+={0,2}$/.test(snap.physicsSnapshot)
+      || snap.physicsSnapshot.length % 4 !== 0) {
+      return fail(RACING_SAVE_ERR.SNAPSHOT_INVALID, 'racing save slice snapshot.physicsSnapshot is not valid base64');
+    }
+    if (!isRecord(snap.physicsMeta)) {
+      return fail(RACING_SAVE_ERR.SNAPSHOT_INVALID, 'racing save slice physicsSnapshot without physicsMeta');
+    }
+  } else if (snap.physicsMeta !== null) {
+    return fail(RACING_SAVE_ERR.SNAPSHOT_INVALID, 'racing save slice physicsMeta without physicsSnapshot');
+  }
+  if (snap.physicsMeta !== null) {
+    const meta = snap.physicsMeta;
+    const isHandle = (v: unknown): boolean => typeof v === 'number' && Number.isFinite(v);
+    if (!isRecord(meta.entityBodies) || !isRecord(meta.vehicleBodies)
+      || !(meta.terrainCollider === null || isHandle(meta.terrainCollider))
+      || !(meta.groundBody === null || isHandle(meta.groundBody))) {
+      return fail(RACING_SAVE_ERR.SNAPSHOT_INVALID, 'racing save slice physicsMeta malformed');
+    }
+    for (const [entityId, h] of Object.entries(meta.entityBodies)) {
+      if (!isRecord(h) || !isHandle(h.body) || !isHandle(h.collider) || typeof h.kinematic !== 'boolean') {
+        return fail(RACING_SAVE_ERR.SNAPSHOT_INVALID, `racing save slice physicsMeta.entityBodies['${entityId}'] malformed`);
+      }
+    }
+    for (const [racerId, h] of Object.entries(meta.vehicleBodies)) {
+      if (!isHandle(h)) {
+        return fail(RACING_SAVE_ERR.SNAPSHOT_INVALID, `racing save slice physicsMeta.vehicleBodies['${racerId}'] malformed`);
+      }
+    }
+    const vehicleKeys = Object.keys(snap.vehicles).sort();
+    const metaKeys = Object.keys(meta.vehicleBodies).sort();
+    if (JSON.stringify(vehicleKeys) !== JSON.stringify(metaKeys)) {
+      return fail(RACING_SAVE_ERR.INCOHERENT,
+        `racing save slice physicsMeta vehicle bodies [${metaKeys.join(', ')}] do not match snapshot vehicles [${vehicleKeys.join(', ')}]`);
+    }
+  }
+  if (snap.inside !== null) {
+    if (!isRecord(snap.inside)
+      || Object.values(snap.inside).some((v) => !Array.isArray(v) || v.some((c) => typeof c !== 'string'))) {
+      return fail(RACING_SAVE_ERR.SNAPSHOT_INVALID, 'racing save slice snapshot.inside malformed');
+    }
+  }
+  if (snap.strandedSteps !== null) {
+    if (!isRecord(snap.strandedSteps) || Object.values(snap.strandedSteps).some((v) => !isNonNegInt(v))) {
+      return fail(RACING_SAVE_ERR.SNAPSHOT_INVALID, 'racing save slice snapshot.strandedSteps malformed');
+    }
+  }
+  if (snap.cmdSeq !== null && !isNonNegInt(snap.cmdSeq)) {
+    return fail(RACING_SAVE_ERR.SNAPSHOT_INVALID, 'racing save slice snapshot.cmdSeq invalid');
+  }
+  if (snap.pendingControls !== null) {
+    if (!Array.isArray(snap.pendingControls) || snap.pendingControls.some((c) => typeof c !== 'string')) {
+      return fail(RACING_SAVE_ERR.SNAPSHOT_INVALID, 'racing save slice snapshot.pendingControls malformed');
+    }
   }
   for (const [racerId, v] of Object.entries(snap.vehicles)) {
     if (!isRecord(v) || !isFiniteVec3(v.position) || !isFiniteVec3(v.linvel) || !isFiniteVec3(v.angvel)
