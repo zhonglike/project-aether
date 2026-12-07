@@ -4,6 +4,8 @@
 
 更新：2026-12-07（G5 竞速 IMPLEMENTED+TESTED，分支 g5-racing，报告 docs/G5_REPORT.md，待桥接 #41 裁决；TD-044 残留；单机竞速运行时/AI/编辑器/HUD VERIFIED、联网竞技 NOT VERIFIED 待 G13、GPU 真机 NOT VERIFIED；未推送。#41 PASS 后按 2.3.0 序进 G8 塔防基础）
 
+更新：2026-12-08（G5 竞速已验收合并：桥接 #40 PASS WITH ACTIONS，合并提交 16a478c；存档 docs/reviews/G5_REVIEW_BRIDGE_040.md。G8 原则批准，**TD-044(4) 连续性验证（恢复运行 vs 不中断运行权威结果一致性）通过后正式启动 G8**，验证进行中。G5 边界：单机竞速运行时/本地 AI/编辑器/HUD+导出 VERIFIED（软件路径）；联网竞技 NOT VERIFIED 待 G13；GPU/真机 NOT VERIFIED；TD-044-01…08 全 OPEN（07 的 512 上限不得影响 WAL/审计/结算/M18/M28 数据）；TD-026 继续 OPEN；VN 既有失败保留 KNOWN_ISSUES）
+
 更新：2026-12-07（G14 Agent Integration（MCP）已验收合并：桥接 #39 PASS WITH ACTIONS，合并提交 f6db542；存档 docs/reviews/G14_REVIEW_BRIDGE_039.md。下一步按 2.3.0 序启动 **G5 竞速**。G14 边界：整体 PARTIALLY VERIFIED——MCP 协议/工具映射/M0 权威路径/双层权限撤权/DSH 接入/DSH 独立考试（91/100）VERIFIED；每 Agent 审计 PARTIAL；Codex/Claude Code NOT VERIFIED 待所有者登录实连；同 OS 用户 Shell 隔离 NOT VERIFIED 待 M29；TD-043-01…07 全部 OPEN（03 须单实例锁或事务化审计追加、07 考试授权时间线证据）；TD-026 继续 OPEN；G5 不得依赖未验证的 Codex/Claude Code 能力，不得把 PARTIALLY VERIFIED 宣传为完整 Agent 生态支持）
 
 更新：2026-12-07（G4 卡牌/桌游 IMPLEMENTED+TESTED，分支 g4-card-board，报告 docs/G4_REPORT.md，待桥接 #37；TD-042 残留；联网竞技 NOT VERIFIED 待 G13；未推送）

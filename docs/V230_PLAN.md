@@ -7,11 +7,11 @@ archive `docs/reviews/G14_BRIDGE_038.md`.
 Progress (2026-12-07): M18, M28, G3, G2, G1, G4 merged; **G14
 PASS WITH ACTIONS (bridge #39), merged f6db542, maturity
 PARTIALLY VERIFIED, TD-043-01…07 OPEN**; archive
-`docs/reviews/G14_REVIEW_BRIDGE_039.md`. **G5 IMPLEMENTED +
-TESTED (branch g5-racing), awaiting bridge #41 acceptance**
-(single-player runtime/AI/editor/HUD VERIFIED software path;
-networked/competitive NOT VERIFIED pending G13; GPU
-NOT VERIFIED; TD-044 OPEN; report `docs/G5_REPORT.md`).
+`docs/reviews/G14_REVIEW_BRIDGE_039.md`. **G5 PASS WITH
+ACTIONS (bridge #40), merged 16a478c, TD-044-01…08 OPEN**;
+archive `docs/reviews/G5_REVIEW_BRIDGE_040.md`. **G8 starts
+after TD-044(4) continuity verification** (restore vs
+uninterrupted authoritative-result equivalence).
 **G8 is NEXT after #41 passes.**
 Owner authorized the full pipeline end-to-end (adjudication →
 implementation → merge/push → release → preview → X post) without
