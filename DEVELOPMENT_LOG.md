@@ -1,5 +1,14 @@
 # DEVELOPMENT_LOG.md — 开发日志（时间序）
 
+## 2026-12-08 — G8 RTS/塔防基础（2.3.0 模块 9，桥接 #41 批准启动）
+
+- U1（2ceacbf）：engine-core RTS 核心——RtsDatabase（网格地图/塔等级表/敌人/波次/经济）全量校验、4 向 A* 确定性 tie-break（f→h→格索引）、堵路规则 RTS_PATH_WOULD_BLOCK、实例注册表单一生命周期权威、经济账本恰一次结算、事件驱动步寻址时钟、伪造状态深校验（注册表唯一/终局一致/账本重算/基地血核算）。失败记录：类型形状对齐与浮点进度边界处理（进度为浮点累积，重寻路映射与卡住 epsilon 1e-6 按此设计）。
+- U2（a315a5f）：12 条 rts.* M0 命令 + runtime RtsSession 固定步模拟（纵向队列分离、卡住 90/脱困 30、核心索敌、弹道延迟、重寻路、输入日志回放、snapshot/restore）。性能：初版 1097ms/步→revision 键缓存+空间桶剪枝后约 58ms/步（索敌规则不变）。
+- U3（022a9fe）：@aether/rts（HUD 视图模型、存档切片 SHA-256+深校验、数据驱动 autoBot）+ 双样本 Ember Defense/Frost Line（零共享 id，均 autoBot 胜）。失败记录：样本场景约 60.5ms/步（M0 提交主导，后 RTS-15 量化）；序列化 -0 归一化防哈希不稳定。
+- U4（8a936e0）：E2E RTS-01…17 首跑全绿（0 failures）；回归 G1/G2/G3/G4/G5/M34 PASS；VN 既有失败 merge-base 复现登记（未弱化）；RTS-17 竞技登记记 PENDING_U6。
+- U5（7e07079）：编辑器 RtsPanel + 玩家 HUD + 浏览器 E2E RTS-18。截图目检发现四缺陷（射程环/相机/HUD 重叠类），两轮 E2E 修复后全过：双样本导出玩家胜且 matchHash 与 Node 逐字相等、编辑器 revision 证据、堵路与 RTS_MATCH_ACTIVE 拒绝原文。runtime 全套 104/105（CARD-13 负载超时，隔离复跑过）。
+- U6（本提交）：指南第 23 章+索引、能力清单 rts 段与验证区 6 条成熟度登记（单机/autoBot/编辑器/HUD VERIFIED、竞技与 GPU NOT VERIFIED）、schema 同步、RTS-17 断言收紧为显式登记存在（守卫不弱化，G5 否定式文案误报教训以措辞规避）、TD-045 登记、G8_REPORT、状态文件同步。成熟度分开登记：单机 RTS/TD 运行时/autoBot/编辑器/HUD VERIFIED（软件路径）；联网竞技 NOT VERIFIED 待 G13（竞技成熟度 ≤ G13 集成成熟度）；GPU 真机 NOT VERIFIED；减速/溅射/编队/迷雾 UNSUPPORTED。残留 TD-045。待桥接 #43 裁决；未推送、未发布。
+
 ## 2026-12-08 — TD-044(4) 连续性修复（桥接 #40 前置，G8 门）
 
 - 验证（55cf171）：tests/e2e-g5-continuity.mts 双赛道 8 条恢复路径权威结果全不一致（Dune S2 胜者翻转、最大偏差 168.18m），根因 restore 重建物理世界丢接触缓存；负结果证据保留 docs/evidence/g5/continuity-prefix.json。

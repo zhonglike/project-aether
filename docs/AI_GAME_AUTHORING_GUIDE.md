@@ -136,6 +136,7 @@ the manifest `platforms` section.
 | [20-card-board](ai-authoring/20-card-board.md) | Card & board games: card instances + zones, deterministic matches, effect settlement budget, visibility projections, projection-only AI, saves/replay |
 | [21-agent-mcp](ai-authoring/21-agent-mcp.md) | Agent integration: MCP tools/resources/prompts, grants + audit, idempotency, harness configs (DSH/Claude Code/Codex) |
 | [22-racing](ai-authoring/22-racing.md) | Racing games: raycast vehicles + tuning bounds, ordered checkpoints/laps, deterministic replay, AiView-isolated AI drivers, saves, editor panel + player HUD |
+| [23-rts-tower-defense](ai-authoring/23-rts-tower-defense.md) | RTS/tower defense: grid A* + would-block build rule, waves/towers, exactly-once economy ledger, deterministic session + autoBot, saves, editor panel + player HUD |
 
 A complete worked game built by following this guide (the self-scored exam
 dogfood) lives in `ai-authoring/examples/exam-adventure/` with evidence under

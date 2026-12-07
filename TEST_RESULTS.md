@@ -2,6 +2,20 @@
 
 只记真实执行过的测试。格式：日期 / 阶段 / 命令 / 结果 / 证据路径。
 
+## 2026-12-08 — G8 RTS/塔防（U1–U6）
+
+| # | 命令 | 结果 | 证据 |
+|---|---|---|---|
+| G8-1 | pnpm test（packages/rts） | 21/21（view 7、save 5、bot+samples 9） | packages/rts/test/ |
+| G8-2 | tsx tests/e2e-g8-rts.mts（RTS-01…17） | ALL PASS，0 failures；U6 收紧 RTS-17 后复跑通过 | docs/evidence/g8/e2e-g8-rts.json |
+| G8-3 | tsx tests/e2e-g8-browser.mts（RTS-18） | PASS，0 failures；双样本导出玩家胜、matchHash 与 Node 逐字相等（ember 5c206e6b、frost e033eae0）；编辑器 revision 1→2、堵路 RTS_PATH_WOULD_BLOCK、RTS_MATCH_ACTIVE 原文拒绝；SwiftShader 帧基线 avg 105.47ms/p95 334.9ms（GPU NOT VERIFIED） | docs/evidence/g8/e2e-g8-browser.json、perf-baseline.json、g8-01…03 截图 |
+| G8-4 | RTS-15 规模基线（e2e-g8-rts 内） | 100 存活 CPU 中位 16.271ms/步（max 30.914）；300 存活 59.826ms/步（max 85.731）；双跑哈希相等；M0 提交主导，不宣称 60fps | docs/evidence/g8/e2e-g8-rts.json |
+| G8-5 | 回归 e2e-g1/g2/g3/g4/g5/m34 | PASS | docs/evidence/g8/regressions.json |
+| G8-6 | 回归 e2e-vn-galgame | FAIL——既有失败（merge-base 复现，KI-2026-12-07-VN 在册，非 G8 回归，未弱化） | docs/evidence/g8/regressions.json、KNOWN_ISSUES.md |
+| G8-7 | vitest 全套复跑（U6）：engine-core 428/428、rts 21/21、localization 18/18、runtime 104/105 | runtime 1 例 cards-session CARD-13 负载超时（TD-026 类，5579ms 超 5s 默认限），单文件隔离复跑 6/6 通过、断言不变；typecheck engine-core/rts/runtime/localization/editor/player 全干净 | docs/G8_REPORT.md 失败记录 6 |
+| G8-8 | tsx tools/generate-capability-manifest.mts + --check | 106 命令/33 组件，rts 段+验证区 6 条，check 干净 | docs/ai-authoring/capability-manifest.json |
+| G8-9 | tsx tools/verify-agent-guide.mts | OK（第 23 章纳入） | docs/ai-authoring/23-rts-tower-defense.md |
+
 ## 2026-12-08 — TD-044(4) 连续性修复（Rapier 世界级快照恢复）
 
 | # | 命令 | 结果 | 证据 |

@@ -1004,38 +1004,57 @@ await section('RTS-16', '并发命令：同格双建造一成一拒；并发同�
 
 // ---- RTS-17: competitive registration boundary ------------------------------------------------------------------------------
 
-await section('RTS-17', '竞技登记：能力清单/指南口径中竞技 NOT VERIFIED 文案存在（清单 rts 段待 U6 补）', async () => {
+await section('RTS-17', '竞技登记：清单 rts 段与验证区显式登记单机 VERIFIED、竞技/GPU NOT VERIFIED（U6 收紧，对照 RACE-16）', async () => {
   const manifest = JSON.parse(fs.readFileSync('docs/ai-authoring/capability-manifest.json', 'utf8')) as Record<string, unknown>;
   const manifestJson = JSON.stringify(manifest);
   for (const c of ['rts.setDatabase', 'rts.buildTower', 'rts.sellTower', 'rts.upgradeTower', 'rts.startWave', 'rts.enemyKilled', 'rts.enemyLeaked', 'rts.waveCleared', 'rts.pause', 'rts.resume', 'rts.settleMatch', 'rts.sessionStep']) {
     assert(manifestJson.includes(c), `RTS-17: capability manifest registers ${c} (U2 regeneration)`);
   }
+  assert(manifestJson.includes('RtsMatch'), 'RTS-17: capability manifest registers RtsMatch component');
   const verification = manifest['verification'] as { areas?: { area: string; status: string }[] } | undefined;
   const areas = verification?.areas ?? [];
   const racingCompetitive = areas.find((a) => /racing/i.test(a.area) && /competitive|networked/i.test(a.area));
   assert(racingCompetitive !== undefined && racingCompetitive.status === 'NOT VERIFIED', 'RTS-17: manifest racing competitive area registered NOT VERIFIED');
   const rtsAreas = areas.filter((a) => /\brts\b|tower.?defense/i.test(a.area));
   const positiveClaims = manifestJson.replace(/NOT VERIFIED/g, '');
-  assert(!/(competitive|networked)[^"]{0,80}VERIFIED/i.test(positiveClaims), 'RTS-17: no competitive/networked VERIFIED claim anywhere in the manifest (G13 pending)');
+  assert(!/(competitive|networked)[^\"]{0,80}VERIFIED/i.test(positiveClaims), 'RTS-17: no competitive/networked VERIFIED claim anywhere in the manifest (G13 pending)');
   assert(!rtsAreas.some((a) => /competitive|networked/i.test(a.area) && a.status === 'VERIFIED'), 'RTS-17: no RTS competitive VERIFIED area');
-  // Plan wording (the U4-assertable registration until U6 lands manifest/guide sections).
+  // U6: the explicit registrations must exist — single-player RTS
+  // VERIFIED areas, and competitive/networked RTS registered
+  // NOT VERIFIED (pending G13). A competitive VERIFIED claim
+  // anywhere would be the hard failure. (Guard wording lesson
+  // from G5 U6: the positiveClaims scan above strips the literal
+  // NOT VERIFIED first, so negation prose containing "verified"
+  // as a substring near competitive/networked would
+  // false-positive — manifest prose avoids it; the guard itself
+  // is unchanged, not weakened.)
+  assert('rts' in manifest, 'RTS-17: capability manifest has an rts section');
+  assert(rtsAreas.length >= 4, `RTS-17: manifest verification registers rts areas explicitly (found ${rtsAreas.length})`);
+  const competitiveArea = rtsAreas.find((a) => /competitive|networked/i.test(a.area));
+  assert(competitiveArea !== undefined, 'RTS-17: manifest verification explicitly registers a competitive/networked rts area');
+  assert(competitiveArea!.status === 'NOT VERIFIED', `RTS-17: competitive rts registered NOT VERIFIED (got ${competitiveArea!.status})`);
+  const gpuArea = rtsAreas.find((a) => /GPU|real-device/i.test(a.area));
+  assert(gpuArea !== undefined && gpuArea.status === 'NOT VERIFIED', 'RTS-17: rts GPU/real-device registered NOT VERIFIED');
+  assert(rtsAreas.some((a) => /single-player/i.test(a.area) && a.status === 'VERIFIED'), 'RTS-17: single-player rts runtime registered VERIFIED');
+  // Guide chapter 23 carries the same registration wording.
+  const guide = fs.readFileSync('docs/ai-authoring/23-rts-tower-defense.md', 'utf8');
+  assert(guide.includes('NOT VERIFIED — networked/competitive RTS/TD'), 'RTS-17: guide chapter 23 registers networked/competitive RTS/TD NOT VERIFIED');
+  assert(guide.includes('60 fps is not'), 'RTS-17: guide chapter 23 refuses a 60fps claim at the scale tiers');
+  // Plan wording (kept from U4; the registration must agree across all three).
   const plan = fs.readFileSync('docs/G8_PLAN.md', 'utf8');
   assert(plan.includes('联网竞技（待 G13）'), 'RTS-17: G8_PLAN registers networked/competitive play as pending G13');
   assert(plan.includes('RTS-17 竞技 NOT VERIFIED'), 'RTS-17: G8_PLAN carries the explicit RTS-17 NOT VERIFIED registration line');
   assert(plan.includes('100–1000 单位寻路成熟宣称（只做 100/300 规模基线）'), 'RTS-17: G8_PLAN limits scale claims to the 100/300 baseline');
   const hasRtsSection = 'rts' in manifest;
-  const u6Todo = hasRtsSection && rtsAreas.length > 0
-    ? 'none'
-    : 'U6 TODO: add manifest rts section + RTS verification areas (single-player VERIFIED; competitive/networked NOT VERIFIED pending G13; GPU/real-device NOT VERIFIED) and guide chapter 23 wording; RTS-17 manifest assertions to be tightened then (mirrors RACE-16).';
-  if (u6Todo !== 'none') notes.push(`RTS-17: ${u6Todo}`);
+  const hasCompetitiveRegistration = competitiveArea !== undefined && competitiveArea.status === 'NOT VERIFIED';
   evidence['RTS-17'] = {
     manifestCommands: (manifest['counts'] as Record<string, unknown>)['commands'],
     hasRtsSection, rtsVerificationAreas: rtsAreas,
     racingCompetitiveStatus: racingCompetitive?.status ?? 'MISSING',
-    competitiveRegistration: 'NOT VERIFIED (G8_PLAN + manifest racing precedent; RTS manifest area pending U6)',
-    u6Todo,
+    competitiveRegistration: hasCompetitiveRegistration ? 'NOT VERIFIED (registered)' : 'MISSING',
+    note: 'U6 manifest: rts section + verification areas registered explicitly; competitive/networked RTS NOT VERIFIED pending G13-Core + G13-Detection; single-player runtime/autoBot/editor/HUD VERIFIED (software path, SwiftShader).',
   };
-  console.log(`  RTS-17: rts section=${hasRtsSection}, rts areas=${rtsAreas.length}, racing competitive=${racingCompetitive?.status}`);
+  console.log(`  RTS-17: rts section=${hasRtsSection}, rts areas=${rtsAreas.length}, rts competitive=${competitiveArea?.status}, racing competitive=${racingCompetitive?.status}`);
 });
 
 // ---- evidence -------------------------------------------------------------------------------------------------------------

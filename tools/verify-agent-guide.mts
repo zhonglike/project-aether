@@ -40,6 +40,7 @@ const screaming = new Set<string>([
   ...(manifest.rpg?.errorCodes ?? []),
   ...(manifest.cards?.errorCodes ?? []),
   ...(manifest.racing?.errorCodes ?? []),
+  ...(manifest.rts?.errorCodes ?? []),
   ...(manifest.agentIntegration?.errorCodes ?? []),
   ...(manifest.agentIntegration?.envVars ?? []),
   'G14_REPORT', // real docs file name
@@ -48,7 +49,8 @@ const screaming = new Set<string>([
   'VN_KIRIKIRI_PARITY', 'PLATFORM_MATRIX', 'G1_REPORT', // real docs file names
   'VN_CAPS', 'VN_FORMAT_VERSION', // real @aether/visual-novel exports (manifest generator imports them)
   'TUNING_BOUNDS', 'TUNING_FIELDS', 'MAX_RACE_EVENTS', 'RACE_EVENT_KINDS', 'RACING_ERR', 'RACING_SAVE_ERR', // real racing exports (manifest generator imports them)
-  'G5_REPORT', // real docs file name
+  'MAX_RTS_MAP_DIM', 'RTS_STUCK_STEPS', 'RTS_UNSTUCK_STEPS', 'RTS_AI_ISOLATION_STATEMENT', 'RTS_SAVE_ERR', // real rts exports (manifest generator imports them; stuck constants from runtime session)
+  'G5_REPORT', 'G8_REPORT', // real docs file names
   'LICENSES', 'HRTF',
   ...manifest.buildExport.buildStates,
   ...manifest.performance.evidenceClasses,

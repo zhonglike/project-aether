@@ -9,10 +9,13 @@ PASS WITH ACTIONS (bridge #39), merged f6db542, maturity
 PARTIALLY VERIFIED, TD-043-01…07 OPEN**; archive
 `docs/reviews/G14_REVIEW_BRIDGE_039.md`. **G5 PASS WITH
 ACTIONS (bridge #40), merged 16a478c, TD-044-01…08 OPEN**;
-archive `docs/reviews/G5_REVIEW_BRIDGE_040.md`. **G8 starts
-after TD-044(4) continuity verification** (restore vs
-uninterrupted authoritative-result equivalence).
-**G8 is NEXT after #41 passes.**
+archive `docs/reviews/G5_REVIEW_BRIDGE_040.md`. **G8 RTS/TD
+IMPLEMENTED+TESTED (2026-12-08, branch `g8-rts-td`)** — bridge
+#41 PASS WITH ACTIONS approved start after the TD-044(4)
+world-snapshot fix; report `docs/G8_REPORT.md`, TD-045 OPEN;
+single-player runtime/autoBot/editor/HUD VERIFIED (software
+path), competitive + GPU NOT VERIFIED; **awaiting bridge #43
+adjudication**; G6 is NEXT after #43 passes.
 Owner authorized the full pipeline end-to-end (adjudication →
 implementation → merge/push → release → preview → X post) without
 per-step approval. Gates that remain: per-module GPT bridge review;

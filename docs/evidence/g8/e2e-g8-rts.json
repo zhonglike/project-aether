@@ -1,8 +1,7 @@
 {
   "failures": 0,
   "notes": [
-    "RTS-15: step cost at 300 enemies is dominated by the M0 pipeline commit (full-state hash + delta/undo over the match state), not session simulation compute; numbers recorded as baseline, 60fps NOT claimed.",
-    "RTS-17: U6 TODO: add manifest rts section + RTS verification areas (single-player VERIFIED; competitive/networked NOT VERIFIED pending G13; GPU/real-device NOT VERIFIED) and guide chapter 23 wording; RTS-17 manifest assertions to be tightened then (mirrors RACE-16)."
+    "RTS-15: step cost at 300 enemies is dominated by the M0 pipeline commit (full-state hash + delta/undo over the match state), not session simulation compute; numbers recorded as baseline, 60fps NOT claimed."
   ],
   "evidence": {
     "RTS-01": {
@@ -131,7 +130,7 @@
       "logEntries": 20,
       "totalCalls": 3226,
       "events": 654,
-      "wallMs": 91800,
+      "wallMs": 106201,
       "pass": true
     },
     "RTS-11": {
@@ -174,7 +173,7 @@
         "towersBuilt": 8,
         "upgradesApplied": 7,
         "matchHash": "5c206e6b7069438a6794f29fa25dcc966ea2265ed0d17216e3766b133888f9bb",
-        "wallMs": 91800
+        "wallMs": 106201
       },
       "frost": {
         "outcome": "won",
@@ -186,7 +185,7 @@
         "towersBuilt": 7,
         "upgradesApplied": 6,
         "matchHash": "e033eae0817438fd5984907cba93b37d6908e3f7bcea006a273de43b1e8a3d0d",
-        "wallMs": 101420
+        "wallMs": 98445
       },
       "sharedIds": 0,
       "pass": true
@@ -223,10 +222,10 @@
     },
     "RTS-15": {
       "tier100": {
-        "cpuMedianMs": 16.271,
-        "cpuMaxMs": 30.914,
-        "wallMedianMs": 21.889,
-        "wallMaxMs": 90.714,
+        "cpuMedianMs": 14.646,
+        "cpuMaxMs": 24.511,
+        "wallMedianMs": 72.723,
+        "wallMaxMs": 303.147,
         "maxAlive": 100,
         "samples": 82,
         "steps": 160,
@@ -234,10 +233,10 @@
         "dualRunHashEqual": true
       },
       "tier300": {
-        "cpuMedianMs": 59.826,
-        "cpuMaxMs": 85.731,
-        "wallMedianMs": 122.744,
-        "wallMaxMs": 517.189,
+        "cpuMedianMs": 58.847,
+        "cpuMaxMs": 85.899,
+        "wallMedianMs": 198.124,
+        "wallMaxMs": 597.473,
         "maxAlive": 300,
         "samples": 92,
         "steps": 340,
@@ -263,11 +262,48 @@
     },
     "RTS-17": {
       "manifestCommands": 106,
-      "hasRtsSection": false,
-      "rtsVerificationAreas": [],
+      "hasRtsSection": true,
+      "rtsVerificationAreas": [
+        {
+          "area": "rts single-player runtime (grid A* + would-block rule, waves/towers, exactly-once economy settlements, registry lifecycles, pause/settle, deterministic replay, snapshot continuity, M0 authority, M18/M28 exact restore, save integrity)",
+          "status": "VERIFIED",
+          "evidence": "packages/engine-core/test/ rts suite; packages/rts/test/ (21: view 7, save 5, bot+samples 9); packages/runtime/test/ rts session suite; tests/e2e-g8-rts.mts RTS-01..17 ALL PASS (path legality, RTS_NO_PATH, would-block refusal, re-pathing, stuck/unstuck determinism, exactly-once settlements + ledger recompute, illegal-build refusals, forged-state refusal, wave/leak/settle idempotence, dual replay, mid-wave snapshot continuity both samples, M18/M28/SIGKILL recovery, save tamper + rehashed-forgery refusal, dual-sample autoBot wins, 100/300 scale baseline, concurrent-command serialization); docs/evidence/g8/",
+          "limits": "Software path only. Scale baseline: 100 alive enemies median 16.3ms CPU/step, 300 alive 59.8ms CPU/step on a 1.5-core VM, dominated by the M0 pipeline commit; 60fps not claimed, no 100-1000-unit pathfinding maturity claimed. Enemy separation is a longitudinal queue model (no lateral re-routing); stuck recovery ignores separation for a bounded window. Towers are single-target only."
+        },
+        {
+          "area": "rts local autoBot (deterministic plans, enemy intent isolation)",
+          "status": "VERIFIED",
+          "evidence": "packages/rts/test/ bot+samples (9); RTS-14 Ember/Frost autoBot wins with zero shared ids; RTS-10 input-log dual replay verbatim; docs/evidence/g8/",
+          "limits": "Data-driven build/upgrade plans only; no adaptive strategy search. Enemies only advance along core routes (intent advance-to-base) and never write economy/lifecycles."
+        },
+        {
+          "area": "rts editor authoring (M0-committed database and match edits)",
+          "status": "VERIFIED",
+          "evidence": "tests/e2e-g8-browser.mts editor section: panel build committed via M0 (revision 1->2), would-block placement refused RTS_PATH_WOULD_BLOCK by panel preview and core, database reset during active match refused RTS_MATCH_ACTIVE verbatim; docs/evidence/g8/e2e-g8-browser.json",
+          "limits": "Numeric/point-select editing only; no drag-based path editing. Editor authoring proves data validity through M0; playability is proven by the player runtime registration below."
+        },
+        {
+          "area": "rts player HUD + exported-player playthrough (SwiftShader)",
+          "status": "VERIFIED",
+          "evidence": "tests/e2e-g8-browser.mts: Ember Defense + Frost Line autoBot playthroughs won in the exported player, HUD gold/wave/tower-menu/placement-board asserted live, cross-runtime matchHash byte-identical to Node runs (ember 5c206e6b, frost e033eae0); docs/evidence/g8/e2e-g8-browser.json + screenshots g8-01..03",
+          "limits": "SwiftShader software rendering only (frame baseline avg 105.47ms / p95 334.9ms, 1013 draws — a baseline, not a performance pass). Cross-runtime hash equality measured Node<->browser SwiftShader; not a claim of byte-identical determinism on other CPUs/engines."
+        },
+        {
+          "area": "rts networked/competitive (multiplayer matches, ranked/competitive maturity)",
+          "status": "NOT VERIFIED",
+          "evidence": "No networked RTS implementation exists; RTS-17 asserts this explicit NOT VERIFIED registration and the absence of any positive competitive claim",
+          "limits": "Pending G13-Core + G13-Detection + specialized attack tests; competitive maturity must not exceed G13 integration maturity. M34 cooperative multiplayer regression passing does not upgrade this registration."
+        },
+        {
+          "area": "rts GPU/real-device performance and runs",
+          "status": "NOT VERIFIED",
+          "evidence": "All rendering evidence is SwiftShader headless Chrome on a 1.5-core VM (docs/evidence/g8/perf-baseline.json); no Windows/Android real-device run of the RTS player exists",
+          "limits": "Owner-PC/real-device run still owed, as for G1-G5. Simulation step baseline (100/300 alive enemies, median 16.3/59.8ms CPU) is VM sim-only cost dominated by the M0 commit."
+        }
+      ],
       "racingCompetitiveStatus": "NOT VERIFIED",
-      "competitiveRegistration": "NOT VERIFIED (G8_PLAN + manifest racing precedent; RTS manifest area pending U6)",
-      "u6Todo": "U6 TODO: add manifest rts section + RTS verification areas (single-player VERIFIED; competitive/networked NOT VERIFIED pending G13; GPU/real-device NOT VERIFIED) and guide chapter 23 wording; RTS-17 manifest assertions to be tightened then (mirrors RACE-16).",
+      "competitiveRegistration": "NOT VERIFIED (registered)",
+      "note": "U6 manifest: rts section + verification areas registered explicitly; competitive/networked RTS NOT VERIFIED pending G13-Core + G13-Detection; single-player runtime/autoBot/editor/HUD VERIFIED (software path, SwiftShader).",
       "pass": true
     }
   }

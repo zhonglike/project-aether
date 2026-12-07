@@ -1,5 +1,7 @@
 # NEXT_ACTIONS.md
 
+更新：2026-12-08（**G8 RTS/塔防 IMPLEMENTED+TESTED，分支 g8-rts-td，报告 docs/G8_REPORT.md，待桥接 #43 裁决**；TD-045 残留（8 项全 OPEN）；单机运行时/autoBot/编辑器/HUD VERIFIED、联网竞技 NOT VERIFIED 待 G13、GPU 真机 NOT VERIFIED；规模基线 100/300 敌人 16.3/59.8ms CPU 中位（M0 提交主导，不宣称 60fps）；未推送。#43 PASS 后按 2.3.0 序进 G6 体素流式）
+
 更新：2026-12-05（Phase 6：M27 插件 SDK IMPLEMENTED+TESTED 待桥接 #27 裁决；M35 PASS WITH ACTIONS #26 收官；M34 审查 #24 PASS WITH ACTIONS 已收官；大逃杀 FPS 已按所有者纠正拆为独立项目《潮汐战场》，不在本计划台账内）
 
 更新：2026-12-07（G5 竞速 IMPLEMENTED+TESTED，分支 g5-racing，报告 docs/G5_REPORT.md，待桥接 #41 裁决；TD-044 残留；单机竞速运行时/AI/编辑器/HUD VERIFIED、联网竞技 NOT VERIFIED 待 G13、GPU 真机 NOT VERIFIED；未推送。#41 PASS 后按 2.3.0 序进 G8 塔防基础）
