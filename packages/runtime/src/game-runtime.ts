@@ -30,6 +30,7 @@ import { RuntimeCommandSink, createRuntimeHost, type RuntimeScriptBridge, type V
 import type { ScriptSaveState } from './game-state.js';
 import { TwoDSession, isTwoDScene } from './twod-session.js';
 import { RpgSession, isRpgScene, rpgWorldOf, type RpgEvent } from './rpg-session.js';
+import { CardsSession, isCardsScene, type CardsEvent } from './cards-session.js';
 
 export const CAMERA2D_ENTITY_ID = '__camera2d';
 
@@ -46,7 +47,8 @@ export type GameEvent =
   | { type: 'npcTalk'; entityId: string; displayName: string }
   | { type: 'message'; text: string }
   | { type: 'playerRespawn'; reason: 'fall' | 'enemy'; deaths: number }
-  | { type: 'rpg'; kind: string; message?: string };
+  | { type: 'rpg'; kind: string; message?: string }
+  | { type: 'cards'; kind: string; message?: string };
 
 export interface InteractTarget {
   entityId: string;
@@ -179,6 +181,9 @@ export class GameRuntime {
   // G1 RPG: RPG session when the scene is an RPG scene (checked
   // before 2D — RPG scenes also carry Tilemap/Camera2D content).
   rpg: RpgSession | null = null;
+  // G4 cards: card-match session when the scene is a cards scene
+  // (checked first — cards scenes are standalone table scenes).
+  cards: CardsSession | null = null;
   private animationClipMap = new Map<string, AnimClipInfo[]>();
   /** Explicit animation setup failures (never silent). */
   readonly animationErrors: { entityId: string; message: string }[] = [];
@@ -218,6 +223,16 @@ export class GameRuntime {
   /** G1: drain queued RPG commands (tests/UI await this). */
   async rpgPump(): Promise<void> {
     if (this.rpg) await this.rpg.pump();
+  }
+
+  /** G4: public cards session state (null for non-cards scenes). */
+  cardsState(): ReturnType<CardsSession['state']> | null {
+    return this.cards ? this.cards.state() : null;
+  }
+
+  /** G4: drain queued cards commands (tests/UI await this). */
+  async cardsPump(): Promise<void> {
+    if (this.cards) await this.cards.pump();
   }
 
   private buildAnimator(entityId: string, animator: Record<string, unknown> | undefined, assetId: string): void {
@@ -345,6 +360,28 @@ export class GameRuntime {
         };
         this.state.registerQuest(def);
       }
+    }
+
+    // G4 cards: standalone table scene — session + static backdrop
+    // render; a fresh match auto-starts when the scene carries none.
+    this.cards = null;
+    if (isCardsScene(scene)) {
+      this.renderScene = structuredClone(scene);
+      this.renderScene.entities[CAMERA2D_ENTITY_ID] = {
+        id: CAMERA2D_ENTITY_ID, name: 'Camera2D', parentId: null, tags: [],
+        components: {
+          Transform: { position: { x: 0, y: 0, z: 10 }, rotation: { x: 0, y: 0, z: 0 }, scale: { x: 1, y: 1, z: 1 } },
+          Camera2D: { zoom: 1, viewHeight: 12, followEntityId: '', smoothing: 0, bounds: null, offsetX: 0, offsetY: 0 },
+        },
+      };
+      const session = new CardsSession(scene);
+      this.cards = session;
+      this.phase = 'running';
+      this.syncRenderScene();
+      if (!session.match() || session.match()?.finished) {
+        void session.startMatch().then(() => session.pump());
+      }
+      return;
     }
 
     // G1: RPG scenes run the RPG session (M0-backed authoritative
@@ -1227,6 +1264,23 @@ export class GameRuntime {
 
   /** Advance the simulation by frame dt (fixed-step internally). */
   step(frameDt: number, input: InputFrame): void {
+    if (this.cards) {
+      if (this.phase !== 'running') return;
+      if (input.pressed.has('pause')) {
+        this.phase = 'paused';
+        this.cards.onLifecycle();
+        return;
+      }
+      this.accumulator += Math.min(frameDt, 0.25);
+      while (this.accumulator >= FIXED_DT) {
+        this.fixedStepCards(FIXED_DT);
+        this.accumulator -= FIXED_DT;
+      }
+      void this.cards.pump();
+      this.translateCardsEvents(this.cards.drainEvents());
+      this.syncRenderScene();
+      return;
+    }
     if (this.rpg) {
       if (this.phase !== 'running') return;
       if (input.pressed.has('pause')) {
@@ -1378,6 +1432,30 @@ export class GameRuntime {
           break;
         default:
           this.events.push({ type: 'rpg', kind: ev.type });
+      }
+    }
+  }
+
+  private fixedStepCards(dt: number): void {
+    const session = this.cards!;
+    this.state.playTimeSec += dt;
+    this.stepCount++;
+    session.step();
+  }
+
+  private translateCardsEvents(events: CardsEvent[]): void {
+    for (const ev of events) {
+      if (ev.type === 'matchStarted') {
+        this.events.push({ type: 'cards', kind: 'matchStarted', message: `match ${ev.matchSeq} started` });
+        this.playSfx('cardsStart');
+      } else if (ev.type === 'matchFinished') {
+        this.events.push({ type: 'cards', kind: 'matchFinished', message: ev.winner ? `${ev.winner} wins` : 'draw' });
+        this.events.push({ type: 'message', text: ev.winner ? `${ev.winner} wins the match` : 'The match is a draw' });
+        this.playSfx('cardsWin');
+      } else if (ev.type === 'aiAction') {
+        this.events.push({ type: 'cards', kind: 'aiAction', message: `${ev.playerId}: ${ev.actionKind}` });
+      } else if (ev.type === 'commandRejected') {
+        this.events.push({ type: 'cards', kind: 'commandRejected', message: ev.message });
       }
     }
   }
@@ -1551,7 +1629,7 @@ export class GameRuntime {
   // ---- Save / load ---------------------------------------------------------
 
   save(storage: SaveStorage, slot = 'slot1'): SaveData {
-    if (!this.player && !this.twoD && !this.rpg) throw new Error('runtime not loaded');
+    if (!this.player && !this.twoD && !this.rpg && !this.cards) throw new Error('runtime not loaded');
     const data = this.state.serialize(this.sceneId, this.rpg
       ? {
         position: { x: this.rpg.position.x, y: this.rpg.position.y, z: 0 },
@@ -1562,15 +1640,23 @@ export class GameRuntime {
           position: { x: this.twoD.playerPos.x, y: this.twoD.playerPos.y, z: 0 },
           yaw: 0, pitch: 0, cameraMode: 'third' as const,
         }
-        : {
-          position: { ...this.player!.position },
-          yaw: this.player!.yaw,
-          pitch: this.player!.pitch,
-          cameraMode: this.player!.cameraMode,
-        });
+        : this.cards
+          ? {
+            position: { x: 0, y: 0, z: 0 },
+            yaw: 0, pitch: 0, cameraMode: 'third' as const,
+          }
+          : {
+            position: { ...this.player!.position },
+            yaw: this.player!.yaw,
+            pitch: this.player!.pitch,
+            cameraMode: this.player!.cameraMode,
+          });
     // G1: the RPG slice is the authoritative RPG state; it is
     // integrity-hashed and deep-validated on load.
     if (this.rpg) data.rpg = this.rpg.exportSaveSlice();
+    // G4: the cards slice carries the full authoritative match
+    // (hidden zones + RNG), integrity-hashed, deep-validated.
+    if (this.cards) data.cards = this.cards.exportSaveSlice();
     if (this.scriptInstances.size > 0 || this.scriptOverrides.size > 0 || this.scriptPersistentFields.size > 0) {
       data.scriptState = this.collectScriptState();
     }
@@ -1615,12 +1701,22 @@ export class GameRuntime {
     } else if (data.rpg) {
       throw new Error('save carries an RPG slice but the loaded scene is not an RPG scene (incompatible save)');
     }
+    // G4: cards slice install is all-or-nothing (RNG + hidden
+    // zones restore exactly; no settlement re-executes).
+    if (this.cards) {
+      if (!data.cards) throw new Error('save has no cards slice but the loaded scene is a cards scene (incompatible save)');
+      const cardsError = this.cards.importSaveSlice(data.cards);
+      if (cardsError) throw new Error(`cards save load refused: ${cardsError}`);
+    } else if (data.cards) {
+      throw new Error('save carries a cards slice but the loaded scene is not a cards scene (incompatible save)');
+    }
     // FID-02: restore persisted objective; older saves without the
     // field keep the scene's initial objective (set by start scripts).
     if (data.objective !== undefined) this.objective = data.objective;
     this.player?.teleport(data.player.position, data.player.yaw, data.player.pitch);
     if (this.player) this.player.cameraMode = data.player.cameraMode;
     if (this.rpg) this.rpg.onLifecycle();
+    if (this.cards) this.cards.onLifecycle();
     if (this.twoD) {
       this.twoD.teleportPlayer({ x: data.player.position.x, y: data.player.position.y });
       this.twoD.onLifecycle();
@@ -1633,6 +1729,10 @@ export class GameRuntime {
   // ---- Rendering sync --------------------------------------------------------
 
   private syncRenderScene(): void {
+    if (this.cards) {
+      if (this.renderScene) this.cards.syncRenderScene(this.renderScene, CAMERA2D_ENTITY_ID);
+      return;
+    }
     if (this.rpg) {
       if (this.renderScene) this.rpg.syncRenderScene(this.renderScene, PLAYER_ENTITY_ID, CAMERA2D_ENTITY_ID);
       return;

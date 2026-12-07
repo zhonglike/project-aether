@@ -2,6 +2,8 @@
 
 更新：2026-12-05（Phase 6：M34/M35 均 PASS WITH ACTIONS 收官（#24/#25、#26）；M27 插件 SDK IMPLEMENTED+TESTED 待桥接 #27 裁决（docs/M27_REPORT.md，分支 m27-plugin-sdk 未推送））
 
+更新：2026-12-07（G4 卡牌/桌游 IMPLEMENTED+TESTED，分支 g4-card-board 基线 37a5972，提交 302b108/6a946f3/2c53002+U6，报告 docs/G4_REPORT.md，待桥接 #37；TD-042 残留；未推送、未发桥接。证据：engine-core 315/315、cards 6/6、runtime 79/79、e2e-g4-cards ALL PASS（CARD-01…16）、e2e-g4-browser PASS、VN/G3/G2/G1/M34 回归 PASS、能力清单 87 命令/31 组件+指南验证 OK。成熟度：单机 VERIFIED、联网竞技 NOT VERIFIED 待 G13。下一步：#37 裁决→合并推送→G5 竞速。）
+
 更新：2026-12-07（G2 2D 管线 IMPLEMENTED+TESTED，分支 g2-2d-pipeline，报告 docs/G2_REPORT.md，待桥接 #33；TD-040 残留；未推送）
 
 更新：2026-12-07（G1 RPG IMPLEMENTED+TESTED，分支 g1-rpg 基线 e4671a6，提交 8eacade/843090d/ee69953/a71beca/1c4ef46+U6，报告 docs/G1_REPORT.md，待桥接 #35；TD-041 残留；未推送、未发桥接。证据：engine-core 293/293、rpg 11/11、runtime 73/73、two-d 28/28、e2e-g1-rpg ALL PASS、e2e-g1-browser PASS、VN/G3/M34 回归 PASS、能力清单 80 命令/30 组件+指南验证 OK。下一步：#35 裁决→合并推送→G4 卡牌。）

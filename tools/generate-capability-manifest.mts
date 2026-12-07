@@ -20,7 +20,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
-  BUILTIN_COMMANDS, builtinRegistry, LICENSE_CATALOG, ERR, RPG_ERR,
+  BUILTIN_COMMANDS, builtinRegistry, LICENSE_CATALOG, ERR, RPG_ERR, CARDS_ERR,
   CURRENT_FORMAT_VERSION, diagnoseScene, diagnoseQa, qaReportAsDiagnosticReport,
   planBatchFix, auditWorld,
   DEFAULT_DIAGNOSTICS_CONFIG, DEFAULT_QA_CONFIG, QA_DETECTOR_VERSION, QA_RULES_VERSION,
@@ -591,6 +591,20 @@ const manifest = {
     enemyAiPolicies: ['aggressive', 'cautious', 'support'],
     sample: 'samples/g1-rpg/play (Ember Village, village+field) and samples/g1-rpg/reuse (Frost Harbor)',
     notes: 'Data-driven RPG core in engine-core (rpg.ts): definitions (classes/items/skills/enemies/quests/shops/dialogues) separated from item instances in one registry with unique instanceIds, single ownership-transfer settlement path, terminal audit records, deterministic ledger (quest rewards qr-<seq>, battle rewards bs-<seq>), pure deriveStats (base+growth -> equipment flat -> equipment pct -> status pct -> clamps; final stats never stored). 25 rpg.* M0 commands, idempotent by commandId; rejected commands leave the state hash unchanged. Turn-based battle: mulberry32 RNG state stored in the RpgBattle component, turn-atomic save points, settlement separate and idempotent (crash between victory and settlement recovers to exactly one settlement). @aether/rpg: dialogue runner (conditions/effects map to rpg.* commands; NPC AI proposes intents only), enemy/NPC AI policies, save slice format 1 with SHA-256 integrity, pure view models. Runtime RpgSession over an in-process executor reuses the G2 2D pipeline and G3 frame animation; GameRuntime save/load embeds the RPG slice all-or-nothing; scene-switch carry refuses incompatible state or in-progress battles. Player RPG UI + settings.autoBot=rpg data-driven bot; editor RpgPanel authors through M0. Limits: single party leader authors battles; no real-time combat/grid tactics/crafting; GPU performance NOT VERIFIED (SwiftShader baselines in docs/evidence/g1/).',
+  },
+  cards: {
+    errorCodes: Object.values(CARDS_ERR),
+    saveFormatVersion: 1,
+    zones: ['deck', 'hand', 'board', 'discard', 'exile'],
+    effectKinds: ['damage', 'heal', 'draw', 'buff', 'summon', 'destroy', 'gainScore', 'gainResource'],
+    effectTargets: ['none', 'chosen', 'enemyHero', 'ownHero', 'selfMinion', 'allEnemyMinions', 'allOwnMinions', 'allMinions', 'randomEnemyMinion', 'randomMinion'],
+    keywords: ['taunt', 'charge'],
+    winConditions: ['heroHealth', 'score'],
+    viewerKinds: ['player', 'spectator', 'admin'],
+    maxEffectSteps: 32,
+    maxEffectsPerCard: 8,
+    sample: 'samples/g4-cards/play (Ember Duel) and samples/g4-cards/reuse (Gem Collector)',
+    notes: 'Data-driven card/board core in engine-core (cards.ts): card definitions separated from match instances in one registry with unique instanceIds and a single zone authority (deck/hand/board/discard/exile order arrays validated against the registry on load); all zone changes via one transfer path; destroyed tokens cease to exist in exile with audit records. 7 cards.* M0 commands, idempotent by commandId; rejected commands leave the state hash unchanged. Effect settlement is explicit: definition order, deaths after each effect, NO triggered abilities/response windows/chains/nesting in this version; 32-step settlement budget on a clone so failed settlements never partially commit. Deterministic mulberry32 RNG inside match state (snapshots/WAL/saves restore the exact future sequence); shuffles only inside startMatch/mulligan with shuffleSeq transaction ids; replayMatch reproduces the final matchHash. Visibility projections (player/spectator/admin) are the only consumer view: opponent hand count-only, decks count-only, no seed/RNG outside admin. @aether/cards: projection-only AI (legalActionsFromProjection verified equal to core enumeration; hidden-hand swap cannot change its decision), view models, integrity-hashed save slice. Runtime CardsSession over an in-process executor; player cards UI + settings.autoBot=cards bot; editor CardsPanel authors through M0 with per-seat projection preview. Maturity: single-player rules runtime verified (CARD-01..16); local AI matches respect projection isolation; networked competitive NOT VERIFIED pending the anti-cheat module + attack tests. Limits: 2 players only; no copy/transform effects; GPU performance NOT VERIFIED (SwiftShader baselines in docs/evidence/g4/).',
   },
   performance: {
     qualityPresets: QUALITY_PRESETS,

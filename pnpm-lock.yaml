@@ -258,6 +258,9 @@ importers:
       '@aether/animation':
         specifier: workspace:*
         version: link:../../packages/animation
+      '@aether/cards':
+        specifier: workspace:*
+        version: link:../../packages/cards
       '@aether/engine-core':
         specifier: workspace:*
         version: link:../../packages/engine-core
@@ -350,6 +353,16 @@ importers:
       '@aether/asset-library':
         specifier: workspace:*
         version: link:../asset-library
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.19.4
+
+  packages/cards:
+    dependencies:
+      '@aether/engine-core':
+        specifier: workspace:*
+        version: link:../engine-core
+    devDependencies:
       '@types/node':
         specifier: ^24.0.0
         version: 24.19.4
@@ -593,6 +606,9 @@ importers:
       '@aether/animation':
         specifier: workspace:*
         version: link:../animation
+      '@aether/cards':
+        specifier: workspace:*
+        version: link:../cards
       '@aether/engine-core':
         specifier: workspace:*
         version: link:../engine-core

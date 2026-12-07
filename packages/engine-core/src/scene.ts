@@ -493,5 +493,17 @@ export function builtinRegistry(): ComponentRegistry {
       fleeAllowed: { type: 'boolean', default: true },
     },
   });
+  // ---- G4 Card/board framework (2.3.0) -----------------------------------
+  // Match state lives in settings.cards (single zone authority);
+  // CardsSeat anchors a player seat + deck choice in the scene.
+  r.register({
+    type: 'CardsSeat',
+    fields: {
+      playerId: { type: 'string', default: '' },
+      deckId: { type: 'string', default: '' },
+      isAi: { type: 'boolean', default: false },
+      displayName: { type: 'string', default: 'Player' },
+    },
+  });
   return r;
 }

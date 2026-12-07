@@ -1,0 +1,10 @@
+{
+  "renderer": "SwiftShader (software WebGL2, headless Chrome) — GPU NOT VERIFIED",
+  "scene": "Ember Duel perf variant: 60-card decks, 60 HP heroes, both seats AI",
+  "sprites": 3,
+  "frameMsAvg": 3.07,
+  "frameMsP95": 11.1,
+  "drawCalls": 7,
+  "triangles": 12,
+  "fps": 8
+}
