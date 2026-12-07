@@ -97,3 +97,9 @@ ForgeAX 转换器归 Phase 5 M8 子模块 M8-FX — ForgeAX Export Adapter，顺
 
 - 桥接 #30 送 M18 报告裁决（#29 已用于 2.3.0 范围裁决）；PASS 后合并 m18-versioning、推送，Phase 7 进 M28 灾备（依赖 M18 快照/审计基础）。
 - 所有者 PC 待验：Windows 便携包（TD-036）、winlock W1–W6（TD-010）；M18 Windows 路径随 TD-010 一并真机验。
+
+## M28 后续（2026-12-07）
+
+- 桥接 #31 送 M28 报告裁决；PASS 后合并 aether-m28、推送，Phase 7 按 #29 顺序启动 2.3.0 九模块（G3 骨骼动画起），其后 M22 续行。
+- TD-026 A01 基线对照归主 Agent（aether-baseline 全量结果待收集）；M28 未宣称全量套件全绿。
+- 所有者 PC 待验：Windows 便携包（TD-036）、winlock W1–W6（TD-010）；M28 Windows 路径随 TD-010 一并真机验（TD-038(4)）。

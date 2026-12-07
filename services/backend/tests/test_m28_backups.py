@@ -6,7 +6,12 @@ os.environ.setdefault("AETHER_DATA_DIR", tempfile.mkdtemp(prefix="aether-m28-bac
 os.environ.setdefault("AETHER_ACTOR_TOKENS", '{"alice": "alice-test-token"}')
 
 from fastapi.testclient import TestClient  # noqa: E402
+import app.main as _main  # noqa: E402
 from app.main import TOKEN, app  # noqa: E402
+
+# Deterministic regardless of test-module import order (another test
+# module may import app.main before this file sets the env var).
+_main.ACTOR_TOKENS["alice"] = "alice-test-token"
 
 client = TestClient(app)
 H = {"X-Aether-Token": TOKEN}

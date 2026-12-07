@@ -56,9 +56,12 @@ export function BackupPanel() {
       backups: () => backups,
       journal: () => journal,
       restoreResult: () => restoreResult,
+      verifyResult: () => verifyResult,
+      drillResult: () => drillResult,
+      error: () => error,
       reload: () => load(),
     };
-  }, [backups, journal, restoreResult]);
+  }, [backups, journal, restoreResult, verifyResult, drillResult, error]);
 
   const run = async (fn: () => Promise<void>) => {
     if (!projectId || busy) return;

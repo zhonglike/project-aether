@@ -4183,6 +4183,34 @@
             "required": true
           }
         ]
+      },
+      "BackupCreateRequest": {
+        "fields": [
+          {
+            "name": "label",
+            "type": "str",
+            "required": false,
+            "default": "\"backup\""
+          }
+        ]
+      },
+      "BackupRestoreNewRequest": {
+        "fields": [
+          {
+            "name": "name",
+            "type": "str",
+            "required": true
+          }
+        ]
+      },
+      "BackupPruneRequest": {
+        "fields": [
+          {
+            "name": "keepLast",
+            "type": "int",
+            "required": true
+          }
+        ]
       }
     },
     "routes": [
@@ -4241,6 +4269,57 @@
         "handler": "rollback_version",
         "auth": "token",
         "requestModel": "RollbackRequest"
+      },
+      {
+        "method": "GET",
+        "path": "/api/projects/{project_id}/backups",
+        "handler": "list_backups",
+        "auth": "token"
+      },
+      {
+        "method": "POST",
+        "path": "/api/projects/{project_id}/backups",
+        "handler": "create_backup",
+        "auth": "token",
+        "requestModel": "BackupCreateRequest"
+      },
+      {
+        "method": "POST",
+        "path": "/api/projects/{project_id}/backups/{backup_id}/verify",
+        "handler": "verify_backup",
+        "auth": "token"
+      },
+      {
+        "method": "POST",
+        "path": "/api/projects/{project_id}/backups/{backup_id}/drill",
+        "handler": "drill_backup",
+        "auth": "token"
+      },
+      {
+        "method": "POST",
+        "path": "/api/projects/{project_id}/backups/{backup_id}/restore",
+        "handler": "restore_backup",
+        "auth": "token"
+      },
+      {
+        "method": "POST",
+        "path": "/api/projects/{project_id}/backups/{backup_id}/restore-new",
+        "handler": "restore_backup_new_project",
+        "auth": "token",
+        "requestModel": "BackupRestoreNewRequest"
+      },
+      {
+        "method": "POST",
+        "path": "/api/projects/{project_id}/backups/prune",
+        "handler": "prune_backups",
+        "auth": "token",
+        "requestModel": "BackupPruneRequest"
+      },
+      {
+        "method": "POST",
+        "path": "/api/projects/{project_id}/backups/rollback-restore",
+        "handler": "rollback_restore",
+        "auth": "token"
       },
       {
         "method": "POST",
@@ -4945,6 +5024,27 @@
         },
         "mutates": true,
         "notes": "M18 version management. info/list/diff/audit/check are read-only; migrate/snapshot/rollback mutate. Snapshot/rollback refuse scenes held by a Core Host and always preserve newer data first; restore applies through the M0 scene.restoreVersion command."
+      },
+      {
+        "name": "backup",
+        "usage": "aether backup <create|list|verify|restore|restore-new|rollback-restore|drill|prune> --project <dir> [--json] [--project-id <id>] [--label <text>] [--backup <id>] [--keep-last <n>] [--target <dir>] [--actor <name>]",
+        "options": [
+          "--actor",
+          "--backup",
+          "--json",
+          "--keep-last",
+          "--label",
+          "--project",
+          "--project-id",
+          "--target"
+        ],
+        "exitCodes": {
+          "0": "ok",
+          "1": "verify/drill failed, restore incomplete or refused, prune refused",
+          "2": "usage error"
+        },
+        "mutates": true,
+        "notes": "M28 disaster recovery (offline path). list is read-only; verify/drill never touch live data. create/restore/prune refuse scenes held by a Core Host (use the backend/editor for live projects). Restore always creates a pre-restore recovery point, keeps post-backup permission revocations revoked, and reports partial failure per scene with the journal retained for resume/rollback."
       }
     ],
     "doctorChecks": [
@@ -5047,6 +5147,24 @@
         "legacyZeroWhenMissing": false,
         "migrationSteps": {},
         "description": "Backend SQLite schema (services/backend schema_migrations)"
+      },
+      {
+        "formatId": "aether.backup",
+        "domain": "project",
+        "currentVersion": 1,
+        "minReadableVersion": 1,
+        "legacyZeroWhenMissing": false,
+        "migrationSteps": {},
+        "description": "Disaster-recovery backup manifest + content-addressed blob store (.aether/backups)"
+      },
+      {
+        "formatId": "aether.backup-store",
+        "domain": "project",
+        "currentVersion": 1,
+        "minReadableVersion": 1,
+        "legacyZeroWhenMissing": false,
+        "migrationSteps": {},
+        "description": "Backup store layout (.aether/backups/backup-store.json)"
       },
       {
         "formatId": "aether.project-manifest",
@@ -5155,6 +5273,52 @@
       }
     },
     "notes": "Four version domains stay distinct: engine (X.Y.Z numbering rule), project (monotonic snapshot counter + manifest format), resource (registered data formats + per-asset content versions), SDK (plugin API version). Compatibility verdicts are explicit; rollback preserves newer data first and restores only through the M0 scene.restoreVersion command (capability scene.admin)."
+  },
+  "backups": {
+    "backupFormatVersion": 1,
+    "backupStoreFormatVersion": 1,
+    "classes": {
+      "BackupStore": {
+        "methods": [
+          "assertNoUnfinishedRestore",
+          "assetIndexFromSceneDirs",
+          "blobPath",
+          "createBackup",
+          "drillBackup",
+          "getBackup",
+          "journalPath",
+          "listBackups",
+          "materializeFiles",
+          "persistStoreFile",
+          "pruneBackups",
+          "putBlob",
+          "readBlob",
+          "readJournal",
+          "readLivePermissions",
+          "restoreBackup",
+          "restoreToNewProject",
+          "rollbackRestore",
+          "sceneDirs",
+          "sceneFileSet",
+          "verifyBackup",
+          "writeJournal"
+        ],
+        "getters": [
+          "audit",
+          "nextBackup",
+          "projectId"
+        ]
+      }
+    },
+    "restoreModes": [
+      "in-place",
+      "fresh"
+    ],
+    "backupKinds": [
+      "full",
+      "pre-restore"
+    ],
+    "notes": "M28 disaster recovery on M18 mechanisms (no second version authority). Backups are content-addressed: every backup is logically full (per-file sha256 manifest) while storage is incremental via blob dedup. Each backup point anchors an M18 snapshot and copies the version/audit store. Restore verifies before touching live data, refuses incompatible backups with a compat.reject audit record, creates a pre-restore recovery point, swaps scene dirs under a journal (interruption leaves an explicit resumable/rollbackable state), applies permission tombstones so post-backup revocations never resurrect (tombstone epochs exceed the pre-restore live epoch), and reports partial failure per scene — never as overall success. Prune verifies the newest kept backup first and never deletes the last usable backup. All backup/restore/verify/drill/prune events enter the M18 hash-chain audit; the live chain is preserved and extended across in-place restore. Backend restore-class endpoints require scene.admin on every project scene (default-deny)."
   },
   "runtime": {
     "fixedDt": 0.016666666666666666,
@@ -7143,7 +7307,7 @@
     "commands": 47,
     "components": 19,
     "scriptNodes": 64,
-    "backendRoutes": 109,
+    "backendRoutes": 117,
     "generators": 7
   }
 }

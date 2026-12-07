@@ -564,3 +564,10 @@
 - 验收对照（#27 七条+#28 约束）见 docs/M18_REPORT.md §3；硬失败类未触发（回滚零损坏、升级/恢复全走 M0）。所有者版本号规则（大更新进第二位、小更新进第三位）已纳入实现与文档：同 X.Y 线兼容、旧线迁移、新线拒绝（assessEngineLine/assessProjectOpen、回滚新线守卫、CLI/后端/编辑器展示、指南 15 章）。
 - 失败记录：pnpm test 首跑 asset-pipeline 缩略图因 CHROME 未设失败（环境既有要求，设 CHROME 后 20/20）；编辑器 E2E 首跑 venv 相对路径 ENOENT，改绝对路径后 PASS。
 - 待桥接审查（#30；#29 已用于 2.3.0 范围裁决）；审查通过后合并/推送；Phase 7 下一模块 M28。
+
+## 2026-12-07 — M28 灾备（Phase 7 第二模块）
+
+- aether-m28 worktree（基线 2c1c0a6）。U1+U2 备份核心与恢复（c57428a）：BackupStore 内容寻址存储/已验证切点/锚定 M18 快照；恢复预检+恢复点+日志化 swap+权限墓碑+部分失败显式报告+中断续跑/回退；engine-core 权限状态纳入 checkpoint 持久化（修复 checkpoint 锚点前 WAL 权限记录重启丢失，备份切点授权保真）。U3+U4 后端/CLI/编辑器（fcfced5）：backup-op 单一写实现、恢复类 scene.admin 默认拒绝门、aether backup CLI、Backups 页签。
+- 验收对照（#27 M28 条目+#30 约束+硬门）见 docs/M28_REPORT.md §2；硬失败类未触发。
+- 失败记录：F1 后端测试捕获 WAL 锁助手 FIFO 阻塞备份读取（已修复+回归测试）；F2/F3 测试断言修正（墓碑真实路径、幂等语义、SIGKILL 观测方式）；vitest RPC 超时两轮（测试全过，TD-026 仍 OPEN）。
+- 待桥接 #31 裁决；裁决通过后合并/推送，Phase 7 续行 M22（2.3.0 九模块按 #29 顺序在 M28 后启动）。

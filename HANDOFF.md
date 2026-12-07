@@ -108,3 +108,10 @@
 - 交付：@aether/versioning + scene.restoreVersion + 后端 schema 迁移/版本端点 + CLI + 编辑器版本面板；报告 docs/M18_REPORT.md；E2E tests/e2e-m18-versioning.mts、tests/e2e-m18-editor.mts。
 - 待办：桥接 #30 裁决（#29 已用于 2.3.0 范围裁决） → 合并/推送 → M28。未推送、未发桥接、未发布（按任务约束）。
 - 环境备注：aether-m18 后端 .venv 已建（gitignored）；重型测试用 TMPDIR=~/workspace/aether-m18/.tmp 与 CHROME=~/workspace/voxel-jam-2026/chrome-linux64/chrome。
+
+## M28 灾备交接（2026-12-07）
+
+- worktree ~/workspace/aether-m28（分支 main，基线 2c1c0a6）；主工作区 Tidefront WIP 未触碰。
+- 交付：BackupStore + 恢复/演练/保留全链 + 后端端点 + CLI + 编辑器 Backups 页签 + engine-core 权限 checkpoint 持久化修复；报告 docs/M28_REPORT.md；E2E tests/e2e-m28-backup.mts、tests/e2e-m28-editor.mts；证据 docs/evidence/m28/。
+- 待办：桥接 #31 裁决 → 合并/推送 → 2.3.0（G3 起）。未推送、未发桥接、未发布（按任务约束）。
+- 环境备注：aether-m28 后端 .venv 已建（gitignored，锁定版本）；pnpm 服务重启后丢失已重装 12.26.0；重型测试用 TMPDIR=~/workspace/aether-m28/.tmp 与 CHROME=~/workspace/voxel-jam-2026/chrome-linux64/chrome。

@@ -911,6 +911,45 @@
         "functions"
       ],
       "type": "object"
+    },
+    "backups": {
+      "properties": {
+        "backupFormatVersion": {
+          "type": "number"
+        },
+        "backupStoreFormatVersion": {
+          "type": "number"
+        },
+        "classes": {
+          "type": "object"
+        },
+        "restoreModes": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "backupKinds": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "notes": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "backupFormatVersion",
+        "backupStoreFormatVersion",
+        "classes",
+        "restoreModes",
+        "backupKinds",
+        "notes"
+      ],
+      "type": "object"
     }
   },
   "required": [
@@ -938,7 +977,8 @@
     "multiplayer",
     "plugins",
     "visualNovel",
-    "versioning"
+    "versioning",
+    "backups"
   ],
   "title": "Aether capability manifest",
   "type": "object"

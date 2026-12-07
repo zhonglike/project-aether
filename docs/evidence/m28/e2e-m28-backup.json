@@ -1,0 +1,143 @@
+{
+  "evidenceClass": "local-real (real SceneStore/WAL + real CLI/backup-op subprocesses + real SIGKILL)",
+  "checks": [
+    "entity hero created",
+    "CLI backup create ({\n  \"ok\": true,\n  \"manifest\": {\n    \"formatVersion\": 1,\n    \"backupId\": \"b1-915af2ed\",\n    \"backupNumber\": 1,\n    \"kind\": \"full\",\n    \"label\": \"hero-backup\",\n    \"createdAt\": \"2026-12-07T04:16:58.526Z)",
+    "backup cut hash matches live state hash",
+    "backup anchored to M18 version snapshot",
+    "entity sidekick created",
+    "CLI verify OK before restore",
+    "restore process died by SIGKILL (signal=SIGKILL)",
+    "restore journal present after kill (explicit unfinished state)",
+    "CLI list runs with unfinished restore",
+    "CLI resume restore completes ({\n  \"ok\": true,\n  \"result\": {\n    \"ok\": true,\n    \"backupId\": \"b1-915af2ed\",\n    \"restoreId\": \"rmxcrdyds-2485a2\",\n    \"mode\": \"in-place\",\n    \"recoveryPointBackupId\": \"b2-08faf775\",\n    \"recoveryPointSkipped\": [],\n    \"scenes\": [\n      {\n        \"sceneId\": \"main\",\n        \"status\": \"restored\",\n     )",
+    "recovery point recorded",
+    "alice revocation tombstone applied",
+    "journal cleared after completed restore",
+    "restored state hash equals backup cut",
+    "post-backup entity gone after restore",
+    "revoked permission did not resurrect",
+    "tampered backup fails verification",
+    "tampered backup restore refused",
+    "live data unchanged after refused restore",
+    "CLI drill OK",
+    "second backup created",
+    "CLI prune OK",
+    "prune kept newest, deleted older",
+    "CLI restore-new OK",
+    "fresh-restored project opens with hero",
+    "audit chain verifies after backup/restore/drill/prune",
+    "audit contains backup.create",
+    "audit contains backup.restore",
+    "audit contains backup.drill",
+    "audit contains backup.prune",
+    "audit contains backup.verify"
+  ],
+  "backupId": "b1-915af2ed",
+  "cutHash": "5168b8b0df03f8e8926970ae76c674bebd7d4eae250c761a6a64b75e3e9187c4",
+  "journalAfterKill": {
+    "formatVersion": 1,
+    "restoreId": "rmxcrdyds-2485a2",
+    "backupId": "b1-915af2ed",
+    "actor": "owner",
+    "startedAt": "2026-12-07T04:17:02.879Z",
+    "phase": "restoring",
+    "recoveryPointBackupId": "b2-08faf775",
+    "recoveryPointSkipped": [],
+    "livePermissions": {
+      "main": {
+        "epoch": 2,
+        "grants": {
+          "owner": [
+            "scene.edit",
+            "scene.force-undo",
+            "scene.admin"
+          ],
+          "alice": []
+        }
+      }
+    },
+    "scenes": {
+      "main": {
+        "status": "swapped"
+      }
+    },
+    "trashDir": "/home/hatch/workspace/aether-m28/.tmp/aether-m28-e2e-rMvquA/projects/demo/.aether/backups/trash-rmxcrdyds-2485a2"
+  },
+  "drill": {
+    "ok": true,
+    "backupId": "b1-915af2ed",
+    "verify": {
+      "ok": true,
+      "backupId": "b1-915af2ed",
+      "errors": [],
+      "scenes": [
+        {
+          "sceneId": "main",
+          "ok": true,
+          "revision": 1,
+          "stateHash": "5168b8b0df03f8e8926970ae76c674bebd7d4eae250c761a6a64b75e3e9187c4",
+          "errors": []
+        }
+      ],
+      "auditChainOk": true,
+      "compat": {
+        "verdict": "COMPATIBLE",
+        "basis": "backup b1-915af2ed",
+        "engineLine": {
+          "runningEngineVersion": "2.2.0",
+          "runningLine": "2.2.x",
+          "verdict": "COMPATIBLE",
+          "foundEngineVersion": "2.2.0",
+          "foundLine": "2.2.x",
+          "bump": "same",
+          "reason": "same 2.2.x line (patch differences are compatible by rule)"
+        },
+        "sceneFormats": [
+          {
+            "sceneId": "main",
+            "assessment": {
+              "formatId": "aether.scene",
+              "currentVersion": 2,
+              "verdict": "COMPATIBLE",
+              "foundVersion": 2,
+              "assumedLegacyZero": false,
+              "migrationPath": [],
+              "reason": "current version"
+            }
+          }
+        ],
+        "reason": "same 2.2.x line (patch differences are compatible by rule)"
+      }
+    },
+    "scenes": [
+      {
+        "sceneId": "main",
+        "ok": true,
+        "revision": 1,
+        "stateHash": "5168b8b0df03f8e8926970ae76c674bebd7d4eae250c761a6a64b75e3e9187c4",
+        "permissionEpoch": 1
+      }
+    ],
+    "message": "drill passed: backup b1-915af2ed restored into a clean directory and every scene hash matches the backup cut"
+  },
+  "auditActions": [
+    "snapshot.create",
+    "backup.create",
+    "backup.verify",
+    "snapshot.create",
+    "backup.create",
+    "snapshot.create",
+    "backup.restore",
+    "backup.verify",
+    "backup.restore",
+    "backup.drill",
+    "snapshot.create",
+    "backup.create",
+    "backup.prune"
+  ],
+  "auditVerify": {
+    "ok": true,
+    "count": 13
+  }
+}

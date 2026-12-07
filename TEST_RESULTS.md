@@ -361,3 +361,8 @@
 
 - versioning 23/23（含版本号规则：大更新进第二位/小更新进第三位、引擎线判定表、项目打开聚合、新线回滚拒绝）；engine-core 249/249；后端 pytest 25/25（含 M18 新增 8，断言 versionRule 2.3.0/2.2.1 与 projectOpen）；E2E e2e-m18-versioning PASS、e2e-m18-editor PASS（面板显示 2.3.0/2.2.1 与打开判定兼容，截图目检）；能力清单重生 verify-agent-guide OK（47 命令/109 路由）。
 - 失败记录：pnpm test 首跑 asset-pipeline 缩略图因 AETHER_CHROME 未设失败→设 AETHER_CHROME 后 20/20（环境既有要求，CHROME 单独设置无效）；全量回归 modeling M38-T11 计时预算 8000ms 在并行跑测得 8011ms、串行跑测得 8590ms（共享 1.5 核 VM 负载污染，M18 范围外），modeling 单独跑两次均 54/54；其余包全绿，pnpm test exit 1 仅因此一项，未弱化断言、未记为通过。
+
+## M28 灾备（2026-12-07）
+
+- versioning 43/43（M28 验收 20 项：篡改/截断/缺失拒绝、切点哈希恢复、墓碑无复活、幂等、中断续跑/回退、部分失败、兼容拒绝、审计连续、drill、新位置恢复、去重、prune、磁盘满注入、FIFO 回归）；engine-core 250/250（含权限 checkpoint 持久化新测试）；后端 test_m28_backups 3/3（墓碑+403 门+恢复点再恢复+prune+审计链）；E2E e2e-m28-backup PASS（真 SIGKILL 中断恢复，31 项检查，证据 docs/evidence/m28/e2e-m28-backup.json）、e2e-m28-editor PASS（截图 docs/evidence/m28/m28-01-editor-backups.png）；能力清单重生 verify-agent-guide OK（18 文件/47 命令/64 节点/110 路由）；editor/cli/versioning typecheck 通过。
+- 失败记录：vitest-worker RPC onTaskUpdate 超时两轮（测试全过、exit 1，VM 负载类）；后端测试首跑 FIFO 阻塞挂起（实现缺陷，已修复，见 M28_REPORT F1）；TD-026 仍 OPEN，未宣称全量套件全绿。
