@@ -3,7 +3,7 @@
   "engineCore": "316/316 tests PASS (20 files, incl. new WAL no-baseRevision regression)",
   "backendPytest": "28/28 PASS (schema v3 expectations updated)",
   "mcpServerTests": "23/23 PASS",
-  "g14E2E": "60/60 PASS (tests/e2e-g14-mcp.mts)",
+  "g14E2E": "64/64 PASS (tests/e2e-g14-mcp.mts; incl. D16-D19 exam-finding regressions)",
   "e2e": {
     "e2e-g3-animation": "ALL PASS",
     "e2e-g2-twod": "ALL PASS",
@@ -13,6 +13,6 @@
     "e2e-vn-galgame": "E2E PASS"
   },
   "guideVerification": "OK (23 files, 87 commands, 64 nodes, 110 routes)",
-  "mcpCatalogDriftCheck": "OK (87 commands, manifest sha256 8ec115852791)",
+  "mcpCatalogDriftCheck": "OK (87 commands, manifest sha256 ba7514f7a34b)",
   "note": "Full pnpm test not claimed green (TD-026 vitest RPC timeout class pre-existing); package-scoped suites above are the regression evidence."
 }

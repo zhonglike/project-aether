@@ -8726,8 +8726,8 @@
       {
         "area": "agent integration (MCP tools/resources/prompts, grants, audit)",
         "status": "PARTIALLY VERIFIED",
-        "evidence": "packages/mcp-server/test/ (23 tests: grants/audit/dedupe/catalog + SDK in-memory protocol); tests/e2e-g14-mcp.mts 60/60 (protocol, permissions incl. executor-layer revocation, idempotency/concurrency, tools, fault injection incl. host SIGKILL recovery + audit tamper detection, Ember Duel MCP test); docs/evidence/g14/",
-        "limits": "Harness real-connection verification and the independent DSH exam are recorded in docs/G14_REPORT.md; maturity upgrades to VERIFIED only when all three harnesses connect for real and the exam passes >=80 with zero hard failures. Same-OS-user shell access by a harness process is outside the MCP boundary until M29."
+        "evidence": "packages/mcp-server/test/ (23 tests: grants/audit/dedupe/catalog + SDK in-memory protocol); tests/e2e-g14-mcp.mts 64/64 (protocol, permissions incl. executor-layer revocation, idempotency/concurrency, tools, fault injection incl. host SIGKILL recovery + audit tamper detection, Ember Duel MCP test, exam-finding regressions D16-D19); DSH harness real connection verified (read + authorized write + audit); DSH independent exam 91/100 PASS, zero AI-01..18 hard failures (docs/evidence/g14/exam/judge-report.md); docs/evidence/g14/",
+        "limits": "Codex and Claude Code real model sessions NOT VERIFIED (login wall in the build VM; config layers verified, protocol layer verified equivalently via the official SDK client) — maturity upgrades to VERIFIED only when both connect for real after owner login. Same-OS-user shell access by a harness process is outside the MCP boundary until M29. MCP-imported assets carry an unverified license record (quarantine): non-commercial export proceeds, commercial export blocked until a human records a real license. See docs/G14_REPORT.md + TD-043."
       }
     ]
   },

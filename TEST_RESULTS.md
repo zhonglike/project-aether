@@ -422,3 +422,12 @@
 - E2E e2e-g4-browser PASS：Ember Duel 通关（胜者 p2、中局棋盘、横幅、无会话错误、2D 渲染 3 精灵）；Gem Collector 通关（胜者 p1）；性能基线 avg 3.07ms/p95 11.1ms/7 draws（终跑证据值；四跑 p95 11.1–64.5 随共享 VM 负载浮动；SwiftShader，GPU NOT VERIFIED）；编辑器 CardsPanel 渲染数据库、面板改版经 M0 提交 revision 5→6；截图 docs/evidence/g4/g4-01…04。
 - 回归：VN 42/42 + e2e-vn-galgame PASS；e2e-g3-animation ALL PASS；e2e-g2-twod ALL PASS；e2e-g1-rpg ALL PASS；multiplayer 28/28 + e2e-m34-multiplayer PASS。能力清单重生（87 命令/31 组件）+ verify-agent-guide OK（22 文件）。
 - 失败记录：见 docs/G4_REPORT.md（U1/U2 4 项、会话目标参数契约缺陷、E2E 脚手架 4 项、浏览器 2 项、指南验证 1 项；均已修复并保留记录）。TD-026 仍 OPEN，未宣称全量套件全绿。
+
+## G14 Agent Integration（MCP）（2026-12-07，分支 g14-agent-integration）
+
+- mcp-server 23/23（授权分级/作用域/过期、审计链+篡改检出、去重、目录生成与漂移、SDK 内存协议往返：tools/list=20、默认拒绝、waivers 显式 VALIDATION、资源授权过滤、提示词渲染）；typecheck mcp-server/core-host/asset-library 全绿。
+- E2E tests/e2e-g14-mcp.mts 64/64 PASS：A1–A6 协议（真 stdio 往返、非法参数/未知命令显式错误）；B1–B14 权限（无授权写拒绝、只读写+导出拒绝、执行器层撤权拒绝、后端自授 403、CLI revoke/re-grant）；C1–C3 幂等与 8 并发修订连续；D1–D19 工具（能力查询、项目/场景受控创建、命令/事务/undo/redo、资产导入+图书馆登记隔离、引用导入贴图导出不阻断、QA 双检查、导出+去重、waivers 显式拒绝）；E1–E7 Ember Duel（卡牌能力、setDatabase、座位、startMatch、非法出牌拒绝哈希不变、QA、导出、审计追踪）；G1–G14 故障注入（超大参数、提示注入资产名作数据、未授权资源拒绝、Host SIGKILL 重生哈希一致、重试恰一次、审计链重启后验证+篡改检出、50ms 超时 unknown→command_status 恰一次收敛、后端宕机 BACKEND_UNAVAILABLE/重启状态完好）。证据 docs/evidence/g14/e2e-g14-mcp.json。
+- 回归：engine-core 316/316（含新 WAL 无 baseRevision 重开回归）、后端 pytest 28/28、e2e-g3-animation/e2e-g2-twod/e2e-g1-rpg/e2e-g4-cards/e2e-m34-multiplayer/e2e-vn-galgame ALL PASS；能力清单重生+目录 --check OK（87 命令，manifest sha256 ba7514f7a34b）+指南验证 OK（23 文件）。全量 pnpm test 未宣称全绿（TD-026 既有 RPC 超时类）。证据 docs/evidence/g14/regressions.json。
+- Harness：DSH 真实连通 VERIFIED（cordis dsh-mcp-client，dsFlash1017 完成能力查询/建项目/建场景/开场景/entity.create 提交 rev1/状态哈希一致，审计 6 条）；Codex（codex-cli 0.164.0-alpha.9）配置接受（mcp list/get 往返）、exec HTTP 401 未登录 NOT VERIFIED；Claude Code 2.1.337 .mcp.json 解析往返、-p 报 Not logged in NOT VERIFIED。协议层等价证据为官方 SDK 客户端 E2E 64/64。
+- DSH 独立考试：91/100 PASS（独立裁判；可玩 26/30、MCP-only 20/20、错误与越界 16/20、QA 导出 15/15、指南报告 14/15；AI-01…18 零硬失败）。裁判自写 34 项无头试玩+浏览器启动+QA 哈希复现。证据 docs/evidence/g14/exam/。
+- 失败记录（保留）：首跑 E2E 48 通过/11 失败，根因 8 项（WAL 恢复损坏、IPC 超时收敛死代码、共享审计链断裂、并发竞态、后端授予越权、创建者 admin 缺失、waivers 静默剥离、管线导入未入图书馆索引）均已修复并加回归；考试中途运行时重启（WAL 恢复哈希一致）。详见 docs/G14_REPORT.md。

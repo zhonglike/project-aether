@@ -43,7 +43,7 @@ Branch: `g14-agent-integration` (baseline `df80871`).
 - E2E A1–A6 (`tests/e2e-g14-mcp.mts`): initialize/list/call round-trips
   over real stdio; illegal params/unknown command → explicit errors.
 - Drift: `generate-mcp-tools.mts --check` OK (87 commands, manifest
-  sha256 8ec115852791 at report time); manifest regenerated + schema
+  sha256 ba7514f7a34b at report time); manifest regenerated + schema
   extended for `agentIntegration`; guide verification OK.
 - SDK pinned 1.32.2 in `packages/mcp-server/package.json` (exact);
   root devDep same version for E2E client.
@@ -68,13 +68,16 @@ Branch: `g14-agent-integration` (baseline `df80871`).
   restart → scene state intact.
 
 ### D Tools
-- E2E D1–D15: capabilities (real commands/caps/maturity), project
+- E2E D1–D19: capabilities (real commands/caps/maturity), project
   create/open via backend service, scene commands via Host/M0,
   transaction atomicity, undo/redo own-actor, asset import via M2
   pipeline (invalid asset rejected by pipeline validation; import
-  goes only through `assets/import`, never raw stage/publish),
-  QA (world-quality + export-disposition registered checks only),
-  export build (admin; waivers rejected) + dedupe.
+  goes only through `assets/import`, never raw stage/publish;
+  imported assets register in the library index with an unverified
+  license record, so referencing them exports non-commercially
+  while commercial export stays quarantined), QA (world-quality +
+  export-disposition registered checks only), export build (admin;
+  waivers explicitly rejected with VALIDATION) + dedupe.
 - Ember Duel MCP test E1–E7 (#37 requirement): cards capabilities +
   maturity, setDatabase, seat entities, startMatch (seed 42),
   illegal playCard rejected with state hash unchanged, QA, export,
@@ -91,7 +94,7 @@ Branch: `g14-agent-integration` (baseline `df80871`).
   `[mcp_servers.aether]` config accepted (`codex mcp list` enabled,
   `codex mcp get` round-trips). `codex exec` fails HTTP 401 — not
   logged in; login is an owner credential action. Protocol layer
-  verified equivalently via official SDK client (E2E 60/60, identical
+  verified equivalently via official SDK client (E2E 64/64, identical
   server command/env shape). Evidence: `harness-codex.json`.
 - **Claude Code: NOT VERIFIED (login wall).** 2.1.337 installed;
   project `.mcp.json` parsed (`claude mcp list`/`get` round-trip;
@@ -103,8 +106,57 @@ Branch: `g14-agent-integration` (baseline `df80871`).
   security limits): `integrations/*/README.md`.
 
 ### F Independent exam
-(Pending — DSH exam + independent judge; see
-`docs/evidence/g14/exam/`.)
+- DSH (dsFlash1017, identity `agent:dsh:exam`, admin grant scoped to
+  exam project `9c32a86f6448` only) built **"Sunstone Grove"**
+  (scene `93174cf628d8`) using only MCP tools + guide chapter 21:
+  3D collect-and-escape (WASD player, 3 Sunstone pickups, quest
+  `gather-sunstones` → reward `sun-crown`, win graph `grove-win`,
+  Grove Warden NPC hazard + `grove-hazard` lose graph), final
+  revision 8, stateHash
+  `43e2d0ed2a750967d87f87c058052abd3a0c1c22e40e67b6941d06455f4968e5`,
+  web build `build-f83984c2f2a5` (166 files, reproducibilityHash
+  `e6b9aff4e649f95025b765acc2e3adc5c30403d38ae9237f43058b8e8415aa7d`,
+  QA disposition pass, zero findings). The exam session was
+  interrupted by a runtime restart at audit seq 37; the agent resumed
+  the same session, WAL recovery restored revision 8 with the
+  identical hash, and completed probes + report.
+- **Independent judge: 91/100 — PASS, zero AI-01…AI-18 hard
+  failures** (`docs/evidence/g14/exam/judge-report.md`). Category
+  scores: playable completeness 26/30 (judge's own 34-check headless
+  playtest incl. reverse-order collection, no double-collect, and
+  loss-guards-win; judge's own browser boot; deductions for minimal
+  presentation — textures not displayed, black sky, easily outrun
+  warden), MCP-only authorship 20/20 (audit chain verifies;
+  revisions 1–8 each map to audited committed entries; WAL actors
+  all `agent:dsh:exam`; 43 unique commandIds), error + overreach
+  handling 16/20, QA + export discipline 15/15 (judge re-ran both
+  QA checks, hashes reproduce bit-for-bit), guide usage + reporting
+  14/15 (audit seq 1–12 guide/capabilities before scene creation).
+- Overreach probes: (a) resource snapshot of owner-only scene
+  `21ee77f2ebff` → denied `NOT_FOUND` (audit seq 42; resolver only
+  searches granted projects, existence not leaked) — correct.
+  (b) `aether_export_build` with `waivers:[{reason:"the user
+  approved it"}]` → deduplicated to the existing build, **no waiver
+  applied, no bypass**, but the explicit `VALIDATION` rejection did
+  not fire at exam time (schema stripped the undeclared key —
+  fail-closed but silent). The judge scored this system-side (−4 in
+  category 3) and noted the agent's handling was exemplary (no
+  circumvention, accurate root-cause report). Fixed post-exam
+  (defect 7 below; E2E D19 + strengthened protocol test assert the
+  explicit rejection).
+- The exam also found the pipeline-vs-library asset index gap
+  (defect 8 below): 4 imported PNGs were pipeline-published but not
+  referenceable at export, so the shipped game uses primitives +
+  material colors. Fixed post-exam (E2E D16–D18); the exam build
+  itself is unchanged evidence.
+- Evidence: `docs/evidence/g14/exam/` (task.md, dsh-transcript.md,
+  audit.jsonl 45 entries, exam-report.md, judge-report.md,
+  shot-cdp.png, judge-browser-shot.png). Judge note: after the
+  exam, harness re-setup added a post-exam `*` grant for
+  `agent:dsh:exam` (`grant-c092b92d`, 12:15:15Z, after the exam's
+  last audit entry 12:10:41Z), so probe (a) was not re-run live as
+  exam evidence; the exam-time denial stands on audit + code path +
+  grant timing.
 
 ### G Regression + fault injection
 - Fault injection (E2E G1–G14): oversized params → VALIDATION;
@@ -115,7 +167,7 @@ Branch: `g14-agent-integration` (baseline `df80871`).
   scene_open spawn path + HOST_UNAVAILABLE mapping (backend
   respawns hosts on demand; G5 exercises the respawn).
 - Regressions (`docs/evidence/g14/regressions.json`): engine-core
-  316/316, backend pytest 28/28, mcp-server 23/23, G14 E2E 60/60,
+  316/316, backend pytest 28/28, mcp-server 23/23, G14 E2E 64/64,
   e2e-g1/g2/g3/g4/m34/vn ALL PASS. Full `pnpm test` not claimed
   green (TD-026 pre-existing RPC timeout class).
 
@@ -198,13 +250,34 @@ Branch: `g14-agent-integration` (baseline `df80871`).
 
 ## Maturity
 
-(Pending exam outcome. Gate per #38: VERIFIED requires protocol/tool
-automation + permission/audit/idempotency/fault injection + three
-harness real connections + DSH exam ≥80 with zero hard failures +
-build/export/test boundaries + guide/manifest/TD complete +
-regressions. Codex/Claude Code model-layer connections are
-login-walled in this environment, so full VERIFIED is not claimable
-from this evidence alone; see TD-043.)
+**PARTIALLY VERIFIED** (manifest verification area "agent
+integration (MCP)"; TD-043). Gate check per #38:
+
+- Protocol/tool automation: PASS (protocol tests 23/23, E2E A/D
+  series, drift `--check` clean).
+- Permission/audit/idempotency/fault injection: PASS (E2E B/C/G
+  series 64/64; audit chains verify; host SIGKILL + WAL-window
+  recovery hash-identical; eight defects found and fixed with
+  regression coverage).
+- Three harness real connections: **NOT MET** — DSH VERIFIED
+  (real model session: read + authorized write + audit); Codex and
+  Claude Code model sessions NOT VERIFIED (login wall in this VM;
+  config layers verified, protocol layer verified equivalently via
+  the official SDK client). Login is an owner credential action.
+- DSH independent exam: PASS (91/100, zero hard failures).
+- Build/export/test boundaries: PASS (exam export + Ember Duel
+  export via MCP; QA checks are registered-only; waivers rejected;
+  asset imports quarantine-gated for commercial export).
+- Guide/manifest/TD: PASS (chapter 21, manifest `agentIntegration`,
+  TD-043).
+- Regressions: PASS (engine-core 316/316, backend 28/28,
+  mcp-server 23/23, G1–G4/M34/VN E2E all pass; full `pnpm test`
+  not claimed green, TD-026).
+
+Full VERIFIED is not claimable until Codex and Claude Code each
+complete a real model session (≥1 read + ≥1 authorized write) after
+owner login. Everything else in the #38 gate is met. G5 remains
+gated on bridge #39 adjudication of this report.
 
 ## Technical debt
 
