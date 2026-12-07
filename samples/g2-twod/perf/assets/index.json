@@ -1,0 +1,9 @@
+{
+  "hero": "hero.png",
+  "enemy": "enemy.png",
+  "tiles": "tiles.png",
+  "tiles2": "tiles2.png",
+  "crystal": "crystal.png",
+  "flag": "flag.png",
+  "robot": "robot.png"
+}

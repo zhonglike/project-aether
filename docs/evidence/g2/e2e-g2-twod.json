@@ -1,0 +1,22 @@
+{
+  "failures": 0,
+  "evidence": {
+    "m18RestoreHash": "12434724d1f2c54819f2b6cec2b5a884c14b9685dc54eb379ff9ac616dcdfdef",
+    "m28BackupId": "b1-8c99e2ea",
+    "samplePlaythrough": {
+      "wonAt": 773,
+      "deaths": 1,
+      "crystals": 4
+    },
+    "reusePlaythrough": {
+      "wonAt": 256,
+      "deaths": 0
+    },
+    "perfSim": {
+      "steps": 600,
+      "totalMs": 499.9546539999992,
+      "perStepMs": 0.8332577566666654,
+      "note": "headless CPU sim only; browser frame baseline in e2e-g2-browser (SwiftShader, GPU NOT VERIFIED)"
+    }
+  }
+}
