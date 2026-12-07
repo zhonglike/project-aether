@@ -20,7 +20,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
-  BUILTIN_COMMANDS, builtinRegistry, LICENSE_CATALOG, ERR,
+  BUILTIN_COMMANDS, builtinRegistry, LICENSE_CATALOG, ERR, RPG_ERR,
   CURRENT_FORMAT_VERSION, diagnoseScene, diagnoseQa, qaReportAsDiagnosticReport,
   planBatchFix, auditWorld,
   DEFAULT_DIAGNOSTICS_CONFIG, DEFAULT_QA_CONFIG, QA_DETECTOR_VERSION, QA_RULES_VERSION,
@@ -577,6 +577,20 @@ const manifest = {
     playerEntry: 'player build with ?vn=<storyId> (static files under vn/<storyId>/story.json + locales + art + voice)',
     sample: 'samples/vn-letters-of-the-tide (Letters of the Tide, 16 scenes, 2 endings, zh/en)',
     notes: 'Story format v1: JSON scenes with backgrounds, sprite placements (left/center/right, expression swap, layered base/face/dress characters with blink), lines (speaker, textKey, per-locale voice refs, labels, conditional when/else lines, quake/flash/SE), choices with flag conditions/effects and optional per-locale image buttons, jumps and call/return to scene:label targets, endings, CG unlocks, macros with parameter substitution, transitions (crossfade/universal rule-image/scroll/mosaic), sprite motion and filters, weather particles, movie layers, clickable regions, BGM crossfades and file-track loop points. Validator rejects dangling targets/labels, duplicate ids and dead ends with located issues; unknown fields are preserved. Runtime is deterministic: backlog ring (cap 500) recording chosen options, skip off/read/all (read-set snapshot semantics, persisted read tracking), save snapshots carry a SHA-256 integrity hash over canonical JSON and restore flags exactly including mid-choice saves. Flag conditions mirror the visual-scripting comparison truth table with strict-type equality. Player VN mode: title screen, separate name window, typewriter dialogue with ruby/inline effects, choices (click/touch/keys 1-9), voice-aware auto mode, Ctrl-hold skip stopping at choices, wheel backlog with voice replay, 12 save slots with thumbnails + quick save/load, persistent system variables, CG gallery with fullscreen view and scene recollection, hide-UI, config (text speed, auto delay, skip-unread, BGM/SE/Voice volumes, window opacity, fullscreen, zh/en runtime switching), voice playback, procedural WebAudio BGM (labeled in settings; not recorded music). Editor VN panel edits scenes/lines/choices with live validation, an embedded runtime preview, and a platform choice (HTML/Windows/Android) wired to tools/vn-export.mts, which builds governed packages through the build path with the license gate enforced: web (static server and file:// both E2E-verified), windows portable (structure-verified, real run NOT VERIFIED), android WebView wrapper project (APK build NOT VERIFIED without an Android SDK). Limits: sprite alpha comes from white-background flood-fill extraction (tools/vn-sprite-alpha.py) — sprites must be generated on plain white backgrounds; sample voices are local espeak-ng TTS (robotic, honestly labeled); no Live2D/skeletal rigs; one story per package in format v1; sample art is license-unverified and quarantined (non-commercial sample). Kirikiri2 parity mapping: docs/VN_KIRIKIRI_PARITY.md.',
+  },
+  rpg: {
+    errorCodes: Object.values(RPG_ERR),
+    saveFormatVersion: 1,
+    statKeys: ['maxHp', 'maxMp', 'atk', 'def', 'mag', 'spd', 'luk'],
+    equipSlots: ['weapon', 'armor', 'accessory'],
+    instanceLocations: ['inventory', 'equipment', 'storage', 'shop', 'ground'],
+    instanceStatuses: ['active', 'consumed', 'sold', 'destroyed', 'merged'],
+    questStatuses: ['notAccepted', 'active', 'readyToTurnIn', 'turnedIn'],
+    questObjectiveKinds: ['kill', 'collect', 'talk', 'reach'],
+    battlePhases: ['active', 'victory', 'defeat', 'fled'],
+    enemyAiPolicies: ['aggressive', 'cautious', 'support'],
+    sample: 'samples/g1-rpg/play (Ember Village, village+field) and samples/g1-rpg/reuse (Frost Harbor)',
+    notes: 'Data-driven RPG core in engine-core (rpg.ts): definitions (classes/items/skills/enemies/quests/shops/dialogues) separated from item instances in one registry with unique instanceIds, single ownership-transfer settlement path, terminal audit records, deterministic ledger (quest rewards qr-<seq>, battle rewards bs-<seq>), pure deriveStats (base+growth -> equipment flat -> equipment pct -> status pct -> clamps; final stats never stored). 25 rpg.* M0 commands, idempotent by commandId; rejected commands leave the state hash unchanged. Turn-based battle: mulberry32 RNG state stored in the RpgBattle component, turn-atomic save points, settlement separate and idempotent (crash between victory and settlement recovers to exactly one settlement). @aether/rpg: dialogue runner (conditions/effects map to rpg.* commands; NPC AI proposes intents only), enemy/NPC AI policies, save slice format 1 with SHA-256 integrity, pure view models. Runtime RpgSession over an in-process executor reuses the G2 2D pipeline and G3 frame animation; GameRuntime save/load embeds the RPG slice all-or-nothing; scene-switch carry refuses incompatible state or in-progress battles. Player RPG UI + settings.autoBot=rpg data-driven bot; editor RpgPanel authors through M0. Limits: single party leader authors battles; no real-time combat/grid tactics/crafting; GPU performance NOT VERIFIED (SwiftShader baselines in docs/evidence/g1/).',
   },
   performance: {
     qualityPresets: QUALITY_PRESETS,

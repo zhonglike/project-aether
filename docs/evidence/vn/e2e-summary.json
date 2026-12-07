@@ -3,7 +3,7 @@
   "checks": [
     "title screen shows story title (潮汐信)",
     "movie layer (OP) plays on scene entry",
-    "ruby annotation rendered (2)",
+    "ruby annotation rendered (1)",
     "name window hidden during narration",
     "choices presented as buttons (2)",
     "keyboard 1 chose branch (ch1_open_now)",

@@ -84,3 +84,9 @@
 ## KI-2026-12-05-FID03-EXPORT — graph UNREACHABLE warnings do not block save/export (decision recorded)
 
 - FID-03 disposition (M17): compiler UNREACHABLE warnings now surface in the editor QA panel （诊断） alongside geometry/QA findings, and guide ch.06 requires zero diagnostics (incl. warnings) before graph.save. Warnings still do not block save/build/export by design: warning severity means "likely dead code", and hard-blocking on warnings would break legitimate work-in-progress graphs. NAV_UNREACHABLE (error severity) surfaces in the same panel. Making QA error findings block export is a release-policy change reserved for bridge decision; not implemented in M17.
+
+## KI-2026-12-07-G1 RPG 边界（如实标注，非缺陷）
+
+- GPU/真机性能 NOT VERIFIED（浏览器基线为 SwiftShader 软件渲染，avg 11.37ms/p95 61.3ms 含共享 VM 负载噪声）；Windows/Android 真机跑导出 RPG 玩家 NOT VERIFIED。
+- 单队长主导战斗模型；无即时战斗/网格战术/制作系统；编辑器对话编辑为单效果（多效果经 JSON/Agent 作者，面板保结构）；RPG 状态不经 M34 联机同步（回归通过，无 RPG 联机宣称）。
+- 账本上限 1000 条（pruned 计数记录），终态实例记录不设上限——长会话实例注册表单调增长（审计设计取舍，压缩为后续工作）。详见 TD-041 与 docs/G1_REPORT.md。

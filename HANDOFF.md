@@ -4,6 +4,8 @@
 
 更新：2026-12-07（G2 2D 管线 IMPLEMENTED+TESTED，分支 g2-2d-pipeline，报告 docs/G2_REPORT.md，待桥接 #33；TD-040 残留；未推送）
 
+更新：2026-12-07（G1 RPG IMPLEMENTED+TESTED，分支 g1-rpg 基线 e4671a6，提交 8eacade/843090d/ee69953/a71beca/1c4ef46+U6，报告 docs/G1_REPORT.md，待桥接 #35；TD-041 残留；未推送、未发桥接。证据：engine-core 293/293、rpg 11/11、runtime 73/73、two-d 28/28、e2e-g1-rpg ALL PASS、e2e-g1-browser PASS、VN/G3/M34 回归 PASS、能力清单 80 命令/30 组件+指南验证 OK。下一步：#35 裁决→合并推送→G4 卡牌。）
+
 更新：2026-12-07（G3 骨骼动画 IMPLEMENTED+TESTED，分支 g3-skeletal-animation，报告 docs/G3_REPORT.md，待桥接 #32；TD-039 残留；未推送）
 
 ## A. 项目身份

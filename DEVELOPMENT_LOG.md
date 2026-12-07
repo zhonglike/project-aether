@@ -1,5 +1,14 @@
 # DEVELOPMENT_LOG.md — 开发日志（时间序）
 
+## 2026-12-07 — G1 RPG（2.3.0 模块 3，分支 g1-rpg，待桥接 #35）
+
+- U1 核心（8eacade）：engine-core rpg.ts——定义/实例分离、全局唯一 instanceId、单一所有权结算路径（create/transfer/terminate/split）、终态审计账本（qr-/bs- 结算标识、1000 条上限+pruned 计数）、纯函数 deriveStats（基础+成长→装备平加→装备百分比→状态百分比→钳制，最终属性永不落盘）、任务状态机、确定性回合战斗（mulberry32 随机态入组件、回合原子存档点、结算分离恰一次）；25 条 rpg.* M0 命令+深校验（component.set/entity.create/scene.setSetting/scene 加载）；engine-core 293/293。
+- U2 @aether/rpg（843090d）：对话运行器（条件门控不可强选、效果映射 rpg.* 命令、NPC 只提意图）、敌人/NPC 意图 AI、存档切片 format 1（SHA-256 完整性+深校验拒绝损坏存档）、纯视图模型；11/11。失败记录：core 缺 giveGold/questProgress 效果已补；测试参数序修正。
+- U3 运行时（ee69953）：RpgSession（进程内执行器、命令队列在途守卫、敌人接触开战、地面掉落拾取、reach/talk 进度）、GameRuntime RPG 分支（carry 先验后弃、存档切片全有全无、#33 A04 复验）；runtime 72/72。失败记录：pump 异步 IIFE 竞态堵死队列、setActor 空组件崩溃、存档切片漏账本——均已修+回归。
+- U4 示例+E2E（a71beca）：Ember Village（村庄+野外、两任务链、Boss）+Frost Harbor 复用（零共享 id）+性能场景（60 NPC/20 敌人）；tests/e2e-g1-rpg.mts 覆盖 RPG-01…12、崩溃窗口（WAL 前/后注入）、M18/M28 恢复、双通关×2 哈希一致；ALL PASS。失败记录：SceneStore 未 create、断言正则对齐真实错误名、M28 资产 stage/publish、性能 40ms/step→修订键缓存 0.834ms/step。
+- U5 玩家/编辑器（1c4ef46）：玩家 RPG UI（HUD/任务/对话/商店/战斗含结算按钮/背包装备/胜利横幅）+数据驱动 bot（autoBot='rpg'，双数据集通关）；编辑器 RpgPanel 全经 M0（zh/en 1490 键对等，玩家 game 125 键三语）；浏览器 E2E PASS（Ember Lv5/Frost Lv4 通关、性能基线 avg 11.37ms SwiftShader、面板编辑 revision 3→4）。浏览器发现三缺陷已修：two-d moveAabb 拐角穿透卡死（并集面脱困+回归）、RpgSession 触发器出生重叠反弹（进入边沿初始化+回归）、bot 对话 nodeId 跨对话误配（DialogueView 加 dialogueId）。
+- U6 收官：能力清单重生（80 命令/30 组件，新增 rpg 段+schema 声明）、指南验证 OK（21 文件）、VN/G3/M34 回归 PASS、docs/G1_REPORT.md（#34 六项+RPG-01…12 逐条、失败记录 11 条）、TD-041 登记。未推送、未发桥接，待父 Agent 送桥接 #35。
+
 ## 2026-12-07 — G2 2D 管线（2.3.0 模块 2）
 
 - U1+U2（5b006eb）：@aether/two-d 新包（坐标/相机/排序/精灵帧动画/tilemap/扫掠碰撞/平台控制器/输入闩锁，零 DOM/Three）；engine-core 2D 模型校验+6 组件+4 条 twod.* M0 命令（paintTiles 原子、component.set 深校验无旁路）；two-d 27/27（修复浮点尘埃致地板误判为墙，回归测试入仓）、engine-core 269/269。

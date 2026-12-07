@@ -12,7 +12,7 @@
       "hashFinal": "2223427c266592957098525f549f75480b76a80f490a08bef5ff0b68e3ccc92b"
     },
     "m18Hash": "8002f273c0ee7de3a88f706a62ee18105993137c89bf91db676aa64aecafddb3",
-    "m28BackupId": "b1-d2d9e1e4",
+    "m28BackupId": "b1-67992d89",
     "emberPlaythrough": {
       "finalHash": "ca1435e0023899443ddcf5718a48cfd4805c466496818cc4d721167c63f79833",
       "gold": 178,
@@ -29,8 +29,8 @@
     },
     "perfSim": {
       "steps": 600,
-      "totalMs": 500.3252730000022,
-      "perStepMs": 0.8338754550000037,
+      "totalMs": 161.81727700000192,
+      "perStepMs": 0.26969546166666986,
       "note": "headless CPU sim (60 NPCs + 20 patrolling enemies); browser frame baseline in e2e-g1-browser (SwiftShader, GPU NOT VERIFIED)"
     }
   }

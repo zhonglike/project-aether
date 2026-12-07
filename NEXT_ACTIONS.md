@@ -2,6 +2,10 @@
 
 更新：2026-12-05（Phase 6：M27 插件 SDK IMPLEMENTED+TESTED 待桥接 #27 裁决；M35 PASS WITH ACTIONS #26 收官；M34 审查 #24 PASS WITH ACTIONS 已收官；大逃杀 FPS 已按所有者纠正拆为独立项目《潮汐战场》，不在本计划台账内）
 
+更新：2026-12-07（G1 RPG IMPLEMENTED+TESTED，分支 g1-rpg，报告 docs/G1_REPORT.md，待桥接 #35；TD-041 残留；未推送）
+
+0-G1. **G1 RPG 已完成待裁决**：docs/G1_REPORT.md 送桥接 #35（分支 g1-rpg，未推送，待主 Agent 合并+送桥）；#35 PASS 后按 2.3.0 序进 G4 卡牌。G1 边界：GPU 真机 NOT VERIFIED（TD-041）、单队长战斗模型、编辑器对话单效果、RPG 状态不经 M34 同步。
+
 0-G2. **G2 2D 管线已完成待裁决**：docs/G2_REPORT.md 送桥接 #33（分支 g2-2d-pipeline，未推送，待主 Agent 合并+送桥）；#33 PASS 后按 2.3.0 序进 G1 RPG。G2 边界：GPU 真机 NOT VERIFIED（TD-040）、圆形静态碰撞体 AABB 近似、无 2D 骨骼变形/光照/等距六角/关节。
 
 0-G3. **G3 骨骼动画已完成待裁决**：docs/G3_REPORT.md 送桥接 #32（分支 g3-skeletal-animation，未推送，待主 Agent 合并+送桥）；#32 PASS 后按 2.3.0 序进 G2 2D。G3 边界：GPU 真机 NOT VERIFIED（TD-039）、morph 权重不参与状态机混合、多皮肤根轨道取首个检出、无重定向/IK。

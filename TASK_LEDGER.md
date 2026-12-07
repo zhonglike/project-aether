@@ -142,3 +142,10 @@
 - 内容：@aether/two-d（坐标/相机/排序/帧动画复用 G3 AnimatorRuntime/tilemap/扫掠碰撞防穿隧/平台控制器/输入闩锁）；engine-core 6 组件+4 条 twod.* M0 命令（paintTiles 原子、component.set 深校验）；runtime TwoDSession 确定性平台模拟；renderer 正交 2D 路径（缺纹理洋红+具名错误）；资产管线精灵表切片校验；编辑器 2D 面板（zh/en 70 键对等）；原创程序化示例 Meadow Dash 通关+Night Yard 复用+200×60/300 精灵性能基线。
 - 证据：two-d 27/27、engine-core 269/269、runtime 64/64、renderer 20/20、asset-pipeline 21/21、localization 18/18、visual-novel 42/42；E2E e2e-g2-twod ALL PASS + e2e-g2-browser PASS（截图 docs/evidence/g2/）；G3 回归（animation 18/18+e2e-g3 ALL PASS）、M34 回归（multiplayer 28/28+e2e-m34 PASS）；能力清单重生（55 命令/26 组件）；指南第 18 章；docs/G2_REPORT.md。
 - 边界：GPU 真机 NOT VERIFIED、圆形静态碰撞体 AABB 近似、无 2D 骨骼变形/光照/等距六角/关节（TD-040）。
+
+## G1 RPG（2.3.0 模块 3，2026-12-07，分支 g1-rpg，待桥接 #35 审查）
+
+- 状态：IMPLEMENTED + TESTED（未自批；不推送、不发布，待桥接裁决）。软件路径 VERIFIED 证据齐备；GPU 真机 NOT VERIFIED。
+- 内容：engine-core RPG 核心（定义/实例分离、全局唯一 instanceId+单一所有权结算路径+终态审计账本、纯函数 deriveStats 单一派生源、任务状态机+幂等奖励 qr-/bs- 结算标识、确定性回合战斗 mulberry32 随机态持久化+回合原子存档点+恰一次结算）；25 条 rpg.* M0 命令（commandId 幂等、崩溃窗口故障注入）；@aether/rpg（对话运行器条件门控/意图 AI 只提意图/存档切片 SHA-256 完整性/纯视图模型）；runtime RpgSession（复用 G2 2D 管线+G3 帧动画、场景切换 carry 先验后弃、#33 A04 在途守卫复验）；玩家 RPG UI+settings.autoBot='rpg' 数据驱动 bot；编辑器 RpgPanel 全经 M0（zh/en 1490 键对等，玩家 game 125 键 en/zh-CN/de）；原创示例 Ember Village 通关+Frost Harbor 复用（零共享 id，RPG-12）+60 NPC/20 敌人性能基线。
+- 证据：engine-core 293/293、rpg 11/11、runtime 73/73、two-d 28/28；E2E e2e-g1-rpg ALL PASS（RPG-01…12、崩溃窗口、M18/M28、双通关×2 哈希一致）+ e2e-g1-browser PASS（截图 docs/evidence/g1/）；VN 回归（42/42+e2e-vn PASS）、G3 回归（e2e-g3 ALL PASS）、M34 回归（28/28+e2e-m34 PASS）；能力清单重生（80 命令/30 组件）+指南验证 OK；指南第 19 章；docs/G1_REPORT.md。
+- 边界：GPU 真机 NOT VERIFIED、单队长主导战斗模型、无即时战斗/网格战术/制作系统、编辑器对话单效果编辑、RPG 状态不经 M34 同步、账本 1000 条上限（TD-041）。

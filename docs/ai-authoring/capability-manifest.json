@@ -744,6 +744,376 @@
       "hasAssetRefs": false
     },
     {
+      "type": "rpg.addItem",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "entityId",
+        "itemId"
+      ],
+      "optionalParams": [
+        "origin"
+      ],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "rpg.battleAction",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "entityId"
+      ],
+      "optionalParams": [
+        "action"
+      ],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "rpg.battleSettle",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "entityId"
+      ],
+      "optionalParams": [],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "rpg.battleStart",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "encounterId",
+        "entityId"
+      ],
+      "optionalParams": [
+        "enemyDefIds",
+        "enemyEntityIds",
+        "fleeAllowed",
+        "partyEntityIds",
+        "seed"
+      ],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "rpg.buy",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "entityId",
+        "itemId",
+        "shopId"
+      ],
+      "optionalParams": [],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "rpg.dropItem",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "dropId",
+        "entityId",
+        "instanceId"
+      ],
+      "optionalParams": [],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "rpg.equip",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "entityId",
+        "instanceId"
+      ],
+      "optionalParams": [],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "rpg.gainXp",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "entityId"
+      ],
+      "optionalParams": [],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "rpg.giveGold",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "entityId"
+      ],
+      "optionalParams": [
+        "detail"
+      ],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "rpg.learnSkill",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "entityId",
+        "skillId"
+      ],
+      "optionalParams": [],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "rpg.pickupItem",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "entityId",
+        "instanceId"
+      ],
+      "optionalParams": [],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "rpg.questAccept",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "entityId",
+        "questId"
+      ],
+      "optionalParams": [],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "rpg.questProgress",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "entityId",
+        "kind",
+        "questId",
+        "targetId"
+      ],
+      "optionalParams": [
+        "amount"
+      ],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "rpg.questTurnIn",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "entityId",
+        "questId"
+      ],
+      "optionalParams": [],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "rpg.removeItem",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "entityId",
+        "itemId"
+      ],
+      "optionalParams": [
+        "includeStorage"
+      ],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "rpg.rest",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "entityId"
+      ],
+      "optionalParams": [],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "rpg.retrieveItem",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "entityId",
+        "instanceId"
+      ],
+      "optionalParams": [],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "rpg.sell",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "entityId",
+        "instanceId",
+        "shopId"
+      ],
+      "optionalParams": [],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "rpg.setActor",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "entityId"
+      ],
+      "optionalParams": [],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "rpg.setDatabase",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [],
+      "optionalParams": [
+        "database",
+        "defeatGoldLossPct",
+        "enabled"
+      ],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "rpg.setFlag",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "entityId",
+        "flag"
+      ],
+      "optionalParams": [
+        "value"
+      ],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "rpg.splitItem",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "entityId",
+        "instanceId"
+      ],
+      "optionalParams": [],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "rpg.storeItem",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "entityId",
+        "instanceId"
+      ],
+      "optionalParams": [],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "rpg.unequip",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "entityId",
+        "slot"
+      ],
+      "optionalParams": [],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "rpg.useItem",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "entityId",
+        "instanceId"
+      ],
+      "optionalParams": [
+        "targetEntityId"
+      ],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
       "type": "scene.importConfig",
       "capability": "scene.edit",
       "determinism": "DETERMINISTIC",
@@ -1755,6 +2125,247 @@
           "name": "surface",
           "type": "string",
           "default": "dirt"
+        }
+      ]
+    },
+    {
+      "type": "RpgActor",
+      "fields": [
+        {
+          "name": "classId",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "name": "level",
+          "type": "number",
+          "default": 1,
+          "min": 1
+        },
+        {
+          "name": "xp",
+          "type": "number",
+          "default": 0,
+          "min": 0
+        },
+        {
+          "name": "hp",
+          "type": "number",
+          "default": 1,
+          "min": 0
+        },
+        {
+          "name": "mp",
+          "type": "number",
+          "default": 0,
+          "min": 0
+        },
+        {
+          "name": "gold",
+          "type": "number",
+          "default": 0,
+          "min": 0
+        },
+        {
+          "name": "capacity",
+          "type": "number",
+          "default": 20,
+          "min": 1
+        },
+        {
+          "name": "storageCapacity",
+          "type": "number",
+          "default": 50,
+          "min": 0
+        },
+        {
+          "name": "skillPoints",
+          "type": "number",
+          "default": 0,
+          "min": 0
+        },
+        {
+          "name": "learnedSkills",
+          "type": "any",
+          "default": []
+        },
+        {
+          "name": "quests",
+          "type": "any",
+          "default": {}
+        },
+        {
+          "name": "flags",
+          "type": "any",
+          "default": {}
+        },
+        {
+          "name": "statusEffects",
+          "type": "any",
+          "default": []
+        },
+        {
+          "name": "battleSeq",
+          "type": "number",
+          "default": 0,
+          "min": 0
+        }
+      ]
+    },
+    {
+      "type": "RpgBattle",
+      "fields": [
+        {
+          "name": "active",
+          "type": "boolean",
+          "default": false
+        },
+        {
+          "name": "encounterId",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "name": "seed",
+          "type": "number",
+          "default": 0,
+          "min": 0
+        },
+        {
+          "name": "rngState",
+          "type": "number",
+          "default": 0,
+          "min": 0
+        },
+        {
+          "name": "round",
+          "type": "number",
+          "default": 1,
+          "min": 1
+        },
+        {
+          "name": "turnIndex",
+          "type": "number",
+          "default": 0,
+          "min": 0
+        },
+        {
+          "name": "turnOrder",
+          "type": "any",
+          "default": []
+        },
+        {
+          "name": "combatants",
+          "type": "any",
+          "default": []
+        },
+        {
+          "name": "phase",
+          "type": "string",
+          "default": "idle"
+        },
+        {
+          "name": "settled",
+          "type": "boolean",
+          "default": false
+        },
+        {
+          "name": "settleTxId",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "name": "kills",
+          "type": "any",
+          "default": []
+        },
+        {
+          "name": "enemyEntityIds",
+          "type": "any",
+          "default": []
+        },
+        {
+          "name": "fleeAllowed",
+          "type": "boolean",
+          "default": true
+        },
+        {
+          "name": "log",
+          "type": "any",
+          "default": []
+        }
+      ]
+    },
+    {
+      "type": "RpgEnemy",
+      "fields": [
+        {
+          "name": "enemyDefId",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "name": "groupId",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "name": "behavior",
+          "type": "string",
+          "default": "patrol"
+        },
+        {
+          "name": "senseRange",
+          "type": "number",
+          "default": 5,
+          "min": 0
+        },
+        {
+          "name": "speed",
+          "type": "number",
+          "default": 1.2,
+          "min": 0
+        },
+        {
+          "name": "patrolPoints",
+          "type": "any",
+          "default": []
+        },
+        {
+          "name": "respawn",
+          "type": "boolean",
+          "default": false
+        },
+        {
+          "name": "fleeAllowed",
+          "type": "boolean",
+          "default": true
+        }
+      ]
+    },
+    {
+      "type": "RpgNpc",
+      "fields": [
+        {
+          "name": "dialogueId",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "name": "shopId",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "name": "displayName",
+          "type": "string",
+          "default": "NPC"
+        },
+        {
+          "name": "innCost",
+          "type": "number",
+          "default": 0,
+          "min": 0
         }
       ]
     },
@@ -5857,6 +6468,7 @@
           "fireTrigger",
           "fixedStep",
           "fixedStep2D",
+          "fixedStepRpg",
           "flushScripts",
           "hideConsumed",
           "initScripts",
@@ -5874,12 +6486,15 @@
           "restart",
           "restoreScriptState",
           "resume",
+          "rpgPump",
+          "rpgState",
           "save",
           "scriptBridge",
           "step",
           "stop",
           "swapScripts",
           "syncRenderScene",
+          "translateRpgEvents",
           "twoDState",
           "updateAnimators"
         ],
@@ -7314,6 +7929,100 @@
     "sample": "samples/vn-letters-of-the-tide (Letters of the Tide, 16 scenes, 2 endings, zh/en)",
     "notes": "Story format v1: JSON scenes with backgrounds, sprite placements (left/center/right, expression swap, layered base/face/dress characters with blink), lines (speaker, textKey, per-locale voice refs, labels, conditional when/else lines, quake/flash/SE), choices with flag conditions/effects and optional per-locale image buttons, jumps and call/return to scene:label targets, endings, CG unlocks, macros with parameter substitution, transitions (crossfade/universal rule-image/scroll/mosaic), sprite motion and filters, weather particles, movie layers, clickable regions, BGM crossfades and file-track loop points. Validator rejects dangling targets/labels, duplicate ids and dead ends with located issues; unknown fields are preserved. Runtime is deterministic: backlog ring (cap 500) recording chosen options, skip off/read/all (read-set snapshot semantics, persisted read tracking), save snapshots carry a SHA-256 integrity hash over canonical JSON and restore flags exactly including mid-choice saves. Flag conditions mirror the visual-scripting comparison truth table with strict-type equality. Player VN mode: title screen, separate name window, typewriter dialogue with ruby/inline effects, choices (click/touch/keys 1-9), voice-aware auto mode, Ctrl-hold skip stopping at choices, wheel backlog with voice replay, 12 save slots with thumbnails + quick save/load, persistent system variables, CG gallery with fullscreen view and scene recollection, hide-UI, config (text speed, auto delay, skip-unread, BGM/SE/Voice volumes, window opacity, fullscreen, zh/en runtime switching), voice playback, procedural WebAudio BGM (labeled in settings; not recorded music). Editor VN panel edits scenes/lines/choices with live validation, an embedded runtime preview, and a platform choice (HTML/Windows/Android) wired to tools/vn-export.mts, which builds governed packages through the build path with the license gate enforced: web (static server and file:// both E2E-verified), windows portable (structure-verified, real run NOT VERIFIED), android WebView wrapper project (APK build NOT VERIFIED without an Android SDK). Limits: sprite alpha comes from white-background flood-fill extraction (tools/vn-sprite-alpha.py) — sprites must be generated on plain white backgrounds; sample voices are local espeak-ng TTS (robotic, honestly labeled); no Live2D/skeletal rigs; one story per package in format v1; sample art is license-unverified and quarantined (non-commercial sample). Kirikiri2 parity mapping: docs/VN_KIRIKIRI_PARITY.md."
   },
+  "rpg": {
+    "errorCodes": [
+      "RPG_UNKNOWN_DEF",
+      "RPG_INVALID_AMOUNT",
+      "RPG_INSUFFICIENT_GOLD",
+      "RPG_INSUFFICIENT_MP",
+      "RPG_INVENTORY_FULL",
+      "RPG_STORAGE_FULL",
+      "RPG_INSTANCE_NOT_FOUND",
+      "RPG_INSTANCE_NOT_ACTIVE",
+      "RPG_INSTANCE_NOT_OWNED",
+      "RPG_INSTANCE_WRONG_LOCATION",
+      "RPG_NOT_EQUIPPABLE",
+      "RPG_SLOT_MISMATCH",
+      "RPG_NOT_CONSUMABLE",
+      "RPG_NOT_SELLABLE",
+      "RPG_OUT_OF_STOCK",
+      "RPG_INSUFFICIENT_ITEMS",
+      "RPG_SKILL_NOT_LEARNED",
+      "RPG_SKILL_PREREQ",
+      "RPG_SKILL_LEVEL",
+      "RPG_SKILL_POINTS",
+      "RPG_QUEST_UNKNOWN",
+      "RPG_QUEST_PREREQ",
+      "RPG_QUEST_ALREADY_ACCEPTED",
+      "RPG_QUEST_NOT_ACTIVE",
+      "RPG_QUEST_NOT_READY",
+      "RPG_QUEST_ALREADY_TURNED_IN",
+      "RPG_QUEST_REWARD_NO_CAPACITY",
+      "RPG_BATTLE_NOT_ACTIVE",
+      "RPG_BATTLE_ALREADY_ACTIVE",
+      "RPG_BATTLE_OUT_OF_TURN",
+      "RPG_BATTLE_NOT_SETTLEABLE",
+      "RPG_BATTLE_ALREADY_SETTLED",
+      "RPG_BATTLE_FLEE_FORBIDDEN",
+      "RPG_BATTLE_INVALID_TARGET",
+      "RPG_ACTOR_DEAD",
+      "RPG_EQUIP_DURING_BATTLE"
+    ],
+    "saveFormatVersion": 1,
+    "statKeys": [
+      "maxHp",
+      "maxMp",
+      "atk",
+      "def",
+      "mag",
+      "spd",
+      "luk"
+    ],
+    "equipSlots": [
+      "weapon",
+      "armor",
+      "accessory"
+    ],
+    "instanceLocations": [
+      "inventory",
+      "equipment",
+      "storage",
+      "shop",
+      "ground"
+    ],
+    "instanceStatuses": [
+      "active",
+      "consumed",
+      "sold",
+      "destroyed",
+      "merged"
+    ],
+    "questStatuses": [
+      "notAccepted",
+      "active",
+      "readyToTurnIn",
+      "turnedIn"
+    ],
+    "questObjectiveKinds": [
+      "kill",
+      "collect",
+      "talk",
+      "reach"
+    ],
+    "battlePhases": [
+      "active",
+      "victory",
+      "defeat",
+      "fled"
+    ],
+    "enemyAiPolicies": [
+      "aggressive",
+      "cautious",
+      "support"
+    ],
+    "sample": "samples/g1-rpg/play (Ember Village, village+field) and samples/g1-rpg/reuse (Frost Harbor)",
+    "notes": "Data-driven RPG core in engine-core (rpg.ts): definitions (classes/items/skills/enemies/quests/shops/dialogues) separated from item instances in one registry with unique instanceIds, single ownership-transfer settlement path, terminal audit records, deterministic ledger (quest rewards qr-<seq>, battle rewards bs-<seq>), pure deriveStats (base+growth -> equipment flat -> equipment pct -> status pct -> clamps; final stats never stored). 25 rpg.* M0 commands, idempotent by commandId; rejected commands leave the state hash unchanged. Turn-based battle: mulberry32 RNG state stored in the RpgBattle component, turn-atomic save points, settlement separate and idempotent (crash between victory and settlement recovers to exactly one settlement). @aether/rpg: dialogue runner (conditions/effects map to rpg.* commands; NPC AI proposes intents only), enemy/NPC AI policies, save slice format 1 with SHA-256 integrity, pure view models. Runtime RpgSession over an in-process executor reuses the G2 2D pipeline and G3 frame animation; GameRuntime save/load embeds the RPG slice all-or-nothing; scene-switch carry refuses incompatible state or in-progress battles. Player RPG UI + settings.autoBot=rpg data-driven bot; editor RpgPanel authors through M0. Limits: single party leader authors battles; no real-time combat/grid tactics/crafting; GPU performance NOT VERIFIED (SwiftShader baselines in docs/evidence/g1/)."
+  },
   "performance": {
     "qualityPresets": {
       "low": {
@@ -7571,6 +8280,7 @@
         "@aether/engine-core",
         "@aether/physics",
         "@aether/renderer",
+        "@aether/rpg",
         "@aether/scripting",
         "@aether/two-d"
       ],
@@ -7766,8 +8476,8 @@
     }
   ],
   "counts": {
-    "commands": 55,
-    "components": 26,
+    "commands": 80,
+    "components": 30,
     "scriptNodes": 64,
     "backendRoutes": 117,
     "generators": 7
