@@ -62,7 +62,7 @@ export interface VersionManifest {
   version: number;
   snapshotId: string;
   label: string;
-  kind: 'snapshot' | 'pre-rollback' | 'rollback-result' | 'pre-migration';
+  kind: 'snapshot' | 'pre-rollback' | 'rollback-result' | 'pre-migration' | 'pre-restore' | 'restore-result';
   createdAt: string;
   actor: string;
   engineVersion: string;

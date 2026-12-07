@@ -121,6 +121,8 @@ export const PROJECT_MANIFEST_FORMAT_VERSION = 1;
 export const VERSION_STORE_FORMAT_VERSION = 1;
 export const ASSET_VERSION_INDEX_FORMAT_VERSION = 1;
 export const BACKEND_DB_SCHEMA_VERSION = 2;
+export const BACKUP_FORMAT_VERSION = 1;
+export const BACKUP_STORE_FORMAT_VERSION = 1;
 
 export type VersionDomain = 'engine' | 'project' | 'resource' | 'sdk';
 
@@ -230,6 +232,24 @@ export function registerBuiltinFormats(): void {
     legacyZeroWhenMissing: false,
     migrationSteps: {},
     description: 'Backend SQLite schema (services/backend schema_migrations)',
+  });
+  registerFormat({
+    formatId: 'aether.backup',
+    domain: 'project',
+    currentVersion: BACKUP_FORMAT_VERSION,
+    minReadableVersion: 1,
+    legacyZeroWhenMissing: false,
+    migrationSteps: {},
+    description: 'Disaster-recovery backup manifest + content-addressed blob store (.aether/backups)',
+  });
+  registerFormat({
+    formatId: 'aether.backup-store',
+    domain: 'project',
+    currentVersion: BACKUP_STORE_FORMAT_VERSION,
+    minReadableVersion: 1,
+    legacyZeroWhenMissing: false,
+    migrationSteps: {},
+    description: 'Backup store layout (.aether/backups/backup-store.json)',
   });
 }
 
