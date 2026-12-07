@@ -630,6 +630,19 @@ importers:
         specifier: ^24.0.0
         version: 24.19.4
 
+  packages/rts:
+    dependencies:
+      '@aether/engine-core':
+        specifier: workspace:*
+        version: link:../engine-core
+    devDependencies:
+      '@aether/runtime':
+        specifier: workspace:*
+        version: link:../runtime
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.19.4
+
   packages/runtime:
     dependencies:
       '@aether/animation':
