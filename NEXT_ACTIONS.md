@@ -6,7 +6,7 @@
 
 更新：2026-12-07（G1 RPG IMPLEMENTED+TESTED，分支 g1-rpg，报告 docs/G1_REPORT.md，待桥接 #35；TD-041 残留；未推送）
 
-0-G4. **G4 卡牌/桌游已完成待裁决**：docs/G4_REPORT.md 送桥接 #37（分支 g4-card-board，未推送，待主 Agent 合并+送桥）；#37 PASS 后按 2.3.0 序进 G5 竞速。G4 边界：单机规则运行时 VERIFIED、联网竞技 NOT VERIFIED 待 G13、GPU 真机 NOT VERIFIED（TD-042）、无触发器/连锁/复制/变形、仅 2 人。
+0-G4. **G4 卡牌/桌游已验收合并**：桥接 #37 PASS WITH ACTIONS（2026-12-07），合并提交 8c8aa7e；存档 docs/reviews/G4_REVIEW_BRIDGE_037.md。下一步按 #38 排位启动 **G14 Agent Integration（MCP）**，G14 验收为桥接 #39，G14 不过不启 G5。G4 边界：单机规则运行时 VERIFIED、本地 AI 对战与投影隔离 VERIFIED、联网竞技 NOT VERIFIED 待 G13、GPU 真机 NOT VERIFIED、触发器/连锁/复制/变形 UNSUPPORTED、仅 2 人（TD-042 全部 OPEN；200 条日志/结算上限不得影响 M0 WAL/哈希链审计/M28 权威记录；admin 投影仅限本地工具；5312 actions/s 与 SwiftShader 数据仅为当前环境基线）。
 
 0-G1. **G1 RPG 已完成待裁决**：docs/G1_REPORT.md 送桥接 #35（分支 g1-rpg，未推送，待主 Agent 合并+送桥）；#35 PASS 后按 2.3.0 序进 G4 卡牌。G1 边界：GPU 真机 NOT VERIFIED（TD-041）、单队长战斗模型、编辑器对话单效果、RPG 状态不经 M34 同步。
 
