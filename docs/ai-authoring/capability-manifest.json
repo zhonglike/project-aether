@@ -7307,6 +7307,7 @@
           "menuOf",
           "missingFor",
           "recoverStaging",
+          "registerPublished",
           "save",
           "setLicense",
           "stagedLeftovers"
