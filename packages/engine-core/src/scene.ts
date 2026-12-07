@@ -505,5 +505,17 @@ export function builtinRegistry(): ComponentRegistry {
       displayName: { type: 'string', default: 'Player' },
     },
   });
+  // ---- G5 Racing framework (2.3.0) ---------------------------------------
+  // Race state lives in settings.racing (single authority);
+  // RacingEntry anchors a racer + vehicle choice in the scene.
+  r.register({
+    type: 'RacingEntry',
+    fields: {
+      racerId: { type: 'string', default: '' },
+      vehicleId: { type: 'string', default: '' },
+      isAi: { type: 'boolean', default: false },
+      displayName: { type: 'string', default: 'Racer' },
+    },
+  });
   return r;
 }

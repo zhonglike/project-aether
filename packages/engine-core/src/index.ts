@@ -26,5 +26,6 @@ export * from './animation.js';
 export * from './two-d.js';
 export * from './rpg.js';
 export * from './cards.js';
+export * from './racing.js';
 export * from './executor.js';
 export * from './memory-persistence.js';
