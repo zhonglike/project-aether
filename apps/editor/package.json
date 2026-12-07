@@ -17,13 +17,14 @@
     "@aether/localization": "workspace:*",
     "@aether/preview": "workspace:*",
     "@aether/renderer": "workspace:*",
+    "@aether/rts": "workspace:*",
     "@aether/scripting": "workspace:*",
     "@aether/terrain": "workspace:*",
+    "@aether/visual-novel": "workspace:*",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "three": "^0.187.0",
-    "zustand": "^5.0.0",
-    "@aether/visual-novel": "workspace:*"
+    "zustand": "^5.0.0"
   },
   "devDependencies": {
     "vite": "^6.0.0",

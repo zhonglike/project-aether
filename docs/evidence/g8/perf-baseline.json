@@ -1,0 +1,10 @@
+{
+  "renderer": "SwiftShader (software WebGL2, headless Chrome) — GPU NOT VERIFIED; software-render baseline, not a performance pass",
+  "scene": "Ember Defense: wave in progress with towers standing and enemies alive (33-entity sample scene + render-synced units)",
+  "samples": 20,
+  "frameMsAvg": 105.47,
+  "frameMsP95": 334.9,
+  "drawCalls": 1013,
+  "triangles": 20512,
+  "fps": 3
+}

@@ -1131,6 +1131,179 @@ export class RtsSession {
     };
   }
 
+  // ---- render sync (G8 U5) ------------------------------------------------------
+  //
+  // Writes tower/enemy/projectile render entities into the
+  // runtime's render-scene copy from rtsView positions (the
+  // authoritative state is never touched). Visuals clone the
+  // scene's per-definition template entities when present
+  // (`*-template-tower-<defId>` / `*-template-enemy-<defId>`,
+  // hidden in the render copy so the showcase row never reads
+  // as live units); otherwise a procedural fallback box is used.
+  // Enemy health bars and projectile tracers are render-only.
+  // Cell -> world follows the sample convention:
+  // ((x - (w-1)/2) * cellSize, 0, (y - (h-1)/2) * cellSize)
+  // with cellSize from settings.rtsSample (default 2).
+
+  private cellSize(): number {
+    const sample = this.scene.settings?.['rtsSample'] as { cellSize?: unknown } | undefined;
+    return typeof sample?.cellSize === 'number' && sample.cellSize > 0 ? sample.cellSize : 2;
+  }
+
+  private cellWorld(x: number, y: number): { x: number; z: number } {
+    const cs = this.cellSize();
+    return {
+      x: (x - (this.db.map.width - 1) / 2) * cs,
+      z: (y - (this.db.map.height - 1) / 2) * cs,
+    };
+  }
+
+  syncRenderScene(
+    renderScene: SceneData, cameraEntityId: string,
+    rangeRing?: { cell: number; range: number; ok: boolean | null } | null,
+  ): void {
+    const view = this.rtsView();
+    const cs = this.cellSize();
+    const settings = renderScene.settings as Record<string, unknown>;
+    const materials = (settings['materials'] ??= {}) as Record<string, Record<string, unknown>>;
+    const ensureMat = (name: string, baseColor: string, opacity = 1, emissive = '#000000', emissiveIntensity = 0): void => {
+      if (!materials[name]) {
+        materials[name] = { name, baseColor, emissive, emissiveIntensity, metalness: 0.1, roughness: 0.6, opacity };
+      }
+    };
+    ensureMat('__rtsRingOk', '#3fae5a', 0.45, '#1d5c2e', 0.4);
+    ensureMat('__rtsRingBad', '#c23b2e', 0.45, '#5c1710', 0.4);
+    ensureMat('__rtsRingInfo', '#3e7fc2', 0.4, '#173d5c', 0.4);
+    ensureMat('__rtsHp', '#57d977', 1, '#1d5c2e', 0.3);
+    ensureMat('__rtsHpBack', '#22242a', 1);
+    ensureMat('__rtsProj', '#ffd34d', 1, '#8a6a00', 0.8);
+    ensureMat('__rtsTowerFallback', '#8a6d3b', 1);
+    ensureMat('__rtsEnemyFallback', '#7a3d5c', 1);
+
+    const templateFor = (kind: 'tower' | 'enemy', defId: string) => {
+      for (const e of Object.values(renderScene.entities)) {
+        if (e.id.endsWith(`-template-${kind}-${defId}`)) return e;
+      }
+      return undefined;
+    };
+    // Hide the showcase template row in the render copy.
+    for (const e of Object.values(renderScene.entities)) {
+      if (/-template-(tower|enemy)-/.test(e.id)) e.visible = false;
+    }
+
+    const live = new Set<string>();
+    const put = (
+      id: string, name: string,
+      pos: { x: number; y: number; z: number },
+      scale: { x: number; y: number; z: number },
+      primitive: string, material: string,
+    ): void => {
+      live.add(id);
+      let e = renderScene.entities[id];
+      if (!e) {
+        e = { id, name, parentId: null, tags: [], components: {} };
+        renderScene.entities[id] = e;
+      }
+      e.visible = true;
+      e.components['Transform'] = { position: pos, rotation: { x: 0, y: 0, z: 0 }, scale };
+      e.components['MeshRenderer'] = {
+        mesh: { assetId: '' }, primitive, material, castShadow: true, receiveShadow: true,
+      };
+    };
+    const visualOf = (kind: 'tower' | 'enemy', defId: string): { primitive: string; material: string; sx: number; sy: number; sz: number } => {
+      const tpl = templateFor(kind, defId);
+      const mr = tpl?.components['MeshRenderer'] as { primitive?: string; material?: string } | undefined;
+      const sc = (tpl?.components['Transform']?.['scale'] ?? {}) as { x?: number; y?: number; z?: number };
+      // Widened 1.35x over the template footprint so units read
+      // clearly at board scale (screenshot-verified in U5).
+      return {
+        primitive: mr?.primitive ?? 'box',
+        material: mr?.material ?? (kind === 'tower' ? '__rtsTowerFallback' : '__rtsEnemyFallback'),
+        sx: (sc.x ?? 1.2) * 1.35, sy: sc.y ?? 1.4, sz: (sc.z ?? 1.2) * 1.35,
+      };
+    };
+
+    for (const t of view.towers) {
+      const v = visualOf('tower', t.defId);
+      const w = this.cellWorld(t.x, t.y);
+      const sy = v.sy * (1 + 0.18 * t.level);
+      put(`__rts-tower-${t.instanceId}`, `Tower ${t.instanceId}`,
+        { x: w.x, y: sy / 2, z: w.z }, { x: v.sx, y: sy, z: v.sz }, v.primitive, v.material);
+      if (t.level > 0) {
+        put(`__rts-tower-${t.instanceId}-pip`, `Tower ${t.instanceId} level ${t.level}`,
+          { x: w.x, y: sy + 0.22, z: w.z }, { x: 0.34, y: 0.3, z: 0.34 }, 'sphere', '__rtsProj');
+      }
+    }
+
+    const enemyWorld = new Map<string, { x: number; z: number; top: number }>();
+    for (const e of view.enemies) {
+      if (e.state !== 'alive') continue;
+      const v = visualOf('enemy', e.defId);
+      const w = this.cellWorld(e.x, e.y);
+      enemyWorld.set(e.instanceId, { x: w.x, z: w.z, top: v.sy });
+      put(`__rts-enemy-${e.instanceId}`, `Enemy ${e.instanceId}`,
+        { x: w.x, y: v.sy / 2, z: w.z }, { x: v.sx, y: v.sy, z: v.sz }, v.primitive, v.material);
+      const frac = e.maxHp > 0 ? Math.min(1, Math.max(0, e.hp / e.maxHp)) : 0;
+      put(`__rts-hpback-${e.instanceId}`, `Enemy ${e.instanceId} hp back`,
+        { x: w.x, y: v.sy + 0.32, z: w.z }, { x: 1.24, y: 0.13, z: 0.06 }, 'box', '__rtsHpBack');
+      put(`__rts-hp-${e.instanceId}`, `Enemy ${e.instanceId} hp`,
+        { x: w.x - (1 - frac) * 0.58, y: v.sy + 0.33, z: w.z },
+        { x: Math.max(0.02, 1.16 * frac), y: 0.1, z: 0.07 }, 'box', '__rtsHp');
+    }
+
+    const towerWorld = new Map(view.towers.map((t) => [t.instanceId, this.cellWorld(t.x, t.y)]));
+    view.projectiles.forEach((p, i) => {
+      const from = towerWorld.get(p.towerId);
+      const to = enemyWorld.get(p.targetId);
+      if (!from || !to) return;
+      const span = Math.max(1, p.hitStep - p.fireStep);
+      const k = Math.min(1, Math.max(0, (view.step - p.fireStep) / span));
+      put(`__rts-proj-${i}`, `Projectile ${p.towerId} -> ${p.targetId}`,
+        {
+          x: from.x + (to.x - from.x) * k,
+          y: 1.3 + Math.sin(Math.PI * k) * 0.45,
+          z: from.z + (to.z - from.z) * k,
+        },
+        { x: 0.3, y: 0.3, z: 0.3 }, 'sphere', '__rtsProj');
+    });
+
+    if (rangeRing) {
+      // Segmented ring (small boxes on the range circumference)
+      // instead of a solid disc: a filled cylinder read as an
+      // opaque blob covering the board in U5 screenshots.
+      const c = rtsCellCoords(this.db.map, rangeRing.cell);
+      const w = this.cellWorld(c.x, c.y);
+      const mat = rangeRing.ok === null ? '__rtsRingInfo' : rangeRing.ok ? '__rtsRingOk' : '__rtsRingBad';
+      const radius = rangeRing.range * cs;
+      const segments = 28;
+      for (let i = 0; i < segments; i++) {
+        const a = (i / segments) * Math.PI * 2;
+        put(`__rts-ring-${i}`, 'Range ring segment',
+          { x: w.x + Math.cos(a) * radius, y: 0.22, z: w.z + Math.sin(a) * radius },
+          { x: 0.42, y: 0.3, z: 0.42 }, 'box', mat);
+      }
+      put('__rts-ring-cell', 'Range ring cell',
+        { x: w.x, y: 0.16, z: w.z }, { x: cs * 0.92, y: 0.08, z: cs * 0.92 }, 'box', mat);
+    }
+
+    for (const id of Object.keys(renderScene.entities)) {
+      if (id.startsWith('__rts-') && !live.has(id)) delete renderScene.entities[id];
+    }
+
+    const cam = renderScene.entities[cameraEntityId];
+    if (cam) {
+      // Steeper pitch than a centered framing so the board sits
+      // in the upper screen area, clear of the HUD panels along
+      // the bottom edge (U5 screenshot-verified).
+      const fit = Math.max(this.db.map.width, this.db.map.height) * cs;
+      cam.components['Transform'] = {
+        position: { x: 0, y: fit * 0.95, z: fit * 0.6 },
+        rotation: { x: -64, y: 0, z: 0 },
+        scale: { x: 1, y: 1, z: 1 },
+      };
+    }
+  }
+
   state(): {
     match: RtsMatchState;
     matchHash: string;

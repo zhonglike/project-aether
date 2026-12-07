@@ -218,6 +218,9 @@ importers:
       '@aether/renderer':
         specifier: workspace:*
         version: link:../../packages/renderer
+      '@aether/rts':
+        specifier: workspace:*
+        version: link:../../packages/rts
       '@aether/scripting':
         specifier: workspace:*
         version: link:../../packages/scripting
@@ -276,6 +279,9 @@ importers:
       '@aether/renderer':
         specifier: workspace:*
         version: link:../../packages/renderer
+      '@aether/rts':
+        specifier: workspace:*
+        version: link:../../packages/rts
       '@aether/runtime':
         specifier: workspace:*
         version: link:../../packages/runtime
@@ -666,6 +672,9 @@ importers:
       '@aether/rpg':
         specifier: workspace:*
         version: link:../rpg
+      '@aether/rts':
+        specifier: workspace:*
+        version: link:../rts
       '@aether/scripting':
         specifier: workspace:*
         version: link:../scripting

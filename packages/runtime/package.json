@@ -12,14 +12,15 @@
   },
   "dependencies": {
     "@aether/animation": "workspace:*",
-    "@aether/engine-core": "workspace:*",
-    "@aether/renderer": "workspace:*",
-    "@aether/physics": "workspace:*",
-    "@aether/scripting": "workspace:*",
-    "@aether/two-d": "workspace:*",
-    "@aether/rpg": "workspace:*",
     "@aether/cards": "workspace:*",
-    "@aether/racing": "workspace:*"
+    "@aether/engine-core": "workspace:*",
+    "@aether/physics": "workspace:*",
+    "@aether/racing": "workspace:*",
+    "@aether/renderer": "workspace:*",
+    "@aether/rpg": "workspace:*",
+    "@aether/rts": "workspace:*",
+    "@aether/scripting": "workspace:*",
+    "@aether/two-d": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^24.0.0"
