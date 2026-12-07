@@ -847,17 +847,23 @@ def open_scene(scene_id: str, x_aether_token: str | None = Header(None), x_aethe
     scene = scene_or_404(scene_id)
     client = host_client(scene, actor)
     status = ipc_or_502(lambda: client.call("status"))
-    # G14: a non-owner actor who created this scene receives scene.edit in
-    # it (new scenes only; pre-existing scenes are never auto-granted).
-    # The grant is issued through an owner-bound host session and lands in
-    # the WAL permission record + backend audit like any owner grant.
+    # G14: a non-owner actor who created this scene receives scene.edit
+    # and scene.admin in it (new scenes only; pre-existing scenes are
+    # never auto-granted). The creator owns the brand-new scene, so
+    # admin-grade operations on it (export, restore) are theirs to run;
+    # the MCP layer still requires its own explicit admin grant before
+    # an agent may invoke those tools. Grants are issued through an
+    # owner-bound host session and land in the WAL permission record +
+    # backend audit like any owner grant.
     if actor != "owner" and scene.get("created_by") == actor:
         grants = (status.get("permissions") or {}).get("grants") or {}
-        if "scene.edit" not in grants.get(actor, []):
+        missing = [c for c in ("scene.edit", "scene.admin") if c not in grants.get(actor, [])]
+        if missing:
             owner_client = host_client(scene, "owner")
-            result = ipc_or_502(lambda: owner_client.call("grant", {"actor": actor, "capability": "scene.edit"}))
-            db.set_projection(scene_id, actor, "scene.edit", True, int(result.get("epoch", 0)))
-            db.audit(actor, scene_id, "permission.grant", {"target": actor, "capability": "scene.edit", "basis": "scene-creator", "epoch": result.get("epoch")})
+            for capability in missing:
+                result = ipc_or_502(lambda capability=capability: owner_client.call("grant", {"actor": actor, "capability": capability}))
+                db.set_projection(scene_id, actor, capability, True, int(result.get("epoch", 0)))
+                db.audit(actor, scene_id, "permission.grant", {"target": actor, "capability": capability, "basis": "scene-creator", "epoch": result.get("epoch")})
             status = ipc_or_502(lambda: client.call("status"))
     db.rebuild_projection(scene_id, status.get("permissions", {}))
     db.audit(actor, scene_id, "scene.open", {"revision": status.get("revision")})

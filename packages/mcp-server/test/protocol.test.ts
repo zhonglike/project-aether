@@ -106,10 +106,10 @@ describe('MCP protocol surface', () => {
     expect(uris).toContain('aether://agent/grants');
 
     const manifest = await client.readResource({ uri: 'aether://capabilities/manifest' });
-    expect(manifest.contents[0]!.text).toContain('"manifestVersion"');
+    expect((manifest.contents[0] as { text: string }).text).toContain('"manifestVersion"');
 
     const chapter = await client.readResource({ uri: 'aether://guide/20-card-board' });
-    expect(chapter.contents[0]!.text!.length).toBeGreaterThan(200);
+    expect((chapter.contents[0] as { text: string }).text.length).toBeGreaterThan(200);
 
     await expect(client.readResource({ uri: 'aether://guide/99-nope' })).rejects.toThrow();
     await expect(client.readResource({ uri: 'aether://scene/nope123/snapshot' })).rejects.toThrow();
@@ -119,7 +119,7 @@ describe('MCP protocol surface', () => {
     const { prompts } = await client.listPrompts();
     expect(prompts.map((p) => p.name).sort()).toEqual(['add-gameplay', 'build-world', 'card-game', 'export-game', 'qa-pass']);
     const rendered = await client.getPrompt({ name: 'card-game', arguments: { title: 'Test Duel' } });
-    expect(rendered.messages[0]!.content.text).toContain('Test Duel');
+    expect((rendered.messages[0]!.content as { text: string }).text).toContain('Test Duel');
   });
 
   it('every call above left a verifiable audit trail (AI-02)', async () => {

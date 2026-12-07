@@ -46,6 +46,31 @@ function commandIdFor(agentId: string, sceneId: string, idempotencyKey: string):
   return createHash('sha256').update(`mcp:${agentId}:${sceneId}:${idempotencyKey}`).digest('hex');
 }
 
+/**
+ * Per-scene write serialization (AI-09): concurrent MCP calls for one
+ * scene queue here instead of racing the backend's shared IPC client
+ * into timeouts. The executor remains the single writer; this only
+ * orders submission so every call gets its own terminal result.
+ */
+class KeyedMutex {
+  private tails = new Map<string, Promise<void>>();
+
+  async run<T>(key: string, fn: () => Promise<T>): Promise<T> {
+    const prev = this.tails.get(key) ?? Promise.resolve();
+    let release!: () => void;
+    const mine = new Promise<void>((resolve) => { release = resolve; });
+    this.tails.set(key, prev.then(() => mine));
+    await prev;
+    try {
+      return await fn();
+    } finally {
+      release();
+    }
+  }
+}
+
+const sceneWriteMutex = new KeyedMutex();
+
 function checkSize(value: unknown, label: string): void {
   const size = Buffer.byteLength(JSON.stringify(value ?? null), 'utf8');
   if (size > MAX_PARAMS_BYTES) {
@@ -76,6 +101,17 @@ interface SubmitResultShape {
 }
 
 async function submitCommand(
+  ctx: ToolContext,
+  projectId: string,
+  sceneId: string,
+  type: string,
+  params: Record<string, unknown>,
+  idempotencyKey: string,
+): Promise<HandlerOutcome> {
+  return sceneWriteMutex.run(sceneId, () => submitCommandInner(ctx, projectId, sceneId, type, params, idempotencyKey));
+}
+
+async function submitCommandInner(
   ctx: ToolContext,
   projectId: string,
   sceneId: string,
@@ -396,9 +432,9 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
     }));
     let result: SubmitResultShape;
     try {
-      result = (await ctx.backend.post(`/api/scenes/${encodeURIComponent(sceneId)}/transactions`, {
+      result = await sceneWriteMutex.run(sceneId, async () => (await ctx.backend.post(`/api/scenes/${encodeURIComponent(sceneId)}/transactions`, {
         transaction: { transactionId, commands: txCommands },
-      })) as SubmitResultShape;
+      })) as SubmitResultShape);
     } catch (e) {
       if (isMcpError(e) && e.code === 'TIMEOUT_UNKNOWN') {
         return {
@@ -433,7 +469,7 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
     await sceneProject(ctx, projectId, sceneId);
     const body: Record<string, unknown> = {};
     if (typeof args['targetCommandId'] === 'string') body['targetCommandId'] = args['targetCommandId'];
-    const result = (await ctx.backend.post(`/api/scenes/${encodeURIComponent(sceneId)}/undo`, body)) as SubmitResultShape;
+    const result = await sceneWriteMutex.run(sceneId, async () => (await ctx.backend.post(`/api/scenes/${encodeURIComponent(sceneId)}/undo`, body)) as SubmitResultShape);
     return {
       result, outcome: result.status === 'committed' ? 'committed' : 'rejected',
       projectId, sceneId, commandId: result.commandId, revision: result.revision, grantId: grant.grantId, detail: result.code,
@@ -448,7 +484,7 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
     const sceneId = str(args, 'sceneId');
     const grant = edit(projectId);
     await sceneProject(ctx, projectId, sceneId);
-    const result = (await ctx.backend.post(`/api/scenes/${encodeURIComponent(sceneId)}/redo`, {})) as SubmitResultShape;
+    const result = await sceneWriteMutex.run(sceneId, async () => (await ctx.backend.post(`/api/scenes/${encodeURIComponent(sceneId)}/redo`, {})) as SubmitResultShape);
     return {
       result, outcome: result.status === 'committed' ? 'committed' : 'rejected',
       projectId, sceneId, commandId: result.commandId, revision: result.revision, grantId: grant.grantId, detail: result.code,
@@ -481,9 +517,9 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
     if (existing) {
       return { result: { assetId: existing.id, deduplicated: true }, outcome: 'ok', projectId, sceneId, grantId: grant.grantId };
     }
-    const result = (await ctx.backend.post(`/api/scenes/${encodeURIComponent(sceneId)}/assets/import`, { name, base64 })) as {
+    const result = await sceneWriteMutex.run(sceneId, async () => (await ctx.backend.post(`/api/scenes/${encodeURIComponent(sceneId)}/assets/import`, { name, base64 })) as {
       ok?: boolean; format?: string; asset?: { assetId?: string } | null; errors?: unknown;
-    };
+    });
     if (result.ok && result.asset?.assetId) ctx.dedupe.put(dedupeKey, 'asset', result.asset.assetId);
     return {
       result, outcome: result.ok ? 'committed' : 'rejected',
@@ -551,9 +587,9 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
       return { result: { buildId: existing.id, deduplicated: true }, outcome: 'ok', projectId, sceneId, grantId: grant.grantId };
     }
     const target = args['target'] === 'windows-portable' ? 'windows-portable' : 'web';
-    const result = (await ctx.backend.post(`/api/scenes/${encodeURIComponent(sceneId)}/export/build`, {
+    const result = await sceneWriteMutex.run(sceneId, async () => (await ctx.backend.post(`/api/scenes/${encodeURIComponent(sceneId)}/export/build`, {
       target, commercial: args['commercial'] === true,
-    }, 600_000)) as { ok?: boolean; buildId?: string; stage?: string; errors?: unknown; outputDir?: string };
+    }, 600_000)) as { ok?: boolean; buildId?: string; stage?: string; errors?: unknown; outputDir?: string });
     if (result.buildId) ctx.dedupe.put(dedupeKey, 'export', result.buildId);
     return {
       result, outcome: result.ok ? 'committed' : 'rejected',

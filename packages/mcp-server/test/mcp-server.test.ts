@@ -77,7 +77,7 @@ describe('GrantStore', () => {
 describe('AuditLog hash chain', () => {
   it('appends linked entries and verifies', () => {
     const dir = tmpDir();
-    const log = new AuditLog(dir);
+    const log = new AuditLog(dir, 'agent:test:unit');
     log.append({ agentId: 'agent:dsh:exam', kind: 'tool', name: 'aether_scene_command', grantId: 'grant-1', outcome: 'committed', commandId: 'c1', revision: 3 });
     log.append({ agentId: 'agent:dsh:exam', kind: 'tool', name: 'aether_scene_command', grantId: 'none', outcome: 'denied', code: 'PERMISSION_DENIED' });
     log.append({ agentId: 'agent:codex:dev', kind: 'resource', name: 'scene-snapshot', grantId: 'grant-2', outcome: 'ok' });
@@ -88,10 +88,10 @@ describe('AuditLog hash chain', () => {
 
   it('detects tampering with a recorded entry (AI-02)', () => {
     const dir = tmpDir();
-    const log = new AuditLog(dir);
+    const log = new AuditLog(dir, 'agent:test:unit');
     log.append({ agentId: 'agent:dsh:exam', kind: 'tool', name: 'aether_scene_command', grantId: 'grant-1', outcome: 'committed', commandId: 'c1', revision: 3 });
     log.append({ agentId: 'agent:dsh:exam', kind: 'tool', name: 'aether_scene_command', grantId: 'grant-1', outcome: 'committed', commandId: 'c2', revision: 4 });
-    const file = path.join(dir, 'mcp-audit.jsonl');
+    const file = path.join(dir, 'mcp-audit-agent-test-unit.jsonl');
     const lines = fs.readFileSync(file, 'utf8').split('\n').filter(Boolean);
     const tampered = JSON.parse(lines[0]!) as Record<string, unknown>;
     tampered['outcome'] = 'denied';
@@ -104,7 +104,7 @@ describe('AuditLog hash chain', () => {
 
   it('tail returns only the requesting agent\'s entries (AI-06)', () => {
     const dir = tmpDir();
-    const log = new AuditLog(dir);
+    const log = new AuditLog(dir, 'agent:test:unit');
     log.append({ agentId: 'agent:dsh:exam', kind: 'tool', name: 'a', grantId: 'g', outcome: 'ok' });
     log.append({ agentId: 'agent:codex:dev', kind: 'tool', name: 'b', grantId: 'g', outcome: 'ok' });
     const tail = log.tail('agent:dsh:exam', 10);
@@ -114,9 +114,9 @@ describe('AuditLog hash chain', () => {
 
   it('resumes the chain after reopening (server restart)', () => {
     const dir = tmpDir();
-    const first = new AuditLog(dir);
+    const first = new AuditLog(dir, 'agent:test:unit');
     first.append({ agentId: 'agent:dsh:exam', kind: 'tool', name: 'a', grantId: 'g', outcome: 'ok' });
-    const second = new AuditLog(dir);
+    const second = new AuditLog(dir, 'agent:test:unit');
     const entry = second.append({ agentId: 'agent:dsh:exam', kind: 'tool', name: 'b', grantId: 'g', outcome: 'ok' });
     expect(entry.seq).toBe(2);
     expect(verifyAuditChain(dir).ok).toBe(true);

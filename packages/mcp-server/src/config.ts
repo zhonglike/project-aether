@@ -12,7 +12,7 @@ export interface McpServerConfig {
   backendUrl: string;
   /** This agent's backend actor token (never the owner token). */
   actorToken: string;
-  /** Directory holding mcp-grants.json / mcp-audit.jsonl / mcp-dedupe.json. */
+  /** Directory holding mcp-grants.json / mcp-audit-<agent>.jsonl / mcp-dedupe.json. */
   dataDir: string;
   /** Repository root (manifest + guide resources are read from here). */
   repoRoot: string;

@@ -82,7 +82,11 @@ async function applyExecutorGrants(
   opts: McpCliOptions, token: string, agentId: string, projectScope: string[] | '*', capability: GrantCapability, action: 'grant' | 'revoke',
 ): Promise<{ sceneId: string; capability: string; ok: boolean; error?: string }[]> {
   const results: { sceneId: string; capability: string; ok: boolean; error?: string }[] = [];
-  const caps = executorCaps(capability);
+  // Revoke always removes BOTH executor caps: scene-creator auto-grants
+  // may have given the agent scene.admin on scenes it created, and a
+  // grant revocation must cut executor access completely, not just
+  // the caps this grant originally issued.
+  const caps = action === 'revoke' ? ['scene.edit', 'scene.admin'] : executorCaps(capability);
   if (caps.length === 0) return results;
   const scenes = await coveredScenes(opts, token, projectScope);
   for (const s of scenes) {

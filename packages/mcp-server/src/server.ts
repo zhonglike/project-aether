@@ -19,7 +19,7 @@ export function createContext(config: McpServerConfig): ToolContext {
     config,
     backend: new BackendClient(config),
     grants: new GrantStore(config.dataDir),
-    audit: new AuditLog(config.dataDir),
+    audit: new AuditLog(config.dataDir, config.agentId),
     dedupe: new DedupeStore(config.dataDir),
   };
 }
