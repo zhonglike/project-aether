@@ -94,7 +94,7 @@
 ## KI-2026-12-07-G4 卡牌边界（如实标注，非缺陷）
 
 - 联网竞技 NOT VERIFIED：待 G13-Core+G13-Detection+专项攻击测试；本模块交付投影隔离/确定性结算/恰一次命令等前置，「服务器验出牌合法」不等同完整反作弊（种子预测/时序旁路/串通/改客户端均未覆盖）。
-- GPU/真机性能 NOT VERIFIED（浏览器基线为 SwiftShader 软件渲染 avg 5.09ms/p95 64.5ms（终跑））；Windows/Android 真机跑导出玩家 NOT VERIFIED。
+- GPU/真机性能 NOT VERIFIED（浏览器基线为 SwiftShader 软件渲染 avg 3.07ms/p95 11.1ms（终跑））；Windows/Android 真机跑导出玩家 NOT VERIFIED。
 - 无触发器/响应窗/连锁/嵌套（结算模型显式即时）；无复制/变形效果；仅 2 人对局（座位按 playerId 排序定回合序）。
 - 公开日志与结算记录各上限 200 条（settlementsPruned 计数保留）；admin 投影仅限本地工具，未来网络传输不得序列化给客户端。
 - 示例平衡：Ember Duel 后手优势（模拟 p2 18/20 胜），属示例数据平衡观察，非规则缺陷。详见 TD-042 与 docs/G4_REPORT.md。

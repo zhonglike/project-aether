@@ -15,7 +15,7 @@
     "gem: victory/defeat banner shown",
     "gem: hand UI rendered (0 cards at end)",
     "gem: 2D renderer active, no render errors (sprites=3)",
-    "perf baseline recorded (avg 5.09ms, p95 64.5ms, 7 draws)",
+    "perf baseline recorded (avg 3.07ms, p95 11.1ms, 7 draws)",
     "cards database + seats authored via M0 API",
     "CardsPanel renders card database",
     "panel database edit committed via M0 (revision 5 -> 6)"
@@ -25,21 +25,21 @@
     "matchHash": "121980247675b1641a5aa6c4d37167b37a38848d4d62203ee4ccadd2ea749e0f",
     "turns": 8,
     "logEntries": 65,
-    "elapsedMs": 103582
+    "elapsedMs": 109203
   },
   "gemPlaythrough": {
     "winner": "p1",
     "matchHash": "a73b4ec95ec1b4689e2fdf463470d0a2063ca93e65c4fa5325998d9ec48d87d8",
     "turns": 3,
     "logEntries": 17,
-    "elapsedMs": 34797
+    "elapsedMs": 34682
   },
   "perf": {
     "renderer": "SwiftShader (software WebGL2, headless Chrome) — GPU NOT VERIFIED",
     "scene": "Ember Duel perf variant: 60-card decks, 60 HP heroes, both seats AI",
     "sprites": 3,
-    "frameMsAvg": 5.09,
-    "frameMsP95": 64.5,
+    "frameMsAvg": 3.07,
+    "frameMsP95": 11.1,
     "drawCalls": 7,
     "triangles": 12,
     "fps": 8

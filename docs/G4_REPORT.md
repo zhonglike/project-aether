@@ -262,7 +262,7 @@ parity (1546 keys each).
   honestly labeled.
 - **Perf baselines** (SwiftShader, GPU NOT VERIFIED): core sim
   20 AI-vs-AI matches, 1271 actions in 239ms (**5312 actions/s**);
-  browser perf scene frame avg **5.09ms**, p95 **64.5ms** (final evidence run; an earlier run measured 2.96ms/11.7ms — p95 is dominated by SwiftShader + shared-VM load noise), 7 draw
+  browser perf scene frame avg **3.07ms**, p95 **11.1ms** (final evidence run; four runs measured 2.96/11.7, 5.09/64.5, 6.14/60.2, 3.07/11.1 — p95 tracks shared-VM load under SwiftShader), 7 draw
   calls. Balance observation: p2 (second player) won 18/20 sims —
   the second player's first-turn draw is a real advantage in the
   sample data; this is sample balance, not a rules defect, and is
@@ -294,7 +294,7 @@ All runs 2026-12-07 in `~/workspace/aether-g4`,
 Browser playthrough outcomes: Ember Duel — match finished, winner
 p2, mid-match board observed, banner shown, no session errors, 2D
 renderer active (3 sprites). Gem Collector — match finished,
-winner p1, same checks. Perf — avg 5.09ms / p95 64.5ms final run (earlier run 2.96ms / 11.7ms; SwiftShader + shared-VM load noise).
+winner p1, same checks. Perf — avg 3.07ms / p95 11.1ms final run (four runs: 2.96/11.7, 5.09/64.5, 6.14/60.2, 3.07/11.1; p95 tracks shared-VM load).
 Editor — database + seats authored via M0 API, CardsPanel renders
 the database, panel edit committed via M0 (revision 5 → 6).
 
@@ -521,7 +521,7 @@ run; earlier failed runs are recorded in Failure records below.
   collusion, client modification). Projection interface +
   deterministic settlement are the delivered prerequisites.
 - **GPU/real-device NOT VERIFIED** — SwiftShader baselines only
-  (avg 5.09ms / p95 64.5ms frame in the final evidence run, 5312 actions/s core sim on a
+  (avg 3.07ms / p95 11.1ms frame in the final evidence run; p95 varied 11.1–64.5ms across runs with shared-VM load; 5312 actions/s core sim on a
   1.5-core VM). Owner-PC run still owed, as for G1–G3.
 - **No triggers/chains/copy/transform** — deliberate v1 boundary;
   a future module must design the trigger/chain model explicitly

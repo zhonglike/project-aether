@@ -309,7 +309,13 @@ try {
     revAfter = ((await api('GET', `/api/scenes/${sceneId}/status`))['revision'] as number) ?? 0;
   }
   assert(revAfter > revBefore, `panel database edit committed via M0 (revision ${revBefore} -> ${revAfter})`);
-  await sleep(600);
+  await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 1400, deviceScaleFactor: 1, mobile: false });
+  await evalJs(`(() => {
+    const els = [...document.querySelectorAll('*')].filter((el) => el.childElementCount === 0 && (el.textContent ?? '').includes('ember-imp'));
+    els[0]?.scrollIntoView({ block: 'center' });
+    return els.length;
+  })()`);
+  await sleep(800);
   await shot('g4-04-editor-cards-panel.png', true);
 
   playServer.close();
