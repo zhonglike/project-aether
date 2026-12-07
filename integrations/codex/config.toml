@@ -1,0 +1,19 @@
+# Aether MCP server for Codex.
+# Merge into ~/.codex/config.toml (or a project .codex/config.toml).
+# Replace the token file path and repo path with your own checkout.
+# The token file must contain ONLY this agent's backend actor token
+# (registered in the backend's AETHER_ACTOR_TOKENS), never the owner token.
+
+[mcp_servers.aether]
+command = "./node_modules/.bin/tsx"
+args = ["packages/mcp-server/src/main.ts"]
+cwd = "/path/to/project-aether"
+startup_timeout_sec = 60
+tool_timeout_sec = 120
+
+[mcp_servers.aether.env]
+AETHER_AGENT_ID = "agent:codex:dev"
+AETHER_BACKEND_URL = "http://127.0.0.1:8000"
+AETHER_AGENT_TOKEN_FILE = "/path/to/project-aether/data/mcp/agent-codex-dev.token"
+AETHER_REPO_ROOT = "/path/to/project-aether"
+AETHER_MCP_DATA_DIR = "/path/to/project-aether/data/mcp"

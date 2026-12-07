@@ -148,14 +148,22 @@ class IpcClient:
             return resp.get("result") or {}
 
     def submit(self, command: dict, timeout: float = 10.0) -> dict:
-        """Submit with timeout convergence: on timeout, re-query via dedupe."""
+        """Submit with timeout convergence: on timeout, re-query via dedupe.
+
+        G14 finding: call() converts socket timeouts to
+        IpcError("IPC_TIMEOUT"), so catching socket.timeout here never
+        fired and a committed-but-slow submit surfaced as a transport
+        failure. Converge on the IpcError instead: reconnect and
+        resubmit the same commandId; the host's durable idempotency
+        returns the terminal result exactly once.
+        """
         try:
             return self.call("submit", {"command": command}, timeout=timeout)
-        except (socket.timeout, TimeoutError):
-            # Outcome unknown: reconnect and resubmit same commandId; the
-            # host's idempotency returns the terminal result.
-            self.close()
-            self.connect()
+        except IpcError as e:
+            if e.code != "IPC_TIMEOUT":
+                raise
+            with self._lock:
+                self.close()
             return self.call("submit", {"command": command}, timeout=timeout)
 
     def close(self) -> None:

@@ -6,6 +6,7 @@ import { renderDoctorReport, runDoctor } from './doctor.js';
 import { checkForUpdate, renderUpdateStatus, writeUpdateStatus } from './update-check.js';
 import { runVersionCommand, type VersionCliOptions } from './version.js';
 import { runBackupCommand, type BackupCliOptions } from './backup.js';
+import { runMcpCommand, type McpCliOptions } from './mcp.js';
 
 function usage(): string {
   return [
@@ -16,6 +17,9 @@ function usage(): string {
     '  aether update-check [--project <dir>] [--data-dir <dir>] [--json] [--timeout-ms <n>]',
     '  aether version <info|list|diff|audit|check|migrate|snapshot|rollback> --project <dir> [--json]',
     '  aether backup <create|list|verify|restore|restore-new|rollback-restore|drill|prune> --project <dir> [--json]',
+    '  aether mcp <serve|grant|revoke|list|audit-verify> [--backend <url>] [--data-dir <dir>] [--mcp-data-dir <dir>] [--json]',
+    '    grant: --agent agent:<harness>:<name> --capability read|edit|admin [--project <id|*>] [--expires <iso>]',
+    '    revoke: --grant <grantId>',
     '',
     'doctor 只读检查项目健康（环境/结构/依赖/配置/资产引用/许可/测试清单），',
     '只打印修复建议、永不自动执行。退出码：0 健康 / 1 有问题 / 2 检查失败。',
@@ -133,6 +137,40 @@ async function main(argv: string[]): Promise<number> {
     }
     try {
       return await runBackupCommand(sub, opts);
+    } catch (e) {
+      console.error(e instanceof Error ? e.message : String(e));
+      return 1;
+    }
+  }
+  if (cmd === 'mcp') {
+    const [sub, ...mrest] = rest;
+    if (!sub) { console.error('aether mcp requires a subcommand (serve|grant|revoke|list|audit-verify)'); return 2; }
+    const opts: McpCliOptions = {
+      backendUrl: (process.env['AETHER_BACKEND_URL'] ?? 'http://127.0.0.1:8000').replace(/\/$/, ''),
+      dataDir: process.env['AETHER_DATA_DIR'] ? path.resolve(process.env['AETHER_DATA_DIR']) : path.join(process.cwd(), 'data'),
+      mcpDataDir: process.env['AETHER_MCP_DATA_DIR'] ? path.resolve(process.env['AETHER_MCP_DATA_DIR']) : path.join(process.cwd(), 'data', 'mcp'),
+      json: false,
+    };
+    for (let i = 0; i < mrest.length; i++) {
+      const a = mrest[i]!;
+      const need = (name: string): string => {
+        const v = mrest[++i];
+        if (!v) throw new Error(`${name} requires a value`);
+        return v;
+      };
+      if (a === '--backend') opts.backendUrl = need('--backend').replace(/\/$/, '');
+      else if (a === '--data-dir') opts.dataDir = path.resolve(need('--data-dir'));
+      else if (a === '--mcp-data-dir') opts.mcpDataDir = path.resolve(need('--mcp-data-dir'));
+      else if (a === '--json') opts.json = true;
+      else if (a === '--agent') opts.agent = need('--agent');
+      else if (a === '--project') opts.project = need('--project');
+      else if (a === '--capability') opts.capability = need('--capability');
+      else if (a === '--expires') opts.expires = need('--expires');
+      else if (a === '--grant') opts.grantId = need('--grant');
+      else { console.error(`unknown option: ${a}`); return 2; }
+    }
+    try {
+      return await runMcpCommand(sub, opts);
     } catch (e) {
       console.error(e instanceof Error ? e.message : String(e));
       return 1;

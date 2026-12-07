@@ -14,6 +14,7 @@
   "dependencies": {
     "@aether/agent-tools": "workspace:*",
     "@aether/engine-core": "workspace:*",
+    "@aether/mcp-server": "workspace:*",
     "@aether/versioning": "workspace:*"
   },
   "devDependencies": {

@@ -547,7 +547,8 @@ export class CommandExecutor {
     const rec: DecisionRecord = {
       kind: 'decision', commandId: cmd.commandId, actor: cmd.actor, type: cmd.type,
       fingerprint, status: 'rejected', code, message,
-      baseRevision: cmd.baseRevision, permissionEpoch: this.permissions.epoch,
+      baseRevision: typeof cmd.baseRevision === 'number' && Number.isFinite(cmd.baseRevision) ? cmd.baseRevision : this.revision,
+      permissionEpoch: this.permissions.epoch,
       ...(cmd.transactionId ? { transactionId: cmd.transactionId } : {}),
     };
     try {
@@ -608,14 +609,20 @@ export class CommandExecutor {
     if (this.writeBlocked) {
       return { status: 'rejected', code: ERR.WRITE_BLOCKED, message: `scene is write-blocked: ${this.writeBlockedReason}`, commandId: cmd.commandId };
     }
+    // Envelope hygiene (G14 fault-injection finding): transports that
+    // omit baseRevision (JSON callers) must not leak `undefined` into
+    // WAL records — a missing baseRevision means "based on current".
+    const baseRevision = typeof cmd.baseRevision === 'number' && Number.isFinite(cmd.baseRevision)
+      ? cmd.baseRevision
+      : this.revision;
     const def = this.commands.get(cmd.type);
     if (!def) return this.recordDecision(cmd, fingerprint, ERR.UNKNOWN_COMMAND, `unknown command type ${cmd.type}`);
-    if (cmd.baseRevision > this.revision) {
-      return this.recordDecision(cmd, fingerprint, ERR.INVALID_REVISION, `baseRevision ${cmd.baseRevision} is in the future (current ${this.revision})`);
+    if (baseRevision > this.revision) {
+      return this.recordDecision(cmd, fingerprint, ERR.INVALID_REVISION, `baseRevision ${baseRevision} is in the future (current ${this.revision})`);
     }
-    if (cmd.baseRevision < this.historyFloor) {
+    if (baseRevision < this.historyFloor) {
       // Transient: mirror must resync, then retry (same commandId allowed).
-      return { status: 'rejected', code: ERR.RESYNC_REQUIRED, message: `baseRevision ${cmd.baseRevision} predates retained history floor ${this.historyFloor}; resync required`, commandId: cmd.commandId };
+      return { status: 'rejected', code: ERR.RESYNC_REQUIRED, message: `baseRevision ${baseRevision} predates retained history floor ${this.historyFloor}; resync required`, commandId: cmd.commandId };
     }
     // Canonicalize params (generated entity IDs become part of canonical params).
     let params = structuredClone(cmd.params);
@@ -641,8 +648,8 @@ export class CommandExecutor {
 
     // Conflict detection against intervening revisions.
     let rebased = false;
-    if (cmd.baseRevision < this.revision) {
-      const intervening = this.interveningWrites(cmd.baseRevision);
+    if (baseRevision < this.revision) {
+      const intervening = this.interveningWrites(baseRevision);
       const ctx = this.overlapCtx(this.state);
       const writeHits = footprintOverlaps(footprint.write, intervening, ctx);
       const readHits = footprintOverlaps(footprint.read, intervening, ctx);
@@ -712,7 +719,7 @@ export class CommandExecutor {
 
     const record: CommitRecord = {
       kind: 'commit', commandId: cmd.commandId, actor: cmd.actor, type: cmd.type, params,
-      baseRevision: cmd.baseRevision, revision: this.revision + 1,
+      baseRevision, revision: this.revision + 1,
       delta, inverseDelta, footprint, affectedPaths,
       permissionEpoch: this.permissions.epoch,
       resultingStateHash: stateHash(draft),
@@ -846,7 +853,12 @@ export class CommandExecutor {
     if (this.writeBlocked) {
       return { status: 'rejected', code: ERR.WRITE_BLOCKED, message: `scene is write-blocked: ${this.writeBlockedReason}`, commandId: tx.transactionId };
     }
-    if (tx.baseRevision > this.revision) {
+    // Same envelope hygiene as processSubmit: omitted baseRevision
+    // means "based on current"; never persist undefined into the WAL.
+    const baseRevision = typeof tx.baseRevision === 'number' && Number.isFinite(tx.baseRevision)
+      ? tx.baseRevision
+      : this.revision;
+    if (baseRevision > this.revision) {
       return { status: 'rejected', code: ERR.INVALID_REVISION, message: 'baseRevision in the future', commandId: tx.transactionId };
     }
     // Precompute against an evolving immutable view.
@@ -890,8 +902,8 @@ export class CommandExecutor {
       canonicalCommands.push({ commandId: c.commandId, type: c.type, params, fingerprint: commandFingerprint(tx.actor, c.type, c.params, c.preconditions) });
     }
     // External conflict check with merged footprint.
-    if (tx.baseRevision < this.revision) {
-      const intervening = this.interveningWrites(tx.baseRevision);
+    if (baseRevision < this.revision) {
+      const intervening = this.interveningWrites(baseRevision);
       const ctx = this.overlapCtx(this.state);
       const wHits = footprintOverlaps(mergedWrite, intervening, ctx);
       const rHits = footprintOverlaps(mergedRead, intervening, ctx);
@@ -901,7 +913,7 @@ export class CommandExecutor {
     const delta = diffStates(this.state, view);
     const record: TransactionRecord = {
       kind: 'transaction', transactionId: tx.transactionId, actor: tx.actor,
-      baseRevision: tx.baseRevision, revision: this.revision + 1,
+      baseRevision, revision: this.revision + 1,
       commands: canonicalCommands, delta, inverseDelta: invertDelta(this.state, delta),
       footprint: { read: mergedRead, write: mergedWrite },
       affectedPaths: delta.map((op) => op.path),

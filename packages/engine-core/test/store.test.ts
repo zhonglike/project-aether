@@ -58,6 +58,38 @@ describe('basic durability', () => {
     expect(ex2.getState().entities['e1']!.name).toBe('B');
     expect(ex2.currentRevision).toBe(2);
   });
+
+  it('commands without baseRevision survive reopen (G14 WAL hash regression)', async () => {
+    // Regression: JSON transports (backend/MCP) omit baseRevision.
+    // `undefined` leaked into WAL commit/decision records and the
+    // canonical hash rendered it as null while JSON dropped the key,
+    // so every such scene recovered as CORRUPTED_RECORD after a host
+    // restart. Envelopes here deliberately omit baseRevision.
+    const { store, ex } = await openExecutor();
+    const noBase = (partial: { type: string; params?: Record<string, unknown> }): CommandEnvelope =>
+      ({ commandId: `nb-${++seq}`, actor: 'owner', params: {}, ...partial }) as CommandEnvelope;
+    const r1 = await ex.submit(noBase({ type: 'entity.create', params: { entityId: 'e1', name: 'A' } }));
+    expect(r1.status).toBe('committed');
+    const rejectedId = `nb-${++seq}`;
+    const r2 = await ex.submit({ commandId: rejectedId, actor: 'owner', type: 'entity.rename', params: { entityId: 'missing', name: 'B' } } as CommandEnvelope);
+    expect(r2.status).toBe('rejected'); // decision record also persisted
+    const tx = await ex.submitTransaction({
+      transactionId: `nb-tx-${++seq}`, actor: 'owner',
+      commands: [{ commandId: `nb-txc-${++seq}`, type: 'entity.rename', params: { entityId: 'e1', name: 'C' } }],
+    } as never);
+    expect(tx.status).toBe('committed');
+    const hashBefore = ex.getStateHash();
+    const revisionBefore = ex.currentRevision;
+    store.close();
+    const { ex: ex2 } = await openExecutor();
+    expect(ex2.writeBlocked).toBe(false);
+    expect(ex2.currentRevision).toBe(revisionBefore);
+    expect(ex2.getStateHash()).toBe(hashBefore);
+    expect(ex2.getState().entities['e1']!.name).toBe('C');
+    // The recorded rejection is still terminal after recovery.
+    const retry = await ex2.submit({ commandId: rejectedId, actor: 'owner', type: 'entity.rename', params: { entityId: 'missing', name: 'B' } } as CommandEnvelope);
+    expect(retry.status).toBe('rejected');
+  });
 });
 
 describe('crash injection (CP-T01..T10)', () => {

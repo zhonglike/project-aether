@@ -2,9 +2,13 @@
 
 更新：2026-12-05（Phase 6：M27 插件 SDK IMPLEMENTED+TESTED 待桥接 #27 裁决；M35 PASS WITH ACTIONS #26 收官；M34 审查 #24 PASS WITH ACTIONS 已收官；大逃杀 FPS 已按所有者纠正拆为独立项目《潮汐战场》，不在本计划台账内）
 
+更新：2026-12-07（G14 Agent Integration（MCP）IMPLEMENTED+TESTED，分支 g14-agent-integration，报告 docs/G14_REPORT.md，待桥接 #39；成熟度 PARTIALLY VERIFIED，TD-043 残留；DSH 考试 91/100 PASS；未推送）
+
 更新：2026-12-07（G4 卡牌/桌游 IMPLEMENTED+TESTED，分支 g4-card-board，报告 docs/G4_REPORT.md，待桥接 #37；TD-042 残留；联网竞技 NOT VERIFIED 待 G13；未推送）
 
 更新：2026-12-07（G1 RPG IMPLEMENTED+TESTED，分支 g1-rpg，报告 docs/G1_REPORT.md，待桥接 #35；TD-041 残留；未推送）
+
+0-G14. **G14 Agent Integration（MCP）已完成待裁决**：docs/G14_REPORT.md 送桥接 #39（分支 g14-agent-integration，未推送，待主 Agent 合并+送桥）；#39 PASS 后按 2.3.0 序进 G5 竞速（G14 不过不启 G5）。G14 边界：成熟度 PARTIALLY VERIFIED——DSH 真实连通 VERIFIED、DSH 独立考试 91/100 PASS 零硬失败、E2E 64/64 与回归全过；Codex/Claude Code 模型会话 NOT VERIFIED（VM 内卡账号登录，所有者登录后各跑一次读+授权写实连即可升 VERIFIED，TD-043(1)）；修复前 WAL 帧场景仍写阻塞（TD-043(2)）；同 OS 用户 Shell 访问在 MCP 边界外待 M29（TD-043(4)）；MCP 导入资产隔离许可（商用导出须人工记录真实许可，TD-043(6)）。
 
 0-G4. **G4 卡牌/桌游已验收合并**：桥接 #37 PASS WITH ACTIONS（2026-12-07），合并提交 8c8aa7e；存档 docs/reviews/G4_REVIEW_BRIDGE_037.md。下一步按 #38 排位启动 **G14 Agent Integration（MCP）**，G14 验收为桥接 #39，G14 不过不启 G5。G4 边界：单机规则运行时 VERIFIED、本地 AI 对战与投影隔离 VERIFIED、联网竞技 NOT VERIFIED 待 G13、GPU 真机 NOT VERIFIED、触发器/连锁/复制/变形 UNSUPPORTED、仅 2 人（TD-042 全部 OPEN；200 条日志/结算上限不得影响 M0 WAL/哈希链审计/M28 权威记录；admin 投影仅限本地工具；5312 actions/s 与 SwiftShader 数据仅为当前环境基线）。
 

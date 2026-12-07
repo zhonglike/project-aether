@@ -956,6 +956,9 @@
         "notes"
       ],
       "type": "object"
+    },
+    "agentIntegration": {
+      "type": "object"
     }
   },
   "required": [

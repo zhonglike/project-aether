@@ -6224,6 +6224,27 @@
         },
         "mutates": true,
         "notes": "M28 disaster recovery (offline path). list is read-only; verify/drill never touch live data. create/restore/prune refuse scenes held by a Core Host (use the backend/editor for live projects). Restore always creates a pre-restore recovery point, keeps post-backup permission revocations revoked, and reports partial failure per scene with the journal retained for resume/rollback."
+      },
+      {
+        "name": "mcp",
+        "usage": "aether mcp <serve|grant|revoke|list|audit-verify> [--backend <url>] [--data-dir <dir>] [--mcp-data-dir <dir>] [--agent <id>] [--capability <read|edit|admin>] [--project <id|*>] [--grant <id>] [--expires-days <n>] [--json]",
+        "options": [
+          "--agent",
+          "--backend",
+          "--capability",
+          "--data-dir",
+          "--grant",
+          "--json",
+          "--mcp-data-dir",
+          "--project"
+        ],
+        "exitCodes": {
+          "0": "ok",
+          "1": "grant/revoke partially failed or audit chain broken",
+          "2": "usage error"
+        },
+        "mutates": true,
+        "notes": "G14 agent integration. serve runs the stdio MCP server (@aether/mcp-server). grant/revoke manage owner-issued agent grants (MCP admission + executor scene caps; revoke removes both caps). audit-verify re-walks the per-agent hash-chained MCP audit logs. See docs/ai-authoring/21-agent-mcp.md."
       }
     ],
     "doctorChecks": [
@@ -7286,6 +7307,7 @@
           "menuOf",
           "missingFor",
           "recoverStaging",
+          "registerPublished",
           "save",
           "setLicense",
           "stagedLeftovers"
@@ -8225,6 +8247,77 @@
     "sample": "samples/g4-cards/play (Ember Duel) and samples/g4-cards/reuse (Gem Collector)",
     "notes": "Data-driven card/board core in engine-core (cards.ts): card definitions separated from match instances in one registry with unique instanceIds and a single zone authority (deck/hand/board/discard/exile order arrays validated against the registry on load); all zone changes via one transfer path; destroyed tokens cease to exist in exile with audit records. 7 cards.* M0 commands, idempotent by commandId; rejected commands leave the state hash unchanged. Effect settlement is explicit: definition order, deaths after each effect, NO triggered abilities/response windows/chains/nesting in this version; 32-step settlement budget on a clone so failed settlements never partially commit. Deterministic mulberry32 RNG inside match state (snapshots/WAL/saves restore the exact future sequence); shuffles only inside startMatch/mulligan with shuffleSeq transaction ids; replayMatch reproduces the final matchHash. Visibility projections (player/spectator/admin) are the only consumer view: opponent hand count-only, decks count-only, no seed/RNG outside admin. @aether/cards: projection-only AI (legalActionsFromProjection verified equal to core enumeration; hidden-hand swap cannot change its decision), view models, integrity-hashed save slice. Runtime CardsSession over an in-process executor; player cards UI + settings.autoBot=cards bot; editor CardsPanel authors through M0 with per-seat projection preview. Maturity: single-player rules runtime verified (CARD-01..16); local AI matches respect projection isolation; networked competitive NOT VERIFIED pending the anti-cheat module + attack tests. Limits: 2 players only; no copy/transform effects; GPU performance NOT VERIFIED (SwiftShader baselines in docs/evidence/g4/)."
   },
+  "agentIntegration": {
+    "protocol": "Model Context Protocol (MCP), stdio transport",
+    "sdk": "@modelcontextprotocol/sdk 1.32.2 (pinned exact in packages/mcp-server/package.json)",
+    "server": "@aether/mcp-server (packages/mcp-server); CLI: aether mcp serve|grant|revoke|list|audit-verify",
+    "tools": [
+      "aether_capabilities",
+      "aether_grant_status",
+      "aether_project_list",
+      "aether_project_create",
+      "aether_scene_list",
+      "aether_scene_create",
+      "aether_scene_open",
+      "aether_scene_status",
+      "aether_scene_snapshot",
+      "aether_scene_changes",
+      "aether_scene_command",
+      "aether_command_status",
+      "aether_scene_transaction",
+      "aether_scene_undo",
+      "aether_scene_redo",
+      "aether_asset_import",
+      "aether_asset_list",
+      "aether_qa_run",
+      "aether_export_build",
+      "aether_audit_tail"
+    ],
+    "resources": [
+      "aether://capabilities/manifest",
+      "aether://guide/index",
+      "aether://guide/{chapter}",
+      "aether://scene/{sceneId}/snapshot",
+      "aether://agent/grants"
+    ],
+    "prompts": [
+      "build-world",
+      "add-gameplay",
+      "card-game",
+      "qa-pass",
+      "export-game"
+    ],
+    "commandCatalog": "generated from this manifest by tools/generate-mcp-tools.mts (drift check: --check); 87 M0 command types with capability + required/optional params",
+    "permissionModel": "default read-only; explicit owner grants (agent identity + project scope + read/edit/admin + expiry) enforced at the MCP layer AND by executor scene.edit/scene.admin caps (no second authority: executor caps decide at commit). Scene creators receive scene.edit+scene.admin on scenes they create. Export waivers are never accepted from agents. Every call and denial is hash-chain audited per agent (mcp-audit-<agent>.jsonl).",
+    "idempotency": "commandId = sha256(mcp:<agent>:<scene>:<idempotencyKey>); project/scene/asset/export creation deduped by key; timeouts return explicit unknown + aether_command_status resolution",
+    "integrations": [
+      "integrations/claude-code (.mcp.json + plugin manifest)",
+      "integrations/codex (config.toml)",
+      "integrations/dsh (cordis mcp-client patch)"
+    ],
+    "errorCodes": [
+      "PERMISSION_DENIED",
+      "VALIDATION",
+      "NOT_FOUND",
+      "BACKEND_UNAVAILABLE",
+      "HOST_UNAVAILABLE",
+      "EXECUTION_REJECTED",
+      "TIMEOUT_UNKNOWN",
+      "UNSUPPORTED",
+      "INTERNAL"
+    ],
+    "envVars": [
+      "AETHER_AGENT_ID",
+      "AETHER_BACKEND_URL",
+      "AETHER_AGENT_TOKEN",
+      "AETHER_AGENT_TOKEN_FILE",
+      "AETHER_REPO_ROOT",
+      "AETHER_MCP_DATA_DIR",
+      "AETHER_MCP_TIMEOUT_MS"
+    ],
+    "sample": "Ember Duel driven end-to-end via MCP in tests/e2e-g14-mcp.mts (E1-E7)",
+    "notes": "External agents (DSH/Claude Code/Codex) call Aether only through the backend project service -> Core Host -> M0 -> WAL -> ACK; the MCP server never writes scene files or the DB directly. Agent identity comes from server configuration (AETHER_AGENT_ID + per-actor backend token), never from tool parameters; agent output, resource content and asset bytes are untrusted input. There is no shell/filesystem/script tool; anything that cannot prove isolation is UNSUPPORTED. The MCP permission model governs tool-call authority — a harness process with same-OS-user shell access sits outside that boundary until the M29 sandbox; plugin process isolation (M27) is not an agent sandbox. Maturity: see verification area \"agent integration (MCP)\". Guide: docs/ai-authoring/21-agent-mcp.md."
+  },
   "performance": {
     "qualityPresets": {
       "low": {
@@ -8629,6 +8722,12 @@
         "status": "VERIFIED",
         "evidence": "packages/visual-novel/test/ (42 tests: validator, determinism, save integrity incl. JSON round-trip, backlog choice records, flags, skip modes, labels/call-return, conditionals, macros, regions, movie blocking, mid-choice save/restore, A-vs-B divergence on the real sample); tests/e2e-vn-galgame.mts PASS (both endings zh+en, transitions, auto/skip, conditional choices, read-tracking persistence, recollection, CG fullscreen, voice decode); tests/e2e-vn-export.mts PASS (web static + file:// playthroughs, Windows/Android structure); tests/e2e-vn-editor.mts (editor VN tab + platform selector); docs/evidence/vn/",
         "limits": "Sprite alpha via white-background flood-fill extraction. Sample voices are local espeak-ng TTS (robotic). BGM is procedural WebAudio, not recorded music (loop points apply to file tracks). Blink is a two-frame toggle. Editor preview does not render presentation effects. Windows portable real run NOT VERIFIED; Android APK build NOT VERIFIED (no SDK in evidence environment). Sample art license-unverified, quarantined, non-commercial sample only. Real-device/GPU checks NOT VERIFIED (headless Chrome evidence)."
+      },
+      {
+        "area": "agent integration (MCP tools/resources/prompts, grants, audit)",
+        "status": "PARTIALLY VERIFIED",
+        "evidence": "packages/mcp-server/test/ (23 tests: grants/audit/dedupe/catalog + SDK in-memory protocol); tests/e2e-g14-mcp.mts 64/64 (protocol, permissions incl. executor-layer revocation, idempotency/concurrency, tools, fault injection incl. host SIGKILL recovery + audit tamper detection, Ember Duel MCP test, exam-finding regressions D16-D19); DSH harness real connection verified (read + authorized write + audit); DSH independent exam 91/100 PASS, zero AI-01..18 hard failures (docs/evidence/g14/exam/judge-report.md); docs/evidence/g14/",
+        "limits": "Codex and Claude Code real model sessions NOT VERIFIED (login wall in the build VM; config layers verified, protocol layer verified equivalently via the official SDK client) — maturity upgrades to VERIFIED only when both connect for real after owner login. Same-OS-user shell access by a harness process is outside the MCP boundary until M29. MCP-imported assets carry an unverified license record (quarantine): non-commercial export proceeds, commercial export blocked until a human records a real license. See docs/G14_REPORT.md + TD-043."
       }
     ]
   },

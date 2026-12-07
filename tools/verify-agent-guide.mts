@@ -39,6 +39,9 @@ const screaming = new Set<string>([
   ...(manifest.plugins?.errorCodes ?? []),
   ...(manifest.rpg?.errorCodes ?? []),
   ...(manifest.cards?.errorCodes ?? []),
+  ...(manifest.agentIntegration?.errorCodes ?? []),
+  ...(manifest.agentIntegration?.envVars ?? []),
+  'G14_REPORT', // real docs file name
   ...(manifest.versioning?.verdicts ?? []),
   'PLUGIN_SDK', // docs/PLUGIN_SDK.md (real file name)
   'VN_KIRIKIRI_PARITY', 'PLATFORM_MATRIX', 'G1_REPORT', // real docs file names

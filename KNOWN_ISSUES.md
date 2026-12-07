@@ -98,3 +98,10 @@
 - 无触发器/响应窗/连锁/嵌套（结算模型显式即时）；无复制/变形效果；仅 2 人对局（座位按 playerId 排序定回合序）。
 - 公开日志与结算记录各上限 200 条（settlementsPruned 计数保留）；admin 投影仅限本地工具，未来网络传输不得序列化给客户端。
 - 示例平衡：Ember Duel 后手优势（模拟 p2 18/20 胜），属示例数据平衡观察，非规则缺陷。详见 TD-042 与 docs/G4_REPORT.md。
+
+## KI-2026-12-07-G14 MCP 边界（如实标注，非缺陷）
+
+- Codex / Claude Code 真实模型会话 NOT VERIFIED：VM 内两者均卡账号登录（Codex HTTP 401、Claude Code Not logged in），登录属所有者凭据动作；配置层已验证（mcp list/get 往返），协议层由官方 SDK 客户端等价验证（E2E 64/64）；DSH 已真实连通验证。所有者登录后各跑一次读+授权写实连即可关闭（TD-043(1)）。
+- G14 修复前 WAL 帧场景写阻塞：无 baseRevision 命令在修复前写出的帧哈希含 JSON 无法复现的 undefined 键，恢复为 CORRUPTED_RECORD 写阻塞，无自动修复（哈希输入不可逆）；修复后新帧可校验（回归测试覆盖）。此类场景需快照重建迁移逐个关闭（TD-043(2)）。
+- MCP 权限边界只治理工具调用权限：同 OS 用户带 Shell 的 harness 进程可读用户文件，OS 级隔离待 M29；M27 进程隔离非 Agent 沙箱（TD-043(4)）。
+- MCP 导入资产以 unverified 许可登记（隔离）：非商用导出可用，商用导出须人工经 librarySetLicense 记录真实许可（TD-043(6)）。详见 docs/G14_REPORT.md。

@@ -16,7 +16,13 @@ export function canonicalStringify(value: unknown): string {
   if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null';
   if (Array.isArray(value)) return '[' + value.map(canonicalStringify).join(',') + ']';
   const obj = value as Record<string, unknown>;
-  const keys = Object.keys(obj).sort();
+  // JSON-round-trip stability (G14 fault-injection finding): undefined
+  // object values must be skipped, exactly as JSON.stringify drops
+  // them. Rendering them as null made WAL record hashes computed over
+  // in-memory records (e.g. baseRevision: undefined) unverifiable
+  // after the frame was persisted and re-parsed — every such scene
+  // recovered as CORRUPTED_RECORD after a host restart.
+  const keys = Object.keys(obj).filter((k) => obj[k] !== undefined).sort();
   return '{' + keys.map((k) => JSON.stringify(k) + ':' + canonicalStringify(obj[k])).join(',') + '}';
 }
 

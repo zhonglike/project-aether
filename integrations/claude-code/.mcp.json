@@ -1,0 +1,1 @@
+{"mcpServers":{"aether":{"args":["packages/mcp-server/src/main.ts"],"command":"./node_modules/.bin/tsx","cwd":".","env":{"AETHER_AGENT_ID":"agent:claude:dev","AETHER_AGENT_TOKEN_FILE":"./data/mcp/agent-claude-dev.token","AETHER_BACKEND_URL":"http://127.0.0.1:8000","AETHER_MCP_DATA_DIR":"./data/mcp","AETHER_REPO_ROOT":"."}}}}
