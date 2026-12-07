@@ -1,0 +1,26 @@
+{
+  "name": "@aether/mcp-server",
+  "version": "2.3.0",
+  "private": true,
+  "description": "G14 Agent Integration: stdio MCP server exposing Aether capabilities to external agents (DSH/Claude Code/Codex) through the backend project service and the M0 authority pipeline. Default read-only; writes require explicit owner grants; every call is hash-chain audited.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "serve": "tsx src/main.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "tsx": "^4.0.0"
+  }
+}

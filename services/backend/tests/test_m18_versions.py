@@ -20,22 +20,23 @@ def _fresh_db(tmp_path) -> sqlite3.Connection:
     return conn
 
 
-def test_fresh_db_migrates_to_v2(tmp_path):
+def test_fresh_db_migrates_to_latest(tmp_path):
     conn = _fresh_db(tmp_path)
     version = run_schema_migrations(conn)
-    assert version == 2
+    assert version == 3
     cols = [r[1] for r in conn.execute("PRAGMA table_info(scenes)").fetchall()]
     assert "format_version" in cols
     rows = conn.execute("SELECT version, name FROM schema_migrations ORDER BY version").fetchall()
-    assert [r[0] for r in rows] == [1, 2]
+    assert [r[0] for r in rows] == [1, 2, 3]
+    assert "created_by" in cols
 
 
 def test_migrations_idempotent(tmp_path):
     conn = _fresh_db(tmp_path)
-    assert run_schema_migrations(conn) == 2
-    assert run_schema_migrations(conn) == 2
+    assert run_schema_migrations(conn) == 3
+    assert run_schema_migrations(conn) == 3
     count = conn.execute("SELECT COUNT(*) FROM schema_migrations").fetchone()[0]
-    assert count == 2
+    assert count == 3
 
 
 def test_legacy_db_adopted_without_data_loss(tmp_path):
@@ -51,10 +52,12 @@ def test_legacy_db_adopted_without_data_loss(tmp_path):
         """
     )
     conn.commit()
-    assert run_schema_migrations(conn) == 2
+    assert run_schema_migrations(conn) == 3
     assert conn.execute("SELECT name FROM projects WHERE id='p1'").fetchone()[0] == "Legacy"
     row = conn.execute("SELECT format_version FROM scenes WHERE id='s1'").fetchone()
     assert row[0] == 2
+    creator = conn.execute("SELECT created_by FROM scenes WHERE id='s1'").fetchone()
+    assert creator[0] == "owner"
     adopted = conn.execute("SELECT name FROM schema_migrations WHERE version=1").fetchone()[0]
     assert "adopted" in adopted
 
@@ -88,9 +91,9 @@ def test_tampered_migration_checksum_detected(tmp_path):
 def test_database_class_reports_schema(tmp_path):
     db = Database(tmp_path / "aether.db")
     info = db.schema_info()
-    assert info["version"] == 2
-    assert info["supportedVersion"] == 2
-    assert len(info["migrations"]) == 2
+    assert info["version"] == 3
+    assert info["supportedVersion"] == 3
+    assert len(info["migrations"]) == 3
 
 
 def test_version_info_endpoint():
@@ -110,7 +113,7 @@ def test_version_info_endpoint():
         "olderFeatureLine": "MIGRATION_REQUIRED",
         "newerFeatureLine": "INCOMPATIBLE",
     }
-    assert body["dbSchema"]["version"] == 2
+    assert body["dbSchema"]["version"] == 3
     format_ids = {f["formatId"] for f in body["formats"]}
     assert "aether.scene" in format_ids
     assert client.get("/api/version-info").status_code == 401

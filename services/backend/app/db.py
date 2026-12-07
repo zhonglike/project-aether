@@ -20,7 +20,7 @@ from pathlib import Path
 
 # Highest schema version this build can open. Keep in sync with
 # @aether/versioning BACKEND_DB_SCHEMA_VERSION.
-SUPPORTED_SCHEMA_VERSION = 2
+SUPPORTED_SCHEMA_VERSION = 3
 
 SCHEMA_V1 = """
 CREATE TABLE IF NOT EXISTS projects (
@@ -67,6 +67,9 @@ MIGRATIONS: list[tuple[int, str, list[str]]] = [
     (2, "scenes-format-version", [
         "ALTER TABLE scenes ADD COLUMN format_version INTEGER NOT NULL DEFAULT 2",
         "CREATE INDEX IF NOT EXISTS idx_scenes_project ON scenes(project_id)",
+    ]),
+    (3, "scenes-created-by", [
+        "ALTER TABLE scenes ADD COLUMN created_by TEXT NOT NULL DEFAULT 'owner'",
     ]),
 ]
 
@@ -171,10 +174,10 @@ class Database:
         row = self.conn.execute("SELECT * FROM projects WHERE id = ?", (project_id,)).fetchone()
         return dict(row) if row else None
 
-    def create_scene(self, scene_id: str, project_id: str, name: str) -> None:
+    def create_scene(self, scene_id: str, project_id: str, name: str, created_by: str = "owner") -> None:
         self.conn.execute(
-            "INSERT INTO scenes(id, project_id, name, created_at) VALUES (?, ?, ?, ?)",
-            (scene_id, project_id, name, time.time()),
+            "INSERT INTO scenes(id, project_id, name, created_at, created_by) VALUES (?, ?, ?, ?, ?)",
+            (scene_id, project_id, name, time.time(), created_by),
         )
         self.conn.commit()
 
