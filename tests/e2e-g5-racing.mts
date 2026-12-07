@@ -650,20 +650,28 @@ await section('RACE-16', 'competitive/networked racing registered NOT VERIFIED',
   const verification = manifest['verification'] as { areas?: { area: string; status: string }[] } | undefined;
   const racingAreas = (verification?.areas ?? []).filter((a) => /racing/i.test(a.area));
   const positiveClaims = manifestJson.replace(/NOT VERIFIED/g, '');
-  assert(!/racing[^"]{0,80}VERIFIED/i.test(positiveClaims), 'RACE-16: manifest makes no racing VERIFIED claim');
+  // U6: the explicit registrations must exist — single-player racing
+  // VERIFIED areas, and competitive/networked racing registered
+  // NOT VERIFIED (pending G13). A competitive VERIFIED claim anywhere
+  // would be the hard failure.
+  assert('racing' in manifest, 'RACE-16: capability manifest has a racing section');
+  assert(racingAreas.length >= 4, `RACE-16: manifest verification registers racing areas explicitly (found ${racingAreas.length})`);
+  const competitiveArea = racingAreas.find((a) => /competitive|networked/i.test(a.area));
+  assert(competitiveArea !== undefined, 'RACE-16: manifest verification explicitly registers a competitive/networked racing area');
+  assert(competitiveArea!.status === 'NOT VERIFIED', `RACE-16: competitive racing registered NOT VERIFIED (got ${competitiveArea!.status})`);
+  const gpuArea = racingAreas.find((a) => /GPU|real-device/i.test(a.area));
+  assert(gpuArea !== undefined && gpuArea.status === 'NOT VERIFIED', 'RACE-16: racing GPU/real-device registered NOT VERIFIED');
+  assert(racingAreas.some((a) => /single-player/i.test(a.area) && a.status === 'VERIFIED'), 'RACE-16: single-player racing runtime registered VERIFIED');
   assert(!/(competitive|networked|multiplayer racing|联网竞速)[^"]{0,80}VERIFIED/i.test(positiveClaims), 'RACE-16: no competitive/networked racing VERIFIED claim (G13 pending)');
   const hasRacingSection = 'racing' in manifest;
-  const hasCompetitiveRegistration = /racing[^"]{0,120}NOT VERIFIED/i.test(manifestJson) || racingAreas.some((a) => a.status === 'NOT VERIFIED');
+  const hasCompetitiveRegistration = competitiveArea !== undefined && competitiveArea.status === 'NOT VERIFIED';
   evidence['RACE-16'] = {
     manifestCommands: (manifest['counts'] as Record<string, unknown>)['commands'],
     hasRacingSection,
     racingVerificationAreas: racingAreas,
-    competitiveRegistration: hasCompetitiveRegistration ? 'NOT VERIFIED (registered)' : 'PENDING_U6',
-    note: hasCompetitiveRegistration
-      ? 'competitive racing explicitly registered NOT VERIFIED'
-      : 'U2 manifest registers the 7 racing commands + RacingEntry but has no racing section / verification area yet; no false VERIFIED claim exists. Competitive NOT VERIFIED registration must be added when the manifest is regenerated in U6 — recorded here, not faked as registered.',
+    competitiveRegistration: hasCompetitiveRegistration ? 'NOT VERIFIED (registered)' : 'MISSING',
+    note: 'U6 manifest: racing section + verification areas registered explicitly; competitive/networked racing NOT VERIFIED pending G13-Core + G13-Detection; single-player runtime/AI/editor/HUD VERIFIED (software path, SwiftShader).',
   };
-  if (!hasCompetitiveRegistration) notes.push('RACE-16 deviation: capability manifest (U2 regeneration, 94 commands) has no racing section or racing verification area; competitive NOT VERIFIED registration is pending U6 manifest regeneration. This E2E asserts the absence of any false VERIFIED claim and records the gap.');
   console.log(`  RACE-16: racing section=${hasRacingSection}, verification areas=${racingAreas.length}, competitive registration=${evidence['RACE-16'] && (evidence['RACE-16'] as Record<string, unknown>)['competitiveRegistration']}`);
 });
 

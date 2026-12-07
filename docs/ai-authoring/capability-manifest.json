@@ -6677,9 +6677,12 @@
     "sfxNames": [
       "cardsStart",
       "cardsWin",
+      "finish",
       "interact",
+      "lap",
       "pickup",
       "questComplete",
+      "raceStart",
       "respawn",
       "talk",
       "trigger"
@@ -6722,13 +6725,16 @@
           "dispose",
           "disposeWorld",
           "drainEventsToScripts",
+          "driverInputFromFrame",
           "emitQuestCompletions",
+          "ensureRacingDrivers",
           "entityPos",
           "executeScriptSwap",
           "fireTrigger",
           "fixedStep",
           "fixedStep2D",
           "fixedStepCards",
+          "fixedStepRacing",
           "fixedStepRpg",
           "flushScripts",
           "hideConsumed",
@@ -6741,6 +6747,11 @@
           "playSfx",
           "prepareScriptSwap",
           "quiesceScriptSwap",
+          "racingPump",
+          "racingRespawnHuman",
+          "racingState",
+          "racingTogglePause",
+          "racingView",
           "rebuildBody",
           "refreshEntryPositions",
           "registerAnimationClips",
@@ -6756,6 +6767,7 @@
           "swapScripts",
           "syncRenderScene",
           "translateCardsEvents",
+          "translateRacingEvents",
           "translateRpgEvents",
           "twoDState",
           "updateAnimators"
@@ -8361,6 +8373,134 @@
     "sample": "samples/g4-cards/play (Ember Duel) and samples/g4-cards/reuse (Gem Collector)",
     "notes": "Data-driven card/board core in engine-core (cards.ts): card definitions separated from match instances in one registry with unique instanceIds and a single zone authority (deck/hand/board/discard/exile order arrays validated against the registry on load); all zone changes via one transfer path; destroyed tokens cease to exist in exile with audit records. 7 cards.* M0 commands, idempotent by commandId; rejected commands leave the state hash unchanged. Effect settlement is explicit: definition order, deaths after each effect, NO triggered abilities/response windows/chains/nesting in this version; 32-step settlement budget on a clone so failed settlements never partially commit. Deterministic mulberry32 RNG inside match state (snapshots/WAL/saves restore the exact future sequence); shuffles only inside startMatch/mulligan with shuffleSeq transaction ids; replayMatch reproduces the final matchHash. Visibility projections (player/spectator/admin) are the only consumer view: opponent hand count-only, decks count-only, no seed/RNG outside admin. @aether/cards: projection-only AI (legalActionsFromProjection verified equal to core enumeration; hidden-hand swap cannot change its decision), view models, integrity-hashed save slice. Runtime CardsSession over an in-process executor; player cards UI + settings.autoBot=cards bot; editor CardsPanel authors through M0 with per-seat projection preview. Maturity: single-player rules runtime verified (CARD-01..16); local AI matches respect projection isolation; networked competitive NOT VERIFIED pending the anti-cheat module + attack tests. Limits: 2 players only; no copy/transform effects; GPU performance NOT VERIFIED (SwiftShader baselines in docs/evidence/g4/)."
   },
+  "racing": {
+    "errorCodes": [
+      "RACING_NOT_INITIALIZED",
+      "RACING_NO_RACE",
+      "RACING_TRACK_NOT_FOUND",
+      "RACING_VEHICLE_NOT_FOUND",
+      "RACING_RACER_NOT_FOUND",
+      "RACING_CHECKPOINT_NOT_FOUND",
+      "RACING_CHECKPOINT_OUT_OF_ORDER",
+      "RACING_RACE_NOT_RUNNING",
+      "RACING_RACE_FINISHED",
+      "RACING_RACER_FINISHED",
+      "RACING_INVALID_TUNING",
+      "RACING_INVALID_DATABASE",
+      "RACING_DUPLICATE_RACER",
+      "RACING_TOO_MANY_RACERS",
+      "RACING_INVALID_LAPS",
+      "RACING_INVALID_PHASE",
+      "RACING_STEP_REGRESSION",
+      "RACING_RACE_ACTIVE",
+      "RACING_INVALID_ARGUMENT",
+      "RACING_SAVE_NOT_OBJECT",
+      "RACING_SAVE_BAD_FORMAT",
+      "RACING_SAVE_BAD_JSON",
+      "RACING_SAVE_INTEGRITY_MISSING",
+      "RACING_SAVE_INTEGRITY_MISMATCH",
+      "RACING_SAVE_SNAPSHOT_INVALID",
+      "RACING_SAVE_RACE_INVALID",
+      "RACING_SAVE_LOG_INVALID",
+      "RACING_SAVE_INCOHERENT"
+    ],
+    "saveFormatVersion": 1,
+    "tuningFields": [
+      "mass",
+      "engineForce",
+      "brakeForce",
+      "reverseForce",
+      "maxSteerAngleDeg",
+      "suspensionStiffness",
+      "suspensionDampingRelaxation",
+      "suspensionDampingCompression",
+      "suspensionRestLength",
+      "wheelRadius",
+      "wheelBase",
+      "trackWidth",
+      "frictionSlip",
+      "centerOfMassY"
+    ],
+    "tuningBounds": {
+      "mass": {
+        "min": 200,
+        "max": 3000
+      },
+      "engineForce": {
+        "min": 0,
+        "max": 20000
+      },
+      "brakeForce": {
+        "min": 0,
+        "max": 20000
+      },
+      "reverseForce": {
+        "min": 0,
+        "max": 10000
+      },
+      "maxSteerAngleDeg": {
+        "min": 5,
+        "max": 60
+      },
+      "suspensionStiffness": {
+        "min": 1,
+        "max": 200
+      },
+      "suspensionDampingRelaxation": {
+        "min": 0,
+        "max": 20
+      },
+      "suspensionDampingCompression": {
+        "min": 0,
+        "max": 20
+      },
+      "suspensionRestLength": {
+        "min": 0.05,
+        "max": 2
+      },
+      "wheelRadius": {
+        "min": 0.1,
+        "max": 1.5
+      },
+      "wheelBase": {
+        "min": 1,
+        "max": 6
+      },
+      "trackWidth": {
+        "min": 0.8,
+        "max": 3
+      },
+      "frictionSlip": {
+        "min": 0,
+        "max": 10
+      },
+      "centerOfMassY": {
+        "min": -1,
+        "max": 1
+      }
+    },
+    "racePhases": [
+      "countdown",
+      "running",
+      "paused",
+      "finished"
+    ],
+    "raceEventKinds": [
+      "checkpoint",
+      "lap",
+      "finish",
+      "respawn",
+      "start",
+      "pause",
+      "resume",
+      "settle"
+    ],
+    "maxRaceEvents": 512,
+    "fixedStepsPerSecond": 60,
+    "checkpointSemantics": "ordered: checkpoints[0] is start/finish; a racer must pass 1..n-1 in order, then 0, to complete a lap; out-of-order passes reject with RACING_CHECKPOINT_OUT_OF_ORDER and leave state unchanged",
+    "sample": "samples/g5-racing/play (Harbor Loop) and samples/g5-racing/reuse (Dune Sprint)",
+    "notes": "Data-driven racing core in engine-core (racing.ts): RacingDatabase (tracks with ordered checkpoints, vehicles with bounded VehicleTuning enforced by TUNING_BOUNDS, rules) in settings.racing; race state machine (countdown/running/paused/finished) with append-only lap times, event-driven step-addressed clock (*At ops advance the core clock to atStep inside each command; RACING_STEP_REGRESSION refuses backwards time), forged-state deep validation on load (validateRaceState recomputes lap arithmetic and settlement ordering). 7 racing.* M0 commands, idempotent by commandId; rejected commands leave the state hash unchanged. Physics: Rapier raycast four-wheel vehicle (@aether/physics RaycastVehicle) driven by tuning in fixed 1/60 steps; aerodynamic drag is a vehicle-model constant (quadratic, mass-scaled), not a tuning field. Runtime RacingSession reports checkpoint triggers edge-triggered as racing.checkpointPass commands; core rejections are recorded, never swallowed; falls (y<-5) and sustained flip/beached states (90 steps) auto-respawn at the last passed checkpoint. Determinism: same scene + same input log (inputs + recorded controls) reproduces raceHash and per-vehicle hashes (RacingSession.replay); snapshot restore rebuilds a fresh physics world — two restores of one snapshot agree exactly, while float-level divergence from an uninterrupted run (Rapier contact caches are not restored) is a registered limitation. @aether/racing: pure-pursuit AI driver whose only input is its own AiView (own vehicle state + own progress + public track; rival state cannot change its output), HUD view model (buildRacingView), integrity-hashed save slice (SHA-256 + deep validation, named RACING_SAVE_* refusals). Player racing HUD renders only racingView(); settings.autoBot=racing drives the human racer with its AI driver. Editor RacingPanel authors tracks/vehicles/rules and RacingEntry rows through M0 only (numeric editing; no visual drag editing of track geometry). Maturity: single-player racing runtime VERIFIED (RACE-01..16); local AI opponents VERIFIED (AiView isolation); editor authoring VERIFIED (M0 revision evidence); player HUD + exported-player playthrough VERIFIED under SwiftShader; networked/competitive racing NOT VERIFIED pending G13-Core + G13-Detection (competitive maturity must not exceed G13 integration maturity); GPU/real-device NOT VERIFIED (SwiftShader baselines in docs/evidence/g5/). Cross-runtime raceHash equality was measured byte-identical between Node and browser SwiftShader runs of both samples; that measurement does not extend to a claim of byte-identical determinism on other CPUs/engines (unverified). Unsupported/not implemented: tire wear, vehicle damage, nitro/items, dynamic weather, replay spectator cameras, same-screen multiplayer, visual drag editing of tracks. Sample vehicles/tracks are procedural low-poly, not 3A assets."
+  },
   "agentIntegration": {
     "protocol": "Model Context Protocol (MCP), stdio transport",
     "sdk": "@modelcontextprotocol/sdk 1.32.2 (pinned exact in packages/mcp-server/package.json)",
@@ -8689,6 +8829,7 @@
         "@aether/cards",
         "@aether/engine-core",
         "@aether/physics",
+        "@aether/racing",
         "@aether/renderer",
         "@aether/rpg",
         "@aether/scripting",
@@ -8842,6 +8983,42 @@
         "status": "PARTIALLY VERIFIED",
         "evidence": "packages/mcp-server/test/ (23 tests: grants/audit/dedupe/catalog + SDK in-memory protocol); tests/e2e-g14-mcp.mts 64/64 (protocol, permissions incl. executor-layer revocation, idempotency/concurrency, tools, fault injection incl. host SIGKILL recovery + audit tamper detection, Ember Duel MCP test, exam-finding regressions D16-D19); DSH harness real connection verified (read + authorized write + audit); DSH independent exam 91/100 PASS, zero AI-01..18 hard failures (docs/evidence/g14/exam/judge-report.md); docs/evidence/g14/",
         "limits": "Codex and Claude Code real model sessions NOT VERIFIED (login wall in the build VM; config layers verified, protocol layer verified equivalently via the official SDK client) — maturity upgrades to VERIFIED only when both connect for real after owner login. Same-OS-user shell access by a harness process is outside the MCP boundary until M29. MCP-imported assets carry an unverified license record (quarantine): non-commercial export proceeds, commercial export blocked until a human records a real license. See docs/G14_REPORT.md + TD-043."
+      },
+      {
+        "area": "racing single-player runtime (raycast vehicle + tuning bounds, ordered checkpoints, laps, pause/respawn/settle, deterministic replay, M0 authority, M18/M28 exact restore, save integrity)",
+        "status": "VERIFIED",
+        "evidence": "packages/engine-core/test/racing.test.ts (61 tests); packages/physics/test/ vehicle suite (9); packages/racing/test/ (16); packages/runtime/test/ racing session suite (11); tests/e2e-g5-racing.mts RACE-01..16 ALL PASS; docs/evidence/g5/",
+        "limits": "Software path only. Snapshot restore vs uninterrupted run may diverge at float level (Rapier contact caches not restored; twin restores agree exactly). Aerodynamic drag is a model constant, not a tuning field. Race event log capped at 512 (pruned count kept; WAL is the audit record)."
+      },
+      {
+        "area": "racing AI opponents (AiView isolation, legal finishes)",
+        "status": "VERIFIED",
+        "evidence": "packages/racing/test/ AI isolation tests; RACE-15 (rival teleport leaves AiView and AI output byte-identical); RACE-13/14 sample settlements with AI winners; docs/evidence/g5/",
+        "limits": "Pure-pursuit + corner braking curve with stuck reverse-out; no defensive/overtaking strategy, no rubber-banding. AI strength/human-likeness ceiling is a registered limitation (TD-044)."
+      },
+      {
+        "area": "racing editor authoring (M0-committed database/entry edits)",
+        "status": "VERIFIED",
+        "evidence": "tests/e2e-g5-browser.mts editor section: panel tuning edit committed via M0 (revision 5->6), out-of-bounds tuning red-marked with save blocked and core rejection verbatim, startRace 6->7, save during active race rejected RACING_RACE_ACTIVE with revision unchanged; docs/evidence/g5/e2e-g5-browser.json",
+        "limits": "Numeric editing only; no visual drag editing of track geometry/checkpoints. Editor authoring proves data validity through M0; playability is proven by the player runtime registration below."
+      },
+      {
+        "area": "racing player HUD + exported-player playthrough (SwiftShader)",
+        "status": "VERIFIED",
+        "evidence": "tests/e2e-g5-browser.mts 50 checks: Harbor Loop + Dune Sprint autoBot playthroughs settle legally in the exported player, HUD countdown/standings/next-checkpoint arrow asserted live, cross-runtime raceHash byte-identical to Node same-seed runs (maxLapDelta=0); docs/evidence/g5/e2e-g5-browser.json + screenshots g5-01..03",
+        "limits": "SwiftShader software rendering only (baseline avg 74.92ms / p95 131.4ms frame, 132 draws — a baseline, not a performance pass). Cross-runtime hash equality measured Node<->browser SwiftShader; not a claim of byte-identical determinism on other CPUs/engines."
+      },
+      {
+        "area": "racing networked/competitive (multiplayer races, ranked/competitive maturity)",
+        "status": "NOT VERIFIED",
+        "evidence": "No networked racing implementation exists; RACE-16 asserts this explicit NOT VERIFIED registration and the absence of any positive competitive claim",
+        "limits": "Pending G13-Core + G13-Detection + specialized attack tests; competitive maturity must not exceed G13 integration maturity. M34 cooperative multiplayer regression passing does not upgrade this registration."
+      },
+      {
+        "area": "racing GPU/real-device performance and runs",
+        "status": "NOT VERIFIED",
+        "evidence": "All rendering evidence is SwiftShader headless Chrome on a 1.5-core VM (docs/evidence/g5/perf-baseline.json); no Windows/Android real-device run of the racing player exists",
+        "limits": "Owner-PC/real-device run still owed, as for G1-G4. Simulation step baseline (Harbor 4 cars, mean 3.762ms/step, p95 4.817ms) is VM sim-only cost."
       }
     ]
   },
