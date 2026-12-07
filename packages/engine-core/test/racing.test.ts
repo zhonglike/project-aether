@@ -6,13 +6,17 @@ import { describe, expect, it } from 'vitest';
 import {
   createRace, advanceRace, recordCheckpointPass, pauseRace, resumeRace,
   recordRespawn, settleRace, progressKey, raceHash, racerOf,
+  recordCheckpointPassAt, pauseRaceAt, resumeRaceAt, settleRaceAt,
   validateVehicleTuning, validateTrackDef, validateRacingDatabase,
   validateRaceState, validateRacingWorld, validateRacingEntry,
   emptyRacingWorld, racingWorldOfScene, writeRacingWorld, racingEntryList,
   RACING_ERR, MAX_RACE_EVENTS, TUNING_BOUNDS,
   type RacingDatabase, type RaceState, type VehicleTuning,
 } from '../src/racing.js';
-import { builtinRegistry, emptyScene } from '../src/scene.js';
+import { builtinRegistry, emptyScene, type SceneData } from '../src/scene.js';
+import { CommandExecutor, type CommandEnvelope } from '../src/executor.js';
+import { MemoryPersistence } from '../src/memory-persistence.js';
+import { validateSceneData, serializeScene } from '../src/serialize.js';
 
 const TUNING: VehicleTuning = {
   mass: 1200, engineForce: 8000, brakeForce: 6000, reverseForce: 3000,
@@ -805,5 +809,324 @@ describe('world state + scene entry', () => {
     expect(list.map((e) => e.racerId)).toEqual(['r1', 'r2']);
     expect(list[0]!.displayName).toBe('r1');
     expect(list[1]).toMatchObject({ entityId: 'e2', vehicleId: 'car-b', isAi: true, displayName: 'Two' });
+  });
+});
+
+describe('step-addressed operations (*At, U2)', () => {
+  it('checkpointPassAt advances the clock and stamps the pass at atStep', () => {
+    const s = runningRace(2);
+    const r = recordCheckpointPassAt(s, 'r1', 'cp1', 40);
+    expect(r.ok).toBe(true);
+    expect(s.step).toBe(40);
+    expect(racerOf(s, 'r1')!.lastCheckpointStep).toBe(40);
+    expect(s.eventLog[s.eventLog.length - 1]).toMatchObject({ step: 40, kind: 'checkpoint', checkpointId: 'cp1' });
+    // Lap time is measured to the atStep of the start-line pass.
+    expect(recordCheckpointPassAt(s, 'r1', 'cp2', 55).ok).toBe(true);
+    expect(recordCheckpointPassAt(s, 'r1', 'cp3', 70).ok).toBe(true);
+    const lap = recordCheckpointPassAt(s, 'r1', 'cp0', 90);
+    expect(lap.ok).toBe(true);
+    if (lap.ok) expect(lap.value.lapTimeSteps).toBe(90);
+    expect(validateRaceState(s, TEST_DB)).toEqual([]);
+  });
+  it('atStep before the current step is STEP_REGRESSION with state unchanged', () => {
+    const s = runningRace(2);
+    expect(recordCheckpointPassAt(s, 'r1', 'cp1', 40).ok).toBe(true);
+    const hash = raceHash(s);
+    for (const op of [
+      () => recordCheckpointPassAt(s, 'r1', 'cp2', 39),
+      () => pauseRaceAt(s, 0),
+      () => settleRaceAt(s, 12),
+    ]) {
+      const r = op();
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.code).toBe(RACING_ERR.STEP_REGRESSION);
+    }
+    expect(raceHash(s)).toBe(hash);
+    expect(s.step).toBe(40);
+  });
+  it('a rejected pass at a future step does not advance the clock (atomic)', () => {
+    const s = runningRace(2);
+    const hash = raceHash(s);
+    const r = recordCheckpointPassAt(s, 'r1', 'cp3', 500);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.code).toBe(RACING_ERR.CHECKPOINT_OUT_OF_ORDER);
+    expect(s.step).toBe(0);
+    expect(raceHash(s)).toBe(hash);
+    // The next accepted event at a later step catches the clock up.
+    expect(recordCheckpointPassAt(s, 'r1', 'cp1', 520).ok).toBe(true);
+    expect(s.step).toBe(520);
+    expect(racerOf(s, 'r1')!.lastCheckpointStep).toBe(520);
+  });
+  it('during countdown, *At burns the countdown and lands on the race step', () => {
+    const s = newRace(2);
+    expect(s.phase).toBe('countdown');
+    const r = recordCheckpointPassAt(s, 'r1', 'cp1', 50);
+    expect(r.ok).toBe(true);
+    expect(s.phase).toBe('running');
+    expect(s.step).toBe(50);
+    expect(s.countdownLeft).toBe(0);
+    expect(s.eventLog[0]).toEqual({ step: 0, kind: 'start' });
+    expect(racerOf(s, 'r1')!.lastCheckpointStep).toBe(50);
+    expect(validateRaceState(s, TEST_DB)).toEqual([]);
+  });
+  it('pauseRaceAt advances then pauses; pause at step 0 in countdown lands at the green light', () => {
+    const s = runningRace(2);
+    expect(pauseRaceAt(s, 30).ok).toBe(true);
+    expect(s.phase).toBe('paused');
+    expect(s.pausedFrom).toBe('running');
+    expect(s.step).toBe(30);
+    const cd = newRace(2);
+    expect(pauseRaceAt(cd, 0).ok).toBe(true);
+    expect(cd.phase).toBe('paused');
+    expect(cd.pausedFrom).toBe('running');
+    expect(cd.step).toBe(0);
+    expect(cd.countdownLeft).toBe(0);
+    expect(cd.eventLog.map((e) => e.kind)).toEqual(['start', 'pause']);
+    expect(validateRaceState(cd, TEST_DB)).toEqual([]);
+  });
+  it('while paused, advancing to another step is refused; resume at the frozen step works', () => {
+    const s = runningRace(2);
+    expect(pauseRaceAt(s, 30).ok).toBe(true);
+    const hash = raceHash(s);
+    let r = resumeRaceAt(s, 31);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.code).toBe(RACING_ERR.INVALID_PHASE);
+    r = recordCheckpointPassAt(s, 'r1', 'cp1', 45);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.code).toBe(RACING_ERR.INVALID_PHASE);
+    expect(raceHash(s)).toBe(hash);
+    expect(resumeRaceAt(s, 30).ok).toBe(true);
+    expect(s.phase).toBe('running');
+    expect(recordCheckpointPassAt(s, 'r1', 'cp1', 45).ok).toBe(true);
+    expect(racerOf(s, 'r1')!.lastCheckpointStep).toBe(45);
+  });
+  it('settleRaceAt advances then settles and stays idempotent', () => {
+    const s = runningRace(1);
+    expect(recordCheckpointPassAt(s, 'r2', 'cp1', 25).ok).toBe(true);
+    expect(recordCheckpointPassAt(s, 'r2', 'cp2', 50).ok).toBe(true);
+    expect(recordCheckpointPassAt(s, 'r2', 'cp3', 75).ok).toBe(true);
+    expect(recordCheckpointPassAt(s, 'r2', 'cp0', 100).ok).toBe(true);
+    const settled = settleRaceAt(s, 140);
+    expect(settled.ok).toBe(true);
+    expect(s.step).toBe(140);
+    expect(s.phase).toBe('finished');
+    if (settled.ok) expect(settled.value.map((r) => r.racerId)).toEqual(['r2', 'r1']);
+    const hash = raceHash(s);
+    expect(settleRaceAt(s, 999).ok).toBe(true);
+    expect(raceHash(s)).toBe(hash);
+    expect(s.step).toBe(140);
+    const reg = settleRaceAt(s, 100);
+    expect(reg.ok).toBe(false);
+    if (!reg.ok) expect(reg.code).toBe(RACING_ERR.STEP_REGRESSION);
+    expect(raceHash(s)).toBe(hash);
+  });
+  it('invalid atStep values are INVALID_ARGUMENT', () => {
+    const s = runningRace(2);
+    const hash = raceHash(s);
+    for (const atStep of [-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+      const r = recordCheckpointPassAt(s, 'r1', 'cp1', atStep);
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.code).toBe(RACING_ERR.INVALID_ARGUMENT);
+    }
+    expect(raceHash(s)).toBe(hash);
+  });
+  it('*At sequences hash-identically to manual advance+operate sequences', () => {
+    const manual = runningRace(2);
+    pass(manual, 'r1', 'cp1', 40);
+    pass(manual, 'r1', 'cp2', 70);
+    expect(pauseRace(manual).ok).toBe(true);
+    expect(resumeRace(manual).ok).toBe(true);
+    pass(manual, 'r1', 'cp3', 90);
+    pass(manual, 'r1', 'cp0', 120);
+    advanceTo(manual, 150);
+    expect(settleRace(manual).ok).toBe(true);
+
+    const addressed = runningRace(2);
+    expect(recordCheckpointPassAt(addressed, 'r1', 'cp1', 40).ok).toBe(true);
+    expect(recordCheckpointPassAt(addressed, 'r1', 'cp2', 70).ok).toBe(true);
+    expect(pauseRaceAt(addressed, 70).ok).toBe(true);
+    expect(resumeRaceAt(addressed, 70).ok).toBe(true);
+    expect(recordCheckpointPassAt(addressed, 'r1', 'cp3', 90).ok).toBe(true);
+    expect(recordCheckpointPassAt(addressed, 'r1', 'cp0', 120).ok).toBe(true);
+    expect(settleRaceAt(addressed, 150).ok).toBe(true);
+    expect(raceHash(addressed)).toBe(raceHash(manual));
+  });
+});
+
+describe('racing.* M0 commands (U2)', () => {
+  function racingScene(): SceneData {
+    const scene = emptyScene('race-cmd', 'Race Cmd');
+    scene.entities['entry-r1'] = {
+      id: 'entry-r1', name: 'R1', parentId: null, tags: [],
+      components: {
+        Transform: { position: { x: 0, y: 0, z: 0 }, rotation: { x: 0, y: 0, z: 0 }, scale: { x: 1, y: 1, z: 1 } },
+        RacingEntry: { racerId: 'r1', vehicleId: 'car-a', isAi: false, displayName: 'One' },
+      },
+    };
+    scene.entities['entry-r2'] = {
+      id: 'entry-r2', name: 'R2', parentId: null, tags: [],
+      components: {
+        Transform: { position: { x: 3, y: 0, z: 0 }, rotation: { x: 0, y: 0, z: 0 }, scale: { x: 1, y: 1, z: 1 } },
+        RacingEntry: { racerId: 'r2', vehicleId: 'car-b', isAi: true, displayName: 'Two' },
+      },
+    };
+    return scene;
+  }
+  function makeExecutor(scene: SceneData): CommandExecutor {
+    return new CommandExecutor({
+      initialScene: structuredClone(scene), registry: builtinRegistry(),
+      persistence: new MemoryPersistence(scene), initialGrants: { player: ['scene.edit'] },
+    });
+  }
+  let cmdSeq = 0;
+  async function submit(ex: CommandExecutor, type: string, params: Record<string, unknown>) {
+    const env: CommandEnvelope = {
+      commandId: `racing-test-${++cmdSeq}`, actor: 'player',
+      baseRevision: ex.currentRevision, type, params,
+    };
+    return ex.submit(env);
+  }
+  function raceOf(ex: CommandExecutor): RaceState {
+    const race = racingWorldOfScene(ex.getState())?.race;
+    if (!race) throw new Error('no race in executor state');
+    return race;
+  }
+  async function startedExecutor(laps = 1): Promise<CommandExecutor> {
+    const ex = makeExecutor(racingScene());
+    expect((await submit(ex, 'racing.setDatabase', { database: TEST_DB })).status).toBe('committed');
+    expect((await submit(ex, 'racing.startRace', { trackId: 'oval', laps })).status).toBe('committed');
+    return ex;
+  }
+
+  it('setDatabase + startRace build a countdown race from RacingEntry components', async () => {
+    const ex = await startedExecutor(2);
+    const race = raceOf(ex);
+    expect(race.phase).toBe('countdown');
+    expect(race.lapsRequired).toBe(2);
+    expect(race.racers.map((r) => r.racerId)).toEqual(['r1', 'r2']);
+    expect(race.racers[0]).toMatchObject({ vehicleId: 'car-a', isAi: false });
+    expect(racingWorldOfScene(ex.getState())!.raceSeq).toBe(1);
+    expect(validateRaceState(race, TEST_DB)).toEqual([]);
+  });
+  it('commands before setDatabase reject NOT_INITIALIZED; invalid database rejected with errors', async () => {
+    const ex = makeExecutor(racingScene());
+    let r = await submit(ex, 'racing.startRace', { trackId: 'oval' });
+    expect(r.status).toBe('rejected');
+    if (r.status === 'rejected') expect(r.message).toContain(RACING_ERR.NOT_INITIALIZED);
+    const badDb = structuredClone(TEST_DB);
+    badDb.vehicles[0]!.tuning.mass = 10;
+    r = await submit(ex, 'racing.setDatabase', { database: badDb });
+    expect(r.status).toBe('rejected');
+    if (r.status === 'rejected') expect(r.message).toContain('tuning.mass');
+    r = await submit(ex, 'racing.checkpointPass', { racerId: 'r1', checkpointId: 'cp1', atStep: 0 });
+    expect(r.status).toBe('rejected');
+    if (r.status === 'rejected') expect(r.message).toContain(RACING_ERR.NOT_INITIALIZED);
+  });
+  it('setDatabase is refused during an active race and when entries reference missing vehicles', async () => {
+    const ex = await startedExecutor(1);
+    let r = await submit(ex, 'racing.setDatabase', { database: TEST_DB });
+    expect(r.status).toBe('rejected');
+    if (r.status === 'rejected') expect(r.message).toContain(RACING_ERR.RACE_ACTIVE);
+    // After settlement the database may be replaced.
+    expect((await submit(ex, 'racing.settle', { atStep: 10 })).status).toBe('committed');
+    const shrunk = structuredClone(TEST_DB);
+    shrunk.vehicles = shrunk.vehicles.filter((v) => v.id !== 'car-b');
+    r = await submit(ex, 'racing.setDatabase', { database: shrunk });
+    expect(r.status).toBe('rejected');
+    if (r.status === 'rejected') expect(r.message).toContain("vehicle 'car-b'");
+    expect((await submit(ex, 'racing.setDatabase', { database: TEST_DB })).status).toBe('committed');
+    expect(racingWorldOfScene(ex.getState())!.race).toBeNull();
+  });
+  it('startRace names malformed RacingEntry entities', async () => {
+    const scene = racingScene();
+    scene.entities['entry-r2']!.components['RacingEntry'] = { racerId: 'r2', vehicleId: '', isAi: true };
+    const ex = makeExecutor(scene);
+    expect((await submit(ex, 'racing.setDatabase', { database: TEST_DB })).status).toBe('committed');
+    const r = await submit(ex, 'racing.startRace', { trackId: 'oval' });
+    expect(r.status).toBe('rejected');
+    if (r.status === 'rejected') expect(r.message).toContain("'entry-r2'");
+    const unknownTrack = await submit(ex, 'racing.startRace', { trackId: 'nope' });
+    expect(unknownTrack.status).toBe('rejected');
+  });
+  it('checkpoint order is enforced through commands; rejection leaves the state hash untouched', async () => {
+    const ex = await startedExecutor(1);
+    const hashBefore = ex.getStateHash();
+    let r = await submit(ex, 'racing.checkpointPass', { racerId: 'r1', checkpointId: 'cp2', atStep: 30 });
+    expect(r.status).toBe('rejected');
+    if (r.status === 'rejected') expect(r.message).toContain(RACING_ERR.CHECKPOINT_OUT_OF_ORDER);
+    expect(ex.getStateHash()).toBe(hashBefore);
+    // Regression is also refused without touching state.
+    expect((await submit(ex, 'racing.checkpointPass', { racerId: 'r1', checkpointId: 'cp1', atStep: 30 })).status).toBe('committed');
+    const hash2 = ex.getStateHash();
+    r = await submit(ex, 'racing.checkpointPass', { racerId: 'r1', checkpointId: 'cp2', atStep: 29 });
+    expect(r.status).toBe('rejected');
+    if (r.status === 'rejected') expect(r.message).toContain(RACING_ERR.STEP_REGRESSION);
+    expect(ex.getStateHash()).toBe(hash2);
+    expect(raceOf(ex).step).toBe(30);
+  });
+  it('full race through commands: laps, pause/resume, respawn, settle', async () => {
+    const ex = await startedExecutor(1);
+    const pass = async (racerId: string, cp: string, atStep: number) =>
+      expect((await submit(ex, 'racing.checkpointPass', { racerId, checkpointId: cp, atStep })).status).toBe('committed');
+    await pass('r1', 'cp1', 20);
+    expect((await submit(ex, 'racing.pause', { atStep: 25 })).status).toBe('committed');
+    expect(raceOf(ex).phase).toBe('paused');
+    const blocked = await submit(ex, 'racing.checkpointPass', { racerId: 'r1', checkpointId: 'cp2', atStep: 26 });
+    expect(blocked.status).toBe('rejected');
+    expect((await submit(ex, 'racing.resume', { atStep: 25 })).status).toBe('committed');
+    expect((await submit(ex, 'racing.respawn', { racerId: 'r1' })).status).toBe('committed');
+    expect(racerOf(raceOf(ex), 'r1')!.respawnCount).toBe(1);
+    await pass('r1', 'cp2', 40);
+    await pass('r1', 'cp3', 60);
+    await pass('r1', 'cp0', 80);
+    expect(racerOf(raceOf(ex), 'r1')).toMatchObject({ finished: true, totalSteps: 80, lapTimesSteps: [80] });
+    await pass('r2', 'cp1', 90);
+    await pass('r2', 'cp2', 100);
+    await pass('r2', 'cp3', 110);
+    await pass('r2', 'cp0', 120);
+    expect((await submit(ex, 'racing.settle', { atStep: 120 })).status).toBe('committed');
+    const race = raceOf(ex);
+    expect(race.phase).toBe('finished');
+    expect(race.results!.map((r) => r.racerId)).toEqual(['r1', 'r2']);
+    expect(validateRaceState(race, TEST_DB)).toEqual([]);
+  });
+  it('WAL replay: the same command stream reproduces the same state and race hash', async () => {
+    const script: [string, Record<string, unknown>][] = [
+      ['racing.setDatabase', { database: TEST_DB }],
+      ['racing.startRace', { trackId: 'oval', laps: 2 }],
+      ['racing.checkpointPass', { racerId: 'r1', checkpointId: 'cp1', atStep: 30 }],
+      ['racing.checkpointPass', { racerId: 'r2', checkpointId: 'cp1', atStep: 35 }],
+      ['racing.respawn', { racerId: 'r2' }],
+      ['racing.pause', { atStep: 40 }],
+      ['racing.resume', { atStep: 40 }],
+      ['racing.checkpointPass', { racerId: 'r1', checkpointId: 'cp2', atStep: 60 }],
+      ['racing.settle', { atStep: 70 }],
+    ];
+    const run = async (): Promise<{ stateHash: string; raceHash: string }> => {
+      const ex = makeExecutor(racingScene());
+      for (const [type, params] of script) {
+        expect((await submit(ex, type, params)).status).toBe('committed');
+      }
+      return { stateHash: ex.getStateHash(), raceHash: raceHash(raceOf(ex)) };
+    };
+    const a = await run();
+    const b = await run();
+    expect(b).toEqual(a);
+  });
+  it('scene load deep-validates racing state (forged lap times refused)', async () => {
+    const ex = await startedExecutor(1);
+    await submit(ex, 'racing.checkpointPass', { racerId: 'r1', checkpointId: 'cp1', atStep: 20 });
+    await submit(ex, 'racing.checkpointPass', { racerId: 'r1', checkpointId: 'cp2', atStep: 40 });
+    await submit(ex, 'racing.checkpointPass', { racerId: 'r1', checkpointId: 'cp3', atStep: 60 });
+    await submit(ex, 'racing.checkpointPass', { racerId: 'r1', checkpointId: 'cp0', atStep: 80 });
+    const scene = ex.getState();
+    expect(() => validateSceneData(JSON.parse(serializeScene(scene)) as unknown)).not.toThrow();
+    const forged = JSON.parse(serializeScene(scene)) as SceneData;
+    const world = racingWorldOfScene(forged)!;
+    world.race!.racers[0]!.lapTimesSteps[0] = 1;
+    expect(() => validateSceneData(forged)).toThrow(/invalid racing state/);
+    const badEntry = JSON.parse(serializeScene(scene)) as SceneData;
+    badEntry.entities['entry-r1']!.components['RacingEntry']!['vehicleId'] = 'hovercraft';
+    expect(() => validateSceneData(badEntry)).toThrow(/not in racing database/);
   });
 });

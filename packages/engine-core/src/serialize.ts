@@ -11,6 +11,9 @@ import {
 import {
   validateCardsWorld, validateCardsSeat, deckDef, type CardsWorldState,
 } from './cards.js';
+import {
+  validateRacingWorld, validateRacingEntry, vehicleDef, type RacingWorldState,
+} from './racing.js';
 
 export function canonicalStringify(value: unknown): string {
   if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null';
@@ -119,6 +122,32 @@ export function validateSceneData(raw: unknown): SceneData {
     }
     if (errors.length > 0) {
       throw new AetherError(ERR.VALIDATION, `invalid cards state: ${errors.slice(0, 6).join('; ')}`, { errors });
+    }
+  }
+  // G5: race state gets the same deep validation on load —
+  // tampered lap times, forged finish order or checkpoint
+  // progress that contradicts the lap arithmetic are refused.
+  const racingSettings = (migrated['settings'] as Record<string, unknown>)['racing'];
+  const hasRacingComponents = Object.values(entities).some((e) => {
+    const comps = (e as Record<string, unknown>)['components'] as Record<string, unknown>;
+    return comps['RacingEntry'];
+  });
+  if (racingSettings !== undefined || hasRacingComponents) {
+    const errors: string[] = [];
+    const world = (racingSettings ?? null) as RacingWorldState | null;
+    if (world) errors.push(...validateRacingWorld(world));
+    for (const [id, e] of Object.entries(entities)) {
+      const comps = (e as Record<string, unknown>)['components'] as Record<string, Record<string, unknown>>;
+      if (comps['RacingEntry']) {
+        errors.push(...validateRacingEntry(comps['RacingEntry']).map((m) => `entity ${id}: ${m}`));
+        const vehicleId = comps['RacingEntry']['vehicleId'];
+        if (world?.database && typeof vehicleId === 'string' && vehicleId !== '' && !vehicleDef(world.database, vehicleId)) {
+          errors.push(`entity ${id}: RacingEntry vehicle '${vehicleId}' not in racing database`);
+        }
+      }
+    }
+    if (errors.length > 0) {
+      throw new AetherError(ERR.VALIDATION, `invalid racing state: ${errors.slice(0, 6).join('; ')}`, { errors });
     }
   }
   return migrated as unknown as SceneData;

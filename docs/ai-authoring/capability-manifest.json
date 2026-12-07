@@ -840,6 +840,95 @@
       "hasAssetRefs": false
     },
     {
+      "type": "racing.checkpointPass",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "checkpointId",
+        "racerId"
+      ],
+      "optionalParams": [],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "racing.pause",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [],
+      "optionalParams": [],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "racing.respawn",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "racerId"
+      ],
+      "optionalParams": [],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "racing.resume",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [],
+      "optionalParams": [],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "racing.setDatabase",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [],
+      "optionalParams": [
+        "database",
+        "enabled"
+      ],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "racing.settle",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [],
+      "optionalParams": [],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "racing.startRace",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "trackId"
+      ],
+      "optionalParams": [
+        "laps"
+      ],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
       "type": "rpg.addItem",
       "capability": "scene.edit",
       "determinism": "DETERMINISTIC",
@@ -2188,6 +2277,31 @@
           "name": "rewardItemId",
           "type": "string",
           "default": ""
+        }
+      ]
+    },
+    {
+      "type": "RacingEntry",
+      "fields": [
+        {
+          "name": "racerId",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "name": "vehicleId",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "name": "isAi",
+          "type": "boolean",
+          "default": false
+        },
+        {
+          "name": "displayName",
+          "type": "string",
+          "default": "Racer"
         }
       ]
     },
@@ -8779,8 +8893,8 @@
     }
   ],
   "counts": {
-    "commands": 87,
-    "components": 31,
+    "commands": 94,
+    "components": 32,
     "scriptNodes": 64,
     "backendRoutes": 117,
     "generators": 7

@@ -213,6 +213,11 @@ export const RACING_ERR = {
   TOO_MANY_RACERS: 'RACING_TOO_MANY_RACERS',
   INVALID_LAPS: 'RACING_INVALID_LAPS',
   INVALID_PHASE: 'RACING_INVALID_PHASE',
+  // Step-addressed operations (*At, U2) refuse to move the race
+  // clock backwards; a race in progress also blocks database
+  // replacement at the command layer.
+  STEP_REGRESSION: 'RACING_STEP_REGRESSION',
+  RACE_ACTIVE: 'RACING_RACE_ACTIVE',
   // Argument-shape failures the brief requires to error without
   // naming a code (non-integer steps, empty racerId, ...).
   INVALID_ARGUMENT: 'RACING_INVALID_ARGUMENT',
@@ -925,6 +930,77 @@ export function settleRace(state: RaceState): RacingResult<RaceResult[]> {
   state.countdownLeft = 0;
   pushEvent(state, { step: state.step, kind: 'settle' });
   return ok(results);
+}
+
+// ---- Step-addressed operations (U2) ----------------------------------------------
+// The runtime session drives physics in fixed steps and reports
+// events by absolute race step (steps since the green light). The
+// *At operations advance the race clock to that step and then run
+// the plain operation, so the core clock is driven entirely by
+// event commands and never free-runs. atStep is always a race
+// step: during countdown, advancing to atStep first burns the
+// remaining countdown (the green light lands exactly at step 0)
+// and then counts atStep steps into the race. While paused the
+// clock is frozen, so advancing to a different step is refused.
+// A rejected *At operation leaves the state byte-identical (the
+// advance is rehearsed on a clone and only committed on success),
+// preserving the U1 rejection invariant; the next accepted event
+// at a later step simply advances the clock further.
+
+function advanceToStep(state: RaceState, atStep: number): RacingResult<void> {
+  if (!isInt(atStep) || atStep < 0) {
+    return err(RACING_ERR.INVALID_ARGUMENT, `atStep must be a non-negative integer, got ${atStep}`);
+  }
+  if (atStep < state.step) {
+    return err(RACING_ERR.STEP_REGRESSION, `atStep ${atStep} precedes current race step ${state.step}`);
+  }
+  if (state.phase === 'countdown') return advanceRace(state, state.countdownLeft + atStep);
+  if (state.phase === 'running') return advanceRace(state, atStep - state.step);
+  if (state.phase === 'paused') {
+    if (atStep !== state.step) {
+      return err(RACING_ERR.INVALID_PHASE, `cannot advance to step ${atStep} while paused at step ${state.step}`);
+    }
+    return ok(undefined);
+  }
+  // finished: the clock is closed; settleRaceAt stays idempotent
+  // and the other operations reject on phase as usual.
+  return ok(undefined);
+}
+
+function atStepOp<T>(state: RaceState, atStep: number, op: (trial: RaceState) => RacingResult<T>): RacingResult<T> {
+  const g = guardState(state);
+  if (g) return g;
+  const trial = structuredClone(state);
+  const adv = advanceToStep(trial, atStep);
+  if (!adv.ok) return adv;
+  const r = op(trial);
+  if (!r.ok) return r;
+  Object.assign(state, trial);
+  return r;
+}
+
+/** Advance to atStep, then record a checkpoint pass there. */
+export function recordCheckpointPassAt(
+  state: RaceState, racerId: string, checkpointId: string, atStep: number,
+): RacingResult<CheckpointPassOutcome> {
+  return atStepOp(state, atStep, (trial) => recordCheckpointPass(trial, racerId, checkpointId));
+}
+
+/** Advance to atStep, then pause. Pausing at step 0 during the
+ *  countdown lands paused exactly at the green light. */
+export function pauseRaceAt(state: RaceState, atStep: number): RacingResult<void> {
+  return atStepOp(state, atStep, (trial) => pauseRace(trial));
+}
+
+/** Advance to atStep, then resume. While paused atStep must equal
+ *  the frozen race step. */
+export function resumeRaceAt(state: RaceState, atStep: number): RacingResult<void> {
+  return atStepOp(state, atStep, (trial) => resumeRace(trial));
+}
+
+/** Advance to atStep, then settle. Idempotent once settled. */
+export function settleRaceAt(state: RaceState, atStep: number): RacingResult<RaceResult[]> {
+  return atStepOp(state, atStep, (trial) => settleRace(trial));
 }
 
 // ---- Hashing ---------------------------------------------------------------------
