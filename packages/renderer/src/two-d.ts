@@ -62,13 +62,36 @@ interface TextureEntry {
 export type TextureLoader = (bytes: Uint8Array) => Promise<TextureEntry>;
 
 async function defaultTextureLoader(bytes: Uint8Array): Promise<TextureEntry> {
-  const bitmap = await createImageBitmap(new Blob([bytes as BlobPart]));
-  const texture = new THREE.CanvasTexture(bitmap as unknown as HTMLCanvasElement);
+  const blob = new Blob([bytes as BlobPart]);
+  // UV convention in @aether/two-d: v=0 at image bottom. WebGL
+  // ignores UNPACK_FLIP_Y for ImageBitmap uploads, so flip at
+  // decode time (imageOrientation) and upload unflipped.
+  let source: ImageBitmap | HTMLCanvasElement;
+  let width = 0;
+  let height = 0;
+  try {
+    const bitmap = await createImageBitmap(blob, { imageOrientation: 'flipY' });
+    source = bitmap;
+    width = bitmap.width;
+    height = bitmap.height;
+  } catch {
+    // Fallback: draw to a canvas (canvas uploads honor flipY).
+    const bitmap = await createImageBitmap(blob);
+    const canvas = document.createElement('canvas');
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    canvas.getContext('2d')!.drawImage(bitmap, 0, 0);
+    source = canvas;
+    width = bitmap.width;
+    height = bitmap.height;
+  }
+  const texture = new THREE.CanvasTexture(source as HTMLCanvasElement);
+  texture.flipY = source instanceof HTMLCanvasElement;
   texture.magFilter = THREE.NearestFilter;
   texture.minFilter = THREE.NearestFilter;
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.generateMipmaps = false;
-  return { texture, width: bitmap.width, height: bitmap.height };
+  return { texture, width, height };
 }
 
 /** Deterministic palette for untextured tiles (by tile id). */

@@ -2,6 +2,8 @@
 
 更新：2026-12-05（Phase 6：M34/M35 均 PASS WITH ACTIONS 收官（#24/#25、#26）；M27 插件 SDK IMPLEMENTED+TESTED 待桥接 #27 裁决（docs/M27_REPORT.md，分支 m27-plugin-sdk 未推送））
 
+更新：2026-12-07（G2 2D 管线 IMPLEMENTED+TESTED，分支 g2-2d-pipeline，报告 docs/G2_REPORT.md，待桥接 #33；TD-040 残留；未推送）
+
 更新：2026-12-07（G3 骨骼动画 IMPLEMENTED+TESTED，分支 g3-skeletal-animation，报告 docs/G3_REPORT.md，待桥接 #32；TD-039 残留；未推送）
 
 ## A. 项目身份

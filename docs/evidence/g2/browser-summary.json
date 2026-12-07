@@ -1,0 +1,68 @@
+{
+  "evidenceClass": "local-real (SwiftShader headless Chrome; GPU NOT VERIFIED)",
+  "checks": [
+    "2D sample quests completed in exported player",
+    "2D session live in browser",
+    "2D renderer active (sprites=9, quads=69)",
+    "no 2D render errors in browser",
+    "no 2D session errors in browser",
+    "run state observed (,idle,run,jump,fall)",
+    "jump/fall states observed",
+    "perf baseline recorded (avg 21.63ms, p95 75.1ms, 105 draws, 587 tile quads)",
+    "tiles.png imported (38cce60c-5b64-4af5-b5bd-e77149dcac9a)",
+    "hero.png imported (9121ea05-9ff5-4c98-a82f-f33e9a65ea2b)",
+    "tilemap + sprite + camera authored via M0 API",
+    "editor viewport renders 2D (sprites=1, quads=24)",
+    "editor 2D render errors empty",
+    "panel paint committed via M0 (revision 8 -> 9)",
+    "hero texture resolved in editor",
+    "run frame displayed (2)"
+  ],
+  "playthroughStates": [
+    "",
+    "idle",
+    "run",
+    "jump",
+    "fall"
+  ],
+  "playthrough": {
+    "deaths": 2,
+    "quests": [
+      {
+        "questId": "collect",
+        "title": "Collect 3 crystals",
+        "status": "complete",
+        "progress": 3,
+        "count": 3
+      },
+      {
+        "questId": "finish",
+        "title": "Reach the flag",
+        "status": "complete",
+        "progress": 1,
+        "count": 1
+      }
+    ]
+  },
+  "perf": {
+    "renderer": "SwiftShader (software WebGL2, headless Chrome) — GPU NOT VERIFIED",
+    "tilemap": "200x60",
+    "sprites": 303,
+    "tileQuads": 587,
+    "frameMsAvg": 21.63,
+    "frameMsP95": 75.1,
+    "drawCalls": 105,
+    "triangles": 2548,
+    "fps": 11
+  },
+  "editorHero": {
+    "entityId": "hero",
+    "kind": "sprite",
+    "frame": 2,
+    "animation": "run",
+    "state": "run",
+    "renderOrder": 1,
+    "textureOk": true,
+    "errors": []
+  }
+}

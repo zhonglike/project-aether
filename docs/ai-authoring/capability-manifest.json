@@ -972,6 +972,69 @@
       "hasAssetRefs": false
     },
     {
+      "type": "twod.paintTiles",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "entityId"
+      ],
+      "optionalParams": [
+        "edits"
+      ],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "twod.setCamera",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "entityId"
+      ],
+      "optionalParams": [],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "twod.setSprite",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "entityId"
+      ],
+      "optionalParams": [
+        "texture"
+      ],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": true
+    },
+    {
+      "type": "twod.setTilemap",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "entityId"
+      ],
+      "optionalParams": [
+        "height",
+        "layers",
+        "texture",
+        "tileSize",
+        "tileset",
+        "width"
+      ],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": true
+    },
+    {
       "type": "world.buildBridge",
       "capability": "scene.edit",
       "determinism": "DETERMINISTIC",
@@ -1238,6 +1301,91 @@
       ]
     },
     {
+      "type": "Camera2D",
+      "fields": [
+        {
+          "name": "zoom",
+          "type": "number",
+          "default": 1,
+          "min": 0.01
+        },
+        {
+          "name": "viewHeight",
+          "type": "number",
+          "default": 12,
+          "min": 0.1
+        },
+        {
+          "name": "followEntityId",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "name": "smoothing",
+          "type": "number",
+          "default": 0.12,
+          "min": 0,
+          "max": 1
+        },
+        {
+          "name": "bounds",
+          "type": "any",
+          "default": null
+        },
+        {
+          "name": "offsetX",
+          "type": "number",
+          "default": 0
+        },
+        {
+          "name": "offsetY",
+          "type": "number",
+          "default": 0
+        }
+      ]
+    },
+    {
+      "type": "CharacterController2D",
+      "fields": [
+        {
+          "name": "moveSpeed",
+          "type": "number",
+          "default": 6,
+          "min": 0
+        },
+        {
+          "name": "jumpSpeed",
+          "type": "number",
+          "default": 13,
+          "min": 0
+        },
+        {
+          "name": "gravity",
+          "type": "number",
+          "default": 30,
+          "min": 0
+        },
+        {
+          "name": "maxFallSpeed",
+          "type": "number",
+          "default": 22,
+          "min": 0
+        },
+        {
+          "name": "coyoteTime",
+          "type": "number",
+          "default": 0.1,
+          "min": 0
+        },
+        {
+          "name": "jumpBufferTime",
+          "type": "number",
+          "default": 0.12,
+          "min": 0
+        }
+      ]
+    },
+    {
       "type": "Collider",
       "fields": [
         {
@@ -1262,6 +1410,49 @@
             "y": 0,
             "z": 0
           }
+        },
+        {
+          "name": "isTrigger",
+          "type": "boolean",
+          "default": false
+        }
+      ]
+    },
+    {
+      "type": "Collider2D",
+      "fields": [
+        {
+          "name": "shape",
+          "type": "string",
+          "default": "aabb"
+        },
+        {
+          "name": "sizeX",
+          "type": "number",
+          "default": 1,
+          "min": 0.01
+        },
+        {
+          "name": "sizeY",
+          "type": "number",
+          "default": 1,
+          "min": 0.01
+        },
+        {
+          "name": "radius",
+          "type": "number",
+          "default": 0.5,
+          "min": 0.01
+        },
+        {
+          "name": "offsetX",
+          "type": "number",
+          "default": 0
+        },
+        {
+          "name": "offsetY",
+          "type": "number",
+          "default": 0
         },
         {
           "name": "isTrigger",
@@ -1364,6 +1555,27 @@
         },
         {
           "name": "receiveShadow",
+          "type": "boolean",
+          "default": true
+        }
+      ]
+    },
+    {
+      "type": "MovingPlatform2D",
+      "fields": [
+        {
+          "name": "points",
+          "type": "any",
+          "default": []
+        },
+        {
+          "name": "speed",
+          "type": "number",
+          "default": 2,
+          "min": 0
+        },
+        {
+          "name": "pingpong",
           "type": "boolean",
           "default": true
         }
@@ -1543,6 +1755,137 @@
           "name": "surface",
           "type": "string",
           "default": "dirt"
+        }
+      ]
+    },
+    {
+      "type": "SpriteRenderer",
+      "fields": [
+        {
+          "name": "texture",
+          "type": "assetRef",
+          "default": {
+            "assetId": ""
+          }
+        },
+        {
+          "name": "sheet",
+          "type": "any",
+          "default": null
+        },
+        {
+          "name": "animation",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "name": "frame",
+          "type": "number",
+          "default": 0,
+          "min": 0
+        },
+        {
+          "name": "flipX",
+          "type": "boolean",
+          "default": false
+        },
+        {
+          "name": "flipY",
+          "type": "boolean",
+          "default": false
+        },
+        {
+          "name": "layer",
+          "type": "string",
+          "default": "Default"
+        },
+        {
+          "name": "orderInLayer",
+          "type": "number",
+          "default": 0
+        },
+        {
+          "name": "ySort",
+          "type": "boolean",
+          "default": false
+        },
+        {
+          "name": "pivotX",
+          "type": "number",
+          "default": 0.5,
+          "min": 0,
+          "max": 1
+        },
+        {
+          "name": "pivotY",
+          "type": "number",
+          "default": 0.5,
+          "min": 0,
+          "max": 1
+        },
+        {
+          "name": "playing",
+          "type": "boolean",
+          "default": true
+        },
+        {
+          "name": "speed",
+          "type": "number",
+          "default": 1,
+          "min": 0
+        },
+        {
+          "name": "color",
+          "type": "color",
+          "default": "#ffffff"
+        }
+      ]
+    },
+    {
+      "type": "Tilemap",
+      "fields": [
+        {
+          "name": "tileset",
+          "type": "any",
+          "default": null
+        },
+        {
+          "name": "texture",
+          "type": "assetRef",
+          "default": {
+            "assetId": ""
+          }
+        },
+        {
+          "name": "width",
+          "type": "number",
+          "default": 1,
+          "min": 1
+        },
+        {
+          "name": "height",
+          "type": "number",
+          "default": 1,
+          "min": 1
+        },
+        {
+          "name": "tileSize",
+          "type": "number",
+          "default": 1,
+          "min": 0.01
+        },
+        {
+          "name": "layers",
+          "type": "any",
+          "default": [
+            {
+              "name": "ground",
+              "collision": true,
+              "tiles": [
+                0
+              ]
+            }
+          ]
         }
       ]
     },
@@ -5468,6 +5811,7 @@
       "interact",
       "pickup",
       "questComplete",
+      "respawn",
       "talk",
       "trigger"
     ],
@@ -5512,6 +5856,7 @@
           "executeScriptSwap",
           "fireTrigger",
           "fixedStep",
+          "fixedStep2D",
           "flushScripts",
           "hideConsumed",
           "initScripts",
@@ -5535,6 +5880,7 @@
           "stop",
           "swapScripts",
           "syncRenderScene",
+          "twoDState",
           "updateAnimators"
         ],
         "getters": [
@@ -7157,7 +7503,8 @@
       ],
       "@aether/asset-pipeline": [
         "@aether/animation",
-        "@aether/engine-core"
+        "@aether/engine-core",
+        "@aether/two-d"
       ],
       "@aether/build-export": [
         "@aether/engine-core",
@@ -7216,6 +7563,7 @@
         "@aether/animation",
         "@aether/engine-core",
         "@aether/terrain",
+        "@aether/two-d",
         "three"
       ],
       "@aether/runtime": [
@@ -7223,7 +7571,8 @@
         "@aether/engine-core",
         "@aether/physics",
         "@aether/renderer",
-        "@aether/scripting"
+        "@aether/scripting",
+        "@aether/two-d"
       ],
       "@aether/scripting": [
         "@aether/engine-core"
@@ -7417,8 +7766,8 @@
     }
   ],
   "counts": {
-    "commands": 51,
-    "components": 20,
+    "commands": 55,
+    "components": 26,
     "scriptNodes": 64,
     "backendRoutes": 117,
     "generators": 7

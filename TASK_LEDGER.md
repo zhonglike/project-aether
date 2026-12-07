@@ -135,3 +135,10 @@
 - 内容：@aether/animation（AnimatorRuntime 确定性状态机/交叉淡化/exitTime/trigger/根运动积分、inspectGltfAnimation 蒙皮结构校验、CPU 蒙皮数值证据）；engine-core Animator 组件+4 条 M0 命令 animation.setStateMachine/setState/setParameter/setPlayback（scene.edit 门、非法状态机拒绝）；renderer SkeletalAnimator 每实体 SkeletonUtils 克隆+独立 mixer、外部混合模式、本地预览覆盖、卸载零悬空；M2 导入蒙皮校验+动画元数据；运行时玩家/NPC 参数驱动与根运动驱动；编辑器动画面板（zh/en 对等）；原创程序化示例（英雄 16 关节/机器人 12 关节四足）可玩通关+复用场景+24 角色性能基线。
 - 证据：animation 18/18、engine-core 257/257、renderer 13/13、asset-pipeline 20/20、runtime 54/54、modeling 54/54、build-export 20/20、visual-novel 42/42、localization 18/18；E2E e2e-g3-animation ALL PASS + e2e-g3-browser PASS（截图 docs/evidence/g3/）；能力清单重生 verify OK（51 命令/20 组件）；指南第 17 章；docs/G3_REPORT.md。
 - 边界：GPU 真机 NOT VERIFIED、morph 权重不参与状态机混合、多皮肤根轨道取首个检出、无重定向/IK（TD-039）。
+
+## G2 2D 管线（2.3.0 模块 2，2026-12-07，分支 g2-2d-pipeline，待桥接 #33 审查）
+
+- 状态：IMPLEMENTED + TESTED（未自批；不推送、不发布，待桥接裁决）。软件渲染范围 VERIFIED 证据齐备；GPU 真机 NOT VERIFIED。
+- 内容：@aether/two-d（坐标/相机/排序/帧动画复用 G3 AnimatorRuntime/tilemap/扫掠碰撞防穿隧/平台控制器/输入闩锁）；engine-core 6 组件+4 条 twod.* M0 命令（paintTiles 原子、component.set 深校验）；runtime TwoDSession 确定性平台模拟；renderer 正交 2D 路径（缺纹理洋红+具名错误）；资产管线精灵表切片校验；编辑器 2D 面板（zh/en 70 键对等）；原创程序化示例 Meadow Dash 通关+Night Yard 复用+200×60/300 精灵性能基线。
+- 证据：two-d 27/27、engine-core 269/269、runtime 64/64、renderer 20/20、asset-pipeline 21/21、localization 18/18、visual-novel 42/42；E2E e2e-g2-twod ALL PASS + e2e-g2-browser PASS（截图 docs/evidence/g2/）；G3 回归（animation 18/18+e2e-g3 ALL PASS）、M34 回归（multiplayer 28/28+e2e-m34 PASS）；能力清单重生（55 命令/26 组件）；指南第 18 章；docs/G2_REPORT.md。
+- 边界：GPU 真机 NOT VERIFIED、圆形静态碰撞体 AABB 近似、无 2D 骨骼变形/光照/等距六角/关节（TD-040）。

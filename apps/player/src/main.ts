@@ -517,6 +517,7 @@ async function main(): Promise<void> {
 
   let last = performance.now();
   let switching = false;
+  let syncing = false;
   const loop = (now: number) => {
     requestAnimationFrame(loop);
     const dt = Math.min(0.1, (now - last) / 1000);
@@ -638,7 +639,17 @@ async function main(): Promise<void> {
     updateHud();
     renderSubtitles();
     if (runtime.renderScene) {
-      void backend.syncScene(runtime.renderScene, resolveAsset).then(() => backend.render());
+      // Guard against overlapping syncs: scene sync is async (asset
+      // loads); launching one per frame piles up redundant work and
+      // delays first complete sync. Render every frame with the
+      // latest synced state.
+      if (!syncing) {
+        syncing = true;
+        void backend.syncScene(runtime.renderScene, resolveAsset)
+          .catch(() => { /* sync errors surface via backend stats */ })
+          .finally(() => { syncing = false; });
+      }
+      backend.render();
     }
   };
 

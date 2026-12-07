@@ -2,6 +2,8 @@
 
 更新：2026-12-05（Phase 6：M27 插件 SDK IMPLEMENTED+TESTED 待桥接 #27 裁决；M35 PASS WITH ACTIONS #26 收官；M34 审查 #24 PASS WITH ACTIONS 已收官；大逃杀 FPS 已按所有者纠正拆为独立项目《潮汐战场》，不在本计划台账内）
 
+0-G2. **G2 2D 管线已完成待裁决**：docs/G2_REPORT.md 送桥接 #33（分支 g2-2d-pipeline，未推送，待主 Agent 合并+送桥）；#33 PASS 后按 2.3.0 序进 G1 RPG。G2 边界：GPU 真机 NOT VERIFIED（TD-040）、圆形静态碰撞体 AABB 近似、无 2D 骨骼变形/光照/等距六角/关节。
+
 0-G3. **G3 骨骼动画已完成待裁决**：docs/G3_REPORT.md 送桥接 #32（分支 g3-skeletal-animation，未推送，待主 Agent 合并+送桥）；#32 PASS 后按 2.3.0 序进 G2 2D。G3 边界：GPU 真机 NOT VERIFIED（TD-039）、morph 权重不参与状态机混合、多皮肤根轨道取首个检出、无重定向/IK。
 
 0. **M27 已完成待裁决**：docs/M27_REPORT.md 送桥接 #27（分支 m27-plugin-sdk，未推送，待主 Agent 合并+送桥）；#27 PASS 后送 P6 检查点（Phase 7 序 M18→M28→M22→M23→M10→M12→M29→M11→M20→M21→M19→M24→M25）。M27 边界：仅本地插件（无市场/托管/自动更新/付费服务）；原生/二进制插件不支持；沙箱进程级隔离非内核隔离（M29）；Windows 沙箱 NOT VERIFIED 待所有者 PC；插件脚本节点在导出玩家/预览 Worker 明确拒绝（UNSUPPORTED_NODE），预览 Worker 桥接为后续工作；插件按场景安装（无跨场景注册表）。**M35 已收官（#26 PASS WITH ACTIONS）**：M35 边界：AI 翻译 PARTIALLY VERIFIED 待凭据（审核队列已验）、RTL 布局镜像未验、屏幕阅读器 3D 游玩不在范围、编辑器片段键翻译上下文清理为低优先债务。**M34 已收官（#24 PASS WITH ACTIONS）**：边界已写入 PLATFORM_MATRIX（A25-01 已执行）；20Hz 为合作基线。审查存档 docs/reviews/BR_FPS_REVIEW_BRIDGE_024_025.md（其中游戏部分已被所有者纠正取代：M39/M40 编号作废，游戏以独立项目《潮汐战场》自有 M/P 体系推进，仅以本引擎为技术底座）。M34 已知限制：NAT/TLS/公网匹配不在范围、对话任务进度重启清零、恢复化身重生、Windows 联机待真机（TD-010 门控）、LAN 真实延迟未验证。Windows 待所有者 PC §10 清单（deploy 重跑/场景全链哈希/winlock W1–W6/walLockMechanism/Windows pytest）。Web 升 SUPPORTED 需真机 GPU + 多浏览器证据。考试游戏关卡软性（KI-2026-12-05-EXAM-GATE）待指南维护者后续处理（冻结产物未改）；M34/M35/M27 后需独立 Agent 回归 Ember Vale 或新考试游戏（审查 #23 治理）。
