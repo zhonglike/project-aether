@@ -239,6 +239,27 @@ describe('durability of decisions & permissions (CP-T65..T67, T69, T59, T61)', (
     expect(r).toMatchObject({ status: 'rejected', code: ERR.PERMISSION_REVOKED });
   });
 
+  it('M28: permission state survives checkpoint + restart (grants and revocations)', async () => {
+    const { store, ex } = await openExecutor();
+    await ex.grantPermission('bob', 'scene.edit');
+    await ex.revokePermission('alice', 'scene.edit');
+    const epochBefore = ex.permissions.epoch;
+    // Two checkpoints retire the WAL segments holding the grant/revoke
+    // records; permission state must come from the checkpoint snapshot.
+    store.checkpoint(ex.getState(), ex.currentRevision, ex.permissions.epoch, ex.exportCheckpointState());
+    await ex.submit(cmdAt(ex, { type: 'entity.create', params: { entityId: 'e1', name: 'A' } }));
+    store.checkpoint(ex.getState(), ex.currentRevision, ex.permissions.epoch, ex.exportCheckpointState());
+    store.close();
+    const { ex: ex2 } = await openExecutor();
+    expect(ex2.permissions.has('bob', 'scene.edit')).toBe(true);
+    expect(ex2.permissions.has('alice', 'scene.edit')).toBe(false);
+    expect(ex2.permissions.epoch).toBe(epochBefore);
+    const r = await ex2.submit(cmdAt(ex2, { type: 'entity.rename', actor: 'alice', params: { entityId: 'e1', name: 'X' } }));
+    expect(r).toMatchObject({ status: 'rejected', code: ERR.PERMISSION_REVOKED });
+    const ok = await ex2.submit(cmdAt(ex2, { type: 'entity.rename', actor: 'bob', params: { entityId: 'e1', name: 'Y' } }));
+    expect(ok.status).toBe('committed');
+  });
+
   it('CP-T59/CP-T24: transaction retry after restart returns original result', async () => {
     const { store, ex } = await openExecutor();
     const tx = {

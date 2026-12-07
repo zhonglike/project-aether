@@ -16,7 +16,13 @@ export type AuditAction =
   | 'compat.reject'
   | 'asset.version'
   | 'project.open'
-  | 'audit.verify';
+  | 'audit.verify'
+  | 'backup.create'
+  | 'backup.restore'
+  | 'backup.verify'
+  | 'backup.drill'
+  | 'backup.prune'
+  | 'backup.recover';
 
 export interface AuditRecord {
   seq: number;

@@ -138,6 +138,12 @@ export interface CheckpointExecutorState {
   txIdempotency: { transactionId: string; fingerprint: string; result: SubmitResult }[];
   undo: Record<string, SerializedUndoEntry[]>;
   redo: Record<string, (SerializedUndoEntry & { invalidatedBy?: string })[]>;
+  /**
+   * Permission state at checkpoint time (M28). Optional for backward
+   * compatibility with executor-state files written before M28;
+   * absent = rebuild from initial grants + retained WAL records.
+   */
+  permissions?: { epoch: number; grants: Record<string, string[]>; everGranted: Record<string, string[]> };
 }
 
 export interface SerializedUndoEntry {
@@ -264,6 +270,25 @@ export class PermissionState {
     const grants: Record<string, string[]> = {};
     for (const [a, caps] of this.grants) grants[a] = [...caps];
     return { epoch: this.epoch, grants };
+  }
+  /**
+   * Full permission state for checkpoint persistence (M28): WAL
+   * permission records before a checkpoint anchor are not replayed on
+   * recovery, so the checkpoint must carry the permission state itself
+   * or grants would silently vanish across checkpoint+restart.
+   */
+  exportState(): { epoch: number; grants: Record<string, string[]>; everGranted: Record<string, string[]> } {
+    const grants: Record<string, string[]> = {};
+    for (const [a, caps] of this.grants) grants[a] = [...caps];
+    const everGranted: Record<string, string[]> = {};
+    for (const [a, caps] of this.everGranted) everGranted[a] = [...caps];
+    return { epoch: this.epoch, grants, everGranted };
+  }
+  /** Seed from a checkpoint snapshot before replaying newer records. */
+  restoreState(s: { epoch: number; grants: Record<string, string[]>; everGranted: Record<string, string[]> }): void {
+    this.grants = new Map(Object.entries(s.grants).map(([a, caps]) => [a, new Set(caps)]));
+    this.everGranted = new Map(Object.entries(s.everGranted).map(([a, caps]) => [a, new Set(caps)]));
+    this.epoch = Math.max(this.epoch, s.epoch);
   }
 }
 
@@ -397,6 +422,7 @@ export class CommandExecutor {
     this.redoStacks.clear();
     this.timeline = [];
     if (checkpointState) {
+      if (checkpointState.permissions) this.permissions.restoreState(checkpointState.permissions);
       for (const e of checkpointState.idempotency) this.terminal.set(e.commandId, { fingerprint: e.fingerprint, result: e.result });
       for (const e of checkpointState.txIdempotency) this.txTerminal.set(e.transactionId, { fingerprint: e.fingerprint, result: e.result });
       for (const [actor, entries] of Object.entries(checkpointState.undo)) {
@@ -1079,6 +1105,39 @@ export class CommandExecutor {
     });
   }
 
+  /**
+   * M28 restore support: re-apply revocations that happened after a
+   * backup point so restoring older scene files can never resurrect a
+   * revoked grant (bridge #27 hard fail: permission resurrection).
+   * Tombstone records are appended to the WAL with epochs strictly
+   * above `epochFloor` (the pre-restore live epoch), so the permission
+   * epoch is monotonic across the restore and every tombstone is a
+   * durable, replayable permission record — recovery reproduces the
+   * reconciled state exactly. Revoking a capability that is not
+   * currently granted still records the tombstone (epoch advances),
+   * keeping the operation idempotent under replay.
+   */
+  applyPermissionTombstones(
+    revocations: { actor: string; capability: string }[],
+    epochFloor: number,
+  ): Promise<{ epoch: number; applied: { actor: string; capability: string; epoch: number }[] }> {
+    return this.enqueue(async () => {
+      const applied: { actor: string; capability: string; epoch: number }[] = [];
+      let nextEpoch = Math.max(this.permissions.epoch, epochFloor);
+      for (const r of revocations) {
+        nextEpoch += 1;
+        const rec: PermissionRecord = { kind: 'permission', action: 'revoke', actor: r.actor, capability: r.capability, epoch: nextEpoch };
+        await this.persistence.append(rec);
+        this.pushTimeline(rec, false);
+        this.fenceCheck?.();
+        this.permissions.applyRecord(rec);
+        this.onAudit?.({ event: 'permission-revoke-tombstone', actor: r.actor, capability: r.capability, epoch: rec.epoch });
+        applied.push({ actor: r.actor, capability: r.capability, epoch: rec.epoch });
+      }
+      return { epoch: this.permissions.epoch, applied };
+    });
+  }
+
   /** Serialize idempotency + undo/redo state for checkpoint persistence (R22-2). */
   exportCheckpointState(): CheckpointExecutorState {
     const undo: Record<string, SerializedUndoEntry[]> = {};
@@ -1091,6 +1150,7 @@ export class CommandExecutor {
       idempotency: [...this.terminal.entries()].map(([commandId, v]) => ({ commandId, fingerprint: v.fingerprint, result: v.result })),
       txIdempotency: [...this.txTerminal.entries()].map(([transactionId, v]) => ({ transactionId, fingerprint: v.fingerprint, result: v.result })),
       undo, redo,
+      permissions: this.permissions.exportState(),
     };
   }
 

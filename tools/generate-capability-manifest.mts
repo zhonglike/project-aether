@@ -63,7 +63,8 @@ import { runDoctor } from './cli/src/doctor.js';
 import { checkForUpdate } from './cli/src/update-check.js';
 import {
   ENGINE_VERSION as VERSIONING_ENGINE_VERSION, SDK_VERSION as VERSIONING_SDK_VERSION,
-  VERSION_NUMBERING_RULE, VersionStore, assessCompatibility, assessEngineLine,
+  VERSION_NUMBERING_RULE, VersionStore, BackupStore, BACKUP_FORMAT_VERSION,
+  BACKUP_STORE_FORMAT_VERSION, assessCompatibility, assessEngineLine,
   assessProjectOpen, listFormats, migrateData, nextFeatureVersion, nextPatchVersion,
   versionBumpKind, versionInfo,
 } from '../packages/versioning/src/index.js';
@@ -213,7 +214,7 @@ const backend = parseBackend();
 // ---- CLI ----------------------------------------------------------------------
 function parseCli(): { commands: unknown[]; doctorChecks: { id: string; title: string }[] } {
   const src = read('tools/cli/src/cli.ts');
-  for (const c of ['doctor', 'update-check', 'version']) {
+  for (const c of ['doctor', 'update-check', 'version', 'backup']) {
     if (!src.includes(`cmd === '${c}'`)) fail(`CLI command ${c} not found in cli.ts`);
   }
   const doctorOptions = [...src.matchAll(/a === '(--[a-z-]+)'/g)].map((m) => m[1]!);
@@ -243,6 +244,14 @@ function parseCli(): { commands: unknown[]; doctorChecks: { id: string; title: s
         exitCodes: { '0': 'ok (check: compatible or migration required)', '1': 'check/audit failed or rollback incomplete', '2': 'usage error' },
         mutates: true,
         notes: 'M18 version management. info/list/diff/audit/check are read-only; migrate/snapshot/rollback mutate. Snapshot/rollback refuse scenes held by a Core Host and always preserve newer data first; restore applies through the M0 scene.restoreVersion command.',
+      },
+      {
+        name: 'backup',
+        usage: 'aether backup <create|list|verify|restore|restore-new|rollback-restore|drill|prune> --project <dir> [--json] [--project-id <id>] [--label <text>] [--backup <id>] [--keep-last <n>] [--target <dir>] [--actor <name>]',
+        options: [...new Set(doctorOptions.filter((o) => ['--project', '--project-id', '--json', '--label', '--backup', '--keep-last', '--target', '--actor'].includes(o)))].sort(),
+        exitCodes: { '0': 'ok', '1': 'verify/drill failed, restore incomplete or refused, prune refused', '2': 'usage error' },
+        mutates: true,
+        notes: 'M28 disaster recovery (offline path). list is read-only; verify/drill never touch live data. create/restore/prune refuse scenes held by a Core Host (use the backend/editor for live projects). Restore always creates a pre-restore recovery point, keeps post-backup permission revocations revoked, and reports partial failure per scene with the journal retained for resume/rollback.',
       },
     ],
     doctorChecks: report.checks.map((c) => ({ id: c.id, title: c.title })),
@@ -406,6 +415,14 @@ const manifest = {
     ],
     classes: { VersionStore: protoSurface(VersionStore) },
     notes: 'Four version domains stay distinct: engine (X.Y.Z numbering rule), project (monotonic snapshot counter + manifest format), resource (registered data formats + per-asset content versions), SDK (plugin API version). Compatibility verdicts are explicit; rollback preserves newer data first and restores only through the M0 scene.restoreVersion command (capability scene.admin).',
+  },
+  backups: {
+    backupFormatVersion: BACKUP_FORMAT_VERSION,
+    backupStoreFormatVersion: BACKUP_STORE_FORMAT_VERSION,
+    classes: { BackupStore: protoSurface(BackupStore) },
+    restoreModes: ['in-place', 'fresh'],
+    backupKinds: ['full', 'pre-restore'],
+    notes: 'M28 disaster recovery on M18 mechanisms (no second version authority). Backups are content-addressed: every backup is logically full (per-file sha256 manifest) while storage is incremental via blob dedup. Each backup point anchors an M18 snapshot and copies the version/audit store. Restore verifies before touching live data, refuses incompatible backups with a compat.reject audit record, creates a pre-restore recovery point, swaps scene dirs under a journal (interruption leaves an explicit resumable/rollbackable state), applies permission tombstones so post-backup revocations never resurrect (tombstone epochs exceed the pre-restore live epoch), and reports partial failure per scene — never as overall success. Prune verifies the newest kept backup first and never deletes the last usable backup. All backup/restore/verify/drill/prune events enter the M18 hash-chain audit; the live chain is preserved and extended across in-place restore. Backend restore-class endpoints require scene.admin on every project scene (default-deny).',
   },
   runtime: {
     fixedDt: FIXED_DT,
@@ -733,6 +750,14 @@ function buildApiReference(m: typeof manifest): string {
   lines.push(table(['Function', 'Module'], (m.versioning.functions as { name: string; module: string }[]).map((f) => [`\`${f.name}\``, f.module])));
   lines.push('');
   lines.push(`VersionStore methods: ${m.versioning.classes.VersionStore.methods.map((x: string) => `\`${x}\``).join(', ')}.`);
+  lines.push('');
+  lines.push('## Disaster recovery (backups)');
+  lines.push('');
+  lines.push(`Backup format v${m.backups.backupFormatVersion} · backup-store format v${m.backups.backupStoreFormatVersion}. Restore modes: ${m.backups.restoreModes.map((x: string) => `\`${x}\``).join(', ')}. Backup kinds: ${m.backups.backupKinds.map((x: string) => `\`${x}\``).join(', ')}.`);
+  lines.push('');
+  lines.push(`BackupStore methods: ${m.backups.classes.BackupStore.methods.map((x: string) => `\`${x}\``).join(', ')}.`);
+  lines.push('');
+  lines.push(m.backups.notes);
   lines.push('');
   lines.push('## Runtime classes');
   lines.push('');

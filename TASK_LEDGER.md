@@ -62,8 +62,8 @@
 | M34 Multiplayer | Phase 6 | IMPLEMENTED+TESTED（桥接就绪待 #24）：权威联机（意图→M0、会话/令牌/防重放/限流、角色吊销、快照+增量、崩溃恰好一次）、TCP/WS、编辑器面板、玩家加入；multiplayer 28/28、多进程 E2E PASS、压力 8/16 PASS（ack p95 32/64ms、0 断线）、浏览器 E2E PASS；FID-03 导出处置闭环（T01..T10/B01..B06+E2E） | docs/M34_REPORT.md、docs/evidence/m34/ |
 | M35 Localization/A11y | Phase 6 | PASS WITH ACTIONS（审查 #26 收官）：本地化核心（回退链/缺键标记/占位/复数/JSON·CSV 往返/审核队列）、编辑器 1145 键 zh·en 对等+玩家 zh/en/de 实时切换、脚本/世界 textKey+编译警告、导出含 locale 资源；无障碍：UI 缩放/键盘导航/焦点指示/WCAG AA 对比度 40/40 修复/字幕/减少动态/图标+文本状态/按键重映射；M35-T01..T26 + 浏览器 E2E（zh/en 通关、德语溢出）PASS；AI 翻译/RTL 镜像 PARTIALLY VERIFIED | docs/M35_REPORT.md、docs/evidence/m35/ |
 | M27 Plugin SDK | Phase 6 | IMPLEMENTED+TESTED（桥接就绪待 #27）：plugin-sdk（清单校验/恶意语料、semver、11 权限目录、类型化 API+线协议、兼容检查）+ plugin-host（事务存储+哈希链审计、依赖解析、子进程沙箱、能力门、撤销线性化）；M14 外部节点（徽章三层强制）；Core Host IPC+后端路由+编辑器插件面板；安全矩阵 T20..T32+节点 T40..T44+架构 T50..T54 全过，E2E 32 项 PASS；边界：本地限定、原生插件不支持、Windows 沙箱 NOT VERIFIED、预览 Worker 节点桥接未实现（TD-035） | docs/M27_REPORT.md、docs/evidence/m27/ |
-| M18 Versioning | Phase 7 | NOT STARTED | — |
-| M28 Backup/DR | Phase 7 | NOT STARTED | — |
+| M18 Versioning | Phase 7 | IMPLEMENTED+TESTED（#30 PASS WITH ACTIONS） | docs/M18_REPORT.md |
+| M28 Backup/DR | Phase 7 | IMPLEMENTED+TESTED（待桥接 #31） | docs/M28_REPORT.md |
 | M22 Universal FS | Phase 7 | NOT STARTED | — |
 | M23 Env Manager | Phase 7 | NOT STARTED | — |
 | M10 WSL | Phase 7 | NOT STARTED | — |
@@ -121,3 +121,10 @@
 - 内容：@aether/versioning（四域注册表/兼容判定/迁移框架/哈希链审计/快照与非破坏回滚/场景+项目 diff/资产版本索引；所有者版本号规则：大更新进第二位、小更新进第三位，同 X.Y 线兼容、旧线按格式迁移、新线拒绝，assessEngineLine/assessProjectOpen+回滚新线守卫）；engine-core 新增 scene.restoreVersion 命令（scene.admin，M0 权威路径，expectedCurrentHash 防覆盖）；后端 schema 迁移（v1 基线收养+v2 scenes.format_version，校验和+事务回滚）与版本端点（info/list/diff/audit/snapshot/rollback，含 versionRule 与 projectOpen，经 version-op 单一写实现+Host M0 恢复）；CLI aether version 全子命令（info 显示规则、check 报项目打开判定）；编辑器「版本」面板（快照/diff/回滚确认/审计状态/下一大·小版本与打开判定，zh/en 键对等）。
 - 证据：versioning 23/23、engine-core 249/249、后端 pytest 25/25、E2E e2e-m18-versioning + e2e-m18-editor PASS；能力清单重生（47 命令/109 路由）verify OK；指南第 15 章；docs/M18_REPORT.md、docs/evidence/m18/。
 - 边界：多场景回滚非跨场景事务、快照全量副本、CLI 需关场景、Windows 真机未验（TD-037）。
+
+## M28 灾备（Phase 7 第二模块，2026-12-07，aether-m28 worktree，待桥接 #31 审查）
+
+- 状态：IMPLEMENTED + TESTED（未自批；不推送、不发布，待桥接裁决）。
+- 内容：@aether/versioning BackupStore（内容寻址 blob 存储+逐文件哈希清单+已验证切点、备份点锚定 M18 快照、版本/审计存储整份复制；恢复：预检验证与兼容拒绝（compat.reject 审计）、pre-restore 恢复点、日志化逐场景 swap+trash 保全、权限墓碑（epoch>恢复前活 epoch、无复活）、部分失败显式报告、中断续跑/回退、新位置恢复；verify/drill/prune（验证后删、永不删最后可用备份、blob GC）；全事件入 M18 哈希链审计）；engine-core 权限状态纳入 checkpoint 持久化（修复锚点前权限记录重启丢失）；后端备份端点（恢复类 scene.admin 默认拒绝门、create 经 Host checkpoint、backup-op 单一写实现）；CLI aether backup 全子命令；编辑器 Backups 页签（zh/en 对等）。
+- 证据：versioning 43/43、engine-core 250/250、后端 test_m28_backups 3/3、E2E e2e-m28-backup（真 SIGKILL 中断恢复，31 项检查）+ e2e-m28-editor PASS；能力清单重生 verify OK（47 命令/110 路由）；指南第 16 章；docs/M28_REPORT.md、docs/evidence/m28/。
+- 边界：跨场景恢复非单事务（TD-037 保持 OPEN）、restore-new 场景 id 冲突 409、后端 DB 不在备份范围、Windows 真机未验（TD-038）。

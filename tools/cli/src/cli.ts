@@ -5,6 +5,7 @@ import * as path from 'node:path';
 import { renderDoctorReport, runDoctor } from './doctor.js';
 import { checkForUpdate, renderUpdateStatus, writeUpdateStatus } from './update-check.js';
 import { runVersionCommand, type VersionCliOptions } from './version.js';
+import { runBackupCommand, type BackupCliOptions } from './backup.js';
 
 function usage(): string {
   return [
@@ -14,6 +15,7 @@ function usage(): string {
     '  aether doctor [--project <dir>] [--json] [--strict]',
     '  aether update-check [--project <dir>] [--data-dir <dir>] [--json] [--timeout-ms <n>]',
     '  aether version <info|list|diff|audit|check|migrate|snapshot|rollback> --project <dir> [--json]',
+    '  aether backup <create|list|verify|restore|restore-new|rollback-restore|drill|prune> --project <dir> [--json]',
     '',
     'doctor 只读检查项目健康（环境/结构/依赖/配置/资产引用/许可/测试清单），',
     '只打印修复建议、永不自动执行。退出码：0 健康 / 1 有问题 / 2 检查失败。',
@@ -103,6 +105,34 @@ async function main(argv: string[]): Promise<number> {
     }
     try {
       return await runVersionCommand(sub, opts);
+    } catch (e) {
+      console.error(e instanceof Error ? e.message : String(e));
+      return 1;
+    }
+  }
+  if (cmd === 'backup') {
+    const [sub, ...vrest] = rest;
+    if (!sub) { console.error('aether backup requires a subcommand (create|list|verify|restore|restore-new|rollback-restore|drill|prune)'); return 2; }
+    const opts: BackupCliOptions = { projectDir: process.cwd(), json: false, actor: 'owner' };
+    for (let i = 0; i < vrest.length; i++) {
+      const a = vrest[i]!;
+      const need = (name: string): string => {
+        const v = vrest[++i];
+        if (!v) throw new Error(`${name} requires a value`);
+        return v;
+      };
+      if (a === '--project') opts.projectDir = path.resolve(need('--project'));
+      else if (a === '--project-id') opts.projectId = need('--project-id');
+      else if (a === '--json') opts.json = true;
+      else if (a === '--label') opts.label = need('--label');
+      else if (a === '--backup') opts.backupId = need('--backup');
+      else if (a === '--keep-last') opts.keepLast = Number.parseInt(need('--keep-last'), 10);
+      else if (a === '--target') opts.targetDir = need('--target');
+      else if (a === '--actor') opts.actor = need('--actor');
+      else { console.error(`unknown option: ${a}`); return 2; }
+    }
+    try {
+      return await runBackupCommand(sub, opts);
     } catch (e) {
       console.error(e instanceof Error ? e.message : String(e));
       return 1;

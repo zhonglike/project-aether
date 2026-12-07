@@ -400,6 +400,8 @@ VERSION_FORMATS = [
     {"formatId": "aether.project-manifest", "domain": "project", "currentVersion": 1, "minReadableVersion": 1},
     {"formatId": "aether.version-store", "domain": "project", "currentVersion": 1, "minReadableVersion": 1},
     {"formatId": "aether.backend-db", "domain": "resource", "currentVersion": 2, "minReadableVersion": 1},
+    {"formatId": "aether.backup", "domain": "project", "currentVersion": 1, "minReadableVersion": 1},
+    {"formatId": "aether.backup-store", "domain": "project", "currentVersion": 1, "minReadableVersion": 1},
 ]
 
 
@@ -599,6 +601,200 @@ def rollback_version(project_id: str, body: RollbackRequest, x_aether_token: str
     })
     db.audit(actor, None, "version.rollback", {"projectId": project_id, "targetVersion": body.targetVersion, "ok": finish["result"]["ok"]})
     return finish
+
+
+# ---- M28 disaster recovery -------------------------------------------------
+# Project-level backups on M18 mechanisms (no second version authority):
+# content-addressed blob store + per-file-hash manifests anchored to M18
+# snapshots; restore swaps scene dirs under a journal with a pre-restore
+# recovery point, permission tombstones (no resurrection), and explicit
+# partial-failure reporting. All writes go through tools/backup-op.mts
+# (single TS writer). Restore-class operations require scene.admin on
+# every project scene (default-deny), checked against the live Core Host
+# permission snapshot before anything is closed or moved.
+
+
+def _backup_op(op: str, project_id: str, payload: dict | None = None, extra: list[str] | None = None) -> dict:
+    """Run tools/backup-op.mts. Partial results (ok:false with a result
+    payload) are returned, not raised; hard refusals raise 422."""
+    import json as _json
+    import subprocess
+    import tempfile
+
+    cmd = resolve_host_command() + [
+        str(REPO_ROOT / "tools" / "backup-op.mts"), op,
+        "--project-dir", str(_project_dir(project_id)),
+        "--project-id", project_id,
+    ]
+    payload_file = None
+    if payload is not None:
+        fd, payload_file = tempfile.mkstemp(prefix="aether-backup-payload-", suffix=".json")
+        with os.fdopen(fd, "w") as f:
+            _json.dump(payload, f)
+        cmd += ["--payload", payload_file]
+    if extra:
+        cmd += extra
+    try:
+        proc = subprocess.run(cmd, cwd=str(REPO_ROOT), capture_output=True, text=True, timeout=300)
+    except subprocess.TimeoutExpired:
+        raise HTTPException(status_code=504, detail=f"backup-op {op} timed out")
+    finally:
+        if payload_file:
+            try:
+                os.unlink(payload_file)
+            except OSError:
+                pass
+    try:
+        result = _json.loads(proc.stdout.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        raise HTTPException(status_code=502, detail=f"backup-op {op} failed: {proc.stdout[-300:]} {proc.stderr[-300:]}")
+    if "result" in result or "verify" in result or "manifest" in result or "backups" in result or "journal" in result:
+        return result
+    if not result.get("ok"):
+        raise HTTPException(status_code=422, detail=result.get("error", f"backup-op {op} failed"))
+    return result
+
+
+def _require_scene_admin(project_id: str, actor: str) -> None:
+    """Default-deny gate for restore-class operations: the actor must
+    hold scene.admin on every scene of the project (live host snapshot)."""
+    for scene in db.list_scenes(project_id):
+        client = host_client(scene, actor)
+        status = ipc_or_502(lambda: client.call("status"))
+        grants = (status.get("permissions") or {}).get("grants") or {}
+        if "scene.admin" not in grants.get(actor, []):
+            raise HTTPException(status_code=403, detail=f"actor {actor} lacks scene.admin on scene {scene['id']}")
+
+
+def _close_project_scenes(project_id: str, actor: str) -> None:
+    for scene in db.list_scenes(project_id):
+        try:
+            hosts.close_scene(scene["id"])
+        except HostCloseError as e:
+            db.audit(actor, scene["id"], "scene.close-failed", {"error": str(e)})
+            raise HTTPException(status_code=500, detail=f"scene close failed: {e}")
+
+
+def _project_or_404(project_id: str) -> dict:
+    project = db.get_project(project_id)
+    if not project:
+        raise HTTPException(status_code=404, detail="project not found")
+    return project
+
+
+class BackupCreateRequest(BaseModel):
+    label: str = "backup"
+
+
+class BackupRestoreNewRequest(BaseModel):
+    name: str
+
+
+class BackupPruneRequest(BaseModel):
+    keepLast: int
+
+
+@app.get("/api/projects/{project_id}/backups")
+def list_backups(project_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    authenticate(x_aether_token, x_aether_actor)
+    _project_or_404(project_id)
+    return _backup_op("list", project_id)
+
+
+@app.post("/api/projects/{project_id}/backups")
+def create_backup(project_id: str, body: BackupCreateRequest, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    project = _project_or_404(project_id)
+    # Anchor every scene at a fresh checkpoint through the Core Host
+    # (sole writer), then copy+verify via backup-op.
+    for scene in db.list_scenes(project_id):
+        client = host_client(scene, actor)
+        ipc_or_502(lambda: client.call("checkpoint"))
+    result = _backup_op("create", project_id, {
+        "actor": actor, "label": body.label,
+        "projectName": project["name"], "mode": "checkpointed",
+    })
+    db.audit(actor, None, "backup.create", {"projectId": project_id, "backupId": result["manifest"]["backupId"]})
+    return result
+
+
+@app.post("/api/projects/{project_id}/backups/{backup_id}/verify")
+def verify_backup(project_id: str, backup_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    _project_or_404(project_id)
+    result = _backup_op("verify", project_id, {"actor": actor}, extra=["--backup", backup_id])
+    db.audit(actor, None, "backup.verify", {"projectId": project_id, "backupId": backup_id, "ok": result.get("ok")})
+    return result
+
+
+@app.post("/api/projects/{project_id}/backups/{backup_id}/drill")
+def drill_backup(project_id: str, backup_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    _project_or_404(project_id)
+    result = _backup_op("drill", project_id, {"actor": actor}, extra=["--backup", backup_id])
+    db.audit(actor, None, "backup.drill", {"projectId": project_id, "backupId": backup_id, "ok": result.get("ok")})
+    return result
+
+
+@app.post("/api/projects/{project_id}/backups/{backup_id}/restore")
+def restore_backup(project_id: str, backup_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    project = _project_or_404(project_id)
+    _require_scene_admin(project_id, actor)
+    _close_project_scenes(project_id, actor)
+    result = _backup_op("restore", project_id, {
+        "backupId": backup_id, "actor": actor, "projectName": project["name"],
+    })
+    db.audit(actor, None, "backup.restore", {"projectId": project_id, "backupId": backup_id, "ok": result.get("ok")})
+    return result
+
+
+@app.post("/api/projects/{project_id}/backups/{backup_id}/restore-new")
+def restore_backup_new_project(project_id: str, backup_id: str, body: BackupRestoreNewRequest, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    _project_or_404(project_id)
+    _require_scene_admin(project_id, actor)
+    listing = _backup_op("list", project_id)
+    entry = next((b for b in listing.get("backups", []) if b.get("backupId") == backup_id), None)
+    if not entry or not entry.get("manifest"):
+        raise HTTPException(status_code=404, detail="backup not found or corrupt")
+    scene_ids = [s["sceneId"] for s in entry["manifest"].get("scenes", [])]
+    for scene_id in scene_ids:
+        if db.get_scene(scene_id):
+            raise HTTPException(status_code=409, detail=f"scene id {scene_id} already exists; restore-new requires free scene ids (use CLI restore-new to a directory for manual recovery)")
+    new_project_id = uuid.uuid4().hex[:12]
+    result = _backup_op("restore-new", project_id, {
+        "backupId": backup_id, "actor": actor,
+        "targetProjectDir": str(_project_dir(new_project_id)),
+    })
+    if not result.get("ok"):
+        return result
+    db.create_project(new_project_id, body.name)
+    for scene_id in scene_ids:
+        db.create_scene(scene_id, new_project_id, scene_id)
+    db.audit(actor, None, "backup.restore-new", {"projectId": project_id, "backupId": backup_id, "newProjectId": new_project_id})
+    return {"ok": True, "projectId": new_project_id, "result": result.get("result")}
+
+
+@app.post("/api/projects/{project_id}/backups/prune")
+def prune_backups(project_id: str, body: BackupPruneRequest, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    _project_or_404(project_id)
+    _require_scene_admin(project_id, actor)
+    result = _backup_op("prune", project_id, {"actor": actor, "keepLast": body.keepLast})
+    db.audit(actor, None, "backup.prune", {"projectId": project_id, "keepLast": body.keepLast, "ok": result.get("ok")})
+    return result
+
+
+@app.post("/api/projects/{project_id}/backups/rollback-restore")
+def rollback_restore(project_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    _project_or_404(project_id)
+    _require_scene_admin(project_id, actor)
+    _close_project_scenes(project_id, actor)
+    result = _backup_op("rollback-restore", project_id, {"actor": actor})
+    db.audit(actor, None, "backup.recover", {"projectId": project_id, "ok": result.get("ok")})
+    return result
 
 
 @app.post("/api/projects")

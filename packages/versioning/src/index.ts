@@ -12,3 +12,4 @@ export * from './audit.js';
 export * from './diff.js';
 export * from './assets.js';
 export * from './store.js';
+export * from './backup.js';
