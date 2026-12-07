@@ -1,0 +1,233 @@
+{
+  "failures": 0,
+  "notes": [
+    "RACE-05 semantics: core duplicate returns ok{duplicate:true} with no event; a duplicate addressed at a later atStep advances race.step only (advanceToStep commits before the duplicate check), progress/lapTimes/eventLog untouched. Same-step duplicate is byte-identical.",
+    "Script bug (fixed): first RACE-10 run compared racers via raw JSON.stringify, which is key-order sensitive across serialize/deserialize; scene hash and raceHash both matched, proving content equality. Replaced with field-wise progress comparison. No product defect.",
+    "RACE-16 deviation: capability manifest (U2 regeneration, 94 commands) has no racing section or racing verification area; competitive NOT VERIFIED registration is pending U6 manifest regeneration. This E2E asserts the absence of any false VERIFIED claim and records the gap."
+  ],
+  "evidence": {
+    "RACE-01": {
+      "hashEntries": "f3fabc088cabf00920e78bb6fc9b72f7609d04ae64fb99641713be2c304c117c",
+      "hashAfterStart": "77a91ce0a0a2c6e569303197826c0ac74b4373f41e82066262ccd3ad1d844c79",
+      "raceHash": "868bdc9d858c0a2db388c33af29c6d48515274b939931e459287a9a52aff33fa",
+      "rejectionMessages": {
+        "NaN tuning": "vehicle 'harbor-balanced' tuning.mass must not be NaN",
+        "out-of-bounds tuning": "vehicle 'harbor-balanced' tuning.mass 99999 outside 200..3000",
+        "duplicate track id": "duplicate track id 'harbor-loop'",
+        "too few checkpoints": "track 'harbor-loop' checkpoints count 1 outside 2..64"
+      }
+    },
+    "RACE-04": {
+      "hashBefore": "967080f50b110b35acfe0a61f2e229122914a39a8e4f47b9120bb2489531317f",
+      "raceHashBefore": "9b0d6fdc46327caf4e29788f12f86121939de0ecb619396f18235249f8c112c3",
+      "rejectedCode": "RACING_CHECKPOINT_OUT_OF_ORDER"
+    },
+    "RACE-05": {
+      "eventsBefore": 2,
+      "stepAfterLaterDuplicate": 150
+    },
+    "RACE-12": {
+      "hashActive": "fe2d3339598b06d91523b1955036cfac3bf4f4cea3294b9942f4af3b1f3884a4"
+    },
+    "RACE-06": {
+      "lapTimesSteps": [
+        800,
+        700
+      ],
+      "raceHash": "c5eceedf98d80fa42bd0e3d63844ee3fd751c2e8e417555394349c18c97aa4ca"
+    },
+    "perf": {
+      "scene": "Harbor Loop, 4 cars, laps=2 (session.step = physics + core commands; AI driver compute excluded)",
+      "steps": 2946,
+      "meanMsPerStep": 4.807,
+      "p95MsPerStep": 6.791,
+      "environment": "VM ~1.5 shared cores, pure simulation cost (no rendering)"
+    },
+    "RACE-02": {
+      "raceHash": "7a65831f8350de6cc054dd5deb9d743ae1a0dee9c159f9860a78690f83f7affd",
+      "vehicleHashes": {
+        "ai-koda": "e8e23fc1a904bbd7543dae4391ab5eb5c77c703ffe5e112ebd63854f9316da7d",
+        "ai-mira": "3681cb77c6adf6c9c0bfea2fee05b01f09957d363559d0ce9fe48f6a1ace2a9b",
+        "ai-vex": "0c12ee18de52f5627bd8912032e85cda681bbf4f2ef2d38a254905c9f6a1b82a",
+        "you": "e5e53d8bd09043c96ebb14510080f13311306199c6a9ff68b5ab391fd90b9756"
+      },
+      "logEntries": 2946
+    },
+    "RACE-03": {
+      "originalHash": "7a65831f8350de6cc054dd5deb9d743ae1a0dee9c159f9860a78690f83f7affd",
+      "winner": "ai-mira",
+      "totalSteps": 2611
+    },
+    "RACE-07": {
+      "frozenMirrorStep": 580,
+      "raceHash": "607fefd575b661f2b3c12d6e7096a310fdabc72913aa19d9e551ebe4ee3e7073",
+      "winner": "ai-mira"
+    },
+    "RACE-08": {
+      "hashAtSnap": "3c5eb59170854bcaab4d7dacde0f45d6bb1df58fe37c9f18f05e88b0acf120ad",
+      "finalHash": "7ff2d937cdf8a7682de06ed9b361b2fc22daa2fc10cd2f84bbd90bec9dc6bdf5",
+      "mirrorStepAtSnap": 1348
+    },
+    "RACE-09": {
+      "tamperError": "RACING_SAVE_INTEGRITY_MISMATCH: racing save slice integrity hash mismatch (corrupt or tampered save)",
+      "forgedError": "RACING_SAVE_RACE_INVALID: racing save slice invalid: racer 'ai-koda' lap 1 inconsistent with 1 lap times; racer 'ai-koda' lapStartStep 0 != sum of lap times 7; racer 'ai-koda' bestLapSteps null != min lap time 7",
+      "directErrors": [
+        "racer 'ai-koda' lap 1 inconsistent with 1 lap times",
+        "racer 'ai-koda' lapStartStep 0 != sum of lap times 7",
+        "racer 'ai-koda' bestLapSteps null != min lap time 7"
+      ]
+    },
+    "F-reenter": {
+      "hashAtSnap": "3c5eb59170854bcaab4d7dacde0f45d6bb1df58fe37c9f18f05e88b0acf120ad",
+      "mirrorBefore": 1348
+    },
+    "F-faults": {
+      "fallRespawns": 1,
+      "flipRespawns": 1,
+      "nanClampCount": 3
+    },
+    "RACE-04-session": {
+      "rejection": {
+        "step": 155,
+        "racerId": "you",
+        "checkpointId": "harbor-cp2",
+        "code": "RACING_CHECKPOINT_OUT_OF_ORDER",
+        "message": "RACING_CHECKPOINT_OUT_OF_ORDER: racer 'you' must pass 'harbor-cp1' next, got 'harbor-cp2'"
+      }
+    },
+    "RACE-10": {
+      "hashAtSnapshot": "23fd89da8d7115ab41cf1caf310b8eb3c6103d31bb2a8447b4d3445150907bdb",
+      "raceHashAtSnapshot": "eb91f3a00b7f9edd8dfb80221b99e30b50ce9f1f9853fd49c1fa5554ddb6736a"
+    },
+    "RACE-11": {
+      "backupId": "b1-a4c81b53",
+      "cutHash": "71c4414408bd57e24be0426a2313f79589081810d5496af056b353c2d16dc83e",
+      "cutRaceHash": "2b4f58b1378f033373545357611188dc162b7f93753234b5ee5f861e408a6d87"
+    },
+    "RACE-13": {
+      "steps": 4267,
+      "raceHash": "4ff54a4a8471f5931eb315b8b00159371c4dca15cfb4ba8516bd2f27cf9babbf",
+      "winner": "ai-mira",
+      "results": [
+        {
+          "position": 1,
+          "racerId": "ai-mira",
+          "finished": true,
+          "totalSteps": 3866,
+          "bestLapSteps": 1255,
+          "lapTimesSteps": [
+            1348,
+            1263,
+            1255
+          ],
+          "respawnCount": 0
+        },
+        {
+          "position": 2,
+          "racerId": "ai-koda",
+          "finished": true,
+          "totalSteps": 4014,
+          "bestLapSteps": 1294,
+          "lapTimesSteps": [
+            1413,
+            1294,
+            1307
+          ],
+          "respawnCount": 0
+        },
+        {
+          "position": 3,
+          "racerId": "you",
+          "finished": true,
+          "totalSteps": 4026,
+          "bestLapSteps": 1234,
+          "lapTimesSteps": [
+            1501,
+            1234,
+            1291
+          ],
+          "respawnCount": 0
+        },
+        {
+          "position": 4,
+          "racerId": "ai-vex",
+          "finished": true,
+          "totalSteps": 4147,
+          "bestLapSteps": 1321,
+          "lapTimesSteps": [
+            1505,
+            1321,
+            1321
+          ],
+          "respawnCount": 0
+        }
+      ]
+    },
+    "RACE-14": {
+      "steps": 2982,
+      "raceHash": "5c6da464640fbef1573c54e2efd03a1f8382f446e9f0eadf5de0368a66772aff",
+      "winner": "ai-rune",
+      "results": [
+        {
+          "position": 1,
+          "racerId": "ai-rune",
+          "finished": true,
+          "totalSteps": 2787,
+          "bestLapSteps": 1366,
+          "lapTimesSteps": [
+            1421,
+            1366
+          ],
+          "respawnCount": 0
+        },
+        {
+          "position": 2,
+          "racerId": "you",
+          "finished": true,
+          "totalSteps": 2802,
+          "bestLapSteps": 1367,
+          "lapTimesSteps": [
+            1435,
+            1367
+          ],
+          "respawnCount": 0
+        },
+        {
+          "position": 3,
+          "racerId": "ai-sable",
+          "finished": true,
+          "totalSteps": 2892,
+          "bestLapSteps": 1408,
+          "lapTimesSteps": [
+            1484,
+            1408
+          ],
+          "respawnCount": 0
+        }
+      ]
+    },
+    "RACE-15": {
+      "viewKeys": [
+        "finished",
+        "headingDeg",
+        "lap",
+        "nextCheckpointIndex",
+        "position",
+        "step",
+        "velocity"
+      ],
+      "sampleOutput": {
+        "steer": -0.27917929795682117,
+        "throttle": 1,
+        "brake": 0
+      }
+    },
+    "RACE-16": {
+      "manifestCommands": 94,
+      "hasRacingSection": false,
+      "racingVerificationAreas": [],
+      "competitiveRegistration": "PENDING_U6",
+      "note": "U2 manifest registers the 7 racing commands + RacingEntry but has no racing section / verification area yet; no false VERIFIED claim exists. Competitive NOT VERIFIED registration must be added when the manifest is regenerated in U6 — recorded here, not faked as registered."
+    }
+  }
+}

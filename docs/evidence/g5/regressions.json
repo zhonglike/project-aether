@@ -1,0 +1,90 @@
+{
+  "runner": "tests/e2e-g5-racing.mts U4 regression pass",
+  "environment": "VM ~1.5 shared cores, serial, TMPDIR=~/workspace/aether-g5/.tmp",
+  "results": [
+    {
+      "test": "e2e-g1-rpg",
+      "file": "tests/e2e-g1-rpg.mts",
+      "exists": true,
+      "status": "PASS",
+      "exitCode": 0,
+      "durationSec": 24,
+      "failMarkers": 0,
+      "tail": [
+        "  \u2713 perf scene: no session errors",
+        "  \u2713 perf scene population as authored",
+        "G1 E2E: ALL PASS"
+      ]
+    },
+    {
+      "test": "e2e-g2-twod",
+      "file": "tests/e2e-g2-twod.mts",
+      "exists": true,
+      "status": "PASS",
+      "exitCode": 0,
+      "durationSec": 16,
+      "failMarkers": 0,
+      "tail": [
+        "  \u2713 perf sim step avg 1.331ms < 8ms (200x60 map, 300 animated props)",
+        "  \u2713 perf scene: no session errors",
+        "G2 E2E: ALL PASS"
+      ]
+    },
+    {
+      "test": "e2e-g3-animation",
+      "file": "tests/e2e-g3-animation.mts",
+      "exists": true,
+      "status": "PASS",
+      "exitCode": 0,
+      "durationSec": 16,
+      "failMarkers": 0,
+      "tail": [
+        "  \u2713 unload leaves zero dangling animation references",
+        "  \u2713 reload after unload attaches fresh",
+        "G3 E2E: ALL PASS"
+      ]
+    },
+    {
+      "test": "e2e-g4-cards",
+      "file": "tests/e2e-g4-cards.mts",
+      "exists": true,
+      "status": "PASS",
+      "exitCode": 0,
+      "durationSec": 32,
+      "failMarkers": 0,
+      "tail": [
+        "  perf: 20 matches, 1271 actions in 1118ms (1137 actions/s), p1 2 / p2 18 / draws 0",
+        "  \u2713 perf sim completed",
+        "ALL G4 E2E CHECKS PASSED"
+      ]
+    },
+    {
+      "test": "e2e-m34-multiplayer",
+      "file": "tests/e2e-m34-multiplayer.mts",
+      "exists": true,
+      "status": "PASS",
+      "exitCode": 0,
+      "durationSec": 102,
+      "failMarkers": 0,
+      "tail": [
+        "  ok: server responsive after flood",
+        "  ok: other client unaffected by flood",
+        "[m34-e2e] PASS"
+      ]
+    },
+    {
+      "test": "e2e-vn-galgame",
+      "file": "tests/e2e-vn-galgame.mts",
+      "exists": true,
+      "status": "FAIL",
+      "exitCode": 1,
+      "durationSec": 31,
+      "failMarkers": 1,
+      "tail": [
+        "Error: E2E FAIL: universal transition completed (crossfade)",
+        "at tests/e2e-vn-galgame.mts:220"
+      ],
+      "note": "Pre-existing failure, NOT a G5 regression: identical assertion failure (universal transition completed (crossfade), tests/e2e-vn-galgame.mts:220) reproduced at merge-base 1a096d3 (pre-G5) in a clean worktree, and on this branch with both Playwright chrome-headless-shell and full Chromium 143. G5 range does not modify apps/player/src/vn.ts, the VN story data, or this test. Environment setup needed: `pnpm --filter @aether/player build` first (dist missing in fresh workspace) and CHROME env pointing at a Playwright chromium (no system chromium). Suspected cause: concurrent runTransition calls in vn.ts race on dataset.transitionDone (crossfade from ch2_told overwrites universal from ch2_pier_told). Recorded as FAIL, not weakened."
+    }
+  ]
+}
