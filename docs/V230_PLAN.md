@@ -4,6 +4,10 @@ Status: approved by bridge #29 (PASS WITH ACTIONS ×3 + PASS), 2026-12-07.
 Amended by bridge #38 (2026-12-07): G14 Agent Integration added
 (owner instruction 2026-12-07 18:39), placed G4 → G14 → G5;
 archive `docs/reviews/G14_BRIDGE_038.md`.
+Progress (2026-12-07): M18, M28, G3, G2, G1, G4 merged; **G14
+PASS WITH ACTIONS (bridge #39), merged f6db542, maturity
+PARTIALLY VERIFIED, TD-043-01…07 OPEN**; archive
+`docs/reviews/G14_REVIEW_BRIDGE_039.md`. **G5 is NEXT.**
 Owner authorized the full pipeline end-to-end (adjudication →
 implementation → merge/push → release → preview → X post) without
 per-step approval. Gates that remain: per-module GPT bridge review;
