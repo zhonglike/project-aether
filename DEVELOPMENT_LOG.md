@@ -1,5 +1,10 @@
 # DEVELOPMENT_LOG.md — 开发日志（时间序）
 
+## 2026-12-07 — G3 骨骼动画（2.3.0 模块 1）
+
+- U1–U4（98fbdfe）：@aether/animation（AnimatorRuntime 状态机/混合/根运动、inspectGltfAnimation 蒙皮校验、CPU 蒙皮数值证据）；engine-core Animator 组件+4 条 M0 命令；renderer SkeletalAnimator 每实体独立 SkeletonUtils 克隆+mixer（修预存「克隆不动画/共享骨骼」缺陷）；M2 导入蒙皮校验；运行时参数驱动+根运动驱动；原创程序化示例英雄（16 关节）+机器人（12 关节四足）可玩通关与复用场景；E2E 全过（M18 快照恢复+M28 备份恢复动画状态一致、故障注入显式错误、卸载零悬空）。
+- U5–U6：编辑器动画面板（zh/en 键对等）；指南第 17 章；能力清单重生（51 命令/20 组件）+指南验证 OK；浏览器 E2E（导出玩家通关、24 角色 SwiftShader 性能基线 avg 23.93ms/p95 69.8ms、编辑器预览参数驱动 idle→walk→run）PASS；修复预览参数被权威同步覆盖、权威状态重复应用、seek 复位根运动偏移、PlayerStart 标记模型重复渲染、AnimationPanel toast 调用类型错误。报告 docs/G3_REPORT.md，残留 TD-039。待桥接 #32，未推送。
+
 ## 2026-12-03
 
 - 19:09 用户语音概述项目：AI 能做出完整游戏（含打包）的系统；只提炼 AI 做游戏必需的 Unity 类能力、单独做成系统；网页 localhost 运行。

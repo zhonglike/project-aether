@@ -1,0 +1,10 @@
+{
+  "renderer": "SwiftShader (software WebGL2, headless Chrome) — GPU NOT VERIFIED",
+  "animatedHeroes": 24,
+  "mixers": 25,
+  "frameMsAvg": 23.93,
+  "frameMsP95": 69.8,
+  "drawCalls": 178,
+  "triangles": 12072,
+  "fps": 16
+}

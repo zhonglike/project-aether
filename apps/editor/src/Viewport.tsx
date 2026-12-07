@@ -33,6 +33,12 @@ export function Viewport() {
     if (!canvas) return;
     const backend = new ThreeBackend();
     backendRef.current = backend;
+    // G3: animation panel bridge (read-only info + local preview control).
+    (window as unknown as Record<string, unknown>)['__aetherAnimation'] = {
+      info: (entityId: string) => backend.animationInfo(entityId),
+      setPreview: (entityId: string, preview: unknown) => backend.setAnimationPreview(entityId, preview as never),
+      stats: () => backend.animationStats(),
+    };
     let raf = 0;
     let disposed = false;
     void (async () => {

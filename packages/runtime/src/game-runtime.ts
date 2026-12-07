@@ -14,7 +14,8 @@
 // - Entities with Collider/Rigidbody get physics bodies (M31 buildFromScene).
 
 import type { EntityData, SceneData } from '@aether/engine-core';
-import { sampleHeight } from '@aether/engine-core';
+import { sampleHeight, type AnimClipInfo, type AnimStateMachineDef } from '@aether/engine-core';
+import { AnimatorRuntime } from '@aether/animation';
 import { PhysicsWorld } from '@aether/physics';
 import { PlayerController, playerConfigFromScene } from './player.js';
 import { GameState, parseSave, type QuestDef, type SaveData, type SaveStorage } from './game-state.js';
@@ -165,9 +166,112 @@ export class GameRuntime {
   private drainedEvents = 0;
   private loadCount = 0;
   private lastInput: InputFrame | null = null;
+  // G3 skeletal animation: deterministic animator runtimes per entity.
+  private animators = new Map<string, AnimatorRuntime>();
+  private animationClipMap = new Map<string, AnimClipInfo[]>();
+  /** Explicit animation setup failures (never silent). */
+  readonly animationErrors: { entityId: string; message: string }[] = [];
+  private npcPrevPos = new Map<string, { x: number; z: number }>();
+  /** Root-motion delta consumed by the player animator last fixed step. */
+  lastRootDelta = { x: 0, y: 0, z: 0 };
 
-  async load(scene: SceneData, opts?: { keepState?: boolean }): Promise<void> {
+  /** Register clip metadata for an asset (from glTF inspection). */
+  registerAnimationClips(assetId: string, clips: AnimClipInfo[]): void {
+    this.animationClipMap.set(assetId, clips);
+  }
+
+  animatorState(entityId: string): { state: string; stateTime: number; params: Record<string, number | boolean>; history: string[] } | null {
+    const rt = this.animators.get(entityId);
+    if (!rt) return null;
+    return { state: rt.state, stateTime: rt.time, params: rt.paramsSnapshot(), history: rt.history.map((h) => h.state) };
+  }
+
+  private buildAnimator(entityId: string, animator: Record<string, unknown> | undefined, assetId: string): void {
+    if (!animator) return;
+    const clips = this.animationClipMap.get(assetId);
+    const sm = animator['stateMachine'] as AnimStateMachineDef | null;
+    const directClip = typeof animator['clip'] === 'string' ? animator['clip'] : '';
+    if (!sm && !directClip) return;
+    if (!clips) {
+      this.animationErrors.push({ entityId, message: `no clip metadata registered for asset '${assetId}' (animation disabled for this entity)` });
+      return;
+    }
+    try {
+      const def: AnimStateMachineDef = sm ?? {
+        initialState: 'play',
+        parameters: [],
+        states: [{ name: 'play', clip: directClip, loop: true }],
+        transitions: [],
+      };
+      const rt = new AnimatorRuntime(def, clips);
+      rt.playing = animator['playing'] !== false;
+      rt.speed = typeof animator['speed'] === 'number' ? animator['speed'] : 1;
+      rt.rootMotion = animator['rootMotion'] === true;
+      const params = (animator['parameters'] ?? {}) as Record<string, number | boolean>;
+      for (const [k, v] of Object.entries(params)) {
+        try { rt.setParam(k, v); } catch (e) { this.animationErrors.push({ entityId, message: (e as Error).message }); }
+      }
+      const cs = animator['currentState'];
+      if (typeof cs === 'string' && cs !== '' && cs !== rt.state) rt.play(cs, 0);
+      this.animators.set(entityId, rt);
+    } catch (e) {
+      this.animationErrors.push({ entityId, message: (e as Error).message });
+    }
+  }
+
+  private updateAnimators(dt: number): void {
+    const player = this.player!;
+    const driveRoot = this.sourceScene?.settings?.['rootMotionDrive'] === true;
+    for (const [entityId, rt] of this.animators) {
+      if (entityId === PLAYER_ENTITY_ID) {
+        try { rt.setParam('speed', player.speed); } catch { /* param absent */ }
+        try { rt.setParam('grounded', player.grounded); } catch { /* param absent */ }
+        try { rt.setParam('verticalVelocity', player.verticalVelocity); } catch { /* param absent */ }
+        if (player.justJumped) {
+          try { rt.setTrigger('jump'); } catch { /* no jump trigger */ }
+        }
+      } else if (this.npcs.has(entityId)) {
+        const npc = this.npcs.get(entityId)!;
+        const prev = this.npcPrevPos.get(entityId) ?? { x: npc.position.x, z: npc.position.z };
+        const moved = Math.hypot(npc.position.x - prev.x, npc.position.z - prev.z);
+        this.npcPrevPos.set(entityId, { x: npc.position.x, z: npc.position.z });
+        try { rt.setParam('speed', dt > 0 ? moved / dt : 0); } catch { /* param absent */ }
+        try { rt.setParam('grounded', true); } catch { /* param absent */ }
+      }
+      const tick = rt.update(dt);
+      const ent = this.renderScene?.entities[entityId];
+      if (ent) {
+        const anim = ent.components['Animator'] ?? (ent.components['Animator'] = {});
+        anim['currentState'] = tick.state;
+        anim['animStateTime'] = tick.stateTime;
+        anim['animBlends'] = tick.blends.map((b) => ({ clip: b.clip, weight: b.weight, time: b.time }));
+        anim['parameters'] = rt.paramsSnapshot();
+      }
+      if (entityId === PLAYER_ENTITY_ID) {
+        this.lastRootDelta = rt.consumeRootDelta();
+        if (driveRoot && rt.rootMotion && player.grounded && player.speed > 0 && dt > 0) {
+          // Root-motion drive: commanded speed follows the clip's root
+          // speed so feet and displacement agree (clamped for safety).
+          const rootSpeed = Math.hypot(this.lastRootDelta.x, this.lastRootDelta.z) / dt;
+          const base = player.speed / Math.max(player.speedScale, 1e-6);
+          player.speedScale = Math.min(3, Math.max(0.25, rootSpeed / base));
+        } else if (!driveRoot) {
+          player.speedScale = 1;
+        }
+      } else {
+        rt.consumeRootDelta();
+      }
+    }
+  }
+
+  async load(scene: SceneData, opts?: { keepState?: boolean; animationClips?: Map<string, AnimClipInfo[]> }): Promise<void> {
     this.disposeWorld();
+    if (opts?.animationClips) {
+      for (const [k, v] of opts.animationClips) this.animationClipMap.set(k, v);
+    }
+    this.animators.clear();
+    this.animationErrors.length = 0;
+    this.npcPrevPos.clear();
     this.sourceScene = structuredClone(scene);
     this.sceneId = scene.sceneId;
     this.renderScene = structuredClone(scene);
@@ -204,17 +308,38 @@ export class GameRuntime {
     this.world.buildFromScene(scene);
 
     const spawn = findPlayerStart(scene);
+    // G3: the PlayerStart entity may carry the avatar model + Animator;
+    // otherwise the capsule stand-in is used (pre-G3 behavior).
+    const startEntity = Object.values(scene.entities).find((e) => e.components['PlayerStart']);
+    const avatarMesh = startEntity?.components['MeshRenderer'];
+    const avatarAssetId = (avatarMesh?.['mesh'] as { assetId?: string } | undefined)?.assetId ?? '';
     const avatar: EntityData = {
       id: PLAYER_ENTITY_ID, name: 'Player', parentId: null, tags: ['player'],
       components: {
         Transform: { position: { ...spawn.position }, rotation: { x: 0, y: spawn.yawDeg, z: 0 }, scale: { x: 1, y: 1, z: 1 } },
-        MeshRenderer: { mesh: { assetId: '' }, primitive: 'capsule', material: 'default', castShadow: true, receiveShadow: false },
+        MeshRenderer: avatarAssetId
+          ? structuredClone(avatarMesh!)
+          : { mesh: { assetId: '' }, primitive: 'capsule', material: 'default', castShadow: true, receiveShadow: false },
         Collider: { shape: 'capsule', size: { x: 0.7, y: 1.8, z: 0.7 }, isTrigger: false },
         Rigidbody: { mass: 70, kinematic: true },
+        ...(startEntity?.components['Animator'] ? { Animator: structuredClone(startEntity.components['Animator']) } : {}),
       },
     };
     this.world.addEntity(avatar);
     this.renderScene.entities[PLAYER_ENTITY_ID] = structuredClone(avatar);
+    // The PlayerStart marker's own model is replaced by the avatar;
+    // hide the marker in the render scene so it never renders twice.
+    if (startEntity && this.renderScene.entities[startEntity.id]) {
+      this.renderScene.entities[startEntity.id]!.visible = false;
+    }
+    if (avatarAssetId) this.buildAnimator(PLAYER_ENTITY_ID, avatar.components['Animator'], avatarAssetId);
+    // G3: animators for authored entities (NPCs and animated props).
+    for (const e of Object.values(scene.entities)) {
+      const anim = e.components['Animator'];
+      if (!anim || e.id === startEntity?.id) continue;
+      const assetId = (e.components['MeshRenderer']?.['mesh'] as { assetId?: string } | undefined)?.assetId ?? '';
+      if (assetId) this.buildAnimator(e.id, anim, assetId);
+    }
     const camera: EntityData = {
       id: CAMERA_ENTITY_ID, name: 'Game Camera', parentId: null, tags: [],
       components: {
@@ -1002,6 +1127,9 @@ export class GameRuntime {
       npc.update(dt);
     }
 
+    // G3: skeletal animation (parameters from physics truth).
+    this.updateAnimators(dt);
+
     // Triggers (proximity; physics sensors also arrive via collisions).
     for (const trig of this.triggers) {
       const dist = Math.hypot(p.x - trig.position.x, p.z - trig.position.z);
@@ -1175,9 +1303,14 @@ export class GameRuntime {
     if (avatar) {
       const p = this.player.position;
       const t = avatar.components['Transform']!;
-      t['position'] = { x: p.x, y: p.y - 0.2 + this.player.avatarBob(), z: p.z };
+      const skeletal = this.animators.has(PLAYER_ENTITY_ID);
+      const bob = skeletal ? 0 : this.player.avatarBob();
+      // Skinned models use feet origin; the capsule primitive is centered.
+      t['position'] = { x: p.x, y: p.y + (skeletal ? -0.9 : -0.2 + bob), z: p.z };
       t['rotation'] = { x: 0, y: (this.player.yaw * 180) / Math.PI + 180, z: 0 };
-      avatar.components['MeshRenderer']!['primitive'] = 'capsule';
+      // G3: keep the authored avatar model when one is set.
+      const mr = avatar.components['MeshRenderer']!;
+      if (!(mr['mesh'] as { assetId?: string } | undefined)?.assetId) mr['primitive'] = 'capsule';
     }
     // NPC transforms.
     for (const [id, npc] of this.npcs) {

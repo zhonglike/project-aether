@@ -1,4 +1,34 @@
 // Per-format validation with specific rejection reasons + metadata extraction.
+import { inspectGltfAnimation } from '@aether/animation';
+
+/**
+ * G3: deep skin/clip integrity. Corrupt skins (bad IBM, joint indices
+ * out of range, weights not summing to 1, dangling animation targets)
+ * are import errors with the concrete defect — they would otherwise
+ * render as reproducible deformation. External-buffer glTF cannot be
+ * deep-checked without its buffer; that limitation is a warning, and
+ * the asset stays importable for the structural checks that ran.
+ */
+function animationChecks(bytes: Uint8Array): { errors: string[]; warnings: string[]; metadata: Record<string, unknown> } {
+  const info = inspectGltfAnimation(bytes);
+  const errors: string[] = [];
+  const warnings: string[] = [...info.warnings];
+  for (const e of info.errors) {
+    if (e.includes('external buffer URI')) warnings.push(`animation deep-check skipped: ${e}`);
+    else errors.push(e);
+  }
+  return {
+    errors,
+    warnings,
+    metadata: {
+      animationClips: info.clips.map((c) => ({ name: c.name, duration: c.duration, hasRootMotion: !!c.rootTrack })),
+      skinsDetail: info.skins.map((s) => ({ joints: s.joints, jointNames: s.jointNames, hasInverseBindMatrices: s.hasInverseBindMatrices })),
+      skinnedPrimitives: info.skinnedPrimitives,
+      jointCount: info.skins.reduce((sum, s) => sum + s.joints, 0),
+      hasRootMotion: info.clips.some((c) => c.rootTrack),
+    },
+  };
+}
 // Validators never guess: every failure names the concrete defect.
 import { crc32 } from '@aether/engine-core';
 import type { AssetFormat } from './detect.js';
@@ -154,8 +184,11 @@ function validateGlb(bytes: Uint8Array): ValidationResult {
     }
   }
   const { metadata, errors } = gltfMetadata(json, binLength);
-  if (errors.length > 0) return fail(errors, metadata, gltfDeps(json));
-  return pass({ ...metadata, gltfVersion: json.asset?.version ?? '2.0' }, gltfDeps(json));
+  const anim = animationChecks(bytes);
+  const allErrors = [...errors, ...anim.errors];
+  const merged = { ...metadata, ...anim.metadata };
+  if (allErrors.length > 0) return fail(allErrors, merged, gltfDeps(json));
+  return pass({ ...merged, gltfVersion: json.asset?.version ?? '2.0' }, gltfDeps(json), anim.warnings);
 }
 
 function validateGltf(bytes: Uint8Array): ValidationResult {
@@ -167,8 +200,11 @@ function validateGltf(bytes: Uint8Array): ValidationResult {
   }
   if (!json.asset?.version) return fail(['glTF missing asset.version']);
   const { metadata, errors } = gltfMetadata(json, 0);
-  if (errors.length > 0) return fail(errors, metadata, gltfDeps(json));
-  return pass({ ...metadata, gltfVersion: json.asset.version }, gltfDeps(json));
+  const anim = animationChecks(bytes);
+  const allErrors = [...errors, ...anim.errors];
+  const merged = { ...metadata, ...anim.metadata };
+  if (allErrors.length > 0) return fail(allErrors, merged, gltfDeps(json));
+  return pass({ ...merged, gltfVersion: json.asset.version }, gltfDeps(json), anim.warnings);
 }
 
 // ---- OBJ -------------------------------------------------------------------

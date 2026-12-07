@@ -65,4 +65,13 @@ export interface IRenderBackend {
   applyQuality(settings: QualitySettings, presetId?: string): QualitySettings;
   capabilities(): BackendCapabilities;
   dispose(): void;
+  // ---- G3 skeletal animation -------------------------------------------
+  /** Animation state for one entity (null when it has no animated model). */
+  animationInfo(entityId: string): import('./skeletal-animation.js').SkeletalEntityInfo | null;
+  /** Editor-local playback override (never authoritative). */
+  setAnimationPreview(entityId: string, preview: import('./skeletal-animation.js').AnimationPreviewOverride | null): void;
+  /** Feed gameplay parameters into an entity's animator (presentation). */
+  setAnimationParams(entityId: string, params: Record<string, number | boolean>): void;
+  triggerAnimation(entityId: string, name: string): void;
+  animationStats(): { animatedEntities: number; mixers: number; loadedAssets: number };
 }

@@ -4,7 +4,7 @@ import { builtinRegistry, serializeScene, deserializeScene } from '@aether/engin
 import { NavGrid, Perception, FiniteStateMachine, BtSelector, BtSequence, BtCondition, BtAction, UtilityBrain } from '../src/npc.js';
 import { TEMPLATES, createFromTemplate } from '../src/templates.js';
 import { GameUi, createHud } from '../src/game-ui.js';
-import { AnimationStateMachine } from '@aether/renderer';
+import { AnimatorRuntime } from '@aether/renderer';
 
 describe('M31 navigation', () => {
   it('A* finds path around a wall', () => {
@@ -95,17 +95,29 @@ describe('M31 FSM / BT / utility', () => {
     expect(brain.decide(ctx)).toBe('attack');
   });
 
-  it('animation state machine transitions on params', () => {
-    const asm = new AnimationStateMachine('idle');
-    asm.addState({ name: 'idle', clip: 'idle', loop: true, speed: 1 });
-    asm.addState({ name: 'run', clip: 'run', loop: true, speed: 1.2 });
-    asm.addState({ name: 'jump', clip: 'jump', loop: false, speed: 1 });
-    asm.addTransition({ from: 'idle', to: 'run', param: 'speed', greaterThan: 0.1 });
-    asm.addTransition({ from: '*', to: 'jump', param: 'jump', equals: true });
+  it('animation state machine transitions on params (G3 AnimatorRuntime)', () => {
+    const asm = new AnimatorRuntime({
+      initialState: 'idle',
+      parameters: [
+        { name: 'speed', type: 'float', default: 0 },
+        { name: 'jump', type: 'trigger', default: false },
+      ],
+      states: [
+        { name: 'idle', clip: 'idle', loop: true, speed: 1 },
+        { name: 'run', clip: 'run', loop: true, speed: 1.2 },
+        { name: 'jump', clip: 'jump', loop: false, speed: 1 },
+      ],
+      transitions: [
+        { from: 'idle', to: 'run', conditions: [{ param: 'speed', op: '>', value: 0.1 }] },
+        { from: '*', to: 'jump', conditions: [{ param: 'jump', op: '==', value: true }] },
+      ],
+    }, [
+      { name: 'idle', duration: 1 }, { name: 'run', duration: 0.8 }, { name: 'jump', duration: 0.5 },
+    ]);
     asm.setParam('speed', 3);
-    expect(asm.update(0.1)).toBe('run');
-    asm.setParam('jump', true);
-    expect(asm.update(0.1)).toBe('jump');
+    expect(asm.update(0.1).state).toBe('run');
+    asm.setTrigger('jump');
+    expect(asm.update(0.1).state).toBe('jump');
   });
 });
 

@@ -130,6 +130,7 @@ the manifest `platforms` section.
 | [14-visual-novel](ai-authoring/14-visual-novel.md) | Visual novels: story format, validator, runtime, player mode, editor panel, web export |
 | [15-version-management](ai-authoring/15-version-management.md) | Versions: snapshots, non-destructive rollback, migrations, compatibility checks, audit |
 | [16-disaster-recovery](ai-authoring/16-disaster-recovery.md) | Backups: verified cuts, content-addressed storage, restore with recovery points and permission tombstones, drills, retention |
+| [17-skeletal-animation](ai-authoring/17-skeletal-animation.md) | Skeletal animation: glTF skins/clips, Animator component, state machines, root motion, M0 commands |
 
 A complete worked game built by following this guide (the self-scored exam
 dogfood) lives in `ai-authoring/examples/exam-adventure/` with evidence under

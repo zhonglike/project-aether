@@ -286,6 +286,69 @@
       "hasAssetRefs": true
     },
     {
+      "type": "animation.setParameter",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "entityId",
+        "name"
+      ],
+      "optionalParams": [
+        "value"
+      ],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "animation.setPlayback",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "entityId"
+      ],
+      "optionalParams": [
+        "clip",
+        "playing",
+        "rootMotion",
+        "speed"
+      ],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "animation.setState",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "entityId",
+        "state"
+      ],
+      "optionalParams": [],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "animation.setStateMachine",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "entityId"
+      ],
+      "optionalParams": [
+        "stateMachine"
+      ],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
       "type": "asset.place",
       "capability": "scene.edit",
       "determinism": "DETERMINISTIC",
@@ -1027,6 +1090,47 @@
     }
   ],
   "components": [
+    {
+      "type": "Animator",
+      "fields": [
+        {
+          "name": "stateMachine",
+          "type": "any",
+          "default": null
+        },
+        {
+          "name": "clip",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "name": "currentState",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "name": "parameters",
+          "type": "any",
+          "default": {}
+        },
+        {
+          "name": "playing",
+          "type": "boolean",
+          "default": true
+        },
+        {
+          "name": "speed",
+          "type": "number",
+          "default": 1,
+          "min": 0
+        },
+        {
+          "name": "rootMotion",
+          "type": "boolean",
+          "default": false
+        }
+      ]
+    },
     {
       "type": "Bridge",
       "fields": [
@@ -5391,6 +5495,8 @@
       "GameRuntime": {
         "methods": [
           "abortScriptSwap",
+          "animatorState",
+          "buildAnimator",
           "collectScriptState",
           "commitScriptSwap",
           "compileScriptSet",
@@ -5419,6 +5525,7 @@
           "quiesceScriptSwap",
           "rebuildBody",
           "refreshEntryPositions",
+          "registerAnimationClips",
           "restart",
           "restoreScriptState",
           "resume",
@@ -5427,7 +5534,8 @@
           "step",
           "stop",
           "swapScripts",
-          "syncRenderScene"
+          "syncRenderScene",
+          "updateAnimators"
         ],
         "getters": [
           "currentScriptPlanVersion",
@@ -5463,7 +5571,8 @@
         ],
         "getters": [
           "grounded",
-          "position"
+          "position",
+          "verticalVelocity"
         ]
       },
       "NpcAgent": {
@@ -7047,6 +7156,7 @@
         "@aether/engine-core"
       ],
       "@aether/asset-pipeline": [
+        "@aether/animation",
         "@aether/engine-core"
       ],
       "@aether/build-export": [
@@ -7103,11 +7213,13 @@
         "@aether/perf-lab"
       ],
       "@aether/renderer": [
+        "@aether/animation",
         "@aether/engine-core",
         "@aether/terrain",
         "three"
       ],
       "@aether/runtime": [
+        "@aether/animation",
         "@aether/engine-core",
         "@aether/physics",
         "@aether/renderer",
@@ -7141,6 +7253,7 @@
         "zustand"
       ],
       "@aether/player": [
+        "@aether/animation",
         "@aether/engine-core",
         "@aether/localization",
         "@aether/multiplayer",
@@ -7304,8 +7417,8 @@
     }
   ],
   "counts": {
-    "commands": 47,
-    "components": 19,
+    "commands": 51,
+    "components": 20,
     "scriptNodes": 64,
     "backendRoutes": 117,
     "generators": 7

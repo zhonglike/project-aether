@@ -2,6 +2,8 @@
 
 ## 环境限制（非缺陷，长期有效）
 
+- KI-G3-1：G3 骨骼动画 GPU 真机渲染 NOT VERIFIED（SwiftShader 证据）；morph 权重不参与状态机混合；多皮肤根轨道取首个检出。见 TD-039 与 docs/G3_REPORT.md。
+
 - KI-ENV-1：VM 无 GPU，WebGL2 为 SwiftShader 软件渲染；帧率与高级渲染正确性不能在本机最终验收，须用户 PC 真机。影响：M31 高级项、M26 GPU 指标。
 - KI-ENV-2：WebGPU 本机不可用；WebGPU 后端只能代码级完成+接口测试，真机验收后才 VERIFIED。
 - KI-ENV-3：CPU 配额约 1.5 核，构建与测试慢；对策：增量构建、缓存、选择性测试、命令全带超时。
