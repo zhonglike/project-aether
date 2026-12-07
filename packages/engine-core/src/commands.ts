@@ -33,6 +33,12 @@ import {
   RPG_ERR, type RpgWorldState, type RpgDatabase, type RpgActorData,
   type RpgBattleData, type BattleAction, type EquipSlot, type RpgResult,
 } from './rpg.js';
+import {
+  emptyCardsWorld, validateCardsDatabase, validateCardsWorld,
+  startMatch, mulligan, playCard, attack, endTurn, concede,
+  CARDS_ERR, type CardsWorldState, type CardsDatabase, type CardsResult,
+  type CardsSeatConfig, type PlayTarget,
+} from './cards.js';
 
 export interface AssetRef { assetId: string; contentHash?: string | undefined }
 
@@ -317,6 +323,84 @@ function writeBattle(state: SceneData, entityId: string, battle: RpgBattleData):
 
 function writeWorld(state: SceneData, world: RpgWorldState): void {
   state.settings['rpg'] = structuredClone(world) as unknown as Record<string, unknown>;
+}
+
+// ---- G4 card command helpers -------------------------------------------------
+// Same discipline as rpg.*: validate dry-runs the pure core op on a
+// clone; apply re-runs it on the draft. A rejected cards.* command
+// leaves the state hash untouched.
+
+function cardsWorldOf(state: SceneData): CardsWorldState {
+  const w = state.settings['cards'] as CardsWorldState | undefined;
+  if (!w || typeof w !== 'object') {
+    throw new AetherError(ERR.VALIDATION, `${CARDS_ERR.NOT_INITIALIZED}: cards are not initialized in this scene; run cards.setDatabase first`, { cardsCode: CARDS_ERR.NOT_INITIALIZED });
+  }
+  return w;
+}
+
+function mustCards(state: SceneData): { world: CardsWorldState; db: CardsDatabase } {
+  const world = cardsWorldOf(state);
+  if (!world.database) {
+    throw new AetherError(ERR.VALIDATION, `${CARDS_ERR.NOT_INITIALIZED}: cards database is not set; run cards.setDatabase first`, { cardsCode: CARDS_ERR.NOT_INITIALIZED });
+  }
+  return { world, db: world.database };
+}
+
+function mustMatch(state: SceneData): { world: CardsWorldState; db: CardsDatabase; match: NonNullable<CardsWorldState['match']> } {
+  const { world, db } = mustCards(state);
+  if (!world.match) {
+    throw new AetherError(ERR.VALIDATION, `${CARDS_ERR.NO_MATCH}: no match has been started; run cards.startMatch first`, { cardsCode: CARDS_ERR.NO_MATCH });
+  }
+  return { world, db, match: world.match };
+}
+
+function throwCards<T>(r: CardsResult<T>): T {
+  if (!r.ok) throw new AetherError(ERR.VALIDATION, `${r.code}: ${r.message}`, { cardsCode: r.code });
+  return r.value;
+}
+
+function cardsFootprint(): Footprint {
+  return {
+    read: [{ kind: 'sceneSetting', key: 'cards' }, { kind: 'collection', name: 'scene.entities' }],
+    write: [{ kind: 'sceneSetting', key: 'cards' }],
+  };
+}
+
+function writeCardsWorld(state: SceneData, world: CardsWorldState): void {
+  state.settings['cards'] = structuredClone(world) as unknown as Record<string, unknown>;
+}
+
+function cardsSeats(state: SceneData): CardsSeatConfig[] {
+  const seats: CardsSeatConfig[] = [];
+  for (const e of Object.values(state.entities)) {
+    const s = e.components['CardsSeat'];
+    if (!s) continue;
+    const playerId = s['playerId'];
+    const deckId = s['deckId'];
+    if (typeof playerId !== 'string' || playerId.length === 0 || typeof deckId !== 'string' || deckId.length === 0) {
+      throw new AetherError(ERR.VALIDATION, `${CARDS_ERR.SEATS_INVALID}: CardsSeat on entity '${e.id}' needs playerId and deckId`, { cardsCode: CARDS_ERR.SEATS_INVALID });
+    }
+    seats.push({ playerId, deckId });
+  }
+  seats.sort((a, b) => a.playerId.localeCompare(b.playerId));
+  return seats;
+}
+
+function defaultMatchSeed(state: SceneData, matchSeq: number): number {
+  let h = 2166136261;
+  const s = `${state.sceneId}:cards:${matchSeq}`;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function playTargetParam(params: Record<string, unknown>): PlayTarget | undefined {
+  const t: PlayTarget = {};
+  if (typeof params['targetInstanceId'] === 'string') t.instanceId = params['targetInstanceId'];
+  if (typeof params['targetHeroId'] === 'string') t.heroId = params['targetHeroId'];
+  return t.instanceId !== undefined || t.heroId !== undefined ? t : undefined;
 }
 
 function numParam(params: Record<string, unknown>, key: string): number {
@@ -692,6 +776,15 @@ export const BUILTIN_COMMANDS: CommandDef[] = [
       // validation as rpg.setDatabase (registry coherence included).
       if (params['key'] === 'rpg') {
         const errors = validateRpgSettings(params['value']);
+        if (errors.length > 0) throw new AetherError(ERR.VALIDATION, errors.join('; '), { errors });
+      }
+      // G4: wholesale settings.cards replacement gets the same deep
+      // validation (zone coherence, RNG state, winner consistency).
+      if (params['key'] === 'cards') {
+        const v = params['value'];
+        const errors = v && typeof v === 'object' && !Array.isArray(v)
+          ? validateCardsWorld(v as CardsWorldState)
+          : ['cards settings must be an object'];
         if (errors.length > 0) throw new AetherError(ERR.VALIDATION, errors.join('; '), { errors });
       }
     },
@@ -2770,6 +2863,150 @@ export const BUILTIN_COMMANDS: CommandDef[] = [
       const src = restored as unknown as Record<string, unknown>;
       for (const k of Object.keys(target)) delete target[k];
       for (const [k, v] of Object.entries(src)) target[k] = structuredClone(v);
+    },
+  },
+  // ---- G4 Card/board framework (2.3.0) --------------------------------------
+  // Authoritative match state in settings.cards. Every match
+  // operation is one command: preconditions validate before the
+  // WAL append, effect settlement is atomic inside apply (clone-
+  // settle with a step budget), and in-state guards (instance no
+  // longer in hand, attacker exhausted, shuffleSeq) make retries
+  // and crash recovery converge to exactly one settlement.
+  // Competitive maturity is NOT VERIFIED until G13 (bridge #29).
+  {
+    type: 'cards.setDatabase',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: () => cardsFootprint(),
+    validate: (params, state) => {
+      const errors = validateCardsDatabase(params['database']);
+      if (errors.length > 0) throw new AetherError(ERR.VALIDATION, errors.join('; '), { errors });
+      const world = state.settings['cards'] as CardsWorldState | undefined;
+      if (world?.match?.active) {
+        throw new AetherError(ERR.VALIDATION,
+          `${CARDS_ERR.MATCH_ACTIVE}: cannot replace the cards database during an active match`,
+          { cardsCode: CARDS_ERR.MATCH_ACTIVE });
+      }
+      const db = params['database'] as CardsDatabase;
+      for (const e of Object.values(state.entities)) {
+        const s = e.components['CardsSeat'];
+        if (s && typeof s['deckId'] === 'string' && s['deckId'] !== '' && !db.decks.some((d) => d.id === s['deckId'])) {
+          throw new AetherError(ERR.VALIDATION, `CardsSeat on '${e.id}' references deck '${s['deckId'] as string}' missing from the new database`);
+        }
+      }
+    },
+    apply: (params, state) => {
+      const prev = state.settings['cards'] as CardsWorldState | undefined;
+      const world: CardsWorldState = prev && typeof prev === 'object' ? structuredClone(prev) : emptyCardsWorld();
+      world.enabled = params['enabled'] !== false;
+      world.database = structuredClone(params['database']) as CardsDatabase;
+      world.match = null;
+      writeCardsWorld(state, world);
+    },
+  },
+  {
+    type: 'cards.startMatch',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    canonicalize: (params, state) => {
+      if (typeof params['seed'] === 'number') return params;
+      const world = state.settings['cards'] as CardsWorldState | undefined;
+      return { ...params, seed: defaultMatchSeed(state, (world?.matchSeq ?? 0) + 1) };
+    },
+    footprint: () => cardsFootprint(),
+    validate: (params, state) => {
+      const { world, db } = mustCards(state);
+      const seed = params['seed'];
+      if (typeof seed !== 'number' || !Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) {
+        throw new AetherError(ERR.VALIDATION, 'seed must be a uint32 integer');
+      }
+      throwCards(startMatch(db, structuredClone(world), cardsSeats(state), seed));
+    },
+    apply: (params, state) => {
+      const { world, db } = mustCards(state);
+      throwCards(startMatch(db, world, cardsSeats(state), params['seed'] as number));
+      writeCardsWorld(state, world);
+    },
+  },
+  {
+    type: 'cards.mulligan',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: () => cardsFootprint(),
+    validate: (params, state) => {
+      const { db, match } = mustMatch(state);
+      const ids = params['instanceIds'];
+      if (!Array.isArray(ids) || ids.some((x) => typeof x !== 'string')) {
+        throw new AetherError(ERR.VALIDATION, 'instanceIds must be an array of strings');
+      }
+      throwCards(mulligan(db, structuredClone(match), str(params, 'playerId'), ids as string[]));
+    },
+    apply: (params, state) => {
+      const { world, db, match } = mustMatch(state);
+      throwCards(mulligan(db, match, str(params, 'playerId'), params['instanceIds'] as string[]));
+      writeCardsWorld(state, world);
+    },
+  },
+  {
+    type: 'cards.playCard',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: () => cardsFootprint(),
+    validate: (params, state) => {
+      const { db, match } = mustMatch(state);
+      throwCards(playCard(db, structuredClone(match), str(params, 'playerId'), str(params, 'instanceId'), playTargetParam(params)));
+    },
+    apply: (params, state) => {
+      const { world, db, match } = mustMatch(state);
+      throwCards(playCard(db, match, str(params, 'playerId'), str(params, 'instanceId'), playTargetParam(params)));
+      writeCardsWorld(state, world);
+    },
+  },
+  {
+    type: 'cards.attack',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: () => cardsFootprint(),
+    validate: (params, state) => {
+      const { db, match } = mustMatch(state);
+      const target = playTargetParam(params);
+      if (!target) throw new AetherError(ERR.VALIDATION, `${CARDS_ERR.TARGET_REQUIRED}: attack requires targetInstanceId or targetHeroId`, { cardsCode: CARDS_ERR.TARGET_REQUIRED });
+      throwCards(attack(db, structuredClone(match), str(params, 'playerId'), str(params, 'attackerInstanceId'), target));
+    },
+    apply: (params, state) => {
+      const { world, db, match } = mustMatch(state);
+      throwCards(attack(db, match, str(params, 'playerId'), str(params, 'attackerInstanceId'), playTargetParam(params)!));
+      writeCardsWorld(state, world);
+    },
+  },
+  {
+    type: 'cards.endTurn',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: () => cardsFootprint(),
+    validate: (params, state) => {
+      const { db, match } = mustMatch(state);
+      throwCards(endTurn(db, structuredClone(match), str(params, 'playerId')));
+    },
+    apply: (params, state) => {
+      const { world, db, match } = mustMatch(state);
+      throwCards(endTurn(db, match, str(params, 'playerId')));
+      writeCardsWorld(state, world);
+    },
+  },
+  {
+    type: 'cards.concede',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: () => cardsFootprint(),
+    validate: (params, state) => {
+      const { db, match } = mustMatch(state);
+      throwCards(concede(db, structuredClone(match), str(params, 'playerId')));
+    },
+    apply: (params, state) => {
+      const { world, db, match } = mustMatch(state);
+      throwCards(concede(db, match, str(params, 'playerId')));
+      writeCardsWorld(state, world);
     },
   },
 ];

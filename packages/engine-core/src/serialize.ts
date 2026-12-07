@@ -8,6 +8,9 @@ import {
   validateRpgWorld, validateRpgActor, validateRpgBattle, validateRpgNpc,
   validateRpgEnemy, type RpgWorldState,
 } from './rpg.js';
+import {
+  validateCardsWorld, validateCardsSeat, deckDef, type CardsWorldState,
+} from './cards.js';
 
 export function canonicalStringify(value: unknown): string {
   if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null';
@@ -84,6 +87,32 @@ export function validateSceneData(raw: unknown): SceneData {
     }
     if (errors.length > 0) {
       throw new AetherError(ERR.VALIDATION, `invalid RPG state: ${errors.slice(0, 6).join('; ')}`, { errors });
+    }
+  }
+  // G4: card match state gets the same deep validation on load —
+  // incoherent zone ownership, duplicated instances or a broken
+  // RNG state are refused, never guessed.
+  const cardsSettings = (migrated['settings'] as Record<string, unknown>)['cards'];
+  const hasCardsComponents = Object.values(entities).some((e) => {
+    const comps = (e as Record<string, unknown>)['components'] as Record<string, unknown>;
+    return comps['CardsSeat'];
+  });
+  if (cardsSettings !== undefined || hasCardsComponents) {
+    const errors: string[] = [];
+    const world = (cardsSettings ?? null) as CardsWorldState | null;
+    if (world) errors.push(...validateCardsWorld(world));
+    for (const [id, e] of Object.entries(entities)) {
+      const comps = (e as Record<string, unknown>)['components'] as Record<string, Record<string, unknown>>;
+      if (comps['CardsSeat']) {
+        errors.push(...validateCardsSeat(comps['CardsSeat']).map((m) => `entity ${id}: ${m}`));
+        const deckId = comps['CardsSeat']['deckId'];
+        if (world?.database && typeof deckId === 'string' && deckId !== '' && !deckDef(world.database, deckId)) {
+          errors.push(`entity ${id}: CardsSeat deck '${deckId}' not in cards database`);
+        }
+      }
+    }
+    if (errors.length > 0) {
+      throw new AetherError(ERR.VALIDATION, `invalid cards state: ${errors.slice(0, 6).join('; ')}`, { errors });
     }
   }
   return migrated as unknown as SceneData;
