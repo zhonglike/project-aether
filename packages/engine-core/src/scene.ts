@@ -517,5 +517,18 @@ export function builtinRegistry(): ComponentRegistry {
       displayName: { type: 'string', default: 'Racer' },
     },
   });
+  // ---- G8 RTS / tower-defense framework (2.3.0) ---------------------------
+  // The RtsMatch component on one anchor entity carries the RTS
+  // database and the authoritative match state (single authority;
+  // deep-validated on scene load, see serialize.ts). A fresh
+  // anchor has database/match null until rts.setDatabase runs.
+  r.register({
+    type: 'RtsMatch',
+    fields: {
+      database: { type: 'any', default: null },
+      match: { type: 'any', default: null },
+      enabled: { type: 'boolean', default: true },
+    },
+  });
   return r;
 }

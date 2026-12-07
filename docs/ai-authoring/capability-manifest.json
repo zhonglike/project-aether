@@ -1299,6 +1299,141 @@
       "hasAssetRefs": false
     },
     {
+      "type": "rts.buildTower",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [],
+      "optionalParams": [],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "rts.enemyKilled",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [],
+      "optionalParams": [],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "rts.enemyLeaked",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [],
+      "optionalParams": [],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "rts.pause",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [],
+      "optionalParams": [],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "rts.resume",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [],
+      "optionalParams": [],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "rts.sellTower",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [],
+      "optionalParams": [],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "rts.sessionStep",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [],
+      "optionalParams": [],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "rts.setDatabase",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [],
+      "optionalParams": [
+        "database",
+        "enabled"
+      ],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "rts.settleMatch",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [],
+      "optionalParams": [],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "rts.startWave",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [],
+      "optionalParams": [],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "rts.upgradeTower",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [],
+      "optionalParams": [],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "rts.waveCleared",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [],
+      "optionalParams": [],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
       "type": "scene.importConfig",
       "capability": "scene.edit",
       "determinism": "DETERMINISTIC",
@@ -2601,6 +2736,26 @@
           "type": "number",
           "default": 0,
           "min": 0
+        }
+      ]
+    },
+    {
+      "type": "RtsMatch",
+      "fields": [
+        {
+          "name": "database",
+          "type": "any",
+          "default": null
+        },
+        {
+          "name": "match",
+          "type": "any",
+          "default": null
+        },
+        {
+          "name": "enabled",
+          "type": "boolean",
+          "default": true
         }
       ]
     },
@@ -9072,8 +9227,8 @@
     }
   ],
   "counts": {
-    "commands": 94,
-    "components": 32,
+    "commands": 106,
+    "components": 33,
     "scriptNodes": 64,
     "backendRoutes": 117,
     "generators": 7

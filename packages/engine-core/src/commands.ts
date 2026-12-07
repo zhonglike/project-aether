@@ -45,6 +45,13 @@ import {
   RACING_ERR, type RacingWorldState, type RacingDatabase, type RacingResult,
   type RaceState, type RacingEntryConfig,
 } from './racing.js';
+import {
+  validateRtsDatabase, createRtsMatch, buildTower, sellTower, upgradeTower,
+  startWave, settleKill, settleLeak, clearWave, pauseMatch, resumeMatch,
+  settleMatch, applyRtsSessionStep, rtsAnchorsOfScene, writeRtsMatch,
+  RTS_ERR, type RtsDatabase, type RtsMatchState, type RtsResult,
+  type RtsSessionStepArgs,
+} from './rts.js';
 
 export interface AssetRef { assetId: string; contentHash?: string | undefined }
 
@@ -483,6 +490,130 @@ function numParam(params: Record<string, unknown>, key: string): number {
   const v = params[key];
   if (typeof v !== 'number' || !Number.isFinite(v)) throw new AetherError(ERR.VALIDATION, `param ${key} must be a finite number`);
   return v;
+}
+
+// ---- G8 RTS command helpers -------------------------------------------------
+// Same discipline as racing.*: validate dry-runs the pure core op
+// (core ops never mutate their input, so the dry run needs no
+// clone); apply re-runs it on the draft and writes the resulting
+// match state into the RtsMatch anchor component. Domain codes
+// travel as the message prefix ("RTS_...: ...") plus
+// details.rtsCode, because the executor surfaces only code +
+// message on rejection — the prefix keeps every named core code
+// reachable from test assertions (G5 lesson).
+//
+// Anchor resolution: commands accept an optional entityId naming
+// the RtsMatch anchor entity. Without it, the scene's single
+// RtsMatch component is the anchor (zero anchors ->
+// RTS_NOT_INITIALIZED, more than one -> RTS_DUPLICATE_MATCH).
+// rts.setDatabase additionally creates the anchor entity when
+// none exists (id: params.entityId, else 'rts-match').
+
+const RTS_DEFAULT_ANCHOR_ID = 'rts-match';
+
+function throwRts<T>(r: RtsResult<T>): { state: RtsMatchState; value?: T } {
+  if (!r.ok) throw new AetherError(ERR.VALIDATION, `${r.code}: ${r.message}`, { rtsCode: r.code });
+  return r;
+}
+
+function rtsInvalidArg(message: string): AetherError {
+  return new AetherError(ERR.VALIDATION, `${RTS_ERR.INVALID_ARGUMENT}: ${message}`, { rtsCode: RTS_ERR.INVALID_ARGUMENT });
+}
+
+function rtsStepParam(params: Record<string, unknown>): number {
+  const v = params['step'];
+  if (typeof v !== 'number' || !Number.isInteger(v) || v < 0) {
+    throw rtsInvalidArg(`param step must be a non-negative integer, got ${v}`);
+  }
+  return v;
+}
+
+function rtsStrParam(params: Record<string, unknown>, key: string): string {
+  const v = params[key];
+  if (typeof v !== 'string' || v.length === 0) throw rtsInvalidArg(`param ${key} must be a non-empty string`);
+  return v;
+}
+
+function rtsIntParam(params: Record<string, unknown>, key: string): number {
+  const v = params[key];
+  if (typeof v !== 'number' || !Number.isInteger(v)) throw rtsInvalidArg(`param ${key} must be an integer, got ${v}`);
+  return v;
+}
+
+interface RtsResolvedAnchor {
+  entityId: string;
+  database: RtsDatabase;
+  match: RtsMatchState;
+}
+
+function rtsAnchorEntityId(params: Record<string, unknown>, state: SceneData): string {
+  const named = params['entityId'];
+  if (named !== undefined) {
+    if (typeof named !== 'string' || named.length === 0) throw rtsInvalidArg('param entityId must be a non-empty string');
+    return named;
+  }
+  const anchors = rtsAnchorsOfScene(state);
+  if (anchors.length === 0) return RTS_DEFAULT_ANCHOR_ID;
+  if (anchors.length > 1) {
+    throw new AetherError(ERR.VALIDATION,
+      `${RTS_ERR.DUPLICATE_MATCH}: scene carries ${anchors.length} RtsMatch components (${anchors.map((a) => a.entityId).join(', ')})`,
+      { rtsCode: RTS_ERR.DUPLICATE_MATCH });
+  }
+  return anchors[0]!.entityId;
+}
+
+function mustRtsAnchor(params: Record<string, unknown>, state: SceneData): RtsResolvedAnchor {
+  const entityId = rtsAnchorEntityId(params, state);
+  const entity = state.entities[entityId];
+  const comp = entity?.components['RtsMatch'] as { database?: unknown; match?: unknown } | undefined;
+  if (!comp) {
+    throw new AetherError(ERR.VALIDATION,
+      `${RTS_ERR.NOT_INITIALIZED}: no RtsMatch component on entity '${entityId}'; run rts.setDatabase first`,
+      { rtsCode: RTS_ERR.NOT_INITIALIZED });
+  }
+  if (!comp.database || typeof comp.database !== 'object') {
+    throw new AetherError(ERR.VALIDATION,
+      `${RTS_ERR.NOT_INITIALIZED}: rts database is not set on entity '${entityId}'; run rts.setDatabase first`,
+      { rtsCode: RTS_ERR.NOT_INITIALIZED });
+  }
+  if (!comp.match || typeof comp.match !== 'object') {
+    throw new AetherError(ERR.VALIDATION,
+      `${RTS_ERR.NO_MATCH}: no rts match on entity '${entityId}'; run rts.setDatabase first`,
+      { rtsCode: RTS_ERR.NO_MATCH });
+  }
+  return { entityId, database: comp.database as RtsDatabase, match: comp.match as RtsMatchState };
+}
+
+function rtsFootprint(params: Record<string, unknown>, state: SceneData): Footprint {
+  let entityId = RTS_DEFAULT_ANCHOR_ID;
+  try {
+    entityId = rtsAnchorEntityId(params, state);
+  } catch {
+    // Duplicate anchors: footprint stays broad; validate rejects by name.
+  }
+  return {
+    read: [{ kind: 'collection', name: 'scene.entities' }],
+    write: [
+      { kind: 'collection', name: 'scene.entities' },
+      { kind: 'existence', entityId },
+      { kind: 'component', entityId, componentType: 'RtsMatch' },
+    ],
+  };
+}
+
+function rtsSessionStepArgs(params: Record<string, unknown>): RtsSessionStepArgs {
+  const args: RtsSessionStepArgs = { step: rtsStepParam(params) };
+  if (params['spawns'] !== undefined) {
+    if (!Array.isArray(params['spawns'])) throw rtsInvalidArg('param spawns must be an array');
+    args.spawns = params['spawns'] as string[];
+  }
+  for (const key of ['progresses', 'damages', 'cooldowns'] as const) {
+    if (params[key] !== undefined) {
+      if (!Array.isArray(params[key])) throw rtsInvalidArg(`param ${key} must be an array`);
+      args[key] = params[key] as never;
+    }
+  }
+  return args;
 }
 
 function defaultBattleSeed(state: SceneData, leaderId: string, encounterId: string): number {
@@ -3218,6 +3349,273 @@ export const BUILTIN_COMMANDS: CommandDef[] = [
       const { world, race } = mustRace(state);
       throwRacing(settleRaceAt(race, atStepParam(params)));
       writeRacingWorld(state, world);
+    },
+  },
+  // ---- G8 RTS / tower-defense framework (2.3.0) ------------------------------
+  // Authoritative match state in the RtsMatch anchor component.
+  // Player/economy commands (build/sell/upgrade/startWave/pause/
+  // resume) and session lifecycle settlements (enemyKilled/
+  // enemyLeaked/waveCleared) all carry an absolute step and run
+  // the pure core op of the same name, so WAL replay of the
+  // command stream reproduces the match exactly. Gold moves only
+  // through core settlements (settlementId exactly-once).
+  // Terminal transitions are automatic in the core (leak ->
+  // lost, last wave clear -> won); rts.settleMatch is therefore
+  // an idempotent confirmation, not a cause. Per-step session
+  // writes (spawn/progress/damage/cooldown) travel as one
+  // rts.sessionStep batch per fixed step so simulation never
+  // bypasses the pipeline.
+  {
+    type: 'rts.setDatabase',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params, state) => rtsFootprint(params, state),
+    validate: (params, state) => {
+      const issues = validateRtsDatabase(params['database']);
+      if (issues.length > 0) {
+        throw new AetherError(ERR.VALIDATION,
+          `${issues[0]!.code}: invalid rts database: ${issues.map((i) => i.message).join('; ')}`,
+          { rtsCode: issues[0]!.code, errors: issues });
+      }
+      const entityId = rtsAnchorEntityId(params, state);
+      const comp = state.entities[entityId]?.components['RtsMatch'] as { match?: RtsMatchState | null } | undefined;
+      const phase = comp?.match?.phase;
+      if (phase === 'wave' || phase === 'paused') {
+        throw new AetherError(ERR.VALIDATION,
+          `${RTS_ERR.MATCH_ACTIVE}: cannot replace the rts database while a match is ${phase}`,
+          { rtsCode: RTS_ERR.MATCH_ACTIVE });
+      }
+    },
+    apply: (params, state, ctx) => {
+      const entityId = rtsAnchorEntityId(params, state);
+      const db = structuredClone(params['database']) as RtsDatabase;
+      const match = throwRts(createRtsMatch(db)).state;
+      let entity = state.entities[entityId];
+      if (!entity) {
+        entity = emptyEntity(entityId, 'RTS Match');
+        entity.components['Transform'] = ctx.registry.create('Transform');
+        state.entities[entityId] = entity;
+      }
+      entity.components['RtsMatch'] = ctx.registry.create('RtsMatch', {
+        database: db, match, enabled: params['enabled'] !== false,
+      });
+    },
+  },
+  {
+    type: 'rts.buildTower',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params, state) => rtsFootprint(params, state),
+    validate: (params, state) => {
+      const { database, match } = mustRtsAnchor(params, state);
+      throwRts(buildTower(match, database, {
+        defId: rtsStrParam(params, 'defId'),
+        cell: rtsIntParam(params, 'cell'),
+        settlementId: rtsStrParam(params, 'settlementId'),
+        step: rtsStepParam(params),
+      }));
+    },
+    apply: (params, state) => {
+      const { entityId, database, match } = mustRtsAnchor(params, state);
+      const r = throwRts(buildTower(match, database, {
+        defId: rtsStrParam(params, 'defId'),
+        cell: rtsIntParam(params, 'cell'),
+        settlementId: rtsStrParam(params, 'settlementId'),
+        step: rtsStepParam(params),
+      }));
+      writeRtsMatch(state, entityId, database, r.state);
+    },
+  },
+  {
+    type: 'rts.sellTower',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params, state) => rtsFootprint(params, state),
+    validate: (params, state) => {
+      const { database, match } = mustRtsAnchor(params, state);
+      throwRts(sellTower(match, database, {
+        instanceId: rtsStrParam(params, 'instanceId'),
+        settlementId: rtsStrParam(params, 'settlementId'),
+        step: rtsStepParam(params),
+      }));
+    },
+    apply: (params, state) => {
+      const { entityId, database, match } = mustRtsAnchor(params, state);
+      const r = throwRts(sellTower(match, database, {
+        instanceId: rtsStrParam(params, 'instanceId'),
+        settlementId: rtsStrParam(params, 'settlementId'),
+        step: rtsStepParam(params),
+      }));
+      writeRtsMatch(state, entityId, database, r.state);
+    },
+  },
+  {
+    type: 'rts.upgradeTower',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params, state) => rtsFootprint(params, state),
+    validate: (params, state) => {
+      const { database, match } = mustRtsAnchor(params, state);
+      throwRts(upgradeTower(match, database, {
+        instanceId: rtsStrParam(params, 'instanceId'),
+        settlementId: rtsStrParam(params, 'settlementId'),
+        step: rtsStepParam(params),
+      }));
+    },
+    apply: (params, state) => {
+      const { entityId, database, match } = mustRtsAnchor(params, state);
+      const r = throwRts(upgradeTower(match, database, {
+        instanceId: rtsStrParam(params, 'instanceId'),
+        settlementId: rtsStrParam(params, 'settlementId'),
+        step: rtsStepParam(params),
+      }));
+      writeRtsMatch(state, entityId, database, r.state);
+    },
+  },
+  {
+    type: 'rts.startWave',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params, state) => rtsFootprint(params, state),
+    validate: (params, state) => {
+      const { database, match } = mustRtsAnchor(params, state);
+      throwRts(startWave(match, database, { step: rtsStepParam(params) }));
+    },
+    apply: (params, state) => {
+      const { entityId, database, match } = mustRtsAnchor(params, state);
+      const r = throwRts(startWave(match, database, { step: rtsStepParam(params) }));
+      writeRtsMatch(state, entityId, database, r.state);
+    },
+  },
+  {
+    type: 'rts.enemyKilled',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params, state) => rtsFootprint(params, state),
+    validate: (params, state) => {
+      const { database, match } = mustRtsAnchor(params, state);
+      throwRts(settleKill(match, database, {
+        instanceId: rtsStrParam(params, 'instanceId'),
+        settlementId: rtsStrParam(params, 'settlementId'),
+        step: rtsStepParam(params),
+      }));
+    },
+    apply: (params, state) => {
+      const { entityId, database, match } = mustRtsAnchor(params, state);
+      const r = throwRts(settleKill(match, database, {
+        instanceId: rtsStrParam(params, 'instanceId'),
+        settlementId: rtsStrParam(params, 'settlementId'),
+        step: rtsStepParam(params),
+      }));
+      writeRtsMatch(state, entityId, database, r.state);
+    },
+  },
+  {
+    type: 'rts.enemyLeaked',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params, state) => rtsFootprint(params, state),
+    validate: (params, state) => {
+      const { database, match } = mustRtsAnchor(params, state);
+      throwRts(settleLeak(match, database, {
+        instanceId: rtsStrParam(params, 'instanceId'),
+        settlementId: rtsStrParam(params, 'settlementId'),
+        step: rtsStepParam(params),
+      }));
+    },
+    apply: (params, state) => {
+      const { entityId, database, match } = mustRtsAnchor(params, state);
+      const r = throwRts(settleLeak(match, database, {
+        instanceId: rtsStrParam(params, 'instanceId'),
+        settlementId: rtsStrParam(params, 'settlementId'),
+        step: rtsStepParam(params),
+      }));
+      writeRtsMatch(state, entityId, database, r.state);
+    },
+  },
+  {
+    type: 'rts.waveCleared',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params, state) => rtsFootprint(params, state),
+    validate: (params, state) => {
+      const { database, match } = mustRtsAnchor(params, state);
+      throwRts(clearWave(match, database, {
+        settlementId: rtsStrParam(params, 'settlementId'),
+        step: rtsStepParam(params),
+      }));
+    },
+    apply: (params, state) => {
+      const { entityId, database, match } = mustRtsAnchor(params, state);
+      const r = throwRts(clearWave(match, database, {
+        settlementId: rtsStrParam(params, 'settlementId'),
+        step: rtsStepParam(params),
+      }));
+      writeRtsMatch(state, entityId, database, r.state);
+    },
+  },
+  {
+    type: 'rts.pause',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params, state) => rtsFootprint(params, state),
+    validate: (params, state) => {
+      const { database, match } = mustRtsAnchor(params, state);
+      throwRts(pauseMatch(match, database, { step: rtsStepParam(params) }));
+    },
+    apply: (params, state) => {
+      const { entityId, database, match } = mustRtsAnchor(params, state);
+      const r = throwRts(pauseMatch(match, database, { step: rtsStepParam(params) }));
+      writeRtsMatch(state, entityId, database, r.state);
+    },
+  },
+  {
+    type: 'rts.resume',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params, state) => rtsFootprint(params, state),
+    validate: (params, state) => {
+      const { database, match } = mustRtsAnchor(params, state);
+      throwRts(resumeMatch(match, database, { step: rtsStepParam(params) }));
+    },
+    apply: (params, state) => {
+      const { entityId, database, match } = mustRtsAnchor(params, state);
+      const r = throwRts(resumeMatch(match, database, { step: rtsStepParam(params) }));
+      writeRtsMatch(state, entityId, database, r.state);
+    },
+  },
+  {
+    type: 'rts.settleMatch',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params, state) => rtsFootprint(params, state),
+    validate: (params, state) => {
+      const { database, match } = mustRtsAnchor(params, state);
+      throwRts(settleMatch(match, database, { step: rtsStepParam(params) }));
+    },
+    apply: (params, state) => {
+      const { entityId, database, match } = mustRtsAnchor(params, state);
+      const r = throwRts(settleMatch(match, database, { step: rtsStepParam(params) }));
+      writeRtsMatch(state, entityId, database, r.state);
+    },
+  },
+  {
+    // Session-internal per-step batch (spawns/progresses/damages/
+    // cooldowns + clock). Still scene.edit gated and WAL-logged:
+    // simulation writes never bypass the pipeline. Lifecycle
+    // settlements stay separate commands (above).
+    type: 'rts.sessionStep',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params, state) => rtsFootprint(params, state),
+    validate: (params, state) => {
+      const { database, match } = mustRtsAnchor(params, state);
+      throwRts(applyRtsSessionStep(match, database, rtsSessionStepArgs(params)));
+    },
+    apply: (params, state) => {
+      const { entityId, database, match } = mustRtsAnchor(params, state);
+      const r = throwRts(applyRtsSessionStep(match, database, rtsSessionStepArgs(params)));
+      writeRtsMatch(state, entityId, database, r.state);
     },
   },
 ];

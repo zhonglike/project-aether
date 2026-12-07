@@ -342,6 +342,14 @@ export const RTS_ERR = {
   INVALID_DAMAGE: 'RTS_INVALID_DAMAGE',
   PROGRESS_REGRESSION: 'RTS_PROGRESS_REGRESSION',
   PROGRESS_OUT_OF_RANGE: 'RTS_PROGRESS_OUT_OF_RANGE',
+  // Command-layer / scene-component codes (U2): the M0 command
+  // layer and the RtsMatch scene component surface these by name
+  // (message prefix + details.rtsCode, mirroring racing).
+  NOT_INITIALIZED: 'RTS_NOT_INITIALIZED',
+  NO_MATCH: 'RTS_NO_MATCH',
+  MATCH_ACTIVE: 'RTS_MATCH_ACTIVE',
+  MATCH_NOT_SETTLED: 'RTS_MATCH_NOT_SETTLED',
+  DUPLICATE_MATCH: 'RTS_DUPLICATE_MATCH',
   // Deep state-validation codes (validateRtsMatchState).
   INVALID_STATE: 'RTS_INVALID_STATE',
   DUPLICATE_INSTANCE: 'RTS_DUPLICATE_INSTANCE',
@@ -2250,4 +2258,404 @@ export function validateRtsMatchState(state: RtsMatchState, db: RtsDatabase): Rt
     issues.push(issue(RTS_ERR.DUPLICATE_INSTANCE, 'nextInstanceSeq must exceed every used instance sequence'));
   }
   return issues;
+}
+
+// ---- Match settlement confirmation (U2) ------------------------------------------------------
+
+/**
+ * Confirm match settlement. Terminal transitions are automatic:
+ * settleLeak loses the match the moment baseHp reaches <= 0 and
+ * clearWave wins it when the last wave clears, so this operation
+ * never *causes* a win/loss — it is the idempotent confirmation
+ * the rts.settleMatch command exposes. On a won/lost match it
+ * succeeds as a duplicate (state unchanged, byte-identical); on
+ * a live match it rejects RTS_MATCH_NOT_SETTLED.
+ */
+export function settleMatch(
+  state: RtsMatchState, db: RtsDatabase, args: { step: number },
+): RtsResult<{ outcome: 'won' | 'lost' }> {
+  const bad = checkStateAndDb(state, db);
+  if (bad) return bad;
+  const badStep = checkStepArg(state, args?.step);
+  if (badStep) return badStep;
+  if (state.phase === 'won' || state.phase === 'lost') {
+    return ok(structuredClone(state), [], { outcome: state.phase }, true);
+  }
+  return err(RTS_ERR.MATCH_NOT_SETTLED,
+    `match is not settled (phase ${state.phase}, wave ${state.waveIndex}/${db.waves.length}, baseHp ${state.baseHp})`);
+}
+
+// ---- Session step batch (U2) -------------------------------------------------------------------
+
+export interface RtsSessionStepArgs {
+  /** Absolute step this batch lands on (the core clock target). */
+  step: number;
+  /** Spawn-plan instanceIds to register this step, in plan order. */
+  spawns?: string[];
+  /** Enemy progress writes (movement phase), applied in array order. */
+  progresses?: Array<{ instanceId: string; pathProgress: number }>;
+  /** Projectile-hit damage writes (combat phase), applied in array order. */
+  damages?: Array<{ instanceId: string; damage: number }>;
+  /** Tower cooldown writes, applied in array order. */
+  cooldowns?: Array<{ instanceId: string; cooldownSteps: number }>;
+}
+
+/** Bounded batch sizes (one fixed step of a 300-enemy wave fits comfortably). */
+export const MAX_RTS_STEP_SPAWNS = 1024;
+export const MAX_RTS_STEP_WRITES = 8192;
+
+/**
+ * Apply one fixed step of session-facing core writes as a single
+ * atomic batch: spawns -> progresses -> damages -> cooldowns ->
+ * clock. This is the pure core behind the rts.sessionStep M0
+ * command, so per-step simulation writes travel the same
+ * Command Pipeline (WAL/undo/permissions) as lifecycle commands
+ * instead of bypassing it, at one command per fixed step. Any
+ * rejected write rejects the whole batch with that write's named
+ * code and leaves the input state untouched (every underlying op
+ * is pure). Lifecycle settlements (kill/leak/wave clear) are NOT
+ * part of the batch: the session submits them as their own M0
+ * commands after the batch lands.
+ */
+export function applyRtsSessionStep(
+  state: RtsMatchState, db: RtsDatabase, args: RtsSessionStepArgs,
+): RtsResult<{ spawned: string[] }> {
+  const bad = checkStateAndDb(state, db);
+  if (bad) return bad;
+  if (!args || !isInt(args.step) || args.step < 0) {
+    return err(RTS_ERR.INVALID_ARGUMENT, `step must be a non-negative integer, got ${args?.step}`);
+  }
+  const spawns = args.spawns ?? [];
+  const progresses = args.progresses ?? [];
+  const damages = args.damages ?? [];
+  const cooldowns = args.cooldowns ?? [];
+  if (!Array.isArray(spawns) || spawns.some((s) => typeof s !== 'string' || s.length === 0)) {
+    return err(RTS_ERR.INVALID_ARGUMENT, 'spawns must be an array of non-empty instanceId strings');
+  }
+  if (spawns.length > MAX_RTS_STEP_SPAWNS) {
+    return err(RTS_ERR.INVALID_ARGUMENT, `spawns count ${spawns.length} exceeds ${MAX_RTS_STEP_SPAWNS}`);
+  }
+  for (const [label, list] of [['progresses', progresses], ['damages', damages], ['cooldowns', cooldowns]] as const) {
+    if (!Array.isArray(list)) return err(RTS_ERR.INVALID_ARGUMENT, `${label} must be an array`);
+    if (list.length > MAX_RTS_STEP_WRITES) {
+      return err(RTS_ERR.INVALID_ARGUMENT, `${label} count ${list.length} exceeds ${MAX_RTS_STEP_WRITES}`);
+    }
+    for (const [i, w] of list.entries()) {
+      if (!isRecord(w) || typeof w['instanceId'] !== 'string' || (w['instanceId'] as string).length === 0) {
+        return err(RTS_ERR.INVALID_ARGUMENT, `${label}[${i}] needs a non-empty instanceId`);
+      }
+    }
+  }
+  const badStep = checkStepArg(state, args.step);
+  if (badStep) return badStep;
+
+  // Fast path: copy-on-write direct writes with O(1) instance
+  // lookups. Semantically identical to chaining registerSpawn ->
+  // updateEnemyProgress -> applyEnemyDamage ->
+  // updateTowerCooldown -> advanceClock (same phase gates, same
+  // per-write named errors in the same order, same events); the
+  // equivalence is pinned by test. Chaining the pure ops would
+  // structuredClone the whole match per write (300 clones per
+  // step at the 300-enemy scale, ~1s/step measured), and even a
+  // single structuredClone per batch measured ~10ms at that
+  // scale, so the batch copies only the match shell, the
+  // enemies/towers arrays on first write, and each mutated
+  // instance. Untouched sub-objects (settlements, leak records,
+  // spawn plan, unmutated instances, path arrays) are shared
+  // with the input: no core writer ever mutates them in place
+  // (every other op clones before writing, path arrays are
+  // replaced, never edited), so input purity is preserved.
+  const next: RtsMatchState = { ...state };
+  const events: RtsEvent[] = [];
+  const spawned: string[] = [];
+  const enemyIndexById = new Map<string, number>();
+  state.enemies.forEach((e, i) => enemyIndexById.set(e.instanceId, i));
+  const copiedEnemies = new Map<string, EnemyInstance>();
+  const readEnemy = (instanceId: string): EnemyInstance | undefined => {
+    const copied = copiedEnemies.get(instanceId);
+    if (copied) return copied;
+    const idx = enemyIndexById.get(instanceId);
+    return idx === undefined ? undefined : state.enemies[idx];
+  };
+  const mutableEnemy = (instanceId: string): EnemyInstance => {
+    let copy = copiedEnemies.get(instanceId);
+    if (copy) return copy;
+    const idx = enemyIndexById.get(instanceId)!;
+    if (next.enemies === state.enemies) next.enemies = [...state.enemies];
+    copy = { ...state.enemies[idx]! };
+    next.enemies[idx] = copy;
+    copiedEnemies.set(instanceId, copy);
+    return copy;
+  };
+
+  if (spawns.length > 0) {
+    const badPhase = checkPlayPhase(next, ['wave']);
+    if (badPhase) return badPhase;
+    if (!next.spawnPlan) return err(RTS_ERR.NO_ACTIVE_WAVE, 'no spawn plan is active');
+    const planById = new Map<string, SpawnPlanEntry>();
+    for (const entry of next.spawnPlan) planById.set(entry.instanceId, entry);
+    const towerCells = towerCellsOf(next);
+    for (const instanceId of spawns) {
+      const entry = planById.get(instanceId);
+      if (!entry) {
+        return err(RTS_ERR.SPAWN_NOT_PLANNED, `instance '${instanceId}' is not in the active spawn plan`);
+      }
+      if (enemyIndexById.has(instanceId)) {
+        return err(RTS_ERR.SPAWN_DUPLICATE, `instance '${instanceId}' has already spawned`);
+      }
+      if (args.step < entry.atStep) {
+        return err(RTS_ERR.SPAWN_TOO_EARLY, `instance '${instanceId}' is planned at step ${entry.atStep}, got ${args.step}`);
+      }
+      const def = enemyDefOf(db, entry.enemyDefId);
+      if (!def) return err(RTS_ERR.UNKNOWN_ENEMY_DEF, `unknown enemy def '${entry.enemyDefId}'`);
+      const spawnCell = db.map.spawnCells[entry.spawnIndex]!;
+      const route = findPathToBase(db, spawnCell, towerCells);
+      if (!route.ok) {
+        return err(RTS_ERR.NO_PATH, `spawn cell ${spawnCell} cannot reach any base cell`);
+      }
+      const enemy: EnemyInstance = {
+        instanceId: entry.instanceId,
+        defId: def.id,
+        hp: def.hp,
+        maxHp: def.hp,
+        state: 'alive',
+        waveIndex: next.waveIndex,
+        spawnIndex: entry.spawnIndex,
+        spawnCell,
+        spawnStep: args.step,
+        path: route.cells,
+        pathVersion: next.pathVersion,
+        pathIndex: 0,
+        pathProgress: 0,
+        cell: spawnCell,
+      };
+      if (next.enemies === state.enemies) next.enemies = [...state.enemies];
+      enemyIndexById.set(instanceId, next.enemies.length);
+      next.enemies.push(enemy);
+      copiedEnemies.set(instanceId, enemy);
+      next.spawnPlanExecuted += 1;
+      events.push({ kind: 'enemy-spawned', step: args.step, instanceId, cell: spawnCell });
+      spawned.push(instanceId);
+    }
+  }
+
+  if (progresses.length > 0) {
+    // Scalar validity of the first write precedes the phase gate,
+    // mirroring updateEnemyProgress's check order.
+    const first = progresses[0]!;
+    if (!isFiniteNumber(first.pathProgress) || first.pathProgress < 0) {
+      return err(RTS_ERR.PROGRESS_OUT_OF_RANGE, `pathProgress must be finite and >= 0, got ${first.pathProgress}`);
+    }
+    const badPhase = checkPlayPhase(next, ['wave']);
+    if (badPhase) return badPhase;
+    let towerCells: Set<number> | null = null;
+    for (const p of progresses) {
+      if (!isFiniteNumber(p.pathProgress) || p.pathProgress < 0) {
+        return err(RTS_ERR.PROGRESS_OUT_OF_RANGE, `pathProgress must be finite and >= 0, got ${p.pathProgress}`);
+      }
+      const current = readEnemy(p.instanceId);
+      if (!current) return err(RTS_ERR.ENEMY_NOT_FOUND, `unknown enemy instance '${p.instanceId}'`);
+      if (current.state !== 'alive') {
+        return err(RTS_ERR.ENEMY_TERMINAL, `enemy '${p.instanceId}' is already ${current.state}`);
+      }
+      let path = current.path;
+      let repathed = false;
+      if (current.pathVersion !== next.pathVersion) {
+        towerCells ??= towerCellsOf(next);
+        const route = findPathToBase(db, current.cell, towerCells);
+        if (!route.ok) {
+          return err(RTS_ERR.NO_PATH, `enemy '${p.instanceId}' at cell ${current.cell} cannot reach any base cell`);
+        }
+        path = route.cells;
+        repathed = true;
+      } else if (p.pathProgress < current.pathProgress) {
+        return err(RTS_ERR.PROGRESS_REGRESSION,
+          `pathProgress ${p.pathProgress} precedes current progress ${current.pathProgress}`);
+      }
+      const maxProgress = path.length - 1;
+      if (p.pathProgress > maxProgress) {
+        return err(RTS_ERR.PROGRESS_OUT_OF_RANGE,
+          `pathProgress ${p.pathProgress} exceeds route length ${maxProgress}`);
+      }
+      const moved = mutableEnemy(p.instanceId);
+      if (repathed) {
+        moved.path = path;
+        moved.pathVersion = next.pathVersion;
+      }
+      moved.pathProgress = p.pathProgress;
+      moved.pathIndex = Math.min(Math.floor(p.pathProgress), maxProgress);
+      moved.cell = path[moved.pathIndex]!;
+      events.push({ kind: 'enemy-progress', step: args.step, instanceId: p.instanceId, cell: moved.cell });
+    }
+  }
+
+  if (damages.length > 0) {
+    const first = damages[0]!;
+    if (!isFiniteNumber(first.damage) || first.damage <= 0) {
+      return err(RTS_ERR.INVALID_DAMAGE, `damage must be finite and > 0, got ${first.damage}`);
+    }
+    const badPhase = checkPlayPhase(next, ['wave']);
+    if (badPhase) return badPhase;
+    for (const d of damages) {
+      if (!isFiniteNumber(d.damage) || d.damage <= 0) {
+        return err(RTS_ERR.INVALID_DAMAGE, `damage must be finite and > 0, got ${d.damage}`);
+      }
+      const current = readEnemy(d.instanceId);
+      if (!current) return err(RTS_ERR.ENEMY_NOT_FOUND, `unknown enemy instance '${d.instanceId}'`);
+      if (current.state !== 'alive') {
+        return err(RTS_ERR.ENEMY_TERMINAL, `enemy '${d.instanceId}' is already ${current.state}`);
+      }
+      const hurt = mutableEnemy(d.instanceId);
+      hurt.hp = Math.max(0, hurt.hp - d.damage);
+      events.push({
+        kind: 'enemy-damaged', step: args.step, instanceId: d.instanceId,
+        lethal: hurt.hp <= 0, hpAfter: hurt.hp,
+      });
+    }
+  }
+
+  if (cooldowns.length > 0) {
+    const first = cooldowns[0]!;
+    if (!isInt(first.cooldownSteps) || first.cooldownSteps < 0) {
+      return err(RTS_ERR.INVALID_ARGUMENT, `cooldownSteps must be a non-negative integer, got ${first.cooldownSteps}`);
+    }
+    const badPhase = checkPlayPhase(next, ['build', 'wave']);
+    if (badPhase) return badPhase;
+    const towerIndexById = new Map<string, number>();
+    state.towers.forEach((t, i) => towerIndexById.set(t.instanceId, i));
+    const copiedTowers = new Map<string, TowerInstance>();
+    for (const c of cooldowns) {
+      if (!isInt(c.cooldownSteps) || c.cooldownSteps < 0) {
+        return err(RTS_ERR.INVALID_ARGUMENT, `cooldownSteps must be a non-negative integer, got ${c.cooldownSteps}`);
+      }
+      const idx = towerIndexById.get(c.instanceId);
+      if (idx === undefined) return err(RTS_ERR.TOWER_NOT_FOUND, `unknown tower instance '${c.instanceId}'`);
+      let tower = copiedTowers.get(c.instanceId);
+      if (!tower) {
+        if (next.towers === state.towers) next.towers = [...state.towers];
+        tower = { ...state.towers[idx]! };
+        next.towers[idx] = tower;
+        copiedTowers.set(c.instanceId, tower);
+      }
+      tower.cooldownSteps = c.cooldownSteps;
+    }
+  }
+
+  if (next.phase === 'paused' && args.step !== state.step) {
+    return err(RTS_ERR.MATCH_PAUSED, `clock is frozen at step ${state.step} while paused`);
+  }
+  if ((next.phase === 'won' || next.phase === 'lost') && args.step !== state.step) {
+    return err(RTS_ERR.MATCH_FINISHED, `match is finished (phase ${next.phase})`);
+  }
+  const advanced = args.step !== next.step;
+  next.step = args.step;
+  if (advanced) events.push({ kind: 'clock-advanced', step: args.step });
+  return ok(next, events, { spawned });
+}
+
+// ---- RtsMatch scene component (U2) ---------------------------------------------------------------
+//
+// Scene storage follows the racing pattern's discipline (single
+// authority, deep validation on load, command-layer dry-run
+// validation) with the RTS-specific carrier the G8 task names:
+// the RtsMatch component on one anchor entity carries the
+// database and the authoritative match state. Exactly one
+// RtsMatch component may exist per scene; a second one is a
+// forged/ambiguous scene and is refused by name. Unknown fields
+// on the component are preserved verbatim across writes.
+
+export interface RtsMatchComponentData {
+  database: RtsDatabase | null;
+  match: RtsMatchState | null;
+  enabled: boolean;
+  [key: string]: unknown;
+}
+
+export interface RtsAnchor {
+  entityId: string;
+  component: RtsMatchComponentData;
+}
+
+type SceneLike = {
+  entities: Record<string, { id: string; components: Record<string, Record<string, unknown>> }>;
+};
+
+/** Every entity carrying an RtsMatch component, sorted by entity id. */
+export function rtsAnchorsOfScene(scene: SceneLike): RtsAnchor[] {
+  const anchors: RtsAnchor[] = [];
+  for (const e of Object.values(scene.entities)) {
+    const comp = e.components['RtsMatch'];
+    if (!comp) continue;
+    anchors.push({ entityId: e.id, component: comp as unknown as RtsMatchComponentData });
+  }
+  anchors.sort((a, b) => (a.entityId < b.entityId ? -1 : a.entityId > b.entityId ? 1 : 0));
+  return anchors;
+}
+
+/**
+ * The scene's single RtsMatch anchor, or null when the scene has
+ * none. Throws RtsError(RTS_DUPLICATE_MATCH) when more than one
+ * anchor exists (ambiguous authority is never guessed).
+ */
+export function rtsAnchorOfScene(scene: SceneLike): RtsAnchor | null {
+  const anchors = rtsAnchorsOfScene(scene);
+  if (anchors.length === 0) return null;
+  if (anchors.length > 1) {
+    throw new RtsError(RTS_ERR.DUPLICATE_MATCH,
+      `scene carries ${anchors.length} RtsMatch components (${anchors.map((a) => a.entityId).join(', ')}); exactly one match authority is allowed`);
+  }
+  return anchors[0]!;
+}
+
+/**
+ * Deep-validate one RtsMatch component payload: shape, database
+ * (validateRtsDatabase) and match state (validateRtsMatchState)
+ * are all checked with their named codes. A fresh anchor
+ * (database null, match null) is valid; a match without a
+ * database is not.
+ */
+export function validateRtsMatchComponent(raw: unknown): RtsValidationIssue[] {
+  if (!isRecord(raw)) return [issue(RTS_ERR.INVALID_STATE, 'RtsMatch component must be an object')];
+  const issues: RtsValidationIssue[] = [];
+  if (raw['enabled'] !== undefined && typeof raw['enabled'] !== 'boolean') {
+    issues.push(issue(RTS_ERR.INVALID_STATE, 'RtsMatch.enabled must be a boolean'));
+  }
+  const database = raw['database'] ?? null;
+  const match = raw['match'] ?? null;
+  if (database !== null) issues.push(...validateRtsDatabase(database));
+  if (match !== null) {
+    if (database === null) {
+      issues.push(issue(RTS_ERR.DATABASE_MISMATCH, 'RtsMatch carries a match state without a database'));
+    } else if (validateRtsDatabase(database).length === 0) {
+      issues.push(...validateRtsMatchState(match as RtsMatchState, database as RtsDatabase));
+    }
+  }
+  return issues;
+}
+
+/**
+ * Write database + match into an anchor entity's RtsMatch
+ * component (unknown component fields preserved). The entity
+ * must already exist; anchor creation is the command layer's
+ * job (it owns entity creation + footprints). Ownership: the
+ * passed database/match are adopted by reference, not cloned —
+ * callers pass freshly produced core states (every core op
+ * returns a new state) into an executor draft they already own,
+ * so an extra deep clone would only duplicate the draft clone
+ * the executor made (measured ~12ms/step at 300 enemies).
+ * Callers must not retain or mutate the passed objects after
+ * the write.
+ */
+export function writeRtsMatch(
+  scene: SceneLike, entityId: string, database: RtsDatabase | null, match: RtsMatchState | null,
+): void {
+  const entity = scene.entities[entityId];
+  if (!entity) throw new RtsError(RTS_ERR.NOT_INITIALIZED, `RtsMatch anchor entity '${entityId}' does not exist`);
+  const prev = (entity.components['RtsMatch'] ?? {}) as Record<string, unknown>;
+  entity.components['RtsMatch'] = {
+    ...prev,
+    database,
+    match,
+    enabled: prev['enabled'] !== false,
+  } as Record<string, unknown>;
 }

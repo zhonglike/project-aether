@@ -14,6 +14,9 @@ import {
 import {
   validateRacingWorld, validateRacingEntry, vehicleDef, type RacingWorldState,
 } from './racing.js';
+import {
+  validateRtsMatchComponent, RTS_ERR,
+} from './rts.js';
 
 export function canonicalStringify(value: unknown): string {
   if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null';
@@ -148,6 +151,30 @@ export function validateSceneData(raw: unknown): SceneData {
     }
     if (errors.length > 0) {
       throw new AetherError(ERR.VALIDATION, `invalid racing state: ${errors.slice(0, 6).join('; ')}`, { errors });
+    }
+  }
+  // G8: RTS match state gets the same deep validation on load —
+  // the RtsMatch component's database and match state are
+  // recomputed end to end (ledger conservation, registry
+  // uniqueness, terminal irreversibility, route validity), so a
+  // forged gold balance or resurrected enemy is refused, never
+  // guessed. Exactly one RtsMatch anchor may exist per scene.
+  const rtsAnchorIds = Object.entries(entities)
+    .filter(([, e]) => ((e as Record<string, unknown>)['components'] as Record<string, unknown>)['RtsMatch'])
+    .map(([id]) => id);
+  if (rtsAnchorIds.length > 0) {
+    const errors: string[] = [];
+    if (rtsAnchorIds.length > 1) {
+      errors.push(`${RTS_ERR.DUPLICATE_MATCH}: scene carries ${rtsAnchorIds.length} RtsMatch components (${rtsAnchorIds.join(', ')}); exactly one match authority is allowed`);
+    }
+    for (const id of rtsAnchorIds) {
+      const comps = (entities[id] as Record<string, unknown>)['components'] as Record<string, unknown>;
+      for (const iss of validateRtsMatchComponent(comps['RtsMatch'])) {
+        errors.push(`entity ${id}: ${iss.code}: ${iss.message}`);
+      }
+    }
+    if (errors.length > 0) {
+      throw new AetherError(ERR.VALIDATION, `invalid rts state: ${errors.slice(0, 6).join('; ')}`, { errors });
     }
   }
   return migrated as unknown as SceneData;
