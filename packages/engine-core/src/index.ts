@@ -28,5 +28,6 @@ export * from './rpg.js';
 export * from './cards.js';
 export * from './racing.js';
 export * from './rts.js';
+export * from './voxel.js';
 export * from './executor.js';
 export * from './memory-persistence.js';
