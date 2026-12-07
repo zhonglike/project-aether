@@ -39,8 +39,8 @@
     "perf": {
       "scene": "Harbor Loop, 4 cars, laps=2 (session.step = physics + core commands; AI driver compute excluded)",
       "steps": 2946,
-      "meanMsPerStep": 4.807,
-      "p95MsPerStep": 6.791,
+      "meanMsPerStep": 3.762,
+      "p95MsPerStep": 4.817,
       "environment": "VM ~1.5 shared cores, pure simulation cost (no rendering)"
     },
     "RACE-02": {
@@ -100,8 +100,8 @@
       "raceHashAtSnapshot": "eb91f3a00b7f9edd8dfb80221b99e30b50ce9f1f9853fd49c1fa5554ddb6736a"
     },
     "RACE-11": {
-      "backupId": "b1-a4c81b53",
-      "cutHash": "71c4414408bd57e24be0426a2313f79589081810d5496af056b353c2d16dc83e",
+      "backupId": "b1-c62a38f0",
+      "cutHash": "49909dfe39cbc34abea4569c1db3585c7df344cb2c6f2e04f0743dd3210b82f0",
       "cutRaceHash": "2b4f58b1378f033373545357611188dc162b7f93753234b5ee5f861e408a6d87"
     },
     "RACE-13": {

@@ -36,7 +36,7 @@ const CSS = `
 #racing-arrow { width: 34px; height: 34px; margin: 0 auto; transition: transform .12s linear; }
 #racing-next-dist { font-variant-numeric: tabular-nums; font-weight: 600; font-size: 13px; }
 #racing-next-name { color: #c9c9cf; }
-#racing-actions { position: absolute; right: 10px; bottom: 10px; display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
+#racing-actions { position: absolute; right: 296px; bottom: 10px; display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
 #racing-ui button { background: #1c1c20; color: #f2f2f2; border: 1px solid #4a4a52; border-radius: 7px; padding: 7px 14px; cursor: pointer; font-size: 13px; pointer-events: auto; }
 #racing-ui button:hover:not(:disabled) { background: #2c2c32; }
 #racing-ui button:disabled { opacity: .45; cursor: default; }
