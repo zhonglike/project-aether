@@ -699,7 +699,10 @@ export class RacingSession {
         y: s.position.y + 3.5,
         z: s.position.z - Math.cos(heading) * 9,
       };
-      t['rotation'] = { x: -12, y: headingDegFromQuaternion(s.quaternion), z: 0 };
+      // Renderer camera yaw 0 faces -Z (Three convention), while
+      // vehicle heading 0 faces +Z: offset by 180 so the chase
+      // camera looks along the car's forward, not backwards.
+      t['rotation'] = { x: -12, y: headingDegFromQuaternion(s.quaternion) + 180, z: 0 };
     }
   }
 

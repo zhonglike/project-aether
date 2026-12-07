@@ -208,9 +208,19 @@ async function authorRacing(scene: SceneData, db: RacingDatabase): Promise<Scene
 }
 
 function baseSettings(title: string, materials: Record<string, { name: string; color: string; metalness: number; roughness: number }>): Record<string, unknown> {
+  // Emit full MaterialDef shape (renderer material-def.ts reads
+  // baseColor/emissive/emissiveIntensity/opacity; a bare `color`
+  // field renders white).
+  const defs: Record<string, unknown> = {};
+  for (const [id, m] of Object.entries(materials)) {
+    defs[id] = {
+      name: m.name, baseColor: m.color, metalness: m.metalness, roughness: m.roughness,
+      emissive: '#000000', emissiveIntensity: 0, opacity: 1,
+    };
+  }
   return {
     autoBot: 'racing',
-    materials,
+    materials: defs,
     racingSample: {
       procedural: true,
       generator: 'tools/build-g5-sample.mts',

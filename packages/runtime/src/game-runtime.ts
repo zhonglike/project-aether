@@ -470,6 +470,11 @@ export class GameRuntime {
         id: CAMERA_ENTITY_ID, name: 'Game Camera', parentId: null, tags: [],
         components: {
           Transform: { position: { x: 0, y: 4, z: -10 }, rotation: { x: 0, y: 0, z: 0 }, scale: { x: 1, y: 1, z: 1 } },
+          // The renderer drives its camera from the first entity
+          // carrying a Camera component (same as the player
+          // branch below); without it the chase-camera Transform
+          // written by RacingSession.syncRenderScene is ignored.
+          Camera: { fov: 62, near: 0.1, far: 800 },
         },
       };
       const session = new RacingSession(scene);
