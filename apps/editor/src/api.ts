@@ -107,6 +107,18 @@ export const apiClient = {
     api<WorldVariantResult>(`/api/scenes/${sceneId}/world/variant`, { method: 'POST', body: JSON.stringify(body) }),
   history: (sceneId: string, limit = 200) =>
     api<HistoryTimelineResult>(`/api/scenes/${sceneId}/history?limit=${limit}`),
+  versionInfo: () =>
+    api<VersionInfoResult>('/api/version-info'),
+  versions: (projectId: string) =>
+    api<{ ok: boolean; versions: VersionManifestInfo[] }>(`/api/projects/${projectId}/versions`),
+  versionDiff: (projectId: string, fromVersion: number, toVersion: number) =>
+    api<{ ok: boolean; diff: ProjectDiffInfo }>(`/api/projects/${projectId}/versions/diff?fromVersion=${fromVersion}&toVersion=${toVersion}`),
+  versionAudit: (projectId: string) =>
+    api<{ ok: boolean; verify: { ok: boolean; count: number; brokenAtSeq?: number }; records: VersionAuditRecord[] }>(`/api/projects/${projectId}/versions/audit`),
+  versionSnapshot: (projectId: string, label: string) =>
+    api<{ ok: boolean; manifest: VersionManifestInfo }>(`/api/projects/${projectId}/versions/snapshot`, { method: 'POST', body: JSON.stringify({ label }) }),
+  versionRollback: (projectId: string, targetVersion: number) =>
+    api<{ ok: boolean; result: RollbackResultInfo }>(`/api/projects/${projectId}/versions/rollback`, { method: 'POST', body: JSON.stringify({ targetVersion }) }),
   worldGenerate: (sceneId: string, body: { blueprint?: unknown; blueprintId?: string; version?: number }) =>
     api<WorldGenerateResult>(`/api/scenes/${sceneId}/world/generate`, { method: 'POST', body: JSON.stringify(body) }),
   worldQuality: (sceneId: string) =>
@@ -732,6 +744,61 @@ export interface HistoryTimelineEntry {
   permission?: { action: string; capability: string; epoch: number }; commandTypes?: string[];
 }
 export interface HistoryTimelineResult { entries: HistoryTimelineEntry[]; total: number; revision: number }
+
+// M18 version management types (mirror @aether/versioning shapes).
+export interface VersionInfoResult {
+  engine: string;
+  sdk: string;
+  dbSchema: { version: number; supportedVersion: number };
+  formats: { formatId: string; domain: string; currentVersion: number; minReadableVersion: number }[];
+}
+export interface VersionManifestInfo {
+  version: number;
+  snapshotId: string;
+  label: string;
+  kind: string;
+  createdAt: string;
+  actor: string;
+  engineVersion: string;
+  parentVersion: number | null;
+  scenes: { sceneId: string; stateHash: string; formatVersion: number; revision: number }[];
+  assetCount: number;
+}
+export interface ProjectDiffInfo {
+  fromVersion: number;
+  toVersion: number;
+  scenesAdded: string[];
+  scenesRemoved: string[];
+  scenesChanged: {
+    sceneId: string;
+    entitiesAdded: string[];
+    entitiesRemoved: string[];
+    entitiesChanged: { entityId: string; changedComponents: string[] }[];
+    settingsChanged: string[];
+    terrainChanged: boolean;
+  }[];
+  assetsChanged: { logicalName: string; from: { version: number }; to: { version: number } }[];
+  identical: boolean;
+}
+export interface VersionAuditRecord {
+  seq: number;
+  ts: string;
+  actor: string;
+  action: string;
+  subject: string;
+  fromVersion: string | number | null;
+  toVersion: string | number | null;
+  basis: string;
+}
+export interface RollbackResultInfo {
+  ok: boolean;
+  targetVersion: number;
+  preservedVersion: number;
+  resultVersion?: number;
+  restoredScenes: string[];
+  failedScenes: { sceneId: string; code: string; message: string }[];
+  message: string;
+}
 export interface WorldValidateResult { ok: boolean; issues: WorldBlueprintIssue[]; error?: string }
 export interface WorldAssetReport {
   generated: { assetId: string; generator: string; name: string }[];
