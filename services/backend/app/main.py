@@ -15,7 +15,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from .db import Database
-from .host_manager import HostCloseError, HostManager
+from .host_manager import HostCloseError, HostManager, REPO_ROOT, resolve_host_command
 from .ipc import IpcError
 
 DATA_DIR = Path(os.environ.get("AETHER_DATA_DIR", Path(__file__).resolve().parents[3] / "data"))
@@ -343,6 +343,224 @@ def dev_session():
     if not DEV_MODE:
         raise HTTPException(status_code=404, detail="not found")
     return {"token": TOKEN, "actor": "owner"}
+
+
+# ---- M18 version management ------------------------------------------------
+# Four version domains (engine/project/resource/SDK). Read paths are served
+# from the version store files; write paths (snapshot/rollback) go through
+# tools/version-op.mts so the TS VersionStore stays the single writer
+# implementation, while live scene mutation always goes through the Core
+# Host M0 pipeline (scene.restoreVersion).
+
+ENGINE_VERSION = "2.2.0"
+SDK_VERSION = "1.0.0"
+
+VERSION_FORMATS = [
+    {"formatId": "aether.scene", "domain": "resource", "currentVersion": 2, "minReadableVersion": 0},
+    {"formatId": "aether.vn-story", "domain": "resource", "currentVersion": 1, "minReadableVersion": 1},
+    {"formatId": "aether.script-graph", "domain": "resource", "currentVersion": 1, "minReadableVersion": 1},
+    {"formatId": "aether.asset-versions", "domain": "resource", "currentVersion": 1, "minReadableVersion": 1},
+    {"formatId": "aether.project-manifest", "domain": "project", "currentVersion": 1, "minReadableVersion": 1},
+    {"formatId": "aether.version-store", "domain": "project", "currentVersion": 1, "minReadableVersion": 1},
+    {"formatId": "aether.backend-db", "domain": "resource", "currentVersion": 2, "minReadableVersion": 1},
+]
+
+
+def _project_dir(project_id: str) -> Path:
+    return DATA_DIR / "projects" / project_id
+
+
+def _version_op(op: str, project_id: str, payload: dict | None = None, extra: list[str] | None = None) -> dict:
+    """Run tools/version-op.mts (single TS writer for the version store)."""
+    import json as _json
+    import subprocess
+    import tempfile
+
+    cmd = resolve_host_command() + [
+        str(REPO_ROOT / "tools" / "version-op.mts"), op,
+        "--project-dir", str(_project_dir(project_id)),
+        "--project-id", project_id,
+    ]
+    payload_file = None
+    if payload is not None:
+        fd, payload_file = tempfile.mkstemp(prefix="aether-version-payload-", suffix=".json")
+        with os.fdopen(fd, "w") as f:
+            _json.dump(payload, f)
+        cmd += ["--payload", payload_file]
+    if extra:
+        cmd += extra
+    try:
+        proc = subprocess.run(cmd, cwd=str(REPO_ROOT), capture_output=True, text=True, timeout=120)
+    except subprocess.TimeoutExpired:
+        raise HTTPException(status_code=504, detail=f"version-op {op} timed out")
+    finally:
+        if payload_file:
+            try:
+                os.unlink(payload_file)
+            except OSError:
+                pass
+    try:
+        result = _json.loads(proc.stdout.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        raise HTTPException(status_code=502, detail=f"version-op {op} failed: {proc.stdout[-300:]} {proc.stderr[-300:]}")
+    if not result.get("ok"):
+        raise HTTPException(status_code=422, detail=result.get("error", f"version-op {op} failed"))
+    return result
+
+
+def _asset_records(project_id: str) -> list[dict]:
+    """Published asset records across the project's scene dirs."""
+    import json as _json
+
+    records = []
+    scenes_dir = _project_dir(project_id) / "scenes"
+    if scenes_dir.exists():
+        for scene_dir in sorted(scenes_dir.iterdir()):
+            published = scene_dir / "assets" / "published"
+            if not published.exists():
+                continue
+            for rec_file in sorted(published.glob("*.json")):
+                try:
+                    rec = _json.loads(rec_file.read_text())
+                except (OSError, ValueError):
+                    continue
+                if isinstance(rec, dict) and rec.get("assetId") and rec.get("contentHash"):
+                    records.append(rec)
+    return records
+
+
+def _scene_payloads(project_id: str, actor: str) -> list[dict]:
+    scenes = db.list_scenes(project_id)
+    payloads = []
+    for scene in scenes:
+        client = host_client(scene, actor)
+        state = ipc_or_502(lambda: client.call("getState"))
+        payloads.append({
+            "sceneId": scene["id"],
+            "data": state.get("state"),
+            "revision": state.get("revision", 0),
+        })
+    return payloads
+
+
+class SnapshotRequest(BaseModel):
+    label: str = "snapshot"
+
+
+class RollbackRequest(BaseModel):
+    targetVersion: int
+
+
+@app.get("/api/version-info")
+def version_info(x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    authenticate(x_aether_token, x_aether_actor)
+    return {
+        "engine": ENGINE_VERSION,
+        "sdk": SDK_VERSION,
+        "dbSchema": db.schema_info(),
+        "formats": VERSION_FORMATS,
+    }
+
+
+@app.get("/api/projects/{project_id}/versions")
+def list_versions(project_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    authenticate(x_aether_token, x_aether_actor)
+    if not db.get_project(project_id):
+        raise HTTPException(status_code=404, detail="project not found")
+    return _version_op("list", project_id)
+
+
+@app.get("/api/projects/{project_id}/versions/diff")
+def diff_versions(project_id: str, fromVersion: int, toVersion: int, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    authenticate(x_aether_token, x_aether_actor)
+    if not db.get_project(project_id):
+        raise HTTPException(status_code=404, detail="project not found")
+    return _version_op("diff", project_id, extra=["--from", str(fromVersion), "--to", str(toVersion)])
+
+
+@app.get("/api/projects/{project_id}/versions/audit")
+def version_audit(project_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    authenticate(x_aether_token, x_aether_actor)
+    if not db.get_project(project_id):
+        raise HTTPException(status_code=404, detail="project not found")
+    return _version_op("audit", project_id)
+
+
+@app.post("/api/projects/{project_id}/versions/snapshot")
+def create_snapshot(project_id: str, body: SnapshotRequest, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    project = db.get_project(project_id)
+    if not project:
+        raise HTTPException(status_code=404, detail="project not found")
+    payload = {
+        "label": body.label,
+        "actor": actor,
+        "projectName": project["name"],
+        "scenes": _scene_payloads(project_id, actor),
+        "assetRecords": _asset_records(project_id),
+    }
+    result = _version_op("snapshot", project_id, payload)
+    db.audit(actor, None, "version.snapshot", {"projectId": project_id, "version": result["manifest"]["version"]})
+    return result
+
+
+@app.post("/api/projects/{project_id}/versions/rollback")
+def rollback_version(project_id: str, body: RollbackRequest, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    project = db.get_project(project_id)
+    if not project:
+        raise HTTPException(status_code=404, detail="project not found")
+    asset_records = _asset_records(project_id)
+    begin = _version_op("rollback-begin", project_id, {
+        "targetVersion": body.targetVersion,
+        "actor": actor,
+        "projectName": project["name"],
+        "currentScenes": _scene_payloads(project_id, actor),
+        "assetRecords": asset_records,
+    })
+    plan = begin["plan"]
+    if not plan["ok"]:
+        return {"ok": False, "result": {
+            "ok": False, "targetVersion": body.targetVersion,
+            "preservedVersion": plan["preservedVersion"],
+            "restoredScenes": [], "failedScenes": plan["failedScenes"],
+            "message": "rollback aborted at preflight; current data preserved, nothing overwritten",
+        }}
+    restored: list[str] = []
+    failed: list[dict] = []
+    scenes_by_id = {s["id"]: s for s in db.list_scenes(project_id)}
+    for target in plan["targets"]:
+        scene = scenes_by_id[target["sceneId"]]
+        client = host_client(scene, actor)
+        state = ipc_or_502(lambda: client.call("getState"))
+        command = {
+            "commandId": f"m18-rollback-v{body.targetVersion}-{target['sceneId']}-{plan['preservedVersion']}",
+            "actor": actor,
+            "baseRevision": state.get("revision", 0),
+            "type": "scene.restoreVersion",
+            "params": {
+                "scene": target["scene"],
+                "sourceVersion": body.targetVersion,
+                "expectedCurrentHash": target["expectedCurrentHash"],
+            },
+        }
+        result = ipc_or_502(lambda: client.submit(command))
+        if result.get("status") == "committed":
+            restored.append(target["sceneId"])
+        else:
+            failed.append({"sceneId": target["sceneId"], "code": result.get("code", "ERROR"), "message": result.get("message", "")})
+    finish = _version_op("rollback-finish", project_id, {
+        "targetVersion": body.targetVersion,
+        "actor": actor,
+        "projectName": project["name"],
+        "preservedVersion": plan["preservedVersion"],
+        "restoredScenes": restored,
+        "failedScenes": failed,
+        "afterScenes": _scene_payloads(project_id, actor),
+        "assetRecords": asset_records,
+    })
+    db.audit(actor, None, "version.rollback", {"projectId": project_id, "targetVersion": body.targetVersion, "ok": finish["result"]["ok"]})
+    return finish
 
 
 @app.post("/api/projects")

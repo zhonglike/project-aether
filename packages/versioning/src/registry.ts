@@ -20,7 +20,7 @@ export const SDK_VERSION = '1.0.0';
 export const PROJECT_MANIFEST_FORMAT_VERSION = 1;
 export const VERSION_STORE_FORMAT_VERSION = 1;
 export const ASSET_VERSION_INDEX_FORMAT_VERSION = 1;
-export const BACKEND_DB_SCHEMA_VERSION = 1;
+export const BACKEND_DB_SCHEMA_VERSION = 2;
 
 export type VersionDomain = 'engine' | 'project' | 'resource' | 'sdk';
 

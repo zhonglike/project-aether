@@ -251,6 +251,91 @@ export class VersionStore {
   }
 
   /**
+   * Rollback phase 1 (shared by CLI local executors and the backend IPC
+   * flow): preserve current state as a new version, then return the
+   * restore plan (target payloads + expected current hashes). Nothing is
+   * overwritten in this phase; if preflight fails the plan is empty and
+   * the abort is audited.
+   */
+  beginRollback(targetVersion: number, opts: {
+    actor: string;
+    projectName: string;
+    currentScenes: { sceneId: string; data: SceneData; revision: number }[];
+    currentAssets: AssetVersionIndexData;
+    knownSceneIds: Set<string>;
+  }): { ok: boolean; preservedVersion: number; targets: { sceneId: string; scene: SceneData; expectedCurrentHash: string }[]; failedScenes: RollbackResult['failedScenes'] } {
+    const target = this.getVersion(targetVersion);
+    if (!target) throw new AetherError(ERR.VALIDATION, `version ${targetVersion} not found`);
+    const preserved = this.createSnapshot({
+      label: `pre-rollback to v${targetVersion}`, actor: opts.actor, kind: 'pre-rollback',
+      scenes: opts.currentScenes, assets: opts.currentAssets, projectName: opts.projectName,
+    });
+    const currentById = new Map(opts.currentScenes.map((s) => [s.sceneId, s.data]));
+    const targets: { sceneId: string; scene: SceneData; expectedCurrentHash: string }[] = [];
+    const failed: RollbackResult['failedScenes'] = [];
+    for (const s of target.scenes) {
+      if (!opts.knownSceneIds.has(s.sceneId) || !currentById.has(s.sceneId)) {
+        failed.push({ sceneId: s.sceneId, code: 'NO_AUTHORITY', message: `no live authority for scene ${s.sceneId}` });
+        continue;
+      }
+      try {
+        targets.push({
+          sceneId: s.sceneId,
+          scene: this.readScene(targetVersion, s.sceneId),
+          expectedCurrentHash: stateHash(currentById.get(s.sceneId)!),
+        });
+      } catch (e) {
+        failed.push({ sceneId: s.sceneId, code: e instanceof AetherError ? e.code : 'ERROR', message: e instanceof Error ? e.message : String(e) });
+      }
+    }
+    if (failed.length > 0) {
+      this.audit.append({
+        actor: opts.actor, action: 'snapshot.rollback', domain: 'project', subject: this.projectId,
+        fromVersion: preserved.version, toVersion: targetVersion, basis: target.snapshotId,
+        detail: { ok: false, phase: 'preflight', failed },
+      });
+      return { ok: false, preservedVersion: preserved.version, targets: [], failedScenes: failed };
+    }
+    return { ok: true, preservedVersion: preserved.version, targets, failedScenes: [] };
+  }
+
+  /** Rollback phase 2: record the outcome; on success snapshot the result. */
+  finishRollback(targetVersion: number, opts: {
+    actor: string;
+    projectName: string;
+    preservedVersion: number;
+    restoredScenes: string[];
+    failedScenes: RollbackResult['failedScenes'];
+    afterScenes: { sceneId: string; data: SceneData; revision: number }[];
+    currentAssets: AssetVersionIndexData;
+  }): RollbackResult {
+    const target = this.getVersion(targetVersion)!;
+    const ok = opts.failedScenes.length === 0;
+    let resultVersion: number | undefined;
+    if (ok) {
+      resultVersion = this.createSnapshot({
+        label: `rollback to v${targetVersion}`, actor: opts.actor, kind: 'rollback-result',
+        scenes: opts.afterScenes, assets: opts.currentAssets, projectName: opts.projectName,
+      }).version;
+    }
+    const targetAssetKeys = new Set(this.readAssets(targetVersion).entries.map((e) => `${e.logicalName}@${e.version}`));
+    const preservedAssets = opts.currentAssets.entries.filter((e) => !targetAssetKeys.has(`${e.logicalName}@${e.version}`));
+    this.audit.append({
+      actor: opts.actor, action: 'snapshot.rollback', domain: 'project', subject: this.projectId,
+      fromVersion: opts.preservedVersion, toVersion: targetVersion, basis: target.snapshotId,
+      detail: { ok, restored: opts.restoredScenes, failed: opts.failedScenes, resultVersion: resultVersion ?? null },
+    });
+    return {
+      ok, targetVersion, preservedVersion: opts.preservedVersion,
+      ...(resultVersion !== undefined ? { resultVersion } : {}),
+      restoredScenes: opts.restoredScenes, failedScenes: opts.failedScenes, preservedAssets,
+      message: ok
+        ? `rolled back to v${targetVersion}; newer data preserved as v${opts.preservedVersion}`
+        : `rollback partially applied (${opts.restoredScenes.length} restored, ${opts.failedScenes.length} failed); pre-rollback state preserved as v${opts.preservedVersion} and can be restored`,
+    };
+  }
+
+  /**
    * Non-destructive rollback: preserve current state as a new version,
    * then restore target scenes through the M0 pipeline. Scenes present
    * now but absent in the target are NOT deleted (their data stays in
@@ -263,90 +348,49 @@ export class VersionStore {
     authorities: Map<string, SceneAuthority>;
     currentAssets: AssetVersionIndexData;
   }): Promise<RollbackResult> {
-    const target = this.getVersion(targetVersion);
-    if (!target) throw new AetherError(ERR.VALIDATION, `version ${targetVersion} not found`);
-    // 1) Preserve newer data first. If this fails, rollback does not run.
     const currentScenes = [...opts.authorities.entries()].map(([sceneId, a]) => ({
       sceneId, data: a.getState(), revision: a.revision,
     }));
-    const preserved = this.createSnapshot({
-      label: `pre-rollback to v${targetVersion}`, actor: opts.actor, kind: 'pre-rollback',
-      scenes: currentScenes, assets: opts.currentAssets, projectName: opts.projectName,
+    const plan = this.beginRollback(targetVersion, {
+      actor: opts.actor, projectName: opts.projectName,
+      currentScenes, currentAssets: opts.currentAssets,
+      knownSceneIds: new Set(opts.authorities.keys()),
     });
-    // 2) Preflight: every target scene must have an authority and parse.
-    const targetScenes = new Map<string, SceneData>();
-    const failed: RollbackResult['failedScenes'] = [];
-    for (const s of target.scenes) {
-      if (!opts.authorities.has(s.sceneId)) {
-        failed.push({ sceneId: s.sceneId, code: 'NO_AUTHORITY', message: `no live authority for scene ${s.sceneId}` });
-        continue;
-      }
-      try {
-        targetScenes.set(s.sceneId, this.readScene(targetVersion, s.sceneId));
-      } catch (e) {
-        failed.push({ sceneId: s.sceneId, code: e instanceof AetherError ? e.code : 'ERROR', message: e instanceof Error ? e.message : String(e) });
-      }
-    }
-    if (failed.length > 0) {
-      this.audit.append({
-        actor: opts.actor, action: 'snapshot.rollback', domain: 'project', subject: this.projectId,
-        fromVersion: preserved.version, toVersion: targetVersion, basis: target.snapshotId,
-        detail: { ok: false, phase: 'preflight', failed },
-      });
+    if (!plan.ok) {
       return {
-        ok: false, targetVersion, preservedVersion: preserved.version,
-        restoredScenes: [], failedScenes: failed,
+        ok: false, targetVersion, preservedVersion: plan.preservedVersion,
+        restoredScenes: [], failedScenes: plan.failedScenes,
         preservedAssets: opts.currentAssets.entries,
-        message: `rollback aborted at preflight; current data preserved as v${preserved.version}, nothing was overwritten`,
+        message: `rollback aborted at preflight; current data preserved as v${plan.preservedVersion}, nothing was overwritten`,
       };
     }
-    // 3) Apply through M0 with optimistic concurrency.
     const restored: string[] = [];
-    for (const [sceneId, scene] of targetScenes) {
-      const authority = opts.authorities.get(sceneId)!;
+    const failed: RollbackResult['failedScenes'] = [];
+    for (const t of plan.targets) {
+      const authority = opts.authorities.get(t.sceneId)!;
       const result = await authority.submit({
-        commandId: `m18-rollback-v${targetVersion}-${sceneId}-${preserved.version}`,
+        commandId: `m18-rollback-v${targetVersion}-${t.sceneId}-${plan.preservedVersion}`,
         actor: opts.actor,
         baseRevision: authority.revision,
         type: 'scene.restoreVersion',
         params: {
-          scene: scene as unknown as Record<string, unknown>,
+          scene: t.scene as unknown as Record<string, unknown>,
           sourceVersion: targetVersion,
-          expectedCurrentHash: authority.getStateHash(),
+          expectedCurrentHash: t.expectedCurrentHash,
         },
       });
-      if (result.status === 'committed') {
-        restored.push(sceneId);
-      } else {
-        failed.push({ sceneId, code: result.code, message: result.message });
-      }
+      if (result.status === 'committed') restored.push(t.sceneId);
+      else failed.push({ sceneId: t.sceneId, code: result.code, message: result.message });
     }
-    const ok = failed.length === 0;
-    let resultVersion: number | undefined;
-    if (ok) {
-      const after = [...opts.authorities.entries()].map(([sceneId, a]) => ({
-        sceneId, data: a.getState(), revision: a.revision,
-      }));
-      resultVersion = this.createSnapshot({
-        label: `rollback to v${targetVersion}`, actor: opts.actor, kind: 'rollback-result',
-        scenes: after, assets: opts.currentAssets, projectName: opts.projectName,
-      }).version;
-    }
-    const targetAssetKeys = new Set(this.readAssets(targetVersion).entries.map((e) => `${e.logicalName}@${e.version}`));
-    const preservedAssets = opts.currentAssets.entries.filter((e) => !targetAssetKeys.has(`${e.logicalName}@${e.version}`));
-    this.audit.append({
-      actor: opts.actor, action: 'snapshot.rollback', domain: 'project', subject: this.projectId,
-      fromVersion: preserved.version, toVersion: targetVersion, basis: target.snapshotId,
-      detail: { ok, restored, failed, resultVersion: resultVersion ?? null },
+    const afterScenes = [...opts.authorities.entries()].map(([sceneId, a]) => ({
+      sceneId, data: a.getState(), revision: a.revision,
+    }));
+    return this.finishRollback(targetVersion, {
+      actor: opts.actor, projectName: opts.projectName,
+      preservedVersion: plan.preservedVersion,
+      restoredScenes: restored, failedScenes: failed,
+      afterScenes, currentAssets: opts.currentAssets,
     });
-    return {
-      ok, targetVersion, preservedVersion: preserved.version,
-      ...(resultVersion !== undefined ? { resultVersion } : {}),
-      restoredScenes: restored, failedScenes: failed, preservedAssets,
-      message: ok
-        ? `rolled back to v${targetVersion}; newer data preserved as v${preserved.version}`
-        : `rollback partially applied (${restored.length} restored, ${failed.length} failed); pre-rollback state preserved as v${preserved.version} and can be restored`,
-    };
   }
 
   /**
