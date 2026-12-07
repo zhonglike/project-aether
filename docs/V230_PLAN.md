@@ -10,12 +10,14 @@ PARTIALLY VERIFIED, TD-043-01…07 OPEN**; archive
 `docs/reviews/G14_REVIEW_BRIDGE_039.md`. **G5 PASS WITH
 ACTIONS (bridge #40), merged 16a478c, TD-044-01…08 OPEN**;
 archive `docs/reviews/G5_REVIEW_BRIDGE_040.md`. **TD-044(4)
-CLOSED (bridge #41, same-build/platform scope); G8 approved
-and started**; archive `docs/reviews/TD0444_G8_BRIDGE_041.md`.
-**G15-A Native Kernel approved (bridge #42)**: Rust+wgpu
-native execution backend after G10, before the release gate;
-G16 full parity in 2.4.0; HF-11…24 added; archive
-`docs/reviews/G15_BRIDGE_042.md`.
+CLOSED (bridge #41, same-build/platform scope)**; archive
+`docs/reviews/TD0444_G8_BRIDGE_041.md`. **G15-A Native Kernel
+approved (bridge #42)**: Rust+wgpu native execution backend
+after G10, before the release gate; G16 full parity in 2.4.0;
+HF-11…24 added; archive `docs/reviews/G15_BRIDGE_042.md`.
+**G8 RTS/TD PASS WITH ACTIONS (bridge #43)**, merged,
+TD-045-01…08 OPEN (300-enemy scale PARTIAL); archive
+`docs/reviews/G8_REVIEW_BRIDGE_043.md`. **G6 is NEXT.**
 Owner authorized the full pipeline end-to-end (adjudication →
 implementation → merge/push → release → preview → X post) without
 per-step approval. Gates that remain: per-module GPT bridge review;

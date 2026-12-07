@@ -13,13 +13,14 @@
   },
   "dependencies": {
     "@aether/animation": "workspace:*",
+    "@aether/cards": "workspace:*",
     "@aether/engine-core": "workspace:*",
+    "@aether/localization": "workspace:*",
     "@aether/multiplayer": "workspace:*",
     "@aether/renderer": "workspace:*",
+    "@aether/rts": "workspace:*",
     "@aether/runtime": "workspace:*",
-    "@aether/localization": "workspace:*",
-    "@aether/visual-novel": "workspace:*",
-    "@aether/cards": "workspace:*"
+    "@aether/visual-novel": "workspace:*"
   },
   "devDependencies": {
     "vite": "^6.4.6"

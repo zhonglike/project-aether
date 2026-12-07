@@ -1,0 +1,310 @@
+{
+  "failures": 0,
+  "notes": [
+    "RTS-15: step cost at 300 enemies is dominated by the M0 pipeline commit (full-state hash + delta/undo over the match state), not session simulation compute; numbers recorded as baseline, 60fps NOT claimed."
+  ],
+  "evidence": {
+    "RTS-01": {
+      "ember": {
+        "bareRouteLengths": [
+          28
+        ],
+        "towers": 8
+      },
+      "frost": {
+        "bareRouteLengths": [
+          22,
+          23
+        ],
+        "towers": 7
+      },
+      "inRun": {
+        "enemyStepsChecked": 232,
+        "problems": 0
+      },
+      "pass": true
+    },
+    "RTS-02": {
+      "directCode": "RTS_NO_PATH",
+      "hashBefore": "c082fa82b50c55b09492efd3ae154c9ae74229c2950ddfb9e01a57ac2193e296",
+      "pass": true
+    },
+    "RTS-03": {
+      "blockMessage": "RTS_PATH_WOULD_BLOCK: building at cell 17 would cut spawn cell 14 off from the base",
+      "pathVersionAfter": 2,
+      "pass": true
+    },
+    "RTS-04": {
+      "progressBefore": 2.000000000000001,
+      "repathStep": 42,
+      "progressAtRepath": 0.05000000000000089,
+      "progressLater": 3.0499999999999985,
+      "finalPath": [
+        20,
+        21,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        26
+      ],
+      "pass": true
+    },
+    "RTS-05": {
+      "stepsA": 2610,
+      "stepsB": 2610,
+      "matchHash": "c0f4eece31d9693b777cc49eabd8c95ba27dda007cf0731b5a3ce6be3ffe5717",
+      "stuckUnstuck": [
+        {
+          "step": 91,
+          "kind": "stuck",
+          "instanceId": "enemy-3"
+        },
+        {
+          "step": 121,
+          "kind": "unstuck",
+          "instanceId": "enemy-3"
+        }
+      ],
+      "eventCount": 11,
+      "pass": true
+    },
+    "RTS-06": {
+      "goldAfterKill": 158,
+      "terminalGold": 224,
+      "settlements": 6,
+      "matchHash": "e1704e01b7016b68fb923edd6c645ee966c82e917eb6febb357e2ec7f4d09c96",
+      "pass": true
+    },
+    "RTS-07": {
+      "codes": {
+        "blocked": "RTS_CELL_NOT_BUILDABLE: cell 10 is blocked terrain",
+        "spawn": "RTS_CELL_NOT_BUILDABLE: cell 14 is a spawn cell",
+        "base": "RTS_CELL_NOT_BUILDABLE: cell 20 is a base cell",
+        "occupied": "RTS_CELL_OCCUPIED: cell 15 already holds a tower",
+        "gold": "RTS_INSUFFICIENT_GOLD: tower 'arrow' costs 50, gold is 0",
+        "enemyCell": "RTS_CELL_OCCUPIED: cell 15 is occupied by a living enemy"
+      },
+      "pass": true
+    },
+    "RTS-08": {
+      "results": {
+        "doubleTerminal": [
+          "RTS_TERMINAL_INCONSISTENT: killed enemy 'enemy-2' must not have a leak record"
+        ],
+        "revived": [
+          "RTS_TERMINAL_INCONSISTENT: living enemy 'enemy-2' must not have terminal settlements",
+          "RTS_STATE_INCONSISTENT: waveEnemiesRemaining 1 != recomputed 2"
+        ],
+        "dupTowerCell": [
+          "RTS_CELL_OCCUPIED: two towers share cell 15",
+          "RTS_LEDGER_MISMATCH: tower 'tower-50' has no build settlement"
+        ],
+        "ledger": [
+          "RTS_LEDGER_MISMATCH: gold 208 != startGold + settlements 158"
+        ],
+        "dupInstance": [
+          "RTS_DUPLICATE_INSTANCE: duplicate instanceId 'enemy-3'",
+          "RTS_DUPLICATE_INSTANCE: instance sequence 3 is used more than once",
+          "RTS_STATE_INCONSISTENT: waveEnemiesRemaining 1 != recomputed 2"
+        ],
+        "sceneLoad:double-terminal": [
+          "invalid rts state: entity rts-match: RTS_TERMINAL_INCONSISTENT: killed enemy 'enemy-2' must not have a leak record"
+        ],
+        "sceneLoad:ledger": [
+          "invalid rts state: entity rts-match: RTS_LEDGER_MISMATCH: gold 208 != startGold + settlements 158"
+        ]
+      },
+      "pass": true
+    },
+    "RTS-09": {
+      "goldBeforeClear": 216,
+      "baseHp": 4,
+      "matchHash": "db86683c88ee945b800de3ab615a770dd783ca37cebaee9dccf19bcdfc8fc440",
+      "pass": true
+    },
+    "RTS-10": {
+      "matchHash": "5c206e6b7069438a6794f29fa25dcc966ea2265ed0d17216e3766b133888f9bb",
+      "logEntries": 20,
+      "totalCalls": 3226,
+      "events": 654,
+      "wallMs": 106201,
+      "pass": true
+    },
+    "RTS-11": {
+      "ember": {
+        "restoreError": null,
+        "hashAtSnap": "e547d20a49b6af008f29d275342b6783231b7ef6a20205649bdca00283194093",
+        "divergedHash": "6135c40bdd112d648088ef1a41a8a77d7429eefbb6859e8c6397cd5d37a7bed9",
+        "hashAfterRestore": "e547d20a49b6af008f29d275342b6783231b7ef6a20205649bdca00283194093",
+        "snapStep": 2527,
+        "snapWave": 4,
+        "aliveAtSnap": 3,
+        "projectilesAtSnap": 2,
+        "goldAtSnap": 323,
+        "baseHpAtSnap": 20,
+        "terminalHash": "5c206e6b7069438a6794f29fa25dcc966ea2265ed0d17216e3766b133888f9bb"
+      },
+      "frost": {
+        "restoreError": null,
+        "hashAtSnap": "b9213bae350e053df55795b6d68574b9969dd0dda482ecbd99781504ca86262a",
+        "divergedHash": "38e6b3fc8969ce9b90e73fac573a04a0e331ea47ad2ccf844cfe54b9a9db381d",
+        "hashAfterRestore": "b9213bae350e053df55795b6d68574b9969dd0dda482ecbd99781504ca86262a",
+        "snapStep": 546,
+        "snapWave": 1,
+        "aliveAtSnap": 3,
+        "projectilesAtSnap": 0,
+        "goldAtSnap": 4,
+        "baseHpAtSnap": 16,
+        "terminalHash": "e033eae0817438fd5984907cba93b37d6908e3f7bcea006a273de43b1e8a3d0d"
+      },
+      "pass": true
+    },
+    "RTS-14": {
+      "ember": {
+        "outcome": "won",
+        "steps": 3226,
+        "gold": 627,
+        "baseHp": 20,
+        "kills": 106,
+        "leaks": 0,
+        "towersBuilt": 8,
+        "upgradesApplied": 7,
+        "matchHash": "5c206e6b7069438a6794f29fa25dcc966ea2265ed0d17216e3766b133888f9bb",
+        "wallMs": 106201
+      },
+      "frost": {
+        "outcome": "won",
+        "steps": 4124,
+        "gold": 508,
+        "baseHp": 16,
+        "kills": 85,
+        "leaks": 0,
+        "towersBuilt": 7,
+        "upgradesApplied": 6,
+        "matchHash": "e033eae0817438fd5984907cba93b37d6908e3f7bcea006a273de43b1e8a3d0d",
+        "wallMs": 98445
+      },
+      "sharedIds": 0,
+      "pass": true
+    },
+    "RTS-12": {
+      "m18": {
+        "hashAtSnapshot": "d18ebc6040d927a299d3842c977a3360320e3dfc87e2c3aec1302c19b26c5dec",
+        "matchHashAtSnapshot": "66f6c668e2d2f2e0e378d87fbeb25212828231d970e690c31f26bcb74b7e1d78"
+      },
+      "m28": {
+        "backupId": "b1-178a4a8f",
+        "cutHash": "435fd2e56a890bab628bf57c0427bad3562b47e9d30950b32a48dc29e8d535be",
+        "cutMatchHash": "fde3001ed37294c11c476fbc3bf2b616168a3f4f17274d2077f3d5672136fdcc"
+      },
+      "sigkill": {
+        "stateHash": "4ce6bc7d1ab2ad7c6b4fc247baed1630b0fb74282971861b8e2464f013468828",
+        "matchHash": "66f6c668e2d2f2e0e378d87fbeb25212828231d970e690c31f26bcb74b7e1d78",
+        "gold": 158
+      },
+      "pass": true
+    },
+    "RTS-13": {
+      "liveHash": "868954575f1e208b896f92b37befbf2f04ac0651959960ec50fb192831694930",
+      "snapStep": 11,
+      "errors": {
+        "goldTamper": "RTS_SAVE_INTEGRITY_MISMATCH: rts save slice integrity hash mismatch (corrupt or tampered save)",
+        "integrityRecomputed": "RTS_SAVE_SNAPSHOT_TAMPERED: rts save slice snapshot payload hash mismatch (edited after capture)",
+        "goldForged": "RTS_SAVE_MATCH_INVALID: rts save slice match invalid: RTS_LEDGER_MISMATCH: gold 680 != startGold + settlements 180",
+        "enemyForged": "RTS_SAVE_MATCH_INVALID: rts save slice match invalid: RTS_TERMINAL_INCONSISTENT: killed enemy 'enemy-3' must have exactly one kill settlement; RTS_STATE_INCONSISTENT: waveEnemiesRemaining 8 != recomputed 7",
+        "wrongDataset": "RTS_SAVE_DATABASE_MISMATCH: rts save slice database does not match the scene database (slice from another dataset)",
+        "sessionRestore": "restore refused: RTS_SNAPSHOT_INVALID: RTS_LEDGER_MISMATCH: gold 680 != startGold + settlements 180"
+      },
+      "pass": true
+    },
+    "RTS-15": {
+      "tier100": {
+        "cpuMedianMs": 14.646,
+        "cpuMaxMs": 24.511,
+        "wallMedianMs": 72.723,
+        "wallMaxMs": 303.147,
+        "maxAlive": 100,
+        "samples": 82,
+        "steps": 160,
+        "matchHash": "6a2f33ff4a9b9992bd93ca1416d793f54818efc6e43faf787dffb97ff9df035b",
+        "dualRunHashEqual": true
+      },
+      "tier300": {
+        "cpuMedianMs": 58.847,
+        "cpuMaxMs": 85.899,
+        "wallMedianMs": 198.124,
+        "wallMaxMs": 597.473,
+        "maxAlive": 300,
+        "samples": 92,
+        "steps": 340,
+        "matchHash": "8c09859eba1d3dbcc8e6699180d70f328641e8dc93fc6c3559722dcb964adbdd",
+        "dualRunHashEqual": true
+      },
+      "note": "VM ~1.5 shared cores, simulation-only cost (M0 pipeline commit dominated); recorded baseline only — no 60fps claim.",
+      "pass": true
+    },
+    "RTS-16": {
+      "concurrentBuild": {
+        "a": "committed",
+        "b": "rejected",
+        "rejectedMessage": "write conflict on collection(scene.entities), existence(rts-match), component(rts-match.RtsMatch)"
+      },
+      "concurrentKill": {
+        "a": "committed",
+        "b": "rejected",
+        "goldBefore": 150,
+        "goldAfter": 158
+      },
+      "pass": true
+    },
+    "RTS-17": {
+      "manifestCommands": 106,
+      "hasRtsSection": true,
+      "rtsVerificationAreas": [
+        {
+          "area": "rts single-player runtime (grid A* + would-block rule, waves/towers, exactly-once economy settlements, registry lifecycles, pause/settle, deterministic replay, snapshot continuity, M0 authority, M18/M28 exact restore, save integrity)",
+          "status": "VERIFIED",
+          "evidence": "packages/engine-core/test/ rts suite; packages/rts/test/ (21: view 7, save 5, bot+samples 9); packages/runtime/test/ rts session suite; tests/e2e-g8-rts.mts RTS-01..17 ALL PASS (path legality, RTS_NO_PATH, would-block refusal, re-pathing, stuck/unstuck determinism, exactly-once settlements + ledger recompute, illegal-build refusals, forged-state refusal, wave/leak/settle idempotence, dual replay, mid-wave snapshot continuity both samples, M18/M28/SIGKILL recovery, save tamper + rehashed-forgery refusal, dual-sample autoBot wins, 100/300 scale baseline, concurrent-command serialization); docs/evidence/g8/",
+          "limits": "Software path only. Scale baseline: 100 alive enemies median 16.3ms CPU/step, 300 alive 59.8ms CPU/step on a 1.5-core VM, dominated by the M0 pipeline commit; 60fps not claimed, no 100-1000-unit pathfinding maturity claimed. Enemy separation is a longitudinal queue model (no lateral re-routing); stuck recovery ignores separation for a bounded window. Towers are single-target only."
+        },
+        {
+          "area": "rts local autoBot (deterministic plans, enemy intent isolation)",
+          "status": "VERIFIED",
+          "evidence": "packages/rts/test/ bot+samples (9); RTS-14 Ember/Frost autoBot wins with zero shared ids; RTS-10 input-log dual replay verbatim; docs/evidence/g8/",
+          "limits": "Data-driven build/upgrade plans only; no adaptive strategy search. Enemies only advance along core routes (intent advance-to-base) and never write economy/lifecycles."
+        },
+        {
+          "area": "rts editor authoring (M0-committed database and match edits)",
+          "status": "VERIFIED",
+          "evidence": "tests/e2e-g8-browser.mts editor section: panel build committed via M0 (revision 1->2), would-block placement refused RTS_PATH_WOULD_BLOCK by panel preview and core, database reset during active match refused RTS_MATCH_ACTIVE verbatim; docs/evidence/g8/e2e-g8-browser.json",
+          "limits": "Numeric/point-select editing only; no drag-based path editing. Editor authoring proves data validity through M0; playability is proven by the player runtime registration below."
+        },
+        {
+          "area": "rts player HUD + exported-player playthrough (SwiftShader)",
+          "status": "VERIFIED",
+          "evidence": "tests/e2e-g8-browser.mts: Ember Defense + Frost Line autoBot playthroughs won in the exported player, HUD gold/wave/tower-menu/placement-board asserted live, cross-runtime matchHash byte-identical to Node runs (ember 5c206e6b, frost e033eae0); docs/evidence/g8/e2e-g8-browser.json + screenshots g8-01..03",
+          "limits": "SwiftShader software rendering only (frame baseline avg 105.47ms / p95 334.9ms, 1013 draws — a baseline, not a performance pass). Cross-runtime hash equality measured Node<->browser SwiftShader; not a claim of byte-identical determinism on other CPUs/engines."
+        },
+        {
+          "area": "rts networked/competitive (multiplayer matches, ranked/competitive maturity)",
+          "status": "NOT VERIFIED",
+          "evidence": "No networked RTS implementation exists; RTS-17 asserts this explicit NOT VERIFIED registration and the absence of any positive competitive claim",
+          "limits": "Pending G13-Core + G13-Detection + specialized attack tests; competitive maturity must not exceed G13 integration maturity. M34 cooperative multiplayer regression passing does not upgrade this registration."
+        },
+        {
+          "area": "rts GPU/real-device performance and runs",
+          "status": "NOT VERIFIED",
+          "evidence": "All rendering evidence is SwiftShader headless Chrome on a 1.5-core VM (docs/evidence/g8/perf-baseline.json); no Windows/Android real-device run of the RTS player exists",
+          "limits": "Owner-PC/real-device run still owed, as for G1-G5. Simulation step baseline (100/300 alive enemies, median 16.3/59.8ms CPU) is VM sim-only cost dominated by the M0 commit."
+        }
+      ],
+      "racingCompetitiveStatus": "NOT VERIFIED",
+      "competitiveRegistration": "NOT VERIFIED (registered)",
+      "note": "U6 manifest: rts section + verification areas registered explicitly; competitive/networked RTS NOT VERIFIED pending G13-Core + G13-Detection; single-player runtime/autoBot/editor/HUD VERIFIED (software path, SwiftShader).",
+      "pass": true
+    }
+  }
+}

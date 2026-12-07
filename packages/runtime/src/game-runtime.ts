@@ -32,8 +32,13 @@ import { TwoDSession, isTwoDScene } from './twod-session.js';
 import { RpgSession, isRpgScene, rpgWorldOf, type RpgEvent } from './rpg-session.js';
 import { CardsSession, isCardsScene, type CardsEvent } from './cards-session.js';
 import { RacingSession, isRacingScene, type RacingSessionEvent } from './racing-session.js';
+import { RtsSession, isRtsScene, type RtsSessionEvent } from './rts-session.js';
 import type { DriverInput } from '@aether/physics';
 import { buildRacingView, createAiDriver, type AiDriver, type RacingView } from '@aether/racing';
+import {
+  buildRtsHudView, runRtsAutoBot,
+  type RtsBotPlan, type RtsBotResult, type RtsHudView,
+} from '@aether/rts';
 
 export const CAMERA2D_ENTITY_ID = '__camera2d';
 
@@ -52,7 +57,8 @@ export type GameEvent =
   | { type: 'playerRespawn'; reason: 'fall' | 'enemy'; deaths: number }
   | { type: 'rpg'; kind: string; message?: string }
   | { type: 'cards'; kind: string; message?: string }
-  | { type: 'racing'; kind: string; message?: string };
+  | { type: 'racing'; kind: string; message?: string }
+  | { type: 'rts'; kind: string; message?: string };
 
 export interface InteractTarget {
   entityId: string;
@@ -197,6 +203,19 @@ export class GameRuntime {
   private racingDrivers = new Map<string, AiDriver>();
   private racingDriverKey = '';
   private racingRestorePromise: Promise<string | null> | null = null;
+  // G8 RTS: tower-defense session when the scene carries an
+  // RtsMatch anchor component. The session owns the fixed-step
+  // simulation; settings.autoBot='rts' hands stepping to the
+  // deterministic @aether/rts autoBot (it drives stepOnce itself,
+  // so the runtime fixed step only syncs rendering while the bot
+  // runs — the command/step sequence is then identical in Node
+  // and the browser, matchHash included).
+  rts: RtsSession | null = null;
+  private rtsStepPromise: Promise<void> | null = null;
+  private rtsBotPromise: Promise<RtsBotResult> | null = null;
+  private rtsBotResult: RtsBotResult | null = null;
+  private rtsPreview: { defId: string; cell: number } | null = null;
+  private rtsRangeRing: { cell: number; range: number; ok: boolean | null } | null = null;
   private animationClipMap = new Map<string, AnimClipInfo[]>();
   /** Explicit animation setup failures (never silent). */
   readonly animationErrors: { entityId: string; message: string }[] = [];
@@ -306,6 +325,79 @@ export class GameRuntime {
   async racingRespawnHuman(): Promise<string | null> {
     if (!this.racing) return 'no racing session';
     return this.racing.respawn(this.racing.humanRacerId);
+  }
+
+  /** G8: public RTS session state (null for non-RTS scenes). */
+  rtsState(): (ReturnType<RtsSession['state']> & { bot: RtsBotResult | null; botRunning: boolean }) | null {
+    if (!this.rts) return null;
+    return {
+      ...this.rts.state(),
+      bot: this.rtsBotResult ? structuredClone(this.rtsBotResult) : null,
+      botRunning: this.rtsBotPromise !== null && this.rtsBotResult === null,
+    };
+  }
+
+  /** G8: await the in-flight RTS fixed step (tests/UI await this). */
+  async rtsPump(): Promise<void> {
+    if (this.rtsStepPromise) await this.rtsStepPromise;
+  }
+
+  /** G8: HUD view model (buildRtsHudView; null for non-RTS scenes). */
+  rtsHudView(): RtsHudView | null {
+    if (!this.rts) return null;
+    return buildRtsHudView(this.rts.rtsView(), this.rts.database, {
+      match: this.rts.match(),
+      ...(this.rtsPreview ? { preview: this.rtsPreview } : {}),
+    });
+  }
+
+  /** G8: placement preview candidate (HUD hover/selection). */
+  rtsSetPreview(defId: string | null, cell: number): void {
+    this.rtsPreview = defId ? { defId, cell } : null;
+    this.syncRenderScene();
+  }
+
+  /** G8: 3D range ring (placement preview or selected tower). */
+  rtsSetRangeRing(ring: { cell: number; range: number; ok: boolean | null } | null): void {
+    this.rtsRangeRing = ring;
+    this.syncRenderScene();
+  }
+
+  private async rtsPlayerCommand(
+    run: (session: RtsSession) => Promise<{ ok: boolean; code?: string; message?: string }>,
+  ): Promise<string | null> {
+    if (!this.rts) return 'no rts session';
+    await this.rtsPump();
+    const r = await run(this.rts);
+    this.translateRtsEvents(this.rts.drainEvents());
+    this.syncRenderScene();
+    return r.ok ? null : (r.message ?? r.code ?? 'rts command rejected');
+  }
+
+  /** G8 U5: HUD build button path (rts.buildTower M0 command). */
+  async rtsBuild(defId: string, cell: number): Promise<string | null> {
+    return this.rtsPlayerCommand((s) => s.buildTower(defId, cell));
+  }
+
+  /** G8 U5: HUD sell button path (rts.sellTower M0 command). */
+  async rtsSell(instanceId: string): Promise<string | null> {
+    return this.rtsPlayerCommand((s) => s.sellTower(instanceId));
+  }
+
+  /** G8 U5: HUD upgrade button path (rts.upgradeTower M0 command). */
+  async rtsUpgrade(instanceId: string): Promise<string | null> {
+    return this.rtsPlayerCommand((s) => s.upgradeTower(instanceId));
+  }
+
+  /** G8 U5: HUD start-wave button path (rts.startWave M0 command). */
+  async rtsStartWave(): Promise<string | null> {
+    return this.rtsPlayerCommand((s) => s.startWave());
+  }
+
+  /** G8 U5: HUD pause button path (rts.pause / rts.resume M0). */
+  async rtsTogglePause(): Promise<string | null> {
+    if (!this.rts) return 'no rts session';
+    return this.rtsPlayerCommand((s) => (s.phase === 'paused' ? s.resume() : s.pause()));
   }
 
   private buildAnimator(entityId: string, animator: Record<string, unknown> | undefined, assetId: string): void {
@@ -481,6 +573,34 @@ export class GameRuntime {
       this.racing = session;
       this.phase = 'running';
       await session.init();
+      this.syncRenderScene();
+      this.loadCount++;
+      this.dispatchScriptEvent({ eventId: `start:${this.sceneId}:${this.loadCount}`, type: 'start', payload: {} });
+      return;
+    }
+
+    // G8 RTS: tower-defense scene (RtsMatch anchor component with
+    // database + match). The session simulates in fixed steps and
+    // writes every authoritative change through M0 commands; the
+    // render scene gets a top-down camera the session positions.
+    this.rts = null;
+    this.rtsStepPromise = null;
+    this.rtsBotPromise = null;
+    this.rtsBotResult = null;
+    this.rtsPreview = null;
+    this.rtsRangeRing = null;
+    if (isRtsScene(scene)) {
+      this.renderScene = structuredClone(scene);
+      this.renderScene.entities[CAMERA_ENTITY_ID] = {
+        id: CAMERA_ENTITY_ID, name: 'Game Camera', parentId: null, tags: [],
+        components: {
+          Transform: { position: { x: 0, y: 30, z: 20 }, rotation: { x: -57, y: 0, z: 0 }, scale: { x: 1, y: 1, z: 1 } },
+          Camera: { fov: 55, near: 0.1, far: 400 },
+        },
+      };
+      const session = new RtsSession(scene);
+      this.rts = session;
+      this.phase = 'running';
       this.syncRenderScene();
       this.loadCount++;
       this.dispatchScriptEvent({ eventId: `start:${this.sceneId}:${this.loadCount}`, type: 'start', payload: {} });
@@ -1367,6 +1487,22 @@ export class GameRuntime {
 
   /** Advance the simulation by frame dt (fixed-step internally). */
   step(frameDt: number, input: InputFrame): void {
+    if (this.rts) {
+      if (this.phase !== 'running') return;
+      const botMode = this.sourceScene?.settings?.['autoBot'] === 'rts';
+      if (input.pressed.has('pause') && !botMode) {
+        void this.rtsTogglePause();
+        return;
+      }
+      this.accumulator += Math.min(frameDt, 0.25);
+      while (this.accumulator >= FIXED_DT) {
+        this.fixedStepRts();
+        this.accumulator -= FIXED_DT;
+      }
+      this.translateRtsEvents(this.rts.drainEvents());
+      this.syncRenderScene();
+      return;
+    }
     if (this.racing) {
       if (this.phase !== 'running') return;
       if (input.pressed.has('pause')) {
@@ -1663,6 +1799,55 @@ export class GameRuntime {
         default:
           this.events.push({ type: 'racing', kind: ev.kind, message: ev.racerId ? `${ev.racerId} ${ev.kind}` : ev.kind });
       }
+    }
+  }
+
+  private fixedStepRts(): void {
+    const session = this.rts!;
+    this.state.playTimeSec += FIXED_DT;
+    this.stepCount++;
+    // settings.autoBot='rts': the deterministic autoBot drives
+    // stepOnce itself (player commands interleaved with steps);
+    // the runtime only starts it once and syncs rendering, so
+    // frame timing can never perturb the command/step sequence.
+    if (this.sourceScene?.settings?.['autoBot'] === 'rts') {
+      this.ensureRtsBot();
+      return;
+    }
+    if (this.rtsStepPromise) return; // previous step still reporting; drop this tick
+    const run = session.stepOnce().then(() => {
+      this.translateRtsEvents(session.drainEvents());
+      this.syncRenderScene();
+    });
+    this.rtsStepPromise = run;
+    void run.finally(() => {
+      if (this.rtsStepPromise === run) this.rtsStepPromise = null;
+    });
+  }
+
+  private ensureRtsBot(): void {
+    if (this.rtsBotPromise || !this.rts) return;
+    const sample = this.sourceScene?.settings?.['rtsSample'] as { botPlan?: RtsBotPlan } | undefined;
+    const plan = sample?.botPlan;
+    if (!plan) return;
+    const session = this.rts;
+    this.rtsBotPromise = runRtsAutoBot(session, session.database, plan).then((result) => {
+      this.rtsBotResult = result;
+      this.translateRtsEvents(session.drainEvents());
+      this.syncRenderScene();
+      return result;
+    });
+  }
+
+  private translateRtsEvents(events: RtsSessionEvent[]): void {
+    for (const ev of events) {
+      this.events.push({ type: 'rts', kind: ev.kind, message: ev.message ?? ev.kind });
+      if (ev.kind === 'towerBuilt') this.playSfx('rtsBuild');
+      else if (ev.kind === 'enemyKilled') this.playSfx('rtsKill');
+      else if (ev.kind === 'enemyLeaked') this.playSfx('rtsLeak');
+      else if (ev.kind === 'waveCleared') this.playSfx('rtsWaveCleared');
+      else if (ev.kind === 'matchWon') this.playSfx('rtsWin');
+      else if (ev.kind === 'matchLost') this.playSfx('rtsLose');
     }
   }
 
@@ -1993,6 +2178,10 @@ export class GameRuntime {
   // ---- Rendering sync --------------------------------------------------------
 
   private syncRenderScene(): void {
+    if (this.rts) {
+      if (this.renderScene) this.rts.syncRenderScene(this.renderScene, CAMERA_ENTITY_ID, this.rtsRangeRing);
+      return;
+    }
     if (this.racing) {
       if (this.renderScene) this.racing.syncRenderScene(this.renderScene, CAMERA_ENTITY_ID);
       return;

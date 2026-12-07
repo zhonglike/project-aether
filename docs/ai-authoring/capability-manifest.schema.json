@@ -871,6 +871,9 @@
     "racing": {
       "type": "object"
     },
+    "rts": {
+      "type": "object"
+    },
     "versioning": {
       "properties": {
         "engineVersion": {
@@ -992,6 +995,7 @@
     "rpg",
     "cards",
     "racing",
+    "rts",
     "versioning",
     "backups"
   ],

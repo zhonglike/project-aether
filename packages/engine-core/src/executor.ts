@@ -479,8 +479,14 @@ export class CommandExecutor {
     return s;
   }
 
-  private makeUndoEntry(commandId: string, revision: number, delta: Delta, inverseDelta: Delta, affectedPaths: string[][], footprint: Footprint, stateBefore: SceneData): UndoEntry {
-    const stateAfter = applyDelta(stateBefore, delta);
+  private makeUndoEntry(commandId: string, revision: number, delta: Delta, inverseDelta: Delta, affectedPaths: string[][], footprint: Footprint, stateBefore: SceneData, stateAfterKnown?: SceneData): UndoEntry {
+    // Commit paths already hold the post-commit draft (delta was
+    // diffed from it), so reconstructing it via applyDelta would
+    // only re-clone the whole state; restore paths omit it and
+    // pay the reconstruction. Values read from either form are
+    // identical (applyDelta(stateBefore, diff(stateBefore, draft))
+    // deep-equals draft).
+    const stateAfter = stateAfterKnown ?? applyDelta(stateBefore, delta);
     const resultingValues = new Map<string, unknown>();
     const originalValues = new Map<string, unknown>();
     for (const p of affectedPaths) {
@@ -794,9 +800,9 @@ export class CommandExecutor {
       const stack = this.redoStacks.get(record.actor) ?? [];
       const idx = stack.map((e) => e.commandId).lastIndexOf(record.redoOf);
       if (idx >= 0) stack.splice(idx, 1);
-      this.pushUndo(record.actor, this.makeUndoEntry(record.commandId, record.revision, record.delta, record.inverseDelta, record.affectedPaths, record.footprint, stateBefore));
+      this.pushUndo(record.actor, this.makeUndoEntry(record.commandId, record.revision, record.delta, record.inverseDelta, record.affectedPaths, record.footprint, stateBefore, draft));
     } else {
-      this.pushUndo(record.actor, this.makeUndoEntry(record.commandId, record.revision, record.delta, record.inverseDelta, record.affectedPaths, record.footprint, stateBefore));
+      this.pushUndo(record.actor, this.makeUndoEntry(record.commandId, record.revision, record.delta, record.inverseDelta, record.affectedPaths, record.footprint, stateBefore, draft));
       this.redoStacks.set(record.actor, []);
     }
     return result;
@@ -962,7 +968,7 @@ export class CommandExecutor {
     const result: SubmitResult = { status: 'committed', revision: record.revision, commandId: tx.transactionId };
     this.txTerminal.set(tx.transactionId, { fingerprint, result });
     for (const c of canonicalCommands) this.terminal.set(c.commandId, { fingerprint: c.fingerprint, result: { status: 'committed', revision: record.revision, commandId: c.commandId } });
-    this.pushUndo(tx.actor, this.makeUndoEntry(tx.transactionId, record.revision, record.delta, record.inverseDelta, record.affectedPaths, record.footprint, stateBefore));
+    this.pushUndo(tx.actor, this.makeUndoEntry(tx.transactionId, record.revision, record.delta, record.inverseDelta, record.affectedPaths, record.footprint, stateBefore, view));
     this.redoStacks.set(tx.actor, []);
     return result;
   }
