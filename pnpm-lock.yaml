@@ -681,6 +681,9 @@ importers:
       '@aether/engine-core':
         specifier: workspace:*
         version: link:../../packages/engine-core
+      '@aether/versioning':
+        specifier: workspace:*
+        version: link:../../packages/versioning
     devDependencies:
       '@types/node':
         specifier: ^24.0.0
