@@ -23,5 +23,6 @@ export * from './license.js';
 export * from './export-gate.js';
 export * from './export-disposition.js';
 export * from './animation.js';
+export * from './two-d.js';
 export * from './executor.js';
 export * from './memory-persistence.js';
