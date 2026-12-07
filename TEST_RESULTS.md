@@ -356,3 +356,8 @@
 - 后端 pytest：17/17（主工作区 venv 链接入 worktree 后；首跑 2 个重启测试因 worktree 无 .venv 路径失败，属环境）。
 - E2E：e2e-vn-galgame PASS（双结局/转场/自动跳过/条件选项/已读持久化/回想/CG 全屏）；e2e-vn-export PASS（静态+file:// 通关、Windows/Android 结构）；e2e-vn-editor PASS；e2e-editor PASS；e2e-m15-preview PASS。
 - 能力清单重生 + verify-agent-guide OK（16 文件/46 命令/64 节点/97 路由）。
+
+## M18 版本管理（2026-12-07）
+
+- versioning 23/23（含版本号规则：大更新进第二位/小更新进第三位、引擎线判定表、项目打开聚合、新线回滚拒绝）；engine-core 249/249；后端 pytest 25/25（含 M18 新增 8，断言 versionRule 2.3.0/2.2.1 与 projectOpen）；E2E e2e-m18-versioning PASS、e2e-m18-editor PASS（面板显示 2.3.0/2.2.1 与打开判定兼容，截图目检）；能力清单重生 verify-agent-guide OK（47 命令/109 路由）。
+- 失败记录：pnpm test 首跑 asset-pipeline 缩略图因 AETHER_CHROME 未设失败→设 AETHER_CHROME 后 20/20（环境既有要求，CHROME 单独设置无效）；全量回归 modeling M38-T11 计时预算 8000ms 在并行跑测得 8011ms、串行跑测得 8590ms（共享 1.5 核 VM 负载污染，M18 范围外），modeling 单独跑两次均 54/54；其余包全绿，pnpm test exit 1 仅因此一项，未弱化断言、未记为通过。

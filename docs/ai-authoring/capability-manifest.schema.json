@@ -861,6 +861,56 @@
     },
     "visualNovel": {
       "type": "object"
+    },
+    "versioning": {
+      "properties": {
+        "engineVersion": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "sdkVersion": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "versionRule": {
+          "type": "object"
+        },
+        "verdicts": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "bumpKinds": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "formats": {
+          "minItems": 1,
+          "type": "array"
+        },
+        "functions": {
+          "minItems": 1,
+          "type": "array"
+        },
+        "notes": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "engineVersion",
+        "sdkVersion",
+        "versionRule",
+        "verdicts",
+        "bumpKinds",
+        "formats",
+        "functions"
+      ],
+      "type": "object"
     }
   },
   "required": [
@@ -887,7 +937,8 @@
     "counts",
     "multiplayer",
     "plugins",
-    "visualNovel"
+    "visualNovel",
+    "versioning"
   ],
   "title": "Aether capability manifest",
   "type": "object"

@@ -61,6 +61,12 @@ import {
 } from '../packages/plugin-sdk/src/index.js';
 import { runDoctor } from './cli/src/doctor.js';
 import { checkForUpdate } from './cli/src/update-check.js';
+import {
+  ENGINE_VERSION as VERSIONING_ENGINE_VERSION, SDK_VERSION as VERSIONING_SDK_VERSION,
+  VERSION_NUMBERING_RULE, VersionStore, assessCompatibility, assessEngineLine,
+  assessProjectOpen, listFormats, migrateData, nextFeatureVersion, nextPatchVersion,
+  versionBumpKind, versionInfo,
+} from '../packages/versioning/src/index.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const MANIFEST_PATH = join(ROOT, 'docs/ai-authoring/capability-manifest.json');
@@ -84,8 +90,10 @@ for (const [n, v] of Object.entries({
   runBenchmark, runFormalBenchmark, runDoctor, checkForUpdate,
   computeExportDisposition, computeBuildDisposition, parseClientMessage,
   listenTcp, listenWs, connectTcp, connectWs, createInProcessPair,
+  assessCompatibility, assessEngineLine, assessProjectOpen, listFormats,
+  migrateData, nextFeatureVersion, nextPatchVersion, versionBumpKind, versionInfo,
 })) mustFn(n, v);
-for (const [n, v] of Object.entries({ GameRuntime, GameState, PlayerController, NpcAgent, AudioEngine, GameUi, InputSource, ScriptedInput, MemorySaveStorage, LibraryStore, MultiplayerServer, MultiplayerClient, SessionManager, AuthoritativeSim })) {
+for (const [n, v] of Object.entries({ GameRuntime, GameState, PlayerController, NpcAgent, AudioEngine, GameUi, InputSource, ScriptedInput, MemorySaveStorage, LibraryStore, MultiplayerServer, MultiplayerClient, SessionManager, AuthoritativeSim, VersionStore })) {
   if (typeof v !== 'function') fail(`expected class export ${n}`);
 }
 
@@ -205,7 +213,7 @@ const backend = parseBackend();
 // ---- CLI ----------------------------------------------------------------------
 function parseCli(): { commands: unknown[]; doctorChecks: { id: string; title: string }[] } {
   const src = read('tools/cli/src/cli.ts');
-  for (const c of ['doctor', 'update-check']) {
+  for (const c of ['doctor', 'update-check', 'version']) {
     if (!src.includes(`cmd === '${c}'`)) fail(`CLI command ${c} not found in cli.ts`);
   }
   const doctorOptions = [...src.matchAll(/a === '(--[a-z-]+)'/g)].map((m) => m[1]!);
@@ -227,6 +235,14 @@ function parseCli(): { commands: unknown[]; doctorChecks: { id: string; title: s
         exitCodes: { '0': 'always (a failed check never blocks startup)' },
         mutates: true,
         notes: 'Writes <data-dir>/update-status.json. Must run at every engine startup; never auto-updates.',
+      },
+      {
+        name: 'version',
+        usage: 'aether version <info|list|diff|audit|check|migrate|snapshot|rollback> --project <dir> [--json] [--project-id <id>] [--label <text>] [--from <n>] [--to <n>] [--file <scene.json>] [--actor <name>]',
+        options: [...new Set(doctorOptions.filter((o) => ['--project', '--project-id', '--json', '--label', '--from', '--to', '--file', '--actor'].includes(o)))].sort(),
+        exitCodes: { '0': 'ok (check: compatible or migration required)', '1': 'check/audit failed or rollback incomplete', '2': 'usage error' },
+        mutates: true,
+        notes: 'M18 version management. info/list/diff/audit/check are read-only; migrate/snapshot/rollback mutate. Snapshot/rollback refuse scenes held by a Core Host and always preserve newer data first; restore applies through the M0 scene.restoreVersion command.',
       },
     ],
     doctorChecks: report.checks.map((c) => ({ id: c.id, title: c.title })),
@@ -332,7 +348,7 @@ const manifest = {
     executorCapabilities: [
       { capability: 'scene.edit', usedBy: 'all built-in commands; undo/redo', source: 'packages/engine-core/src/commands.ts + executor.ts' },
       { capability: 'scene.force-undo', usedBy: 'undo({force:true}) with explicit confirm', source: 'packages/engine-core/src/executor.ts' },
-      { capability: 'scene.admin', usedBy: 'default owner grant (reserved; no built-in command requires it today)', source: 'packages/engine-core/src/executor.ts' },
+      { capability: 'scene.admin', usedBy: 'scene.restoreVersion (M18 version rollback/restore); default owner grant; plugins cannot obtain it via the M27 catalog', source: 'packages/engine-core/src/commands.ts + executor.ts' },
     ],
     defaultGrants: { owner: defaultOwnerGrants },
     scriptCapabilities: ALL_CAPABILITIES,
@@ -363,6 +379,34 @@ const manifest = {
     routes: backend.routes,
   },
   cli: { commands: cli.commands, doctorChecks: cli.doctorChecks },
+  versioning: {
+    engineVersion: VERSIONING_ENGINE_VERSION,
+    sdkVersion: VERSIONING_SDK_VERSION,
+    versionRule: VERSION_NUMBERING_RULE,
+    verdicts: unionMembers('packages/versioning/src/compat.ts', 'CompatVerdict'),
+    bumpKinds: unionMembers('packages/versioning/src/registry.ts', 'VersionBumpKind'),
+    formats: listFormats().map((f) => ({
+      formatId: f.formatId,
+      domain: f.domain,
+      currentVersion: f.currentVersion,
+      minReadableVersion: f.minReadableVersion,
+      legacyZeroWhenMissing: f.legacyZeroWhenMissing,
+      migrationSteps: f.migrationSteps,
+      description: f.description,
+    })),
+    functions: [
+      { name: 'versionInfo', module: '@aether/versioning (registry.ts)' },
+      { name: 'assessCompatibility', module: '@aether/versioning (compat.ts)' },
+      { name: 'assessEngineLine', module: '@aether/versioning (compat.ts)' },
+      { name: 'assessProjectOpen', module: '@aether/versioning (compat.ts)' },
+      { name: 'migrateData', module: '@aether/versioning (migrations.ts)' },
+      { name: 'nextFeatureVersion', module: '@aether/versioning (registry.ts)' },
+      { name: 'nextPatchVersion', module: '@aether/versioning (registry.ts)' },
+      { name: 'versionBumpKind', module: '@aether/versioning (registry.ts)' },
+    ],
+    classes: { VersionStore: protoSurface(VersionStore) },
+    notes: 'Four version domains stay distinct: engine (X.Y.Z numbering rule), project (monotonic snapshot counter + manifest format), resource (registered data formats + per-asset content versions), SDK (plugin API version). Compatibility verdicts are explicit; rollback preserves newer data first and restores only through the M0 scene.restoreVersion command (capability scene.admin).',
+  },
   runtime: {
     fixedDt: FIXED_DT,
     playerEntityId: PLAYER_ENTITY_ID,
@@ -678,6 +722,17 @@ function buildApiReference(m: typeof manifest): string {
   lines.push(table(['Command', 'Usage', 'Exit codes'], (m.cli.commands as { name: string; usage: string; exitCodes: Record<string, string> }[]).map((c) => [`\`${c.name}\``, `\`${c.usage}\``, Object.entries(c.exitCodes).map(([k, v]) => `${k}=${v}`).join('; ')])));
   lines.push('');
   lines.push(`Doctor checks: ${m.cli.doctorChecks.map((c) => `\`${c.id}\` (${c.title})`).join(', ')}.`);
+  lines.push('');
+  lines.push('## Versioning');
+  lines.push('');
+  lines.push(`Engine ${m.versioning.engineVersion} · SDK ${m.versioning.sdkVersion}. Numbering rule ${m.versioning.versionRule.scheme}: feature update → ${m.versioning.versionRule.nextFeature} (second digit), small update → ${m.versioning.versionRule.nextPatch} (third digit). Same X.Y line: ${m.versioning.versionRule.compatibility.sameFeatureLine}; older line: ${m.versioning.versionRule.compatibility.olderFeatureLine}; newer line: ${m.versioning.versionRule.compatibility.newerFeatureLine}. Verdicts: ${m.versioning.verdicts.map((v: string) => `\`${v}\``).join(', ')}. Bump kinds: ${m.versioning.bumpKinds.map((v: string) => `\`${v}\``).join(', ')}.`);
+  lines.push('');
+  lines.push(table(['Format', 'Domain', 'Current', 'Readable from', 'Legacy v0 when missing'],
+    (m.versioning.formats as { formatId: string; domain: string; currentVersion: number; minReadableVersion: number; legacyZeroWhenMissing: boolean }[]).map((f) => [`\`${f.formatId}\``, f.domain, `v${f.currentVersion}`, `v${f.minReadableVersion}`, f.legacyZeroWhenMissing ? 'yes' : 'no'])));
+  lines.push('');
+  lines.push(table(['Function', 'Module'], (m.versioning.functions as { name: string; module: string }[]).map((f) => [`\`${f.name}\``, f.module])));
+  lines.push('');
+  lines.push(`VersionStore methods: ${m.versioning.classes.VersionStore.methods.map((x: string) => `\`${x}\``).join(', ')}.`);
   lines.push('');
   lines.push('## Runtime classes');
   lines.push('');

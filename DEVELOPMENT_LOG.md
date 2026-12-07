@@ -557,3 +557,10 @@
 - U6 文档/版本/状态：版本 2.2.0、VN_REPORT、VN_KIRIKIRI_PARITY、发布说明草稿（未发布）、指南第 14 章、能力清单重生、PLATFORM_MATRIX Android→EXPERIMENTAL、README 双语「部署到 AI 智能体里」。
 - 回归：typecheck 全绿；pnpm test 全包通过（core-host LOCK-T15–T18 为负载敏感计时抖动，轮换失败、单独跑通过，本分支未改 core-host 源码，记录保留）；后端 pytest 17/17；e2e-editor、e2e-m15-preview PASS。
 - 状态：IMPLEMENTED+TESTED，待桥接审查；未推送、未发布。
+
+## 2026-12-07 — M18 版本管理（Phase 7 首模块）
+
+- 分支 m18-versioning（基线 6fce1f6）。U1 @aether/versioning 核心+scene.restoreVersion（scene.admin）；U2 后端 schema 迁移+版本端点（version-op 单一写实现）；U3 CLI aether version+E2E；U4 编辑器版本面板+E2E；U5 报告/指南 15 章/能力清单重生/状态同步。
+- 验收对照（#27 七条+#28 约束）见 docs/M18_REPORT.md §3；硬失败类未触发（回滚零损坏、升级/恢复全走 M0）。所有者版本号规则（大更新进第二位、小更新进第三位）已纳入实现与文档：同 X.Y 线兼容、旧线迁移、新线拒绝（assessEngineLine/assessProjectOpen、回滚新线守卫、CLI/后端/编辑器展示、指南 15 章）。
+- 失败记录：pnpm test 首跑 asset-pipeline 缩略图因 CHROME 未设失败（环境既有要求，设 CHROME 后 20/20）；编辑器 E2E 首跑 venv 相对路径 ENOENT，改绝对路径后 PASS。
+- 待桥接审查（#30；#29 已用于 2.3.0 范围裁决）；审查通过后合并/推送；Phase 7 下一模块 M28。

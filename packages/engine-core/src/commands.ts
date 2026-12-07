@@ -11,6 +11,7 @@ import {
 import { riverWaterLevel, bridgeDeckHeight, planTown, type BuildingPlan } from './world-plan.js';
 import { generateTerrain, terrainFromDescription, type TerrainPreset } from './terrain-gen.js';
 import type { Footprint, Scope } from './footprints.js';
+import { stateHash, validateSceneData } from './serialize.js';
 
 export interface AssetRef { assetId: string; contentHash?: string | undefined }
 
@@ -1545,6 +1546,73 @@ export const BUILTIN_COMMANDS: CommandDef[] = [
       const pos = params['position'] as { x: number; y: number; z: number } | undefined;
       if (pos && typeof pos.x === 'number') e.components['Transform']!['position'] = { x: pos.x, y: pos.y ?? 0, z: pos.z ?? 0 };
       state.entities[e.id] = e;
+    },
+  },
+  {
+    // M18: restore a full scene state from a version snapshot. This is the
+    // ONLY authority path for rollback/migration application: the payload is
+    // validated (and format-migrated) before apply, the whole replacement is
+    // one WAL-committed, undoable command, and `expectedCurrentHash` gives
+    // optimistic concurrency so a stale restore can never silently overwrite
+    // newer edits. Capability scene.admin: owner-held by default; plugins
+    // (scene.edit only via the M27 gate) can never restore.
+    type: 'scene.restoreVersion',
+    capability: 'scene.admin',
+    determinism: 'DETERMINISTIC',
+    footprint: (params, state) => {
+      const write: Scope[] = [{ kind: 'collection', name: 'scene.entities' }];
+      const scene = (params['scene'] ?? {}) as { entities?: Record<string, unknown>; settings?: Record<string, unknown> };
+      const ids = new Set([...Object.keys(state.entities), ...Object.keys(scene.entities ?? {})]);
+      for (const id of ids) write.push({ kind: 'existence', entityId: id });
+      const keys = new Set([...Object.keys(state.settings), ...Object.keys(scene.settings ?? {})]);
+      for (const k of keys) write.push({ kind: 'sceneSetting', key: k });
+      write.push({ kind: 'terrainRegion', rect: { x0: -1_000_000, z0: -1_000_000, x1: 1_000_000, z1: 1_000_000 } });
+      return { read: [{ kind: 'collection', name: 'scene.entities' }], write };
+    },
+    validate: (params, state) => {
+      const scene = params['scene'];
+      if (!scene || typeof scene !== 'object' || Array.isArray(scene)) {
+        throw new AetherError(ERR.VALIDATION, 'param scene must be a scene object');
+      }
+      // Full structural validation + format migration; throws on newer or
+      // malformed formats (never guesses).
+      const restored = validateSceneData(structuredClone(scene));
+      if (restored.sceneId !== state.sceneId) {
+        throw new AetherError(ERR.VALIDATION, `restore payload sceneId ${restored.sceneId} does not match current scene ${state.sceneId}`);
+      }
+      const expected = params['expectedCurrentHash'];
+      if (expected !== undefined) {
+        if (typeof expected !== 'string') throw new AetherError(ERR.VALIDATION, 'expectedCurrentHash must be a string');
+        const actual = stateHash(state);
+        if (actual !== expected) {
+          throw new AetherError(ERR.CONFLICT, 'scene changed since the restore was prepared (expectedCurrentHash mismatch); refusing to overwrite newer edits', { expected, actual });
+        }
+      }
+      if (params['sourceVersion'] !== undefined && typeof params['sourceVersion'] !== 'number') {
+        throw new AetherError(ERR.VALIDATION, 'sourceVersion must be a number');
+      }
+    },
+    assetRefs: (params) => {
+      const refs: AssetRef[] = [];
+      const walk = (v: unknown): void => {
+        if (Array.isArray(v)) { v.forEach(walk); return; }
+        if (v && typeof v === 'object') {
+          const o = v as Record<string, unknown>;
+          if (typeof o['assetId'] === 'string' && o['assetId'] !== '') {
+            refs.push({ assetId: o['assetId'], contentHash: typeof o['contentHash'] === 'string' ? o['contentHash'] : undefined });
+          }
+          Object.values(o).forEach(walk);
+        }
+      };
+      walk((params['scene'] as { entities?: unknown } | undefined)?.entities);
+      return refs;
+    },
+    apply: (params, state) => {
+      const restored = validateSceneData(structuredClone(params['scene']));
+      const target = state as unknown as Record<string, unknown>;
+      const src = restored as unknown as Record<string, unknown>;
+      for (const k of Object.keys(target)) delete target[k];
+      for (const [k, v] of Object.entries(src)) target[k] = structuredClone(v);
     },
   },
 ];

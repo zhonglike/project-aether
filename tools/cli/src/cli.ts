@@ -4,6 +4,7 @@
 import * as path from 'node:path';
 import { renderDoctorReport, runDoctor } from './doctor.js';
 import { checkForUpdate, renderUpdateStatus, writeUpdateStatus } from './update-check.js';
+import { runVersionCommand, type VersionCliOptions } from './version.js';
 
 function usage(): string {
   return [
@@ -12,6 +13,7 @@ function usage(): string {
     '用法 Usage:',
     '  aether doctor [--project <dir>] [--json] [--strict]',
     '  aether update-check [--project <dir>] [--data-dir <dir>] [--json] [--timeout-ms <n>]',
+    '  aether version <info|list|diff|audit|check|migrate|snapshot|rollback> --project <dir> [--json]',
     '',
     'doctor 只读检查项目健康（环境/结构/依赖/配置/资产引用/许可/测试清单），',
     '只打印修复建议、永不自动执行。退出码：0 健康 / 1 有问题 / 2 检查失败。',
@@ -77,6 +79,34 @@ async function main(argv: string[]): Promise<number> {
     }
     console.log(json ? JSON.stringify(status, null, 2) : renderUpdateStatus(status));
     return 0;
+  }
+  if (cmd === 'version') {
+    const [sub, ...vrest] = rest;
+    if (!sub) { console.error('aether version requires a subcommand (info|list|diff|audit|check|migrate|snapshot|rollback)'); return 2; }
+    const opts: VersionCliOptions = { projectDir: process.cwd(), json: false, actor: 'owner' };
+    for (let i = 0; i < vrest.length; i++) {
+      const a = vrest[i]!;
+      const need = (name: string): string => {
+        const v = vrest[++i];
+        if (!v) throw new Error(`${name} requires a value`);
+        return v;
+      };
+      if (a === '--project') opts.projectDir = path.resolve(need('--project'));
+      else if (a === '--project-id') opts.projectId = need('--project-id');
+      else if (a === '--json') opts.json = true;
+      else if (a === '--label') opts.label = need('--label');
+      else if (a === '--from') opts.from = Number.parseInt(need('--from'), 10);
+      else if (a === '--to') opts.to = Number.parseInt(need('--to'), 10);
+      else if (a === '--file') opts.file = need('--file');
+      else if (a === '--actor') opts.actor = need('--actor');
+      else { console.error(`unknown option: ${a}`); return 2; }
+    }
+    try {
+      return await runVersionCommand(sub, opts);
+    } catch (e) {
+      console.error(e instanceof Error ? e.message : String(e));
+      return 1;
+    }
   }
   console.error(`unknown command: ${cmd}\n\n${usage()}`);
   return 2;

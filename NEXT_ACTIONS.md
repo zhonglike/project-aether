@@ -92,3 +92,8 @@ ForgeAX 转换器归 Phase 5 M8 子模块 M8-FX — ForgeAX Export Adapter，顺
 
 - 分支 vn-galgame 已完成全部单元（核心/播放器/编辑器/导出/示例/文档），报告 docs/VN_REPORT.md + docs/VN_KIRIKIRI_PARITY.md 就绪，待主 Agent 送桥接审查；审查通过后再合并 master、推送并发布 GitHub Release v2.2.0（草稿 docs/RELEASE_NOTES_2.2.0.md）。
 - 审查后待办：所有者 PC 验证 Windows 便携包真机运行；有 Android SDK 的机器构建 APK 并真机运行（关闭 TD-036 对应项）；Phase 7 的 M18 在 VN 2.2 落地后启动。
+
+## M18 后续（2026-12-07）
+
+- 桥接 #30 送 M18 报告裁决（#29 已用于 2.3.0 范围裁决）；PASS 后合并 m18-versioning、推送，Phase 7 进 M28 灾备（依赖 M18 快照/审计基础）。
+- 所有者 PC 待验：Windows 便携包（TD-036）、winlock W1–W6（TD-010）；M18 Windows 路径随 TD-010 一并真机验。

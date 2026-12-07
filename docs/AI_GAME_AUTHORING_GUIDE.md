@@ -128,6 +128,7 @@ the manifest `platforms` section.
 | [12-localization-accessibility](ai-authoring/12-localization-accessibility.md) | String tables, script text keys, player language/accessibility settings, review-gated translation |
 | [13-plugins](ai-authoring/13-plugins.md) | Sandboxed local plugins: permissions, scene tools, script nodes, panels |
 | [14-visual-novel](ai-authoring/14-visual-novel.md) | Visual novels: story format, validator, runtime, player mode, editor panel, web export |
+| [15-version-management](ai-authoring/15-version-management.md) | Versions: snapshots, non-destructive rollback, migrations, compatibility checks, audit |
 
 A complete worked game built by following this guide (the self-scored exam
 dogfood) lives in `ai-authoring/examples/exam-adventure/` with evidence under
