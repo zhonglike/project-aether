@@ -365,6 +365,102 @@
       "hasAssetRefs": true
     },
     {
+      "type": "cards.attack",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "attackerInstanceId",
+        "playerId"
+      ],
+      "optionalParams": [],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "cards.concede",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "playerId"
+      ],
+      "optionalParams": [],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "cards.endTurn",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "playerId"
+      ],
+      "optionalParams": [],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "cards.mulligan",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "playerId"
+      ],
+      "optionalParams": [
+        "instanceIds"
+      ],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "cards.playCard",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [
+        "instanceId",
+        "playerId"
+      ],
+      "optionalParams": [],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "cards.setDatabase",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [],
+      "optionalParams": [
+        "database",
+        "enabled"
+      ],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
+      "type": "cards.startMatch",
+      "capability": "scene.edit",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [],
+      "optionalParams": [
+        "seed"
+      ],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": false
+    },
+    {
       "type": "component.remove",
       "capability": "scene.edit",
       "determinism": "DETERMINISTIC",
@@ -1711,6 +1807,31 @@
           "name": "offsetY",
           "type": "number",
           "default": 0
+        }
+      ]
+    },
+    {
+      "type": "CardsSeat",
+      "fields": [
+        {
+          "name": "playerId",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "name": "deckId",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "name": "isAi",
+          "type": "boolean",
+          "default": false
+        },
+        {
+          "name": "displayName",
+          "type": "string",
+          "default": "Player"
         }
       ]
     },
@@ -6419,6 +6540,8 @@
       "KeyV": "cameraToggle"
     },
     "sfxNames": [
+      "cardsStart",
+      "cardsWin",
       "interact",
       "pickup",
       "questComplete",
@@ -6452,6 +6575,8 @@
           "abortScriptSwap",
           "animatorState",
           "buildAnimator",
+          "cardsPump",
+          "cardsState",
           "collectScriptState",
           "commitScriptSwap",
           "compileScriptSet",
@@ -6468,6 +6593,7 @@
           "fireTrigger",
           "fixedStep",
           "fixedStep2D",
+          "fixedStepCards",
           "fixedStepRpg",
           "flushScripts",
           "hideConsumed",
@@ -6494,6 +6620,7 @@
           "stop",
           "swapScripts",
           "syncRenderScene",
+          "translateCardsEvents",
           "translateRpgEvents",
           "twoDState",
           "updateAnimators"
@@ -8023,6 +8150,81 @@
     "sample": "samples/g1-rpg/play (Ember Village, village+field) and samples/g1-rpg/reuse (Frost Harbor)",
     "notes": "Data-driven RPG core in engine-core (rpg.ts): definitions (classes/items/skills/enemies/quests/shops/dialogues) separated from item instances in one registry with unique instanceIds, single ownership-transfer settlement path, terminal audit records, deterministic ledger (quest rewards qr-<seq>, battle rewards bs-<seq>), pure deriveStats (base+growth -> equipment flat -> equipment pct -> status pct -> clamps; final stats never stored). 25 rpg.* M0 commands, idempotent by commandId; rejected commands leave the state hash unchanged. Turn-based battle: mulberry32 RNG state stored in the RpgBattle component, turn-atomic save points, settlement separate and idempotent (crash between victory and settlement recovers to exactly one settlement). @aether/rpg: dialogue runner (conditions/effects map to rpg.* commands; NPC AI proposes intents only), enemy/NPC AI policies, save slice format 1 with SHA-256 integrity, pure view models. Runtime RpgSession over an in-process executor reuses the G2 2D pipeline and G3 frame animation; GameRuntime save/load embeds the RPG slice all-or-nothing; scene-switch carry refuses incompatible state or in-progress battles. Player RPG UI + settings.autoBot=rpg data-driven bot; editor RpgPanel authors through M0. Limits: single party leader authors battles; no real-time combat/grid tactics/crafting; GPU performance NOT VERIFIED (SwiftShader baselines in docs/evidence/g1/)."
   },
+  "cards": {
+    "errorCodes": [
+      "CARDS_NOT_INITIALIZED",
+      "CARDS_INVALID_DATABASE",
+      "CARDS_UNKNOWN_DEF",
+      "CARDS_NO_MATCH",
+      "CARDS_MATCH_ACTIVE",
+      "CARDS_MATCH_FINISHED",
+      "CARDS_WRONG_PHASE",
+      "CARDS_NOT_YOUR_TURN",
+      "CARDS_UNKNOWN_PLAYER",
+      "CARDS_INSTANCE_NOT_FOUND",
+      "CARDS_NOT_OWNER",
+      "CARDS_CARD_NOT_IN_HAND",
+      "CARDS_INSUFFICIENT_RESOURCE",
+      "CARDS_BOARD_FULL",
+      "CARDS_ILLEGAL_TARGET",
+      "CARDS_TARGET_REQUIRED",
+      "CARDS_TAUNT_BLOCKS",
+      "CARDS_ATTACKER_EXHAUSTED",
+      "CARDS_SUMMONING_SICKNESS",
+      "CARDS_NOT_ON_BOARD",
+      "CARDS_MULLIGAN_DONE",
+      "CARDS_EFFECT_BUDGET",
+      "CARDS_INVALID_EFFECT",
+      "CARDS_SEATS_INVALID"
+    ],
+    "saveFormatVersion": 1,
+    "zones": [
+      "deck",
+      "hand",
+      "board",
+      "discard",
+      "exile"
+    ],
+    "effectKinds": [
+      "damage",
+      "heal",
+      "draw",
+      "buff",
+      "summon",
+      "destroy",
+      "gainScore",
+      "gainResource"
+    ],
+    "effectTargets": [
+      "none",
+      "chosen",
+      "enemyHero",
+      "ownHero",
+      "selfMinion",
+      "allEnemyMinions",
+      "allOwnMinions",
+      "allMinions",
+      "randomEnemyMinion",
+      "randomMinion"
+    ],
+    "keywords": [
+      "taunt",
+      "charge"
+    ],
+    "winConditions": [
+      "heroHealth",
+      "score"
+    ],
+    "viewerKinds": [
+      "player",
+      "spectator",
+      "admin"
+    ],
+    "maxEffectSteps": 32,
+    "maxEffectsPerCard": 8,
+    "sample": "samples/g4-cards/play (Ember Duel) and samples/g4-cards/reuse (Gem Collector)",
+    "notes": "Data-driven card/board core in engine-core (cards.ts): card definitions separated from match instances in one registry with unique instanceIds and a single zone authority (deck/hand/board/discard/exile order arrays validated against the registry on load); all zone changes via one transfer path; destroyed tokens cease to exist in exile with audit records. 7 cards.* M0 commands, idempotent by commandId; rejected commands leave the state hash unchanged. Effect settlement is explicit: definition order, deaths after each effect, NO triggered abilities/response windows/chains/nesting in this version; 32-step settlement budget on a clone so failed settlements never partially commit. Deterministic mulberry32 RNG inside match state (snapshots/WAL/saves restore the exact future sequence); shuffles only inside startMatch/mulligan with shuffleSeq transaction ids; replayMatch reproduces the final matchHash. Visibility projections (player/spectator/admin) are the only consumer view: opponent hand count-only, decks count-only, no seed/RNG outside admin. @aether/cards: projection-only AI (legalActionsFromProjection verified equal to core enumeration; hidden-hand swap cannot change its decision), view models, integrity-hashed save slice. Runtime CardsSession over an in-process executor; player cards UI + settings.autoBot=cards bot; editor CardsPanel authors through M0 with per-seat projection preview. Maturity: single-player rules runtime verified (CARD-01..16); local AI matches respect projection isolation; networked competitive NOT VERIFIED pending the anti-cheat module + attack tests. Limits: 2 players only; no copy/transform effects; GPU performance NOT VERIFIED (SwiftShader baselines in docs/evidence/g4/)."
+  },
   "performance": {
     "qualityPresets": {
       "low": {
@@ -8277,6 +8479,7 @@
       ],
       "@aether/runtime": [
         "@aether/animation",
+        "@aether/cards",
         "@aether/engine-core",
         "@aether/physics",
         "@aether/renderer",
@@ -8313,6 +8516,7 @@
       ],
       "@aether/player": [
         "@aether/animation",
+        "@aether/cards",
         "@aether/engine-core",
         "@aether/localization",
         "@aether/multiplayer",
@@ -8476,8 +8680,8 @@
     }
   ],
   "counts": {
-    "commands": 80,
-    "components": 30,
+    "commands": 87,
+    "components": 31,
     "scriptNodes": 64,
     "backendRoutes": 117,
     "generators": 7

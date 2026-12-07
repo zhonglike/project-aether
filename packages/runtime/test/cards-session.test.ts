@@ -144,6 +144,9 @@ describe('cards runtime session', () => {
     const state = rt.cardsState()!;
     expect(state.finished).toBe(true);
     expect(state.winner === 'p1' || state.winner === 'p2' || state.winner === null).toBe(true);
+    // The AI driver must never have needed its rejection fallback:
+    // every AI action the core saw was legal (CARD-11 converse).
+    expect(state.errors).toEqual([]);
     rt.step(1 / 60, frame()); // events translate on step (RPG pattern)
     expect(rt.events.some((e) => e.type === 'cards' && e.kind === 'matchFinished')).toBe(true);
   });

@@ -865,6 +865,9 @@
     "rpg": {
       "type": "object"
     },
+    "cards": {
+      "type": "object"
+    },
     "versioning": {
       "properties": {
         "engineVersion": {
@@ -981,6 +984,7 @@
     "plugins",
     "visualNovel",
     "rpg",
+    "cards",
     "versioning",
     "backups"
   ],

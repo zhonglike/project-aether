@@ -20,6 +20,8 @@ import gameDe from '@aether/localization/locales/game.de.json';
 import { captureScreenshot, downloadBytes, type ScreenshotResult } from './screenshot.js';
 import { PlayerMultiplayer, mountJoinUi } from './multiplayer.js';
 import { mountRpgUi, type RpgUi } from './rpg-ui.js';
+import { mountCardsUi, type CardsUi } from './cards-ui.js';
+import { chooseCardsAction } from '@aether/cards';
 
 // ---------- M35 localization + settings ----------
 const tables = new StringTableSet('en');
@@ -516,6 +518,8 @@ async function main(): Promise<void> {
     // G1: RPG session evidence for tests/diagnostics.
     rpg: runtime.rpgState(),
     rpgBot: { busy: rpgBotBusy, error: rpgBotError, target: rpgBotTarget },
+    // G4: cards session evidence for tests/diagnostics.
+    cards: runtime.cardsState(),
     renderStats: backend.stats(),
   });
 
@@ -524,6 +528,42 @@ async function main(): Promise<void> {
   const ensureRpgUi = () => {
     if (runtime.rpg && !rpgUi) rpgUi = mountRpgUi(runtime, (key, vars) => t(key, vars));
     if (!runtime.rpg && rpgUi) { rpgUi.dispose(); rpgUi = null; }
+  };
+
+  // G4: cards overlay UI (mounted lazily when a cards scene loads).
+  let cardsUi: CardsUi | null = null;
+  const ensureCardsUi = () => {
+    if (runtime.cards && !cardsUi) cardsUi = mountCardsUi(runtime, (key, vars) => t(key, vars));
+    if (!runtime.cards && cardsUi) { cardsUi.dispose(); cardsUi = null; }
+  };
+
+  // G4: settings.autoBot='cards' — drives the human seat with the
+  // same projection-only AI the opponent uses (demo/test bot).
+  let cardsBotBusy = false;
+  let cardsBotCooldown = 0;
+  const cardsBotTick = async (): Promise<void> => {
+    if (cardsBotBusy || !runtime.cards) return;
+    if (cardsBotCooldown > 0) { cardsBotCooldown--; return; }
+    cardsBotBusy = true;
+    try {
+      const session = runtime.cards;
+      // Both-AI scenes (perf) are driven by the session AI driver;
+      // the bot only plays a human seat.
+      if (session.seatList.find((s) => s.playerId === session.humanPlayerId)?.isAi) return;
+      const m = session.match();
+      if (!m || m.finished) return;
+      const pid = session.humanPlayerId;
+      const proj = session.projection(pid);
+      if (!proj) return;
+      const a = chooseCardsAction(session.database, proj, pid);
+      if (a.kind === 'mulligan') await session.mulligan(a.instanceIds);
+      else if (a.kind === 'play') await session.playCard(a.instanceId, a.target);
+      else if (a.kind === 'attack') await session.attack(a.attackerInstanceId, a.target);
+      else if (a.kind === 'endTurn') await session.endTurn();
+      cardsBotCooldown = 20;
+    } finally {
+      cardsBotBusy = false;
+    }
   };
 
   // G1: settings.autoBot='rpg' — deterministic data-driven demo bot.
@@ -832,6 +872,9 @@ async function main(): Promise<void> {
         if (autoScriptLeft <= 0) autoScriptIdx++;
       }
       frameInput = { held: new Set(), pressed: new Set(), lookYaw: 0, lookPitch: 0 };
+    } else if (auto && runtime.cards && runtime.renderScene?.settings?.['autoBot'] === 'cards') {
+      void cardsBotTick();
+      frameInput = { held: new Set(), pressed: new Set(), lookYaw: 0, lookPitch: 0 };
     } else if (auto && runtime.rpg && runtime.renderScene?.settings?.['autoBot'] === 'rpg') {
       void rpgBotTick();
       frameInput = { held: new Set(), pressed: new Set(), lookYaw: 0, lookPitch: 0 };
@@ -920,6 +963,8 @@ async function main(): Promise<void> {
     renderSubtitles();
     ensureRpgUi();
     if (rpgUi && runtime.rpg) rpgUi.update(runtime.rpgState()!);
+    ensureCardsUi();
+    if (cardsUi && runtime.cards) cardsUi.update(runtime.cardsState()!);
     if (runtime.renderScene) {
       // Guard against overlapping syncs: scene sync is async (asset
       // loads); launching one per frame piles up redundant work and
@@ -940,6 +985,27 @@ async function main(): Promise<void> {
   }
 
   function updateHud(): void {
+    if (runtime.cards) {
+      const s = runtime.cardsState()!;
+      const v = s.view;
+      $('quest-list').innerHTML = v
+        ? `<div class="quest"><span>${t('cards.turn', { n: v.turnNumber })}</span><span class="prog">${v.winLabel}</span></div>`
+        : `<div class="quest">${t('hud.none')}</div>`;
+      $('inventory').textContent = v
+        ? `HP ${v.self.heroHp} · ${t('cards.resource')} ${v.self.resource}/${v.self.resourceMax} · ${t('cards.deck')} ${v.self.deckCount}`
+        : '';
+      $('prompt').style.display = 'none';
+      const objectiveEl = $('objective');
+      if (s.finished) {
+        objectiveEl.textContent = s.winner === s.humanPlayerId ? t('cards.victory') : s.winner === null ? t('cards.draw') : t('cards.defeat');
+        objectiveEl.style.display = 'block';
+      } else {
+        objectiveEl.style.display = 'none';
+      }
+      const stats = backend.stats();
+      $('status').innerHTML = `${runtime.renderScene?.name || runtime.sceneId}<br/>${stats.fps} fps · ${stats.drawCalls} draws`;
+      return;
+    }
     if (runtime.rpg) {
       const s = runtime.rpgState()!;
       $('quest-list').innerHTML = s.quests.filter((q) => q.status !== 'turnedIn').map((q) => {

@@ -133,6 +133,7 @@ the manifest `platforms` section.
 | [17-skeletal-animation](ai-authoring/17-skeletal-animation.md) | Skeletal animation: glTF skins/clips, Animator component, state machines, root motion, M0 commands |
 | [18-2d-pipeline](ai-authoring/18-2d-pipeline.md) | 2D pipeline: sprites/sheets, tilemaps, frame animation on the G3 state machine, platformer runtime, editor level panel |
 | [19-rpg](ai-authoring/19-rpg.md) | RPG: derived stats, item instances + ledger, equipment/shops, quests, dialogues, deterministic turn-based battle, RPG saves |
+| [20-card-board](ai-authoring/20-card-board.md) | Card & board games: card instances + zones, deterministic matches, effect settlement budget, visibility projections, projection-only AI, saves/replay |
 
 A complete worked game built by following this guide (the self-scored exam
 dogfood) lives in `ai-authoring/examples/exam-adventure/` with evidence under

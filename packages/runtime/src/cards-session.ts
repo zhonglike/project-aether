@@ -32,6 +32,15 @@ export interface CardsSeatInfo {
 }
 const AI_TICK_INTERVAL = 30; // 0.5s at 60Hz
 
+/** The M0 command layer takes flat target params. */
+function targetParams(target?: PlayTarget): Record<string, string> {
+  if (!target) return {};
+  const out: Record<string, string> = {};
+  if (target.instanceId) out['targetInstanceId'] = target.instanceId;
+  if (target.heroId) out['targetHeroId'] = target.heroId;
+  return out;
+}
+
 export function isCardsScene(scene: SceneData): boolean {
   const w = cardsWorldOfScene(scene);
   return !!w && w.enabled && w.database !== null;
@@ -173,12 +182,12 @@ export class CardsSession {
 
   async playCard(instanceId: string, target?: PlayTarget): Promise<string | null> {
     return this.command('cards.playCard', {
-      playerId: this.humanPlayerId, instanceId, ...(target ? { target } : {}),
+      playerId: this.humanPlayerId, instanceId, ...targetParams(target),
     });
   }
 
   async attack(attackerInstanceId: string, target: PlayTarget): Promise<string | null> {
-    return this.command('cards.attack', { playerId: this.humanPlayerId, attackerInstanceId, target });
+    return this.command('cards.attack', { playerId: this.humanPlayerId, attackerInstanceId, ...targetParams(target) });
   }
 
   async endTurn(): Promise<string | null> {
@@ -218,8 +227,8 @@ export class CardsSession {
     let err: string | null;
     switch (action.kind) {
       case 'mulligan': err = await this.command('cards.mulligan', { playerId: seat.playerId, instanceIds: action.instanceIds }); break;
-      case 'play': err = await this.command('cards.playCard', { playerId: seat.playerId, instanceId: action.instanceId, ...(action.target ? { target: action.target } : {}) }); break;
-      case 'attack': err = await this.command('cards.attack', { playerId: seat.playerId, attackerInstanceId: action.attackerInstanceId, target: action.target }); break;
+      case 'play': err = await this.command('cards.playCard', { playerId: seat.playerId, instanceId: action.instanceId, ...targetParams(action.target) }); break;
+      case 'attack': err = await this.command('cards.attack', { playerId: seat.playerId, attackerInstanceId: action.attackerInstanceId, ...targetParams(action.target) }); break;
       case 'concede': err = await this.command('cards.concede', { playerId: seat.playerId }); break;
       default: err = await this.command('cards.endTurn', { playerId: seat.playerId });
     }

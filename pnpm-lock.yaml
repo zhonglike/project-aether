@@ -258,6 +258,9 @@ importers:
       '@aether/animation':
         specifier: workspace:*
         version: link:../../packages/animation
+      '@aether/cards':
+        specifier: workspace:*
+        version: link:../../packages/cards
       '@aether/engine-core':
         specifier: workspace:*
         version: link:../../packages/engine-core

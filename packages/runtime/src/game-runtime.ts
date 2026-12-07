@@ -371,7 +371,7 @@ export class GameRuntime {
         id: CAMERA2D_ENTITY_ID, name: 'Camera2D', parentId: null, tags: [],
         components: {
           Transform: { position: { x: 0, y: 0, z: 10 }, rotation: { x: 0, y: 0, z: 0 }, scale: { x: 1, y: 1, z: 1 } },
-          Camera2D: { zoom: 1, pixelsPerUnit: 32 },
+          Camera2D: { zoom: 1, viewHeight: 12, followEntityId: '', smoothing: 0, bounds: null, offsetX: 0, offsetY: 0 },
         },
       };
       const session = new CardsSession(scene);
