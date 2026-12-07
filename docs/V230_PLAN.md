@@ -1,6 +1,9 @@
 # 2.3.0 Plan — Game-Type Expansion
 
 Status: approved by bridge #29 (PASS WITH ACTIONS ×3 + PASS), 2026-12-07.
+Amended by bridge #38 (2026-12-07): G14 Agent Integration added
+(owner instruction 2026-12-07 18:39), placed G4 → G14 → G5;
+archive `docs/reviews/G14_BRIDGE_038.md`.
 Owner authorized the full pipeline end-to-end (adjudication →
 implementation → merge/push → release → preview → X post) without
 per-step approval. Gates that remain: per-module GPT bridge review;
@@ -17,14 +20,15 @@ Versioning rule (owner): major update bumps the middle digit
 4. **G2** 2D pipeline (sprites, tilemaps, 2D physics, input/camera) — samples: platformer + top-down
 5. **G1** RPG framework (stats/levels, inventory/equipment, skill trees, quests, dialogue trees, save progression)
 6. **G4** Card/board framework (deterministic rules engine, deck/hand/turns, replay) — competitive mode gated on G13
-7. **G5** Racing (raycast vehicle, tuning, laps/checkpoints) — competitive mode gated on G13
-8. **G8** RTS/TD basics (grid A*, steering, waves/towers/economy; no mass-formation/fog-of-war acceptance)
-9. **G6** Voxel streaming (chunk load/unload, mesh+frame budgets; closes TD-007 on evidence)
-10. **G13** Anti-cheat (Core: authority recompute, input integrity, culling, evidence chain; Detection: anomaly scoring, honeypot-experimental, disposition/appeal) — AC-01…AC-28, T01–T28
-11. **G10** Rhythm (audio clock, beatmap format, judgement)
-12. **2.3.0 release gate**: 9 modules each independently accepted; VERIFIED claims evidenced; leftovers stated; core regression green → release + preview + X post.
-13. Phase 7 resumes: M22 → M23 → M10 → M12 → M29 → M11 → M20 → M21 → M19 → M24 → M25.
-14. 2.4.0: G7 FPS, G9 fighting, G11 MMO, G12 VR/AR — all hard-depend on G13.
+7. **G14** Agent Integration (MCP server for DSH/Claude Code/Codex; manifest-generated tools via Host/M0; agent identity + scoped grants + audit; DSH independent exam ≥80/100; AI-01…AI-18 hard failures; no unconstrained Shell/scripts/filesystem before M29) — bridge #38; G5 does not start until G14 passes
+8. **G5** Racing (raycast vehicle, tuning, laps/checkpoints) — competitive mode gated on G13
+9. **G8** RTS/TD basics (grid A*, steering, waves/towers/economy; no mass-formation/fog-of-war acceptance)
+10. **G6** Voxel streaming (chunk load/unload, mesh+frame budgets; closes TD-007 on evidence)
+11. **G13** Anti-cheat (Core: authority recompute, input integrity, culling, evidence chain; Detection: anomaly scoring, honeypot-experimental, disposition/appeal) — AC-01…AC-28, T01–T28
+12. **G10** Rhythm (audio clock, beatmap format, judgement)
+13. **2.3.0 release gate**: 10 modules each independently accepted; VERIFIED claims evidenced; leftovers stated; core regression green → release + preview + X post.
+14. Phase 7 resumes: M22 → M23 → M10 → M12 → M29 → M11 → M20 → M21 → M19 → M24 → M25.
+15. 2.4.0: G7 FPS, G9 fighting, G11 MMO, G12 VR/AR — all hard-depend on G13.
 
 G4/G5 competitive security acceptance closes after G13-Core
 (integration tests at G13 stage).
