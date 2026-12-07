@@ -354,6 +354,16 @@ importers:
         specifier: ^24.0.0
         version: 24.19.4
 
+  packages/cards:
+    dependencies:
+      '@aether/engine-core':
+        specifier: workspace:*
+        version: link:../engine-core
+    devDependencies:
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.19.4
+
   packages/editor-ui:
     dependencies:
       '@aether/localization':
@@ -593,6 +603,9 @@ importers:
       '@aether/animation':
         specifier: workspace:*
         version: link:../animation
+      '@aether/cards':
+        specifier: workspace:*
+        version: link:../cards
       '@aether/engine-core':
         specifier: workspace:*
         version: link:../engine-core

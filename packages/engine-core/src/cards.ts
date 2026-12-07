@@ -281,6 +281,42 @@ export function deckDef(db: CardsDatabase, id: string): DeckDef | undefined {
 export function emptyCardsWorld(): CardsWorldState {
   return { enabled: true, database: null, match: null, matchSeq: 0 };
 }
+
+/** Public scene accessor: the cards world in settings.cards, or null. */
+export function cardsWorldOfScene(scene: { settings: Record<string, unknown> }): CardsWorldState | null {
+  const w = scene.settings['cards'] as CardsWorldState | undefined;
+  return w && typeof w === 'object' ? w : null;
+}
+
+export interface CardsSeatInfo {
+  entityId: string;
+  playerId: string;
+  deckId: string;
+  isAi: boolean;
+  displayName: string;
+}
+
+/** Public seat accessor: CardsSeat components, sorted by playerId
+ *  (the same turn order the command layer uses). Malformed seats
+ *  (missing playerId/deckId) are skipped here; the command layer
+ *  rejects them by name at match start. */
+export function cardsSeatList(scene: { entities: Record<string, { id: string; components: Record<string, Record<string, unknown>> }> }): CardsSeatInfo[] {
+  const seats: CardsSeatInfo[] = [];
+  for (const e of Object.values(scene.entities)) {
+    const s = e.components['CardsSeat'];
+    if (!s) continue;
+    const playerId = s['playerId'];
+    const deckId = s['deckId'];
+    if (typeof playerId !== 'string' || playerId.length === 0 || typeof deckId !== 'string' || deckId.length === 0) continue;
+    seats.push({
+      entityId: e.id, playerId, deckId,
+      isAi: s['isAi'] === true,
+      displayName: typeof s['displayName'] === 'string' && s['displayName'].length > 0 ? s['displayName'] : playerId,
+    });
+  }
+  seats.sort((a, b) => a.playerId.localeCompare(b.playerId));
+  return seats;
+}
 export function playerOf(match: CardsMatchState, playerId: string): CardsPlayerState | undefined {
   return match.players.find((p) => p.playerId === playerId);
 }
@@ -1117,6 +1153,10 @@ export interface ProjectedMinion {
   health: number;
   maxHealth: number;
   exhausted: boolean;
+  /** Core-computed: may legally attack right now (not exhausted,
+   *  not summoning-sick). Lets projection-only consumers (AI, UI)
+   *  enumerate attacks without seeing authoritative state. */
+  canAttack: boolean;
   keywords: CardKeyword[];
   token: boolean;
 }
@@ -1164,13 +1204,17 @@ export interface CardsProjection {
   seed?: number;
 }
 
-function projectMinion(db: CardsDatabase, inst: CardInstance): ProjectedMinion {
+function projectMinion(db: CardsDatabase, match: CardsMatchState, inst: CardInstance): ProjectedMinion {
   const def = cardDef(db, inst.defId)!;
+  const canAttack = match.phase === 'main' && !match.finished
+    && match.activePlayer === inst.owner
+    && !inst.exhausted
+    && !(inst.summonedTurn === match.turnNumber && !hasKeyword(db, inst, 'charge'));
   return {
     instanceId: inst.instanceId, defId: inst.defId, name: def.name,
     attack: minionAttack(db, inst), health: minionHealth(db, inst),
     maxHealth: (def.health ?? 0) + inst.hpMod,
-    exhausted: inst.exhausted, keywords: [...(def.keywords ?? [])], token: inst.token,
+    exhausted: inst.exhausted, canAttack, keywords: [...(def.keywords ?? [])], token: inst.token,
   };
 }
 
@@ -1204,7 +1248,7 @@ export function projectForViewer(db: CardsDatabase, match: CardsMatchState, view
           };
         })
         : null,
-      board: instancesInZone(match, 'board', p.playerId).map((i) => projectMinion(db, i)),
+      board: instancesInZone(match, 'board', p.playerId).map((i) => projectMinion(db, match, i)),
       discard: instancesInZone(match, 'discard', p.playerId).map((i) => i.defId),
       exileCount: zoneOrder(match, 'exile', p.playerId).length,
     };

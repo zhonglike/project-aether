@@ -3,6 +3,7 @@
 // Save format is versioned JSON; storage goes through an adapter so the
 // player shell can use localStorage while tests use memory.
 import type { RpgSaveSlice } from '@aether/rpg';
+import type { CardsSaveSlice } from '@aether/cards';
 
 export interface QuestDef {
   questId: string;
@@ -67,6 +68,10 @@ export interface SaveData {
    *  validation (hash + definition refs) runs in loadSave via
    *  decodeRpgSaveSlice; parseSave checks structure only. */
   rpg?: RpgSaveSlice;
+  /** G4: card-match state (zones, hidden hands/decks, RNG,
+   *  settlement records), integrity-hashed; deep-validated by
+   *  decodeCardsSaveSlice; parseSave checks structure only. */
+  cards?: CardsSaveSlice;
 }
 
 export interface SaveStorage {
@@ -236,6 +241,14 @@ export function parseSave(json: string): SaveData {
     if (typeof r['defeatedByScene'] !== 'object' || r['defeatedByScene'] === null || Array.isArray(r['defeatedByScene'])) throw bad('rpg slice defeatedByScene invalid');
     if (r['battle'] !== null && (typeof r['battle'] !== 'object' || r['battle'] === null)) throw bad('rpg slice battle invalid');
     if (![r['nextInstanceSeq'], r['ledgerSeq'], r['ledgerPruned']].every((n) => Number.isInteger(n) && (n as number) >= 0)) throw bad('rpg slice counters invalid');
+  }
+  if (data.cards !== undefined) {
+    const c = data.cards as unknown as Record<string, unknown>;
+    if (typeof c !== 'object' || c === null || Array.isArray(c)) throw bad('cards slice invalid');
+    if (c['format'] !== 1) throw bad('cards slice format unsupported');
+    if (typeof c['integrity'] !== 'string' || (c['integrity'] as string).length === 0) throw bad('cards slice integrity missing');
+    if (!Number.isInteger(c['matchSeq']) || (c['matchSeq'] as number) < 0) throw bad('cards slice matchSeq invalid');
+    if (c['match'] !== null && (typeof c['match'] !== 'object' || c['match'] === null || Array.isArray(c['match']))) throw bad('cards slice match invalid');
   }
   return data;
 }
