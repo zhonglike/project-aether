@@ -578,6 +578,16 @@ importers:
         specifier: ^0.187.0
         version: 0.187.0
 
+  packages/rpg:
+    dependencies:
+      '@aether/engine-core':
+        specifier: workspace:*
+        version: link:../engine-core
+    devDependencies:
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.19.4
+
   packages/runtime:
     dependencies:
       '@aether/animation':

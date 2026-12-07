@@ -149,8 +149,10 @@ export type DialogueCondition =
 export type DialogueEffect =
   | { kind: 'acceptQuest'; questId: string }
   | { kind: 'turnInQuest'; questId: string }
+  | { kind: 'questProgress'; progressKind: 'kill' | 'talk' | 'reach'; targetId: string; amount: number }
   | { kind: 'giveItem'; itemId: string; count: number }
   | { kind: 'takeItem'; itemId: string; count: number }
+  | { kind: 'giveGold'; amount: number }
   | { kind: 'setFlag'; flag: string; value: boolean }
   | { kind: 'openShop'; shopId: string }
   | { kind: 'rest'; cost: number }
@@ -494,6 +496,21 @@ export function gainXp(db: RpgDatabase, world: RpgWorldState, actorId: string, a
     clampVitals(after, actor);
   }
   return rpgOk({ levelsGained: levels, skillPointsGained: sp });
+}
+
+/**
+ * Adjust gold by a signed delta (dialogue rewards, scripted
+ * grants/fines). Rejects if the result would go negative — gold
+ * never goes below zero through any path.
+ */
+export function adjustGold(world: RpgWorldState, actorId: string, actor: RpgActorData, delta: number, detail: string): RpgResult<{ gold: number }> {
+  if (!Number.isInteger(delta)) return rpgErr(RPG_ERR.INVALID_AMOUNT, `gold delta must be an integer, got ${delta}`);
+  if (actor.gold + delta < 0) {
+    return rpgErr(RPG_ERR.INSUFFICIENT_GOLD, `gold delta ${delta} would take balance ${actor.gold} below zero`);
+  }
+  actor.gold += delta;
+  appendLedger(world, { op: 'gold-adjust', actorId, goldDelta: delta, detail });
+  return rpgOk({ gold: actor.gold });
 }
 
 // ---- ledger ------------------------------------------------------------------
@@ -1255,6 +1272,12 @@ export function validateRpgDatabase(db: unknown): string[] {
         case 'giveItem': case 'takeItem':
           if (!itemIds.has(fx.itemId)) errors.push(`${where} item '${fx.itemId}' does not exist`);
           if (!posInt(fx.count)) errors.push(`${where} count must be a positive integer`); break;
+        case 'giveGold':
+          if (!Number.isInteger(fx.amount)) errors.push(`${where} giveGold amount must be an integer`); break;
+        case 'questProgress':
+          if (!['kill', 'talk', 'reach'].includes(fx.progressKind)) errors.push(`${where} questProgress kind must be kill|talk|reach`);
+          if (!str(fx.targetId)) errors.push(`${where} questProgress targetId must be a non-empty string`);
+          if (!posInt(fx.amount)) errors.push(`${where} questProgress amount must be a positive integer`); break;
         case 'openShop':
           if (!shopIds.has(fx.shopId)) errors.push(`${where} shop '${fx.shopId}' does not exist`); break;
         case 'rest':
