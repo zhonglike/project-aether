@@ -868,6 +868,9 @@
     "cards": {
       "type": "object"
     },
+    "racing": {
+      "type": "object"
+    },
     "versioning": {
       "properties": {
         "engineVersion": {
@@ -988,6 +991,7 @@
     "visualNovel",
     "rpg",
     "cards",
+    "racing",
     "versioning",
     "backups"
   ],

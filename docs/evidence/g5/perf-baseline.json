@@ -1,0 +1,10 @@
+{
+  "renderer": "SwiftShader (software WebGL2, headless Chrome) — GPU NOT VERIFIED; software-render baseline, not a performance pass",
+  "scene": "Harbor Loop: 4 cars racing (player + 3 AI), 321-entity track scene",
+  "samples": 40,
+  "frameMsAvg": 74.92,
+  "frameMsP95": 131.4,
+  "drawCalls": 132,
+  "triangles": 2540,
+  "fps": 10
+}

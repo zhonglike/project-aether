@@ -16,7 +16,7 @@
 import type { EntityData, SceneData } from '@aether/engine-core';
 import { sampleHeight, type AnimClipInfo, type AnimStateMachineDef } from '@aether/engine-core';
 import { AnimatorRuntime } from '@aether/animation';
-import { PhysicsWorld } from '@aether/physics';
+import { PhysicsWorld, headingDegFromQuaternion } from '@aether/physics';
 import { PlayerController, playerConfigFromScene } from './player.js';
 import { GameState, parseSave, type QuestDef, type SaveData, type SaveStorage } from './game-state.js';
 import { NpcAgent, buildNavGrid, type NpcConfig } from './npc-agent.js';
@@ -31,6 +31,9 @@ import type { ScriptSaveState } from './game-state.js';
 import { TwoDSession, isTwoDScene } from './twod-session.js';
 import { RpgSession, isRpgScene, rpgWorldOf, type RpgEvent } from './rpg-session.js';
 import { CardsSession, isCardsScene, type CardsEvent } from './cards-session.js';
+import { RacingSession, isRacingScene, type RacingSessionEvent } from './racing-session.js';
+import type { DriverInput } from '@aether/physics';
+import { buildRacingView, createAiDriver, type AiDriver, type RacingView } from '@aether/racing';
 
 export const CAMERA2D_ENTITY_ID = '__camera2d';
 
@@ -48,7 +51,8 @@ export type GameEvent =
   | { type: 'message'; text: string }
   | { type: 'playerRespawn'; reason: 'fall' | 'enemy'; deaths: number }
   | { type: 'rpg'; kind: string; message?: string }
-  | { type: 'cards'; kind: string; message?: string };
+  | { type: 'cards'; kind: string; message?: string }
+  | { type: 'racing'; kind: string; message?: string };
 
 export interface InteractTarget {
   entityId: string;
@@ -184,6 +188,15 @@ export class GameRuntime {
   // G4 cards: card-match session when the scene is a cards scene
   // (checked first — cards scenes are standalone table scenes).
   cards: CardsSession | null = null;
+  // G5 racing: race session when the scene is a racing scene
+  // (3D track scene with settings.racing + RacingEntry entities).
+  racing: RacingSession | null = null;
+  private racingStepPromise: Promise<void> | null = null;
+  // G5 U3: per-racer AI drivers (rebuilt when raceSeq/track change)
+  // and the in-flight save-slice install (physics rebuild is async).
+  private racingDrivers = new Map<string, AiDriver>();
+  private racingDriverKey = '';
+  private racingRestorePromise: Promise<string | null> | null = null;
   private animationClipMap = new Map<string, AnimClipInfo[]>();
   /** Explicit animation setup failures (never silent). */
   readonly animationErrors: { entityId: string; message: string }[] = [];
@@ -233,6 +246,66 @@ export class GameRuntime {
   /** G4: drain queued cards commands (tests/UI await this). */
   async cardsPump(): Promise<void> {
     if (this.cards) await this.cards.pump();
+  }
+
+  /** G5: public racing session state (null for non-racing scenes). */
+  racingState(): ReturnType<RacingSession['state']> | null {
+    return this.racing ? this.racing.state() : null;
+  }
+
+  /** G5: await the in-flight racing fixed step (tests/UI await this). */
+  async racingPump(): Promise<void> {
+    if (this.racingRestorePromise) await this.racingRestorePromise;
+    if (this.racingStepPromise) await this.racingStepPromise;
+  }
+
+  /** G5: HUD view model for the human racer (null for non-racing scenes). */
+  racingView(): RacingView | null {
+    if (!this.racing) return null;
+    const race = this.racing.race();
+    if (!race) return null;
+    const displayNames: Record<string, string> = {};
+    for (const e of this.racing.entryList) displayNames[e.racerId] = e.displayName;
+    const vehicles: Record<string, { speedKmh: number; position: { x: number; z: number }; headingDeg: number }> = {};
+    for (const [id, v] of Object.entries(this.racing.state().vehicles)) {
+      vehicles[id] = {
+        speedKmh: v.speedKmh,
+        position: { x: v.position.x, z: v.position.z },
+        headingDeg: headingDegFromQuaternion(v.quaternion),
+      };
+    }
+    const checkpointPositions: Record<string, { x: number; z: number }> = {};
+    for (const cp of this.racing.currentTrack?.checkpoints ?? []) {
+      checkpointPositions[cp.id] = { x: cp.position.x, z: cp.position.z };
+    }
+    return buildRacingView(race, vehicles, this.racing.humanRacerId, {
+      displayNames,
+      nowStep: this.racing.mirrorStep,
+      countdownLeft: this.racing.countdownLeftLive,
+      checkpointPositions,
+    });
+  }
+
+  /**
+   * G5 U5: HUD pause button path. Toggles the authoritative race
+   * pause through the same session calls the keyboard 'pause'
+   * action uses in step() (racing.pause / racing.resume M0
+   * commands); returns the core rejection message or null.
+   */
+  async racingTogglePause(): Promise<string | null> {
+    if (!this.racing) return 'no racing session';
+    return this.racing.isPaused ? this.racing.resume() : this.racing.pause();
+  }
+
+  /**
+   * G5 U5: HUD respawn button path. Manual respawn of the human
+   * racer via the session API (racing.respawn M0 command +
+   * teleport to the last passed checkpoint); returns the core
+   * rejection message or null.
+   */
+  async racingRespawnHuman(): Promise<string | null> {
+    if (!this.racing) return 'no racing session';
+    return this.racing.respawn(this.racing.humanRacerId);
   }
 
   private buildAnimator(entityId: string, animator: Record<string, unknown> | undefined, assetId: string): void {
@@ -381,6 +454,36 @@ export class GameRuntime {
       if (!session.match() || session.match()?.finished) {
         void session.startMatch().then(() => session.pump());
       }
+      return;
+    }
+
+    // G5 racing: 3D track scene — session owns physics vehicles +
+    // M0 race state; a fresh race auto-starts on the first track
+    // when the scene carries no in-progress race.
+    this.racing = null;
+    this.racingDrivers.clear();
+    this.racingDriverKey = '';
+    this.racingRestorePromise = null;
+    if (isRacingScene(scene)) {
+      this.renderScene = structuredClone(scene);
+      this.renderScene.entities[CAMERA_ENTITY_ID] = {
+        id: CAMERA_ENTITY_ID, name: 'Game Camera', parentId: null, tags: [],
+        components: {
+          Transform: { position: { x: 0, y: 4, z: -10 }, rotation: { x: 0, y: 0, z: 0 }, scale: { x: 1, y: 1, z: 1 } },
+          // The renderer drives its camera from the first entity
+          // carrying a Camera component (same as the player
+          // branch below); without it the chase-camera Transform
+          // written by RacingSession.syncRenderScene is ignored.
+          Camera: { fov: 62, near: 0.1, far: 800 },
+        },
+      };
+      const session = new RacingSession(scene);
+      this.racing = session;
+      this.phase = 'running';
+      await session.init();
+      this.syncRenderScene();
+      this.loadCount++;
+      this.dispatchScriptEvent({ eventId: `start:${this.sceneId}:${this.loadCount}`, type: 'start', payload: {} });
       return;
     }
 
@@ -1264,6 +1367,25 @@ export class GameRuntime {
 
   /** Advance the simulation by frame dt (fixed-step internally). */
   step(frameDt: number, input: InputFrame): void {
+    if (this.racing) {
+      if (this.phase !== 'running') return;
+      if (input.pressed.has('pause')) {
+        // Racing pause is authoritative (core clock freezes), so
+        // toggle the session instead of the runtime phase.
+        void (this.racing.isPaused ? this.racing.resume() : this.racing.pause());
+        return;
+      }
+      this.accumulator += Math.min(frameDt, 0.25);
+      let first = true;
+      while (this.accumulator >= FIXED_DT) {
+        this.fixedStepRacing(first ? input : { ...input, pressed: new Set(), lookYaw: 0, lookPitch: 0 });
+        first = false;
+        this.accumulator -= FIXED_DT;
+      }
+      this.translateRacingEvents(this.racing.drainEvents());
+      this.syncRenderScene();
+      return;
+    }
     if (this.cards) {
       if (this.phase !== 'running') return;
       if (input.pressed.has('pause')) {
@@ -1432,6 +1554,114 @@ export class GameRuntime {
           break;
         default:
           this.events.push({ type: 'rpg', kind: ev.type });
+      }
+    }
+  }
+
+  /**
+   * G5 human input mapping (minimal, reuses existing actions):
+   * moveForward/moveBack = throttle/reverse, moveLeft/moveRight
+   * = steer, jump (Space) = brake. No dedicated brake action
+   * exists in InputFrame; adding one is a U3 input decision.
+   */
+  private driverInputFromFrame(input: InputFrame): DriverInput {
+    return {
+      steer: (input.held.has('moveRight') ? 1 : 0) - (input.held.has('moveLeft') ? 1 : 0),
+      throttle: input.held.has('moveForward') ? 1 : input.held.has('moveBack') ? -1 : 0,
+      brake: input.held.has('jump') ? 1 : 0,
+    };
+  }
+
+  /**
+   * G5 U3 AI driver provisioning. Drivers are rebuilt whenever the
+   * race identity (raceSeq + trackId) changes, so a restarted race
+   * gets fresh drivers. Seed derivation: FNV-1a over
+   * `raceSeq:racerId` — deterministic per race+racer, so replays
+   * and tests reproduce exactly, while different races perturb
+   * differently. Skill derivation: stable per racerId (FNV-1a over
+   * `skill:racerId` mapped to 0.62..0.98) so a named AI rival
+   * keeps its character across races; the autoBot human driver
+   * uses a fixed 0.9. Vehicle tuning differences come from each
+   * entry's vehicleId in the scene database.
+   */
+  private ensureRacingDrivers(): void {
+    const session = this.racing!;
+    const race = session.race();
+    const track = session.currentTrack;
+    if (!race || !track) return;
+    const key = `${race.raceSeq}:${race.trackId}`;
+    if (key === this.racingDriverKey) return;
+    this.racingDriverKey = key;
+    this.racingDrivers.clear();
+    const fnv = (s: string): number => {
+      let h = 0x811c9dc5;
+      for (let i = 0; i < s.length; i++) {
+        h ^= s.charCodeAt(i);
+        h = Math.imul(h, 0x01000193);
+      }
+      return h >>> 0;
+    };
+    for (const entry of session.entryList) {
+      const seed = fnv(`${race.raceSeq}:${entry.racerId}`);
+      const skill = entry.isAi ? 0.62 + (fnv(`skill:${entry.racerId}`) % 1000) / 1000 * 0.36 : 0.9;
+      this.racingDrivers.set(entry.racerId, createAiDriver(track, { skill, seed }));
+    }
+  }
+
+  private fixedStepRacing(input: InputFrame): void {
+    const session = this.racing!;
+    this.state.playTimeSec += FIXED_DT;
+    this.lastInput = input;
+    this.stepCount++;
+    if (this.racingRestorePromise) return; // save install rebuilding physics; drop this tick
+    if (this.racingStepPromise) return; // previous step still reporting events; drop this tick
+    this.ensureRacingDrivers();
+    // settings.autoBot='racing': the human racer is driven by its
+    // AI driver too (browser E2E auto-completion, mirroring the
+    // cards autoBot convention).
+    const autoBot = this.sourceScene?.settings?.['autoBot'] === 'racing';
+    const inputs = new Map<string, DriverInput>();
+    for (const entry of session.entryList) {
+      if (entry.isAi || autoBot) {
+        const driver = this.racingDrivers.get(entry.racerId);
+        const view = session.buildAiView(entry.racerId);
+        inputs.set(entry.racerId, driver && view ? driver(view) : { steer: 0, throttle: 0, brake: 0 });
+      } else {
+        inputs.set(entry.racerId, this.driverInputFromFrame(input));
+      }
+    }
+    const run = session.step(inputs);
+    this.racingStepPromise = run;
+    void run.finally(() => {
+      if (this.racingStepPromise === run) this.racingStepPromise = null;
+      this.translateRacingEvents(session.drainEvents());
+      this.syncRenderScene();
+    });
+  }
+
+  private translateRacingEvents(events: RacingSessionEvent[]): void {
+    for (const ev of events) {
+      switch (ev.kind) {
+        case 'raceStarted':
+          this.events.push({ type: 'racing', kind: 'raceStarted', message: ev.message ?? 'race started' });
+          this.playSfx('raceStart');
+          break;
+        case 'lap':
+          this.events.push({ type: 'racing', kind: 'lap', message: `${ev.racerId} lap` });
+          this.playSfx('lap');
+          break;
+        case 'finish':
+          this.events.push({ type: 'racing', kind: 'finish', message: `${ev.racerId} finished` });
+          this.playSfx('finish');
+          break;
+        case 'settled':
+          this.events.push({ type: 'racing', kind: 'settled', message: 'race settled' });
+          break;
+        case 'commandRejected':
+          this.events.push({ type: 'racing', kind: 'commandRejected', message: ev.message ?? 'command rejected' });
+          break;
+        default:
+          this.events.push({ type: 'racing', kind: ev.kind, message: ev.racerId ? `${ev.racerId} ${ev.kind}` : ev.kind });
       }
     }
   }
@@ -1629,7 +1859,7 @@ export class GameRuntime {
   // ---- Save / load ---------------------------------------------------------
 
   save(storage: SaveStorage, slot = 'slot1'): SaveData {
-    if (!this.player && !this.twoD && !this.rpg && !this.cards) throw new Error('runtime not loaded');
+    if (!this.player && !this.twoD && !this.rpg && !this.cards && !this.racing) throw new Error('runtime not loaded');
     const data = this.state.serialize(this.sceneId, this.rpg
       ? {
         position: { x: this.rpg.position.x, y: this.rpg.position.y, z: 0 },
@@ -1645,6 +1875,13 @@ export class GameRuntime {
             position: { x: 0, y: 0, z: 0 },
             yaw: 0, pitch: 0, cameraMode: 'third' as const,
           }
+          : this.racing
+            ? {
+              // G5: race progress persists via the racing save
+              // slice below; the player transform is the human car.
+              position: { ...(this.racing.vehicleState(this.racing.humanRacerId)?.position ?? { x: 0, y: 0, z: 0 }) },
+              yaw: 0, pitch: 0, cameraMode: 'third' as const,
+            }
           : {
             position: { ...this.player!.position },
             yaw: this.player!.yaw,
@@ -1657,6 +1894,9 @@ export class GameRuntime {
     // G4: the cards slice carries the full authoritative match
     // (hidden zones + RNG), integrity-hashed, deep-validated.
     if (this.cards) data.cards = this.cards.exportSaveSlice();
+    // G5: the racing slice carries the authoritative race world +
+    // vehicle states + full input log, integrity-hashed.
+    if (this.racing) data.racing = this.racing.exportSaveSlice();
     if (this.scriptInstances.size > 0 || this.scriptOverrides.size > 0 || this.scriptPersistentFields.size > 0) {
       data.scriptState = this.collectScriptState();
     }
@@ -1710,6 +1950,29 @@ export class GameRuntime {
     } else if (data.cards) {
       throw new Error('save carries a cards slice but the loaded scene is not a cards scene (incompatible save)');
     }
+    // G5: racing slice install is all-or-nothing. Validation
+    // (integrity + validateRaceState deep check + entry coherence)
+    // runs synchronously here so a corrupt slice is refused on the
+    // existing error path with live state untouched; the physics
+    // rebuild then completes asynchronously (await racingPump()).
+    if (this.racing) {
+      if (!data.racing) throw new Error('save has no racing slice but the loaded scene is a racing scene (incompatible save)');
+      const racingError = this.racing.validateSaveSlice(data.racing);
+      if (racingError) throw new Error(`racing save load refused: ${racingError}`);
+      const session = this.racing;
+      this.racingRestorePromise = session.importSaveSlice(data.racing).then((err) => {
+        this.racingRestorePromise = null;
+        if (err) throw new Error(`racing save load refused: ${err}`);
+        this.racingDriverKey = ''; // force driver rebuild for the restored race
+        this.syncRenderScene();
+        return null;
+      });
+      // The rejection surfaces through racingPump(); swallow here
+      // only to avoid an unhandled rejection before anyone awaits.
+      void this.racingRestorePromise.catch(() => undefined);
+    } else if (data.racing) {
+      throw new Error('save carries a racing slice but the loaded scene is not a racing scene (incompatible save)');
+    }
     // FID-02: restore persisted objective; older saves without the
     // field keep the scene's initial objective (set by start scripts).
     if (data.objective !== undefined) this.objective = data.objective;
@@ -1717,6 +1980,7 @@ export class GameRuntime {
     if (this.player) this.player.cameraMode = data.player.cameraMode;
     if (this.rpg) this.rpg.onLifecycle();
     if (this.cards) this.cards.onLifecycle();
+    if (this.racing) this.racing.onLifecycle();
     if (this.twoD) {
       this.twoD.teleportPlayer({ x: data.player.position.x, y: data.player.position.y });
       this.twoD.onLifecycle();
@@ -1729,6 +1993,10 @@ export class GameRuntime {
   // ---- Rendering sync --------------------------------------------------------
 
   private syncRenderScene(): void {
+    if (this.racing) {
+      if (this.renderScene) this.racing.syncRenderScene(this.renderScene, CAMERA_ENTITY_ID);
+      return;
+    }
     if (this.cards) {
       if (this.renderScene) this.cards.syncRenderScene(this.renderScene, CAMERA2D_ENTITY_ID);
       return;

@@ -1,0 +1,238 @@
+{
+  "evidenceClass": "local-real (SwiftShader headless Chrome; GPU NOT VERIFIED)",
+  "checks": [
+    "harbor: racing HUD mounted in exported player",
+    "harbor: HUD speed readout live (100 km/h)",
+    "harbor: HUD standings list shows 4 racers",
+    "harbor: next-checkpoint arrow rotated (rotate(4.1deg))",
+    "harbor: race settled in exported player (4147 mirror steps)",
+    "harbor: countdown big-number HUD observed during countdown phase",
+    "harbor: mid-race HUD observed while running",
+    "harbor: zero core rejections in browser run",
+    "harbor: no racing session errors in browser run",
+    "harbor: settlement positions contiguous 1..4",
+    "harbor: settlement legal (finishers have 3 laps, best=min, total=sum)",
+    "harbor: winner finished (ai-mira)",
+    "harbor: browser winner matches Node reference (ai-mira vs ai-mira)",
+    "harbor: winner lap times within tolerance (deltas 0, 0, 0 steps; tol max(180, 8%))",
+    "harbor: settlement screen lists 4 racers",
+    "dune: racing HUD mounted in exported player",
+    "dune: HUD speed readout live (97 km/h)",
+    "dune: HUD standings list shows 3 racers",
+    "dune: next-checkpoint arrow rotated (rotate(0.4deg))",
+    "dune: race settled in exported player (2892 mirror steps)",
+    "dune: countdown big-number HUD observed during countdown phase",
+    "dune: mid-race HUD observed while running",
+    "dune: zero core rejections in browser run",
+    "dune: no racing session errors in browser run",
+    "dune: settlement positions contiguous 1..3",
+    "dune: settlement legal (finishers have 2 laps, best=min, total=sum)",
+    "dune: winner finished (ai-rune)",
+    "dune: browser winner matches Node reference (ai-rune vs ai-rune)",
+    "dune: winner lap times within tolerance (deltas 0, 0 steps; tol max(180, 8%))",
+    "dune: settlement screen lists 3 racers",
+    "perf samples collected during Harbor race (40)",
+    "perf baseline recorded (avg 74.92ms, p95 131.4ms, 132 draws)",
+    "racing database + entries authored via M0 API",
+    "RacingPanel renders racing database (track list with harbor-loop)",
+    "vehicles section button clicked",
+    "save database button clicked",
+    "panel tuning edit committed via M0 (revision 5 -> 6)",
+    "mirror tuning updated after panel save (engineForce=3500)",
+    "out-of-bounds engineForce marked red (data-invalid) in panel",
+    "save blocked while tuning is out of bounds (not submitted)",
+    "panel shows validation error naming the field (请先修正标红的字段再保存。vehicle 'harbor-balanced' tuning.engineForce 99999 outside 0..20000)",
+    "core rejects out-of-bounds database via M0 (vehicle 'harbor-balanced' tuning.engineForce 99999 outside 0..20000)",
+    "rejected submissions left revision unchanged (6)",
+    "revert button clicked (clears invalid draft)",
+    "start race button clicked",
+    "panel startRace committed via M0 (revision 6 -> 7)",
+    "race started on harbor-loop (phase countdown)",
+    "save during active race clicked",
+    "panel shows core rejection verbatim (RACING_RACE_ACTIVE) for save during active race",
+    "active-race save rejection left revision unchanged (7)"
+  ],
+  "harborPlaythrough": {
+    "browserSteps": 4147,
+    "nodeSteps": 4267,
+    "winner": "ai-mira",
+    "nodeWinner": "ai-mira",
+    "winnerSame": true,
+    "browserRaceHash": "4ff54a4a8471f5931eb315b8b00159371c4dca15cfb4ba8516bd2f27cf9babbf",
+    "nodeRaceHash": "4ff54a4a8471f5931eb315b8b00159371c4dca15cfb4ba8516bd2f27cf9babbf",
+    "crossRuntimeHashEqual": true,
+    "lapDeltasSteps": {
+      "ai-mira": [
+        0,
+        0,
+        0
+      ],
+      "ai-koda": [
+        0,
+        0,
+        0
+      ],
+      "you": [
+        0,
+        0,
+        0
+      ],
+      "ai-vex": [
+        0,
+        0,
+        0
+      ]
+    },
+    "maxAbsLapDeltaSteps": 0,
+    "maxAbsTotalDeltaSteps": 0,
+    "winnerLapDeltasSteps": [
+      0,
+      0,
+      0
+    ],
+    "results": [
+      {
+        "position": 1,
+        "racerId": "ai-mira",
+        "finished": true,
+        "totalSteps": 3866,
+        "bestLapSteps": 1255,
+        "lapTimesSteps": [
+          1348,
+          1263,
+          1255
+        ],
+        "respawnCount": 0
+      },
+      {
+        "position": 2,
+        "racerId": "ai-koda",
+        "finished": true,
+        "totalSteps": 4014,
+        "bestLapSteps": 1294,
+        "lapTimesSteps": [
+          1413,
+          1294,
+          1307
+        ],
+        "respawnCount": 0
+      },
+      {
+        "position": 3,
+        "racerId": "you",
+        "finished": true,
+        "totalSteps": 4026,
+        "bestLapSteps": 1234,
+        "lapTimesSteps": [
+          1501,
+          1234,
+          1291
+        ],
+        "respawnCount": 0
+      },
+      {
+        "position": 4,
+        "racerId": "ai-vex",
+        "finished": true,
+        "totalSteps": 4147,
+        "bestLapSteps": 1321,
+        "lapTimesSteps": [
+          1505,
+          1321,
+          1321
+        ],
+        "respawnCount": 0
+      }
+    ],
+    "elapsedMs": 158178
+  },
+  "dunePlaythrough": {
+    "browserSteps": 2892,
+    "nodeSteps": 2982,
+    "winner": "ai-rune",
+    "nodeWinner": "ai-rune",
+    "winnerSame": true,
+    "browserRaceHash": "5c6da464640fbef1573c54e2efd03a1f8382f446e9f0eadf5de0368a66772aff",
+    "nodeRaceHash": "5c6da464640fbef1573c54e2efd03a1f8382f446e9f0eadf5de0368a66772aff",
+    "crossRuntimeHashEqual": true,
+    "lapDeltasSteps": {
+      "ai-rune": [
+        0,
+        0
+      ],
+      "you": [
+        0,
+        0
+      ],
+      "ai-sable": [
+        0,
+        0
+      ]
+    },
+    "maxAbsLapDeltaSteps": 0,
+    "maxAbsTotalDeltaSteps": 0,
+    "winnerLapDeltasSteps": [
+      0,
+      0
+    ],
+    "results": [
+      {
+        "position": 1,
+        "racerId": "ai-rune",
+        "finished": true,
+        "totalSteps": 2787,
+        "bestLapSteps": 1366,
+        "lapTimesSteps": [
+          1421,
+          1366
+        ],
+        "respawnCount": 0
+      },
+      {
+        "position": 2,
+        "racerId": "you",
+        "finished": true,
+        "totalSteps": 2802,
+        "bestLapSteps": 1367,
+        "lapTimesSteps": [
+          1435,
+          1367
+        ],
+        "respawnCount": 0
+      },
+      {
+        "position": 3,
+        "racerId": "ai-sable",
+        "finished": true,
+        "totalSteps": 2892,
+        "bestLapSteps": 1408,
+        "lapTimesSteps": [
+          1484,
+          1408
+        ],
+        "respawnCount": 0
+      }
+    ],
+    "elapsedMs": 69998
+  },
+  "perf": {
+    "renderer": "SwiftShader (software WebGL2, headless Chrome) — GPU NOT VERIFIED; software-render baseline, not a performance pass",
+    "scene": "Harbor Loop: 4 cars racing (player + 3 AI), 321-entity track scene",
+    "samples": 40,
+    "frameMsAvg": 74.92,
+    "frameMsP95": 131.4,
+    "drawCalls": 132,
+    "triangles": 2540,
+    "fps": 10
+  },
+  "editor": {
+    "revisionBefore": 5,
+    "revisionAfterSave": 6,
+    "mirrorEngineForce": 3500,
+    "coreRejectMessage": "vehicle 'harbor-balanced' tuning.engineForce 99999 outside 0..20000",
+    "revisionAfterStartRace": 7,
+    "revisionFinal": 7,
+    "racePhase": "countdown"
+  },
+  "failures": []
+}

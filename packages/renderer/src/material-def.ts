@@ -39,7 +39,18 @@ export function sceneMaterials(settings: Record<string, unknown>): Record<string
 }
 
 export function resolveMaterialDef(settings: Record<string, unknown>, name: string): MaterialDef {
-  return sceneMaterials(settings)[name] ?? defaultMaterialDef(name);
+  const raw = sceneMaterials(settings)[name] as (Partial<MaterialDef> & { color?: string }) | undefined;
+  if (!raw) return defaultMaterialDef(name);
+  // Tolerate partial scene defs (missing fields fall back to the
+  // preset/default values instead of rendering white/NaN; a
+  // legacy `color` field is honored as baseColor).
+  const d = defaultMaterialDef(name);
+  return {
+    ...d,
+    ...raw,
+    name: raw.name ?? name,
+    baseColor: raw.baseColor ?? raw.color ?? d.baseColor,
+  };
 }
 
 const textureCache = new Map<string, THREE.Texture>();

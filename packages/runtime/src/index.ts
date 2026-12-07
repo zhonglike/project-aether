@@ -11,4 +11,5 @@ export * from './game-runtime.js';
 export * from './twod-session.js';
 export * from './rpg-session.js';
 export * from './cards-session.js';
+export * from './racing-session.js';
 export * from './scripting.js';

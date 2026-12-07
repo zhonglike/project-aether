@@ -39,6 +39,12 @@ import {
   CARDS_ERR, type CardsWorldState, type CardsDatabase, type CardsResult,
   type CardsSeatConfig, type PlayTarget,
 } from './cards.js';
+import {
+  emptyRacingWorld, validateRacingDatabase, racingWorldOfScene, writeRacingWorld,
+  createRace, recordCheckpointPassAt, pauseRaceAt, resumeRaceAt, recordRespawn, settleRaceAt,
+  RACING_ERR, type RacingWorldState, type RacingDatabase, type RacingResult,
+  type RaceState, type RacingEntryConfig,
+} from './racing.js';
 
 export interface AssetRef { assetId: string; contentHash?: string | undefined }
 
@@ -401,6 +407,76 @@ function playTargetParam(params: Record<string, unknown>): PlayTarget | undefine
   if (typeof params['targetInstanceId'] === 'string') t.instanceId = params['targetInstanceId'];
   if (typeof params['targetHeroId'] === 'string') t.heroId = params['targetHeroId'];
   return t.instanceId !== undefined || t.heroId !== undefined ? t : undefined;
+}
+
+// ---- G5 racing command helpers ------------------------------------------------
+// Same discipline as cards.*: validate dry-runs the pure core op
+// on a clone; apply re-runs it on the draft. Event commands carry
+// an absolute atStep (race steps since the green light) and the
+// core *At operations advance the race clock to it, so WAL replay
+// of the same command stream reproduces the race exactly.
+
+function racingWorldOf(state: SceneData): RacingWorldState {
+  const w = racingWorldOfScene(state);
+  if (!w) {
+    throw new AetherError(ERR.VALIDATION, `${RACING_ERR.NOT_INITIALIZED}: racing is not initialized in this scene; run racing.setDatabase first`, { racingCode: RACING_ERR.NOT_INITIALIZED });
+  }
+  return w;
+}
+
+function mustRacing(state: SceneData): { world: RacingWorldState; db: RacingDatabase } {
+  const world = racingWorldOf(state);
+  if (!world.database) {
+    throw new AetherError(ERR.VALIDATION, `${RACING_ERR.NOT_INITIALIZED}: racing database is not set; run racing.setDatabase first`, { racingCode: RACING_ERR.NOT_INITIALIZED });
+  }
+  return { world, db: world.database };
+}
+
+function mustRace(state: SceneData): { world: RacingWorldState; db: RacingDatabase; race: RaceState } {
+  const { world, db } = mustRacing(state);
+  if (!world.race) {
+    throw new AetherError(ERR.VALIDATION, `${RACING_ERR.NO_RACE}: no race has been started; run racing.startRace first`, { racingCode: RACING_ERR.NO_RACE });
+  }
+  return { world, db, race: world.race };
+}
+
+function throwRacing<T>(r: RacingResult<T>): T {
+  if (!r.ok) throw new AetherError(ERR.VALIDATION, `${r.code}: ${r.message}`, { racingCode: r.code });
+  return r.value;
+}
+
+function racingFootprint(): Footprint {
+  return {
+    read: [{ kind: 'sceneSetting', key: 'racing' }, { kind: 'collection', name: 'scene.entities' }],
+    write: [{ kind: 'sceneSetting', key: 'racing' }],
+  };
+}
+
+function racingEntries(state: SceneData): RacingEntryConfig[] {
+  const entries: RacingEntryConfig[] = [];
+  for (const e of Object.values(state.entities)) {
+    const s = e.components['RacingEntry'];
+    if (!s) continue;
+    const racerId = s['racerId'];
+    const vehicleId = s['vehicleId'];
+    if (typeof racerId !== 'string' || racerId.length === 0 || typeof vehicleId !== 'string' || vehicleId.length === 0) {
+      throw new AetherError(ERR.VALIDATION, `${RACING_ERR.INVALID_ARGUMENT}: RacingEntry on entity '${e.id}' needs racerId and vehicleId`, { racingCode: RACING_ERR.INVALID_ARGUMENT });
+    }
+    if (typeof s['isAi'] !== 'boolean') {
+      throw new AetherError(ERR.VALIDATION, `${RACING_ERR.INVALID_ARGUMENT}: RacingEntry on entity '${e.id}' needs boolean isAi`, { racingCode: RACING_ERR.INVALID_ARGUMENT });
+    }
+    entries.push({ racerId, vehicleId, isAi: s['isAi'] });
+  }
+  entries.sort((a, b) => a.racerId.localeCompare(b.racerId));
+  return entries;
+}
+
+function atStepParam(params: Record<string, unknown>): number {
+  const v = params['atStep'];
+  if (typeof v !== 'number' || !Number.isInteger(v) || v < 0) {
+    throw new AetherError(ERR.VALIDATION, 'param atStep must be a non-negative integer');
+  }
+  return v;
 }
 
 function numParam(params: Record<string, unknown>, key: string): number {
@@ -3007,6 +3083,141 @@ export const BUILTIN_COMMANDS: CommandDef[] = [
       const { world, db, match } = mustMatch(state);
       throwCards(concede(db, match, str(params, 'playerId')));
       writeCardsWorld(state, world);
+    },
+  },
+  // ---- G5 Racing framework (2.3.0) ------------------------------------------
+  // Authoritative race state in settings.racing. The runtime
+  // session reports physics events as step-addressed commands
+  // (checkpointPass/pause/resume/settle carry atStep); the core
+  // advances its clock to atStep inside each command, so the WAL
+  // alone determines lap timing. Checkpoint order is enforced by
+  // the core: out-of-order triggers reject with the state hash
+  // untouched.
+  {
+    type: 'racing.setDatabase',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: () => racingFootprint(),
+    validate: (params, state) => {
+      const errors = validateRacingDatabase(params['database']);
+      if (errors.length > 0) throw new AetherError(ERR.VALIDATION, errors.join('; '), { errors });
+      const world = racingWorldOfScene(state);
+      if (world?.race && world.race.phase !== 'finished') {
+        throw new AetherError(ERR.VALIDATION,
+          `${RACING_ERR.RACE_ACTIVE}: cannot replace the racing database during an active race`,
+          { racingCode: RACING_ERR.RACE_ACTIVE });
+      }
+      const db = params['database'] as RacingDatabase;
+      for (const e of Object.values(state.entities)) {
+        const s = e.components['RacingEntry'];
+        if (s && typeof s['vehicleId'] === 'string' && s['vehicleId'] !== '' && !db.vehicles.some((v) => v.id === s['vehicleId'])) {
+          throw new AetherError(ERR.VALIDATION, `RacingEntry on '${e.id}' references vehicle '${s['vehicleId'] as string}' missing from the new database`);
+        }
+      }
+    },
+    apply: (params, state) => {
+      const prev = racingWorldOfScene(state);
+      const world: RacingWorldState = prev ? structuredClone(prev) : emptyRacingWorld();
+      world.enabled = params['enabled'] !== false;
+      world.database = structuredClone(params['database']) as RacingDatabase;
+      world.race = null;
+      writeRacingWorld(state, world);
+    },
+  },
+  {
+    type: 'racing.startRace',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: () => racingFootprint(),
+    validate: (params, state) => {
+      const { world, db } = mustRacing(state);
+      const laps = params['laps'];
+      if (laps !== undefined && typeof laps !== 'number') {
+        throw new AetherError(ERR.VALIDATION, 'param laps must be a number');
+      }
+      throwRacing(createRace(db, world.raceSeq + 1, str(params, 'trackId'), racingEntries(state), laps as number | undefined));
+    },
+    apply: (params, state) => {
+      const { world, db } = mustRacing(state);
+      const race = throwRacing(createRace(db, world.raceSeq + 1, str(params, 'trackId'), racingEntries(state), params['laps'] as number | undefined));
+      world.race = race;
+      world.raceSeq = race.raceSeq;
+      writeRacingWorld(state, world);
+    },
+  },
+  {
+    type: 'racing.checkpointPass',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: () => racingFootprint(),
+    validate: (params, state) => {
+      const { race } = mustRace(state);
+      throwRacing(recordCheckpointPassAt(structuredClone(race), str(params, 'racerId'), str(params, 'checkpointId'), atStepParam(params)));
+    },
+    apply: (params, state) => {
+      const { world, race } = mustRace(state);
+      throwRacing(recordCheckpointPassAt(race, str(params, 'racerId'), str(params, 'checkpointId'), atStepParam(params)));
+      writeRacingWorld(state, world);
+    },
+  },
+  {
+    type: 'racing.pause',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: () => racingFootprint(),
+    validate: (params, state) => {
+      const { race } = mustRace(state);
+      throwRacing(pauseRaceAt(structuredClone(race), atStepParam(params)));
+    },
+    apply: (params, state) => {
+      const { world, race } = mustRace(state);
+      throwRacing(pauseRaceAt(race, atStepParam(params)));
+      writeRacingWorld(state, world);
+    },
+  },
+  {
+    type: 'racing.resume',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: () => racingFootprint(),
+    validate: (params, state) => {
+      const { race } = mustRace(state);
+      throwRacing(resumeRaceAt(structuredClone(race), atStepParam(params)));
+    },
+    apply: (params, state) => {
+      const { world, race } = mustRace(state);
+      throwRacing(resumeRaceAt(race, atStepParam(params)));
+      writeRacingWorld(state, world);
+    },
+  },
+  {
+    type: 'racing.respawn',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: () => racingFootprint(),
+    validate: (params, state) => {
+      const { race } = mustRace(state);
+      throwRacing(recordRespawn(structuredClone(race), str(params, 'racerId')));
+    },
+    apply: (params, state) => {
+      const { world, race } = mustRace(state);
+      throwRacing(recordRespawn(race, str(params, 'racerId')));
+      writeRacingWorld(state, world);
+    },
+  },
+  {
+    type: 'racing.settle',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: () => racingFootprint(),
+    validate: (params, state) => {
+      const { race } = mustRace(state);
+      throwRacing(settleRaceAt(structuredClone(race), atStepParam(params)));
+    },
+    apply: (params, state) => {
+      const { world, race } = mustRace(state);
+      throwRacing(settleRaceAt(race, atStepParam(params)));
+      writeRacingWorld(state, world);
     },
   },
 ];

@@ -2,6 +2,8 @@
 
 更新：2026-12-05（Phase 6：M34/M35 均 PASS WITH ACTIONS 收官（#24/#25、#26）；M27 插件 SDK IMPLEMENTED+TESTED 待桥接 #27 裁决（docs/M27_REPORT.md，分支 m27-plugin-sdk 未推送））
 
+更新：2026-12-07（G5 竞速 IMPLEMENTED+TESTED，分支 g5-racing 基线 9d22b25，提交 e7c2d1e/31590d0/b219307/f2d3706/1fa87cc/1bbbd1c/a9dd850/bee1199/381dc12/db47870/b9670b5/571182b+U6，报告 docs/G5_REPORT.md，待桥接 #41；TD-044 残留；未推送、未发桥接。证据：engine-core racing 61/61、physics vehicle 9/9、racing 16/16、runtime session 11/11、e2e-g5-racing ALL PASS（RACE-01…16，287 断言）、e2e-g5-browser PASS 50 项（跨运行时 raceHash 逐字相等、编辑器 revision 5→6→7）、G1/G2/G3/G4/M34 回归 PASS、VN 转场竞态既有失败 merge-base 复现（非 G5 回归）、能力清单 racing 段+验证区 6 条（94 命令/32 组件，--check 干净）+指南第 22 章+verify OK（24 文件）。成熟度：单机运行时/AI/编辑器/HUD VERIFIED、联网竞技 NOT VERIFIED 待 G13、GPU 真机 NOT VERIFIED。下一步：#41 裁决→合并推送→G8 塔防基础。）
+
 更新：2026-12-07（G14 Agent Integration（MCP）IMPLEMENTED+TESTED，分支 g14-agent-integration 基线 df80871，报告 docs/G14_REPORT.md，待桥接 #39；TD-043 残留；未推送、未发桥接。证据：mcp-server 23/23、G14 E2E 64/64（协议/权限/幂等并发/工具/故障注入/Ember Duel MCP 测试/考试缺陷回归 D16–D19）、engine-core 316/316、后端 28/28、G1–G4/M34/VN 回归 PASS、能力清单 agentIntegration+指南第 21 章+verify OK。Harness：DSH 真实连通 VERIFIED；Codex/Claude Code 配置层验证、模型会话登录墙 NOT VERIFIED。DSH 独立考试 91/100 PASS（裁判 docs/evidence/g14/exam/judge-report.md）。成熟度 PARTIALLY VERIFIED（#38 门仅三 Harness 实连未满）。下一步：#39 裁决→合并推送→G5 竞速；所有者登录 Codex/Claude Code 后补实连证据升 VERIFIED。）
 
 更新：2026-12-07（G4 卡牌/桌游 IMPLEMENTED+TESTED，分支 g4-card-board 基线 37a5972，提交 302b108/6a946f3/2c53002+U6，报告 docs/G4_REPORT.md，待桥接 #37；TD-042 残留；未推送、未发桥接。证据：engine-core 315/315、cards 6/6、runtime 79/79、e2e-g4-cards ALL PASS（CARD-01…16）、e2e-g4-browser PASS、VN/G3/G2/G1/M34 回归 PASS、能力清单 87 命令/31 组件+指南验证 OK。成熟度：单机 VERIFIED、联网竞技 NOT VERIFIED 待 G13。下一步：#37 裁决→合并推送→G5 竞速。）

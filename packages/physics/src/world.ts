@@ -179,6 +179,54 @@ export class PhysicsWorld {
     this.bodies.delete(entityId);
   }
 
+  /**
+   * Raw Rapier world access (G5 vehicle controller). Minimal
+   * accessor: RaycastVehicle creates its chassis/controller here.
+   * Scene-entity physics keeps using the entity API above.
+   */
+  get rapierWorld(): RAPIER.World {
+    if (!this.world) throw new Error('PhysicsWorld not initialized');
+    return this.world;
+  }
+
+  /**
+   * Exactly one fixed step (1/60), no accumulator. Vehicle mode
+   * interleaves controller updates with single steps, so the
+   * accumulator in step(frameDt) cannot be used there; existing
+   * callers keep step(frameDt) unchanged.
+   */
+  stepFixed(): void {
+    if (!this.world || !this.eventQueue) throw new Error('PhysicsWorld not initialized');
+    this.world.timestep = this.fixedDt;
+    this.world.step(this.eventQueue);
+    this.drainEvents();
+  }
+
+  private groundBody: RAPIER.RigidBody | null = null;
+
+  /**
+   * Static ground plane with its top surface at y (G5 vehicle
+   * tests / scenes without a ground entity). Scene-driven ground
+   * should use Collider entities via buildFromScene; this is a
+   * convenience for the same fixed-cuboid path, not a second
+   * ground system. Re-calling replaces the previous plane.
+   */
+  addGroundPlane(y = 0, friction = 1.0, halfExtent = 500): void {
+    if (!this.world) throw new Error('PhysicsWorld not initialized');
+    if (this.groundBody) {
+      this.world.removeRigidBody(this.groundBody);
+      this.groundBody = null;
+    }
+    const body = this.world.createRigidBody(
+      RAPIER.RigidBodyDesc.fixed().setTranslation(0, y - 0.5, 0),
+    );
+    this.world.createCollider(
+      RAPIER.ColliderDesc.cuboid(halfExtent, 0.5, halfExtent).setFriction(friction),
+      body,
+    );
+    this.groundBody = body;
+  }
+
   /** Advance by frame dt using fixed-step accumulation. Returns steps run. */
   step(frameDt: number): number {
     if (!this.world || !this.eventQueue) throw new Error('PhysicsWorld not initialized');
@@ -311,7 +359,8 @@ function eulerToQuat(e: Vec3): { x: number; y: number; z: number; w: number } {
   };
 }
 
-function quatToEuler(q: { x: number; y: number; z: number; w: number }): Vec3 {
+/** Quaternion to euler degrees (shared with the racing render sync). */
+export function quatToEuler(q: { x: number; y: number; z: number; w: number }): Vec3 {
   const r = 180 / Math.PI;
   const sinr = 2 * (q.w * q.x + q.y * q.z);
   const cosr = 1 - 2 * (q.x * q.x + q.y * q.y);
