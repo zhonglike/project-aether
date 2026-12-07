@@ -660,6 +660,10 @@ export class ThreeBackend implements IRenderBackend {
     return this.twoD.active;
   }
 
+  twoDCameraState(): { x: number; y: number; zoom: number; viewHeight: number } {
+    return this.twoD.effectiveCamera();
+  }
+
   // ---- G3 skeletal animation -------------------------------------------
   animationInfo(entityId: string): SkeletalEntityInfo | null {
     return this.skeletal.info(entityId);

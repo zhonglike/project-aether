@@ -180,6 +180,17 @@ export class TwoDRenderer {
     this.cameraOverride = override;
   }
 
+  /** Effective camera (override applied) for editor pan/zoom seeding. */
+  effectiveCamera(): { x: number; y: number; zoom: number; viewHeight: number } {
+    const ov = this.cameraOverride;
+    return {
+      x: ov?.x ?? this.camState.center.x,
+      y: ov?.y ?? this.camState.center.y,
+      zoom: ov?.zoom ?? this.camState.zoom,
+      viewHeight: ov?.viewHeight ?? this.camState.viewHeight,
+    };
+  }
+
   setSpritePreview(entityId: string, preview: SpritePreviewOverride | null): void {
     const ent = this.sprites.get(entityId);
     if (ent) ent.preview = preview;
