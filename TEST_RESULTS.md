@@ -414,3 +414,11 @@
 
 - versioning 43/43（M28 验收 20 项：篡改/截断/缺失拒绝、切点哈希恢复、墓碑无复活、幂等、中断续跑/回退、部分失败、兼容拒绝、审计连续、drill、新位置恢复、去重、prune、磁盘满注入、FIFO 回归）；engine-core 250/250（含权限 checkpoint 持久化新测试）；后端 test_m28_backups 3/3（墓碑+403 门+恢复点再恢复+prune+审计链）；E2E e2e-m28-backup PASS（真 SIGKILL 中断恢复，31 项检查，证据 docs/evidence/m28/e2e-m28-backup.json）、e2e-m28-editor PASS（截图 docs/evidence/m28/m28-01-editor-backups.png）；能力清单重生 verify-agent-guide OK（18 文件/47 命令/64 节点/110 路由）；editor/cli/versioning typecheck 通过。
 - 失败记录：vitest-worker RPC onTaskUpdate 超时两轮（测试全过、exit 1，VM 负载类）；后端测试首跑 FIFO 阻塞挂起（实现缺陷，已修复，见 M28_REPORT F1）；TD-026 仍 OPEN，未宣称全量套件全绿。
+
+## G4 卡牌/桌游（2026-12-07，分支 g4-card-board）
+
+- engine-core 315/315（含 cards.test.ts 22：区域/回合/结算预算/投影泄漏/重放）；@aether/cards 6/6（AI 合法性全程、投影枚举=核心枚举、CARD-12 隐藏手牌交换不变、CARD-11 伪造拒绝、存档往返+篡改拒绝）；runtime 79/79（含 cards-session 6：整局、非法出牌哈希不变、存档恢复 RNG+隐藏区精确且续局哈希一致、损坏存档拒绝、投影泄漏扫描、认输）；localization 18/18（zh/en 1546 键对等、game 142 键三语）；typecheck engine-core/cards/runtime/player/editor 全绿。
+- E2E e2e-g4-cards ALL PASS：M0 空场景作者路径；CARD-01…16（投影隔离扫描、洗牌可复现 hash 71b63463…、重复洗牌防护、非法出牌哈希不变、重复出牌恰一次、SceneStore 双崩溃窗口恰一次结算 ref hash 0867c1ba…、区域唯一性+伪造状态拒绝、预算拒绝状态无污染、AI 隔离、M18 快照 f93c42cc…→续局 bff09954… 哈希一致、M28 备份 b1-90a08fb9 切点 ff3cef75…、双数据集重放哈希一致、清单竞技 NOT VERIFIED 登记）；性能模拟 20 局 1271 行动 239ms（5312 actions/s；p1 2 胜/p2 18 胜，后手优势为示例平衡观察）。
+- E2E e2e-g4-browser PASS：Ember Duel 通关（胜者 p2、中局棋盘、横幅、无会话错误、2D 渲染 3 精灵）；Gem Collector 通关（胜者 p1）；性能基线 avg 5.09ms/p95 64.5ms/7 draws（终跑证据值；前跑 2.96/11.7，p95 受共享 VM 负载噪声支配；SwiftShader，GPU NOT VERIFIED）；编辑器 CardsPanel 渲染数据库、面板改版经 M0 提交 revision 5→6；截图 docs/evidence/g4/g4-01…04。
+- 回归：VN 42/42 + e2e-vn-galgame PASS；e2e-g3-animation ALL PASS；e2e-g2-twod ALL PASS；e2e-g1-rpg ALL PASS；multiplayer 28/28 + e2e-m34-multiplayer PASS。能力清单重生（87 命令/31 组件）+ verify-agent-guide OK（22 文件）。
+- 失败记录：见 docs/G4_REPORT.md（U1/U2 4 项、会话目标参数契约缺陷、E2E 脚手架 4 项、浏览器 2 项、指南验证 1 项；均已修复并保留记录）。TD-026 仍 OPEN，未宣称全量套件全绿。

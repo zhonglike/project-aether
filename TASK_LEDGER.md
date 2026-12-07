@@ -149,3 +149,10 @@
 - 内容：engine-core RPG 核心（定义/实例分离、全局唯一 instanceId+单一所有权结算路径+终态审计账本、纯函数 deriveStats 单一派生源、任务状态机+幂等奖励 qr-/bs- 结算标识、确定性回合战斗 mulberry32 随机态持久化+回合原子存档点+恰一次结算）；25 条 rpg.* M0 命令（commandId 幂等、崩溃窗口故障注入）；@aether/rpg（对话运行器条件门控/意图 AI 只提意图/存档切片 SHA-256 完整性/纯视图模型）；runtime RpgSession（复用 G2 2D 管线+G3 帧动画、场景切换 carry 先验后弃、#33 A04 在途守卫复验）；玩家 RPG UI+settings.autoBot='rpg' 数据驱动 bot；编辑器 RpgPanel 全经 M0（zh/en 1490 键对等，玩家 game 125 键 en/zh-CN/de）；原创示例 Ember Village 通关+Frost Harbor 复用（零共享 id，RPG-12）+60 NPC/20 敌人性能基线。
 - 证据：engine-core 293/293、rpg 11/11、runtime 73/73、two-d 28/28；E2E e2e-g1-rpg ALL PASS（RPG-01…12、崩溃窗口、M18/M28、双通关×2 哈希一致）+ e2e-g1-browser PASS（截图 docs/evidence/g1/）；VN 回归（42/42+e2e-vn PASS）、G3 回归（e2e-g3 ALL PASS）、M34 回归（28/28+e2e-m34 PASS）；能力清单重生（80 命令/30 组件）+指南验证 OK；指南第 19 章；docs/G1_REPORT.md。
 - 边界：GPU 真机 NOT VERIFIED、单队长主导战斗模型、无即时战斗/网格战术/制作系统、编辑器对话单效果编辑、RPG 状态不经 M34 同步、账本 1000 条上限（TD-041）。
+
+## G4 卡牌/桌游（2.3.0 模块 4，2026-12-07，分支 g4-card-board，待桥接 #37 审查）
+
+- 状态：IMPLEMENTED + TESTED（未自批；不推送、不发布，待桥接裁决）。单机规则运行时软件路径 VERIFIED 证据齐备；联网竞技 NOT VERIFIED（待 G13）；GPU 真机 NOT VERIFIED。
+- 内容：engine-core 卡牌核心（定义/实例分离、实例注册表单一区域权威、效果结算显式模型+32 步预算、无触发器/连锁、确定性 RNG+洗牌事务+重放、可见性投影）；7 条 cards.* M0 命令（commandId 幂等、崩溃窗口故障注入）；@aether/cards（投影限定 AI/视图模型/存档切片）；runtime CardsSession；玩家卡牌 UI+autoBot='cards'；编辑器 CardsPanel 全经 M0（zh/en 1546 键对等，玩家 game 142 键 en/zh-CN/de）；原创示例 Ember Duel + Gem Collector 复用（零共享 id）+性能基线。
+- 证据：engine-core 315/315、cards 6/6、runtime 79/79；E2E e2e-g4-cards ALL PASS（CARD-01…16、崩溃窗口、M18/M28、双数据集重放哈希一致）+ e2e-g4-browser PASS（截图 docs/evidence/g4/）；VN/G3/G2/G1/M34 回归 PASS；能力清单重生（87 命令/31 组件）+指南验证 OK；指南第 20 章；docs/G4_REPORT.md。
+- 边界：联网竞技 NOT VERIFIED 待 G13-Core+G13-Detection+专项攻击测试、GPU 真机 NOT VERIFIED、无触发器/连锁/复制/变形、仅 2 人、日志/结算 200 条上限（TD-042）。

@@ -2,7 +2,11 @@
 
 更新：2026-12-05（Phase 6：M27 插件 SDK IMPLEMENTED+TESTED 待桥接 #27 裁决；M35 PASS WITH ACTIONS #26 收官；M34 审查 #24 PASS WITH ACTIONS 已收官；大逃杀 FPS 已按所有者纠正拆为独立项目《潮汐战场》，不在本计划台账内）
 
+更新：2026-12-07（G4 卡牌/桌游 IMPLEMENTED+TESTED，分支 g4-card-board，报告 docs/G4_REPORT.md，待桥接 #37；TD-042 残留；联网竞技 NOT VERIFIED 待 G13；未推送）
+
 更新：2026-12-07（G1 RPG IMPLEMENTED+TESTED，分支 g1-rpg，报告 docs/G1_REPORT.md，待桥接 #35；TD-041 残留；未推送）
+
+0-G4. **G4 卡牌/桌游已完成待裁决**：docs/G4_REPORT.md 送桥接 #37（分支 g4-card-board，未推送，待主 Agent 合并+送桥）；#37 PASS 后按 2.3.0 序进 G5 竞速。G4 边界：单机规则运行时 VERIFIED、联网竞技 NOT VERIFIED 待 G13、GPU 真机 NOT VERIFIED（TD-042）、无触发器/连锁/复制/变形、仅 2 人。
 
 0-G1. **G1 RPG 已完成待裁决**：docs/G1_REPORT.md 送桥接 #35（分支 g1-rpg，未推送，待主 Agent 合并+送桥）；#35 PASS 后按 2.3.0 序进 G4 卡牌。G1 边界：GPU 真机 NOT VERIFIED（TD-041）、单队长战斗模型、编辑器对话单效果、RPG 状态不经 M34 同步。
 
