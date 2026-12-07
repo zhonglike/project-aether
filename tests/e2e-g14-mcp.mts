@@ -18,7 +18,7 @@ const AGENT = 'agent:test:e2e';
 const AGENT_TOKEN = 'e2e-agent-token';
 const RO_AGENT = 'agent:test:readonly';
 const SLOW_AGENT = 'agent:test:slow';
-const SLOW_TOKEN=<redacted>
+const SLOW_TOKEN = 'slow-test-value-0123456789';
 const RO_TOKEN = 'e2e-ro-token';
 
 let passed = 0;
