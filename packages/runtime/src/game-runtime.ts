@@ -31,6 +31,8 @@ import type { ScriptSaveState } from './game-state.js';
 import { TwoDSession, isTwoDScene } from './twod-session.js';
 import { RpgSession, isRpgScene, rpgWorldOf, type RpgEvent } from './rpg-session.js';
 import { CardsSession, isCardsScene, type CardsEvent } from './cards-session.js';
+import { RacingSession, isRacingScene, type RacingSessionEvent } from './racing-session.js';
+import type { DriverInput } from '@aether/physics';
 
 export const CAMERA2D_ENTITY_ID = '__camera2d';
 
@@ -48,7 +50,8 @@ export type GameEvent =
   | { type: 'message'; text: string }
   | { type: 'playerRespawn'; reason: 'fall' | 'enemy'; deaths: number }
   | { type: 'rpg'; kind: string; message?: string }
-  | { type: 'cards'; kind: string; message?: string };
+  | { type: 'cards'; kind: string; message?: string }
+  | { type: 'racing'; kind: string; message?: string };
 
 export interface InteractTarget {
   entityId: string;
@@ -184,6 +187,10 @@ export class GameRuntime {
   // G4 cards: card-match session when the scene is a cards scene
   // (checked first — cards scenes are standalone table scenes).
   cards: CardsSession | null = null;
+  // G5 racing: race session when the scene is a racing scene
+  // (3D track scene with settings.racing + RacingEntry entities).
+  racing: RacingSession | null = null;
+  private racingStepPromise: Promise<void> | null = null;
   private animationClipMap = new Map<string, AnimClipInfo[]>();
   /** Explicit animation setup failures (never silent). */
   readonly animationErrors: { entityId: string; message: string }[] = [];
@@ -233,6 +240,16 @@ export class GameRuntime {
   /** G4: drain queued cards commands (tests/UI await this). */
   async cardsPump(): Promise<void> {
     if (this.cards) await this.cards.pump();
+  }
+
+  /** G5: public racing session state (null for non-racing scenes). */
+  racingState(): ReturnType<RacingSession['state']> | null {
+    return this.racing ? this.racing.state() : null;
+  }
+
+  /** G5: await the in-flight racing fixed step (tests/UI await this). */
+  async racingPump(): Promise<void> {
+    if (this.racingStepPromise) await this.racingStepPromise;
   }
 
   private buildAnimator(entityId: string, animator: Record<string, unknown> | undefined, assetId: string): void {
@@ -381,6 +398,28 @@ export class GameRuntime {
       if (!session.match() || session.match()?.finished) {
         void session.startMatch().then(() => session.pump());
       }
+      return;
+    }
+
+    // G5 racing: 3D track scene — session owns physics vehicles +
+    // M0 race state; a fresh race auto-starts on the first track
+    // when the scene carries no in-progress race.
+    this.racing = null;
+    if (isRacingScene(scene)) {
+      this.renderScene = structuredClone(scene);
+      this.renderScene.entities[CAMERA_ENTITY_ID] = {
+        id: CAMERA_ENTITY_ID, name: 'Game Camera', parentId: null, tags: [],
+        components: {
+          Transform: { position: { x: 0, y: 4, z: -10 }, rotation: { x: 0, y: 0, z: 0 }, scale: { x: 1, y: 1, z: 1 } },
+        },
+      };
+      const session = new RacingSession(scene);
+      this.racing = session;
+      this.phase = 'running';
+      await session.init();
+      this.syncRenderScene();
+      this.loadCount++;
+      this.dispatchScriptEvent({ eventId: `start:${this.sceneId}:${this.loadCount}`, type: 'start', payload: {} });
       return;
     }
 
@@ -1264,6 +1303,25 @@ export class GameRuntime {
 
   /** Advance the simulation by frame dt (fixed-step internally). */
   step(frameDt: number, input: InputFrame): void {
+    if (this.racing) {
+      if (this.phase !== 'running') return;
+      if (input.pressed.has('pause')) {
+        // Racing pause is authoritative (core clock freezes), so
+        // toggle the session instead of the runtime phase.
+        void (this.racing.isPaused ? this.racing.resume() : this.racing.pause());
+        return;
+      }
+      this.accumulator += Math.min(frameDt, 0.25);
+      let first = true;
+      while (this.accumulator >= FIXED_DT) {
+        this.fixedStepRacing(first ? input : { ...input, pressed: new Set(), lookYaw: 0, lookPitch: 0 });
+        first = false;
+        this.accumulator -= FIXED_DT;
+      }
+      this.translateRacingEvents(this.racing.drainEvents());
+      this.syncRenderScene();
+      return;
+    }
     if (this.cards) {
       if (this.phase !== 'running') return;
       if (input.pressed.has('pause')) {
@@ -1432,6 +1490,67 @@ export class GameRuntime {
           break;
         default:
           this.events.push({ type: 'rpg', kind: ev.type });
+      }
+    }
+  }
+
+  /**
+   * G5 human input mapping (minimal, reuses existing actions):
+   * moveForward/moveBack = throttle/reverse, moveLeft/moveRight
+   * = steer, jump (Space) = brake. No dedicated brake action
+   * exists in InputFrame; adding one is a U3 input decision.
+   */
+  private driverInputFromFrame(input: InputFrame): DriverInput {
+    return {
+      steer: (input.held.has('moveRight') ? 1 : 0) - (input.held.has('moveLeft') ? 1 : 0),
+      throttle: input.held.has('moveForward') ? 1 : input.held.has('moveBack') ? -1 : 0,
+      brake: input.held.has('jump') ? 1 : 0,
+    };
+  }
+
+  private fixedStepRacing(input: InputFrame): void {
+    const session = this.racing!;
+    this.state.playTimeSec += FIXED_DT;
+    this.lastInput = input;
+    this.stepCount++;
+    if (this.racingStepPromise) return; // previous step still reporting events; drop this tick
+    const inputs = new Map<string, DriverInput>();
+    for (const entry of session.entryList) {
+      // AI racers get zero input in U2; the U3 AI driver replaces this.
+      inputs.set(entry.racerId, entry.isAi ? { steer: 0, throttle: 0, brake: 0 } : this.driverInputFromFrame(input));
+    }
+    const run = session.step(inputs);
+    this.racingStepPromise = run;
+    void run.finally(() => {
+      if (this.racingStepPromise === run) this.racingStepPromise = null;
+      this.translateRacingEvents(session.drainEvents());
+      this.syncRenderScene();
+    });
+  }
+
+  private translateRacingEvents(events: RacingSessionEvent[]): void {
+    for (const ev of events) {
+      switch (ev.kind) {
+        case 'raceStarted':
+          this.events.push({ type: 'racing', kind: 'raceStarted', message: ev.message ?? 'race started' });
+          this.playSfx('raceStart');
+          break;
+        case 'lap':
+          this.events.push({ type: 'racing', kind: 'lap', message: `${ev.racerId} lap` });
+          this.playSfx('lap');
+          break;
+        case 'finish':
+          this.events.push({ type: 'racing', kind: 'finish', message: `${ev.racerId} finished` });
+          this.playSfx('finish');
+          break;
+        case 'settled':
+          this.events.push({ type: 'racing', kind: 'settled', message: 'race settled' });
+          break;
+        case 'commandRejected':
+          this.events.push({ type: 'racing', kind: 'commandRejected', message: ev.message ?? 'command rejected' });
+          break;
+        default:
+          this.events.push({ type: 'racing', kind: ev.kind, message: ev.racerId ? `${ev.racerId} ${ev.kind}` : ev.kind });
       }
     }
   }
@@ -1629,7 +1748,7 @@ export class GameRuntime {
   // ---- Save / load ---------------------------------------------------------
 
   save(storage: SaveStorage, slot = 'slot1'): SaveData {
-    if (!this.player && !this.twoD && !this.rpg && !this.cards) throw new Error('runtime not loaded');
+    if (!this.player && !this.twoD && !this.rpg && !this.cards && !this.racing) throw new Error('runtime not loaded');
     const data = this.state.serialize(this.sceneId, this.rpg
       ? {
         position: { x: this.rpg.position.x, y: this.rpg.position.y, z: 0 },
@@ -1645,6 +1764,14 @@ export class GameRuntime {
             position: { x: 0, y: 0, z: 0 },
             yaw: 0, pitch: 0, cameraMode: 'third' as const,
           }
+          : this.racing
+            ? {
+              // U2: race progress persists via RacingSession
+              // snapshot/restore, not the GameRuntime save slice
+              // (slice wiring is a U3 sample-game decision).
+              position: { ...(this.racing.vehicleState(this.racing.humanRacerId)?.position ?? { x: 0, y: 0, z: 0 }) },
+              yaw: 0, pitch: 0, cameraMode: 'third' as const,
+            }
           : {
             position: { ...this.player!.position },
             yaw: this.player!.yaw,
@@ -1717,6 +1844,7 @@ export class GameRuntime {
     if (this.player) this.player.cameraMode = data.player.cameraMode;
     if (this.rpg) this.rpg.onLifecycle();
     if (this.cards) this.cards.onLifecycle();
+    if (this.racing) this.racing.onLifecycle();
     if (this.twoD) {
       this.twoD.teleportPlayer({ x: data.player.position.x, y: data.player.position.y });
       this.twoD.onLifecycle();
@@ -1729,6 +1857,10 @@ export class GameRuntime {
   // ---- Rendering sync --------------------------------------------------------
 
   private syncRenderScene(): void {
+    if (this.racing) {
+      if (this.renderScene) this.racing.syncRenderScene(this.renderScene, CAMERA_ENTITY_ID);
+      return;
+    }
     if (this.cards) {
       if (this.renderScene) this.cards.syncRenderScene(this.renderScene, CAMERA2D_ENTITY_ID);
       return;
