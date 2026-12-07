@@ -268,6 +268,49 @@ describe('tilemap + swept collision', () => {
     expect(r3.y).toBeCloseTo(1.5, 12);
   });
 
+  it('recovers a corner-penetrating mover instead of sticking inside a tile (G1 regression)', () => {
+    // 2x2 stone block at tiles (3..4, 1..2); mover starts embedded
+    // in tile (3,1) like the G1 village-well trap: sweeps alone
+    // ignore already-overlapped tiles and the mover sticks forever.
+    const block = new TilemapRuntime(makeMap([
+      '          ',
+      '   ##     ',
+      '   ##     ',
+      '##########',
+    ]), TILESET);
+    const stuck = { cx: 3.65, cy: 1.5, hx: 0.35, hy: 0.4 };
+    // Push east: depenetration must free the mover (west face or
+    // south face), and continued movement must make progress.
+    let pos = { ...stuck };
+    for (let i = 0; i < 60; i++) {
+      const r = moveAabb(pos, 0.07, 0, block);
+      pos = { cx: r.x, cy: r.y, hx: 0.35, hy: 0.4 };
+    }
+    const overlapsTile = (cx: number, cy: number) => {
+      const minX = cx - 0.35; const maxX = cx + 0.35;
+      const minY = cy - 0.4; const maxY = cy + 0.4;
+      for (let ty = 0; ty < 4; ty++) for (let tx = 0; tx < 10; tx++) {
+        if (!block.isSolid(tx, ty)) continue;
+        if (minX < tx + 1 && maxX > tx && minY < ty + 1 && maxY > ty) return true;
+      }
+      return false;
+    };
+    expect(overlapsTile(pos.cx, pos.cy)).toBe(false);
+    // And the mover can now travel around the block: slide north
+    // over the block (it sits on the floor, so south is sealed)
+    // then east must clear the block's east face.
+    for (let i = 0; i < 40; i++) {
+      const r = moveAabb(pos, 0, 0.07, block);
+      pos = { cx: r.x, cy: r.y, hx: 0.35, hy: 0.4 };
+    }
+    for (let i = 0; i < 120; i++) {
+      const r = moveAabb(pos, 0.07, 0, block);
+      pos = { cx: r.x, cy: r.y, hx: 0.35, hy: 0.4 };
+    }
+    expect(pos.cx).toBeGreaterThan(5.35);
+    expect(overlapsTile(pos.cx, pos.cy)).toBe(false);
+  });
+
   it('resting mover with float-dust bottom edge crosses tile boundaries freely', () => {
     // Regression: cy-hy = 1.4-0.4 = 0.9999999999999999 in float64.
     // The floor row must not act as a wall at every tile boundary.

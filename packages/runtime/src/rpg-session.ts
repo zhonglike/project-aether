@@ -235,7 +235,11 @@ export class RpgSession {
           targetScene: typeof trig['targetScene'] === 'string' ? trig['targetScene'] : '',
           once: trig['once'] !== false,
           box: { cx: p.x, cy: p.y, hx: radius, hy: radius },
-          inside: false, fired: false,
+          // Enter-edge semantics: spawning inside a trigger volume
+          // must not fire it (e.g. arriving through a gate whose
+          // return trigger overlaps the spawn point).
+          inside: aabbOverlaps(this.playerBox(), { cx: p.x, cy: p.y, hx: radius, hy: radius }),
+          fired: false,
         });
       }
     }
@@ -997,8 +1001,10 @@ export class RpgSession {
     shop: ShopView | null;
     battle: BattleView | null;
     interact: { entityId: string; displayName: string } | null;
-    enemies: { entityId: string; x: number; y: number; defeated: boolean }[];
+    enemies: { entityId: string; x: number; y: number; defeated: boolean; defId: string }[];
     npcs: { entityId: string; x: number; y: number }[];
+    groundDrops: { instanceId: string; defId: string; count: number; x: number; y: number }[];
+    flags: Record<string, boolean>;
     revision: number;
     stateHash: string;
     ledgerTail: { seq: number; op: string; detail?: string }[];
@@ -1017,8 +1023,15 @@ export class RpgSession {
       shop: this.shopView(),
       battle: this.battleView(),
       interact: target ? { entityId: target.entityId, displayName: target.displayName } : null,
-      enemies: this.enemies.map((e) => ({ entityId: e.entityId, x: e.x, y: e.y, defeated: defeated.has(e.entityId) })),
+      enemies: this.enemies.map((e) => ({ entityId: e.entityId, x: e.x, y: e.y, defeated: defeated.has(e.entityId), defId: e.defId })),
       npcs: this.npcs.map((n) => ({ entityId: n.entityId, x: n.x, y: n.y })),
+      groundDrops: Object.values(this.world.instances)
+        .filter((i) => i.status === 'active' && i.location.kind === 'ground' && i.location.sceneId === this.scene.sceneId)
+        .map((i) => {
+          const loc = i.location as { x: number; y: number };
+          return { instanceId: i.instanceId, defId: i.defId, count: i.count, x: loc.x, y: loc.y };
+        }),
+      flags: { ...this.actor.flags },
       revision: this.revision,
       stateHash: this.stateHash(),
       ledgerTail: this.world.ledger.slice(-12).map((l) => ({ seq: l.seq, op: l.op, ...(l.detail !== undefined ? { detail: l.detail } : {}) })),

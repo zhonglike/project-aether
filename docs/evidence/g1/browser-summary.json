@@ -1,0 +1,66 @@
+{
+  "evidenceClass": "local-real (SwiftShader headless Chrome; GPU NOT VERIFIED)",
+  "checks": [
+    "ember: victory flag set in exported player",
+    "ember: all quests turned in (golem-menace:turnedIn, slime-trouble:turnedIn)",
+    "ember: hero leveled up (Lv 5)",
+    "ember: weapon equipped (sword)",
+    "ember: no RPG session errors",
+    "ember: dialogue + battle UI observed (shop, battle, dialogue)",
+    "ember: 2D renderer active, no render errors (sprites=5)",
+    "frost: victory flag set in exported player",
+    "frost: all quests turned in (wolf-trouble:turnedIn, yeti-menace:turnedIn)",
+    "frost: hero leveled up (Lv 4)",
+    "frost: weapon equipped (frost-blade)",
+    "frost: no RPG session errors",
+    "frost: dialogue + battle UI observed (dialogue, battle, shop)",
+    "frost: 2D renderer active, no render errors (sprites=7)",
+    "perf baseline recorded (avg 11.37ms, p95 61.3ms, 75 draws, sprites=83)",
+    "RPG database + actor authored via M0 API",
+    "RpgPanel renders database sections",
+    "panel database edit committed via M0 (revision 3 -> 4)"
+  ],
+  "emberPlaythrough": {
+    "level": 5,
+    "gold": 198,
+    "equipment": {
+      "weapon": "sword",
+      "armor": null,
+      "accessory": "charm"
+    },
+    "stateHash": "14ebb91821e9b8112d15ed4a2003537661467bdf6d892a711cc790a76a8e8e74",
+    "uiSeen": [
+      "shop",
+      "battle",
+      "dialogue"
+    ],
+    "elapsedMs": 14074
+  },
+  "frostPlaythrough": {
+    "level": 4,
+    "gold": 162,
+    "equipment": {
+      "weapon": "frost-blade",
+      "armor": "parka",
+      "accessory": null
+    },
+    "stateHash": "898d7610554a8d9bf2bdfd72047f76f62d7e119aefcec01c3abcdf765b1ab926",
+    "uiSeen": [
+      "dialogue",
+      "battle",
+      "shop"
+    ],
+    "elapsedMs": 8426
+  },
+  "perf": {
+    "renderer": "SwiftShader (software WebGL2, headless Chrome) — GPU NOT VERIFIED",
+    "scene": "60 NPCs + 20 enemies, 40x24 tilemap",
+    "sprites": 83,
+    "tileQuads": 960,
+    "frameMsAvg": 11.37,
+    "frameMsP95": 61.3,
+    "drawCalls": 75,
+    "triangles": 3984,
+    "fps": 6
+  }
+}

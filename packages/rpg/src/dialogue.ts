@@ -19,6 +19,7 @@ export interface DialogueContext {
 }
 
 export interface DialogueView {
+  dialogueId: string;
   nodeId: string;
   speaker: string;
   text: string;
@@ -72,7 +73,7 @@ export class DialogueRunner {
       .filter(({ c }) => evalDialogueCondition(c.condition, ctx))
       .map(({ c, index }) => ({ text: c.text, index }));
     const ended = this.endedFlag || (!n.next && (n.choices ?? []).length === 0);
-    return { nodeId: n.id, speaker: n.speaker, text: n.text, choices, ended };
+    return { dialogueId: this.def.id, nodeId: n.id, speaker: n.speaker, text: n.text, choices, ended };
   }
 
   /**

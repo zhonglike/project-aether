@@ -192,15 +192,86 @@ function sweepY(box: Aabb, dy: number, world: SweepWorld): { dy: number; hit: bo
 /**
  * Move an AABB by (dx, dy) with swept collision (X first, then Y —
  * the standard platformer order: horizontal walls resolve before
- * vertical landing). The mover starts non-penetrating; if it starts
- * penetrating a dynamic solid it is pushed out along the smaller
- * penetration axis first.
+ * vertical landing). If the mover starts penetrating a tile or a
+ * dynamic solid it is pushed out along the smaller penetration
+ * axis first, so a corner-penetrating mover always recovers
+ * instead of sticking inside geometry.
  */
 export function moveAabb(box: Aabb, dx: number, dy: number, tilemap: TilemapInput, solids: SolidBox[] = []): MoveResult {
   if (!Number.isFinite(dx) || !Number.isFinite(dy)) throw new Error('move delta must be finite');
   const world: SweepWorld = { tilemaps: asTilemaps(tilemap), solids };
   let cx = box.cx;
   let cy = box.cy;
+  // Depenetrate against tiles: axis-separated sweeps can leave the
+  // box corner-penetrating a tile (the X sweep's EPS-shrunk row
+  // range and the Y sweep's column range can each miss the corner
+  // tile the other axis entered). Exit through the nearest face of
+  // the union of overlapped tiles that lands in free space (a
+  // per-tile minimal push ping-pongs between adjacent tiles).
+  // Resting contact (zero-depth overlap) is not penetration.
+  const overlapsAnyTile = (px: number, py: number): boolean => {
+    for (const tm of world.tilemaps) {
+      const ts = tm.tileSize;
+      const range = tm.tileRangeForRect({
+        minX: px - box.hx + EPS, minY: py - box.hy + EPS,
+        maxX: px + box.hx - EPS, maxY: py + box.hy - EPS,
+      });
+      for (let ty = range.ty0; ty <= range.ty1; ty++) {
+        for (let tx = range.tx0; tx <= range.tx1; tx++) {
+          if (!tm.isSolid(tx, ty)) continue;
+          const rect = aabbRect({ cx: px, cy: py, hx: box.hx, hy: box.hy });
+          const tile = {
+            minX: tm.origin.x + tx * ts, minY: tm.origin.y + ty * ts,
+            maxX: tm.origin.x + (tx + 1) * ts, maxY: tm.origin.y + (ty + 1) * ts,
+          };
+          if (rectsOverlap(rect, tile)) return true;
+        }
+      }
+    }
+    return false;
+  };
+  for (let pass = 0; pass < 4; pass++) {
+    // Union of overlapped solid tiles.
+    let union: { minX: number; minY: number; maxX: number; maxY: number } | null = null;
+    for (const tm of world.tilemaps) {
+      const ts = tm.tileSize;
+      const range = tm.tileRangeForRect({
+        minX: cx - box.hx + EPS, minY: cy - box.hy + EPS,
+        maxX: cx + box.hx - EPS, maxY: cy + box.hy - EPS,
+      });
+      for (let ty = range.ty0; ty <= range.ty1; ty++) {
+        for (let tx = range.tx0; tx <= range.tx1; tx++) {
+          if (!tm.isSolid(tx, ty)) continue;
+          const rect = aabbRect({ cx, cy, hx: box.hx, hy: box.hy });
+          const tile = {
+            minX: tm.origin.x + tx * ts, minY: tm.origin.y + ty * ts,
+            maxX: tm.origin.x + (tx + 1) * ts, maxY: tm.origin.y + (ty + 1) * ts,
+          };
+          if (!rectsOverlap(rect, tile)) continue;
+          union = union
+            ? {
+              minX: Math.min(union.minX, tile.minX), minY: Math.min(union.minY, tile.minY),
+              maxX: Math.max(union.maxX, tile.maxX), maxY: Math.max(union.maxY, tile.maxY),
+            }
+            : tile;
+        }
+      }
+    }
+    if (!union) break;
+    const rect = aabbRect({ cx, cy, hx: box.hx, hy: box.hy });
+    const candidates = [
+      { push: rect.maxX - union.minX, x: cx - (rect.maxX - union.minX), y: cy },
+      { push: union.maxX - rect.minX, x: cx + (union.maxX - rect.minX), y: cy },
+      { push: rect.maxY - union.minY, x: cx, y: cy - (rect.maxY - union.minY) },
+      { push: union.maxY - rect.minY, x: cx, y: cy + (union.maxY - rect.minY) },
+    ].filter((c) => c.push > EPS).sort((a, b) => a.push - b.push);
+    if (candidates.length === 0) break;
+    const free = candidates.find((c) => !overlapsAnyTile(c.x, c.y));
+    const chosen = free ?? candidates[0]!;
+    cx = chosen.x;
+    cy = chosen.y;
+    if (free) break;
+  }
   // Depenetrate against dynamic solids (e.g. a platform moved into us).
   for (const s of solids) {
     const rect = aabbRect({ cx, cy, hx: box.hx, hy: box.hy });

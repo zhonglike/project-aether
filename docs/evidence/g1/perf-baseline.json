@@ -1,0 +1,11 @@
+{
+  "renderer": "SwiftShader (software WebGL2, headless Chrome) — GPU NOT VERIFIED",
+  "scene": "60 NPCs + 20 enemies, 40x24 tilemap",
+  "sprites": 83,
+  "tileQuads": 960,
+  "frameMsAvg": 11.37,
+  "frameMsP95": 61.3,
+  "drawCalls": 75,
+  "triangles": 3984,
+  "fps": 6
+}

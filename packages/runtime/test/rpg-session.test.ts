@@ -133,6 +133,23 @@ describe('G1 RPG runtime session', () => {
     expect(rt.rpgState()!.hud.stats.atk).toBe(atkBefore);
   });
 
+  it('spawn-overlapping return gate does not bounce the player (enter-edge triggers)', async () => {
+    const rt = new GameRuntime();
+    await rt.load(await buildVillage());
+    await walkTo(rt, 18.5, 5.5);
+    expect(rt.pendingSceneSwitch).toBe('field');
+    await rt.load(await buildField(), { keepState: true });
+    // Field spawn (2.5,7.5) overlaps the return gate's trigger box;
+    // idling and walking east must not fire it.
+    for (let i = 0; i < 30; i++) rt.step(1 / 60, frame([]));
+    expect(rt.pendingSceneSwitch).toBeNull();
+    await walkTo(rt, 6.5, 7.5);
+    expect(rt.pendingSceneSwitch).toBeNull();
+    // Walking back into the gate fires it exactly on entry.
+    await walkTo(rt, 1.5, 7.5);
+    expect(rt.pendingSceneSwitch).toBe('village');
+  });
+
   it('full loop: quest -> field battle -> settle -> turn-in -> boss -> victory', async () => {
     const rt = new GameRuntime();
     await rt.load(await buildVillage());
