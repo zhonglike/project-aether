@@ -1328,5 +1328,6 @@
     "bak.pruneDone": "Pruned {deleted} backup(s), freed {bytes}",
     "bak.compat": "Compatibility",
     "bak.errors": "Errors"
-  }
+  },
+  "anim.rejected": "Command rejected"
 }

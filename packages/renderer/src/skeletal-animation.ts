@@ -66,6 +66,9 @@ interface EntityAnim {
   /** Game-runtime-driven blends (player mode); null = backend runtime drives. */
   externalBlends: { clip: string; weight: number; time: number }[] | null;
   externalParams: Record<string, number | boolean>;
+  /** Last authored currentState applied; re-apply only on change so
+   *  mirror re-syncs don't fight preview/runtime transitions. */
+  lastAuthoredState: string | null;
 }
 
 /** Definition-only signature: per-frame presentation fields excluded. */
@@ -125,7 +128,7 @@ export class SkeletalAnimator {
         assetId, root: new THREE.Group(), mixer: null, actions: new Map(),
         runtime: null, directClip: '', errors: asset?.info.errors ?? [`asset ${assetId} not loaded`],
         preview: null, signature: '', lastBlends: [], lastState: null, lastStateTime: 0,
-        externalBlends: null, externalParams: {},
+        externalBlends: null, externalParams: {}, lastAuthoredState: null,
       });
       return null;
     }
@@ -184,7 +187,7 @@ export class SkeletalAnimator {
     this.entities.set(entityId, {
       assetId, root, mixer, actions, runtime, directClip, errors,
       preview: null, signature, lastBlends: [], lastState: null, lastStateTime: 0,
-      externalBlends: null, externalParams: {},
+      externalBlends: null, externalParams: {}, lastAuthoredState: null,
     });
     this.applyPresentation(this.entities.get(entityId)!, animator);
     this.applyBlends(entityId, 0);
@@ -211,8 +214,11 @@ export class SkeletalAnimator {
           try { ent.runtime.setParam(k, v); } catch { /* param not in machine */ }
         }
         const cs = animator['currentState'];
-        if (typeof cs === 'string' && cs !== '' && cs !== ent.runtime.state) {
-          try { ent.runtime.play(cs, 0.15); } catch { /* unknown state: keep current */ }
+        if (typeof cs === 'string' && cs !== '' && cs !== ent.lastAuthoredState) {
+          ent.lastAuthoredState = cs;
+          if (cs !== ent.runtime.state) {
+            try { ent.runtime.play(cs, 0.15); } catch { /* unknown state: keep current */ }
+          }
         }
       }
     }
@@ -236,6 +242,10 @@ export class SkeletalAnimator {
     ent.preview = preview;
     if (preview?.seek !== undefined && ent.runtime) {
       try { ent.runtime.seek(preview.seek); } catch { /* surfaced via info errors on next sync */ }
+      // Seeking a preview re-centres root-motion offset so the model
+      // returns to its authored position instead of drifting away.
+      this.rootOffsets.delete(entityId);
+      ent.root.position.set(0, 0, 0);
     }
     if (preview?.forceState && ent.runtime) {
       try { ent.runtime.play(preview.forceState, 0); } catch { /* ignore */ }
@@ -299,6 +309,13 @@ export class SkeletalAnimator {
       if (ent.preview) {
         if (ent.preview.playing !== undefined) rt.playing = ent.preview.playing;
         if (ent.preview.speed !== undefined) rt.speed = ent.preview.speed;
+        // Preview parameters win over authored ones while a preview is
+        // active (authored syncs would otherwise reset them each frame).
+        if (ent.preview.params) {
+          for (const [k, v] of Object.entries(ent.preview.params)) {
+            try { rt.setParam(k, v); } catch { /* param not in machine */ }
+          }
+        }
       }
       const tick = rt.update(dt);
       rt.playing = savedPlaying;

@@ -1328,5 +1328,6 @@
     "bak.pruneDone": "已清理 {deleted} 个备份，释放 {bytes}",
     "bak.compat": "兼容性",
     "bak.errors": "错误"
-  }
+  },
+  "anim.rejected": "命令被拒绝"
 }

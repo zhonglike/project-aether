@@ -1,0 +1,109 @@
+{
+  "evidenceClass": "local-real (SwiftShader headless Chrome; GPU NOT VERIFIED)",
+  "checks": [
+    "sample quest completed in exported player",
+    "player avatar is skinned in browser",
+    "hero clips visible to backend (5)",
+    "locomotion states observed (idle,walk)",
+    "no runtime animation errors in browser",
+    "mixers live for hero+robot (3)",
+    "perf baseline recorded (avg 23.93ms, p95 69.8ms, 178 draws)",
+    "hero asset imported (924859aa-9748-4178-ac34-5df9348f9cad; errors=[])",
+    "import metadata carries 5 animation clips",
+    "hero entity + state machine authored via M0 API",
+    "editor backend: 16 joints",
+    "editor backend: 5 clips",
+    "editor preview parameter drives state machine to run"
+  ],
+  "playthroughStates": [
+    "idle",
+    "walk"
+  ],
+  "perf": {
+    "renderer": "SwiftShader (software WebGL2, headless Chrome) — GPU NOT VERIFIED",
+    "animatedHeroes": 24,
+    "mixers": 25,
+    "frameMsAvg": 23.93,
+    "frameMsP95": 69.8,
+    "drawCalls": 178,
+    "triangles": 12072,
+    "fps": 16
+  },
+  "importMetadata": {
+    "vertices": 1824,
+    "triangles": 228,
+    "meshes": 1,
+    "nodes": 17,
+    "materials": 4,
+    "textures": 0,
+    "animations": 5,
+    "skins": 1,
+    "bounds": {
+      "min": [
+        -0.39500001072883606,
+        0,
+        -0.14000000059604645
+      ],
+      "max": [
+        0.39500001072883606,
+        1.809999942779541,
+        0.20999999344348907
+      ]
+    },
+    "animationClips": [
+      {
+        "name": "idle",
+        "duration": 2,
+        "hasRootMotion": true
+      },
+      {
+        "name": "walk",
+        "duration": 0.800000011920929,
+        "hasRootMotion": true
+      },
+      {
+        "name": "run",
+        "duration": 0.550000011920929,
+        "hasRootMotion": true
+      },
+      {
+        "name": "jump",
+        "duration": 0.6000000238418579,
+        "hasRootMotion": true
+      },
+      {
+        "name": "fall",
+        "duration": 0.5,
+        "hasRootMotion": true
+      }
+    ],
+    "skinsDetail": [
+      {
+        "joints": 16,
+        "jointNames": [
+          "root",
+          "spine",
+          "chest",
+          "head",
+          "shoulderL",
+          "elbowL",
+          "handL",
+          "shoulderR",
+          "elbowR",
+          "handR",
+          "hipL",
+          "kneeL",
+          "footL",
+          "hipR",
+          "kneeR",
+          "footR"
+        ],
+        "hasInverseBindMatrices": true
+      }
+    ],
+    "skinnedPrimitives": 4,
+    "jointCount": 16,
+    "hasRootMotion": true,
+    "gltfVersion": "2.0"
+  }
+}

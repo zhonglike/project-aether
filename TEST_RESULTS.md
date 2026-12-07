@@ -2,6 +2,20 @@
 
 只记真实执行过的测试。格式：日期 / 阶段 / 命令 / 结果 / 证据路径。
 
+## 2026-12-07 — G3 骨骼动画
+
+| # | 命令 | 结果 | 证据 |
+|---|---|---|---|
+| G3-1 | pnpm --filter @aether/animation test | 18/18 通过 | packages/animation/test/animation.test.ts |
+| G3-2 | pnpm --filter @aether/engine-core test | 257/257 通过（17 文件） | packages/engine-core/test/animation.test.ts |
+| G3-3 | pnpm --filter @aether/renderer test + tsc | 13/13 通过，tsc exit 0 | packages/renderer |
+| G3-4 | pnpm --filter @aether/asset-pipeline test | 20/20 通过（一次缩略图 flake 后隔离重跑通过，记录保留） | packages/asset-pipeline |
+| G3-5 | pnpm --filter @aether/runtime test | 54/54 通过 | packages/runtime |
+| G3-6 | modeling/build-export/visual-novel/localization test | 54/54、20/20、42/42、18/18 通过 | 各包 test |
+| G3-7 | tsx tests/e2e-g3-animation.mts | ALL PASS | docs/evidence/g3/e2e-g3-animation.json |
+| G3-8 | tsx tests/e2e-g3-browser.mts | PASS（exit 0） | docs/evidence/g3/g3-01/02/03 + perf-baseline.json |
+| G3-9 | generate-capability-manifest --check / verify-agent-guide | OK（51 命令/20 组件） | docs/ai-authoring/capability-manifest.json |
+
 ## 2026-12-03 — P0 环境探针
 
 | # | 命令 | 结果 | 证据 |

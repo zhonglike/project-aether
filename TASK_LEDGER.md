@@ -128,3 +128,10 @@
 - 内容：@aether/versioning BackupStore（内容寻址 blob 存储+逐文件哈希清单+已验证切点、备份点锚定 M18 快照、版本/审计存储整份复制；恢复：预检验证与兼容拒绝（compat.reject 审计）、pre-restore 恢复点、日志化逐场景 swap+trash 保全、权限墓碑（epoch>恢复前活 epoch、无复活）、部分失败显式报告、中断续跑/回退、新位置恢复；verify/drill/prune（验证后删、永不删最后可用备份、blob GC）；全事件入 M18 哈希链审计）；engine-core 权限状态纳入 checkpoint 持久化（修复锚点前权限记录重启丢失）；后端备份端点（恢复类 scene.admin 默认拒绝门、create 经 Host checkpoint、backup-op 单一写实现）；CLI aether backup 全子命令；编辑器 Backups 页签（zh/en 对等）。
 - 证据：versioning 43/43、engine-core 250/250、后端 test_m28_backups 3/3、E2E e2e-m28-backup（真 SIGKILL 中断恢复，31 项检查）+ e2e-m28-editor PASS；能力清单重生 verify OK（47 命令/110 路由）；指南第 16 章；docs/M28_REPORT.md、docs/evidence/m28/。
 - 边界：跨场景恢复非单事务（TD-037 保持 OPEN）、restore-new 场景 id 冲突 409、后端 DB 不在备份范围、Windows 真机未验（TD-038）。
+
+## G3 骨骼动画（2.3.0 模块 1，2026-12-07，分支 g3-skeletal-animation，待桥接 #32 审查）
+
+- 状态：IMPLEMENTED + TESTED（未自批；不推送、不发布，待桥接裁决）。软件渲染范围 VERIFIED 证据齐备；GPU 真机 NOT VERIFIED。
+- 内容：@aether/animation（AnimatorRuntime 确定性状态机/交叉淡化/exitTime/trigger/根运动积分、inspectGltfAnimation 蒙皮结构校验、CPU 蒙皮数值证据）；engine-core Animator 组件+4 条 M0 命令 animation.setStateMachine/setState/setParameter/setPlayback（scene.edit 门、非法状态机拒绝）；renderer SkeletalAnimator 每实体 SkeletonUtils 克隆+独立 mixer、外部混合模式、本地预览覆盖、卸载零悬空；M2 导入蒙皮校验+动画元数据；运行时玩家/NPC 参数驱动与根运动驱动；编辑器动画面板（zh/en 对等）；原创程序化示例（英雄 16 关节/机器人 12 关节四足）可玩通关+复用场景+24 角色性能基线。
+- 证据：animation 18/18、engine-core 257/257、renderer 13/13、asset-pipeline 20/20、runtime 54/54、modeling 54/54、build-export 20/20、visual-novel 42/42、localization 18/18；E2E e2e-g3-animation ALL PASS + e2e-g3-browser PASS（截图 docs/evidence/g3/）；能力清单重生 verify OK（51 命令/20 组件）；指南第 17 章；docs/G3_REPORT.md。
+- 边界：GPU 真机 NOT VERIFIED、morph 权重不参与状态机混合、多皮肤根轨道取首个检出、无重定向/IK（TD-039）。

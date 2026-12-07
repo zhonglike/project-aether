@@ -180,10 +180,10 @@ export class GameRuntime {
     this.animationClipMap.set(assetId, clips);
   }
 
-  animatorState(entityId: string): { state: string; stateTime: number; params: Record<string, number | boolean> } | null {
+  animatorState(entityId: string): { state: string; stateTime: number; params: Record<string, number | boolean>; history: string[] } | null {
     const rt = this.animators.get(entityId);
     if (!rt) return null;
-    return { state: rt.state, stateTime: rt.time, params: rt.paramsSnapshot() };
+    return { state: rt.state, stateTime: rt.time, params: rt.paramsSnapshot(), history: rt.history.map((h) => h.state) };
   }
 
   private buildAnimator(entityId: string, animator: Record<string, unknown> | undefined, assetId: string): void {
@@ -327,6 +327,11 @@ export class GameRuntime {
     };
     this.world.addEntity(avatar);
     this.renderScene.entities[PLAYER_ENTITY_ID] = structuredClone(avatar);
+    // The PlayerStart marker's own model is replaced by the avatar;
+    // hide the marker in the render scene so it never renders twice.
+    if (startEntity && this.renderScene.entities[startEntity.id]) {
+      this.renderScene.entities[startEntity.id]!.visible = false;
+    }
     if (avatarAssetId) this.buildAnimator(PLAYER_ENTITY_ID, avatar.components['Animator'], avatarAssetId);
     // G3: animators for authored entities (NPCs and animated props).
     for (const e of Object.values(scene.entities)) {

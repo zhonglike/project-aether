@@ -71,7 +71,7 @@ export function AnimationPanel() {
       entityId: selectedId, componentType: 'Animator',
       fields: { clip: firstClip, playing: true, speed: 1, rootMotion: false, parameters: {}, currentState: '', stateMachine: null },
     });
-    toast(r.status === 'committed' ? t('anim.added') : r.message);
+    toast.push(r.status === 'committed' ? t('anim.added') : r.message ?? t('anim.rejected'));
   };
 
   const buildStateMachine = async () => {
@@ -87,12 +87,12 @@ export function AnimationPanel() {
       })),
     };
     const r = await submit('animation.setStateMachine', { entityId: selectedId, stateMachine: machine });
-    toast(r.status === 'committed' ? t('anim.smBuilt') : r.message);
+    toast.push(r.status === 'committed' ? t('anim.smBuilt') : r.message ?? t('anim.rejected'));
   };
 
   const authored = async (type: string, params: Record<string, unknown>) => {
     const r = await submit(type, { entityId: selectedId, ...params });
-    if (r.status !== 'committed') toast(r.message);
+    if (r.status !== 'committed') toast.push(r.message ?? t('anim.rejected'));
   };
 
   return (
