@@ -9,10 +9,13 @@ PASS WITH ACTIONS (bridge #39), merged f6db542, maturity
 PARTIALLY VERIFIED, TD-043-01…07 OPEN**; archive
 `docs/reviews/G14_REVIEW_BRIDGE_039.md`. **G5 PASS WITH
 ACTIONS (bridge #40), merged 16a478c, TD-044-01…08 OPEN**;
-archive `docs/reviews/G5_REVIEW_BRIDGE_040.md`. **G8 starts
-after TD-044(4) continuity verification** (restore vs
-uninterrupted authoritative-result equivalence).
-**G8 is NEXT after #41 passes.**
+archive `docs/reviews/G5_REVIEW_BRIDGE_040.md`. **TD-044(4)
+CLOSED (bridge #41, same-build/platform scope); G8 approved
+and started**; archive `docs/reviews/TD0444_G8_BRIDGE_041.md`.
+**G15-A Native Kernel approved (bridge #42)**: Rust+wgpu
+native execution backend after G10, before the release gate;
+G16 full parity in 2.4.0; HF-11…24 added; archive
+`docs/reviews/G15_BRIDGE_042.md`.
 Owner authorized the full pipeline end-to-end (adjudication →
 implementation → merge/push → release → preview → X post) without
 per-step approval. Gates that remain: per-module GPT bridge review;
@@ -35,9 +38,10 @@ Versioning rule (owner): major update bumps the middle digit
 10. **G6** Voxel streaming (chunk load/unload, mesh+frame budgets; closes TD-007 on evidence)
 11. **G13** Anti-cheat (Core: authority recompute, input integrity, culling, evidence chain; Detection: anomaly scoring, honeypot-experimental, disposition/appeal) — AC-01…AC-28, T01–T28
 12. **G10** Rhythm (audio clock, beatmap format, judgement)
-13. **2.3.0 release gate**: 10 modules each independently accepted; VERIFIED claims evidenced; leftovers stated; core regression green → release + preview + X post.
-14. Phase 7 resumes: M22 → M23 → M10 → M12 → M29 → M11 → M20 → M21 → M19 → M24 → M25.
-15. 2.4.0: G7 FPS, G9 fighting, G11 MMO, G12 VR/AR — all hard-depend on G13.
+13. **G15-A** Native Kernel foundation (Rust+wgpu+winit+Rapier Rust native execution backend; three slices: 3D adventure / G5 Harbor Loop / VN Letters of the Tide; layered TS↔Rust golden tests; native preview IPC security; HF-11…24) — bridge #42; design + implementation plan first, then A1→A5
+14. **2.3.0 release gate**: 11 modules each independently accepted; VERIFIED claims evidenced; leftovers stated; core regression green → release + preview + X post.
+15. Phase 7 resumes: M22 → M23 → M10 → M12 → M29 → M11 → M20 → M21 → M19 → M24 → M25.
+16. 2.4.0: G7 FPS, G9 fighting, G11 MMO, G12 VR/AR — all hard-depend on G13; **G16** Native full parity (Rust ports of G1/G2/G4/G8/G10 cores, native preview bidirectional sync, mobile native + store packages, resource streaming, G13 deep integration) — bridge #42.
 
 G4/G5 competitive security acceptance closes after G13-Core
 (integration tests at G13 stage).

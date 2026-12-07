@@ -4,6 +4,8 @@
 
 更新：2026-12-07（G5 竞速 IMPLEMENTED+TESTED，分支 g5-racing，报告 docs/G5_REPORT.md，待桥接 #41 裁决；TD-044 残留；单机竞速运行时/AI/编辑器/HUD VERIFIED、联网竞技 NOT VERIFIED 待 G13、GPU 真机 NOT VERIFIED；未推送。#41 PASS 后按 2.3.0 序进 G8 塔防基础）
 
+更新：2026-12-08（桥接 #41：TD-044(4) 批准关闭（同构建同平台口径），G8 正式启动（分支 g8-rts-td，基线 8c7a0c1）；桥接 #42：G15-A 原生内核批准进 2.3.0（G10 后、发版门前，Rust+wgpu+winit+Rapier Rust，三切片+分层金标+HF-11…24，设计先行 A1→A5），G16 全量对等进 2.4.0；存档 docs/reviews/TD0444_G8_BRIDGE_041.md、docs/reviews/G15_BRIDGE_042.md。G15 不得成为 G8–G10 隐性依赖；TD-044 其余子项与 TD-026 继续 OPEN；VN 既有失败保留 KNOWN_ISSUES）
+
 更新：2026-12-08（G5 竞速已验收合并：桥接 #40 PASS WITH ACTIONS，合并提交 16a478c；存档 docs/reviews/G5_REVIEW_BRIDGE_040.md。G8 原则批准，**TD-044(4) 连续性验证（恢复运行 vs 不中断运行权威结果一致性）通过后正式启动 G8**，验证进行中。G5 边界：单机竞速运行时/本地 AI/编辑器/HUD+导出 VERIFIED（软件路径）；联网竞技 NOT VERIFIED 待 G13；GPU/真机 NOT VERIFIED；TD-044-01…08 全 OPEN（07 的 512 上限不得影响 WAL/审计/结算/M18/M28 数据）；TD-026 继续 OPEN；VN 既有失败保留 KNOWN_ISSUES）
 
 更新：2026-12-08（**TD-044(4) 已修复关闭**：Rapier 世界级快照恢复（takePhysicsSnapshot/restorePhysicsSnapshot + RaycastVehicle.rebind），连续性复测双赛道 8/8 恢复路径权威结果逐字一致、浮点偏差精确为 0（证据 docs/evidence/g5/continuity.json；修复前负结果保留 continuity-prefix.json）；旧快照走具名 legacy-rebuild 降级（无连续性保证）；TD-044 其余子项保持 OPEN。G8 前置条件已满足，待桥接 #41 对修复送审后启动 G8）
