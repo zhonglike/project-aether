@@ -101,3 +101,10 @@
 - 交付：视觉小说全链（核心/播放器/编辑器/多平台导出/示例《潮汐信》）；报告 docs/VN_REPORT.md + docs/VN_KIRIKIRI_PARITY.md；发布说明草稿 docs/RELEASE_NOTES_2.2.0.md（未发布）。
 - 待办：桥接审查 → 合并/推送/发布 v2.2.0；所有者 PC 验 Windows 便携包；有 SDK 机器构建 Android APK（TD-036）；M18 在 VN 落地后启动。
 - 环境备注：worktree 无后端 .venv（已软链主工作区 venv，gitignored）；/tmp tmpfs 512MB 易满，测试用 workspace TMPDIR；pnpm 12.25.1 已重装（VM 重启会丢）。
+
+## M18 版本管理交接（2026-12-07）
+
+- 分支 m18-versioning（worktree ~/workspace/aether-m18），基线 6fce1f6（2.2.0 已发布主线）；主工作区 Tidefront WIP 未触碰。
+- 交付：@aether/versioning + scene.restoreVersion + 后端 schema 迁移/版本端点 + CLI + 编辑器版本面板；报告 docs/M18_REPORT.md；E2E tests/e2e-m18-versioning.mts、tests/e2e-m18-editor.mts。
+- 待办：桥接 #30 裁决（#29 已用于 2.3.0 范围裁决） → 合并/推送 → M28。未推送、未发桥接、未发布（按任务约束）。
+- 环境备注：aether-m18 后端 .venv 已建（gitignored）；重型测试用 TMPDIR=~/workspace/aether-m18/.tmp 与 CHROME=~/workspace/voxel-jam-2026/chrome-linux64/chrome。

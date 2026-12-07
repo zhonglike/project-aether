@@ -114,3 +114,10 @@
 - 内容：@aether/visual-novel（故事格式 v1/校验器/确定性运行时/Kirikiri 对标脚本：标签、call/return、条件行、宏、区域、影片）；播放器 VN 模式全呈现面（转场/分层立绘/粒子/影片/注音/自动跳过/12 存档位缩略图/CG+场景回想/图片按钮）；编辑器 VN 面板（含平台选择）；多平台导出（web 静态+file:// 已验、Windows 结构验、Android 封装工程生成/APK NOT VERIFIED）；示例游戏《潮汐信》双结局；资产管线新增 WebM/MP4 识别。
 - 证据：visual-novel 42/42；E2E vn-galgame / vn-export / vn-editor PASS；docs/VN_REPORT.md、docs/VN_KIRIKIRI_PARITY.md、docs/evidence/vn/。
 - 边界：示例美术隔离登记（非商用）；语音为 espeak-ng 机器人声；BGM 程序化；Windows 真机运行与 Android APK 构建 NOT VERIFIED。
+
+## M18 版本管理（Phase 7 首模块，2026-12-07，分支 m18-versioning，待桥接审查）
+
+- 状态：IMPLEMENTED + TESTED（未自批；不推送、不发布，待桥接裁决）。
+- 内容：@aether/versioning（四域注册表/兼容判定/迁移框架/哈希链审计/快照与非破坏回滚/场景+项目 diff/资产版本索引；所有者版本号规则：大更新进第二位、小更新进第三位，同 X.Y 线兼容、旧线按格式迁移、新线拒绝，assessEngineLine/assessProjectOpen+回滚新线守卫）；engine-core 新增 scene.restoreVersion 命令（scene.admin，M0 权威路径，expectedCurrentHash 防覆盖）；后端 schema 迁移（v1 基线收养+v2 scenes.format_version，校验和+事务回滚）与版本端点（info/list/diff/audit/snapshot/rollback，含 versionRule 与 projectOpen，经 version-op 单一写实现+Host M0 恢复）；CLI aether version 全子命令（info 显示规则、check 报项目打开判定）；编辑器「版本」面板（快照/diff/回滚确认/审计状态/下一大·小版本与打开判定，zh/en 键对等）。
+- 证据：versioning 23/23、engine-core 249/249、后端 pytest 25/25、E2E e2e-m18-versioning + e2e-m18-editor PASS；能力清单重生（47 命令/109 路由）verify OK；指南第 15 章；docs/M18_REPORT.md、docs/evidence/m18/。
+- 边界：多场景回滚非跨场景事务、快照全量副本、CLI 需关场景、Windows 真机未验（TD-037）。
