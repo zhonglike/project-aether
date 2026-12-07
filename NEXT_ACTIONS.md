@@ -2,11 +2,15 @@
 
 更新：2026-12-05（Phase 6：M27 插件 SDK IMPLEMENTED+TESTED 待桥接 #27 裁决；M35 PASS WITH ACTIONS #26 收官；M34 审查 #24 PASS WITH ACTIONS 已收官；大逃杀 FPS 已按所有者纠正拆为独立项目《潮汐战场》，不在本计划台账内）
 
+更新：2026-12-07（G5 竞速 IMPLEMENTED+TESTED，分支 g5-racing，报告 docs/G5_REPORT.md，待桥接 #41 裁决；TD-044 残留；单机竞速运行时/AI/编辑器/HUD VERIFIED、联网竞技 NOT VERIFIED 待 G13、GPU 真机 NOT VERIFIED；未推送。#41 PASS 后按 2.3.0 序进 G8 塔防基础）
+
 更新：2026-12-07（G14 Agent Integration（MCP）已验收合并：桥接 #39 PASS WITH ACTIONS，合并提交 f6db542；存档 docs/reviews/G14_REVIEW_BRIDGE_039.md。下一步按 2.3.0 序启动 **G5 竞速**。G14 边界：整体 PARTIALLY VERIFIED——MCP 协议/工具映射/M0 权威路径/双层权限撤权/DSH 接入/DSH 独立考试（91/100）VERIFIED；每 Agent 审计 PARTIAL；Codex/Claude Code NOT VERIFIED 待所有者登录实连；同 OS 用户 Shell 隔离 NOT VERIFIED 待 M29；TD-043-01…07 全部 OPEN（03 须单实例锁或事务化审计追加、07 考试授权时间线证据）；TD-026 继续 OPEN；G5 不得依赖未验证的 Codex/Claude Code 能力，不得把 PARTIALLY VERIFIED 宣传为完整 Agent 生态支持）
 
 更新：2026-12-07（G4 卡牌/桌游 IMPLEMENTED+TESTED，分支 g4-card-board，报告 docs/G4_REPORT.md，待桥接 #37；TD-042 残留；联网竞技 NOT VERIFIED 待 G13；未推送）
 
 更新：2026-12-07（G1 RPG IMPLEMENTED+TESTED，分支 g1-rpg，报告 docs/G1_REPORT.md，待桥接 #35；TD-041 残留；未推送）
+
+0-G5. **G5 竞速已完成待裁决**：docs/G5_REPORT.md 送桥接 #41（分支 g5-racing，未推送，待主 Agent 合并+送桥）；#41 PASS 后按 2.3.0 序进 **G8 塔防基础**（G5 不过不启 G8）。G5 边界：单机竞速运行时（raycast 车辆+调校界、顺序检查点、圈速只追加、确定性回放、M0 权威、M18/M28 精确恢复）VERIFIED、本地 AI 对手（AiView 隔离）VERIFIED、编辑器创作 VERIFIED、玩家 HUD 与导出玩家通关 VERIFIED（SwiftShader）；联网/竞技竞速 NOT VERIFIED 待 G13-Core+G13-Detection（竞技成熟度 ≤ G13 集成成熟度，TD-044(1)）；GPU/真机 NOT VERIFIED（TD-044(2)）；阻力模型常数、restore 浮点边界、AI 强度上限、程序化低模、事件日志 512 上限、M0 submit 大场景成本（TD-044(3)–(8) 全部 OPEN）；跨运行时哈希逐字相等仅 Node↔浏览器 SwiftShader 实测口径，不得扩展宣称全平台逐字确定；VN 转场竞态既有失败（merge-base 复现）已登记 KNOWN_ISSUES、非 G5 回归，修复归 VN 后续。
 
 0-G14. **G14 Agent Integration（MCP）已完成待裁决**：docs/G14_REPORT.md 送桥接 #39（分支 g14-agent-integration，未推送，待主 Agent 合并+送桥）；#39 PASS 后按 2.3.0 序进 G5 竞速（G14 不过不启 G5）。G14 边界：成熟度 PARTIALLY VERIFIED——DSH 真实连通 VERIFIED、DSH 独立考试 91/100 PASS 零硬失败、E2E 64/64 与回归全过；Codex/Claude Code 模型会话 NOT VERIFIED（VM 内卡账号登录，所有者登录后各跑一次读+授权写实连即可升 VERIFIED，TD-043(1)）；修复前 WAL 帧场景仍写阻塞（TD-043(2)）；同 OS 用户 Shell 访问在 MCP 边界外待 M29（TD-043(4)）；MCP 导入资产隔离许可（商用导出须人工记录真实许可，TD-043(6)）。
 

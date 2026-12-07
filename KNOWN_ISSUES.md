@@ -105,3 +105,13 @@
 - G14 修复前 WAL 帧场景写阻塞：无 baseRevision 命令在修复前写出的帧哈希含 JSON 无法复现的 undefined 键，恢复为 CORRUPTED_RECORD 写阻塞，无自动修复（哈希输入不可逆）；修复后新帧可校验（回归测试覆盖）。此类场景需快照重建迁移逐个关闭（TD-043(2)）。
 - MCP 权限边界只治理工具调用权限：同 OS 用户带 Shell 的 harness 进程可读用户文件，OS 级隔离待 M29；M27 进程隔离非 Agent 沙箱（TD-043(4)）。
 - MCP 导入资产以 unverified 许可登记（隔离）：非商用导出可用，商用导出须人工经 librarySetLicense 记录真实许可（TD-043(6)）。详见 docs/G14_REPORT.md。
+
+## KI-2026-12-07-G5 竞速边界（如实标注，非缺陷）
+
+- 联网/竞技竞速 NOT VERIFIED：待 G13-Core+G13-Detection+专项攻击测试；竞技成熟度不得高于 G13 集成成熟度。本模块交付的核心检查点顺序强制、确定性回放与 M0 权威为 G13 前置，不等同反作弊（M34 合作联机回归通过不升级此登记）。
+- GPU/真机性能与运行 NOT VERIFIED（浏览器基线为 SwiftShader 软件渲染 avg 74.92ms/p95 131.4ms）；Windows/Android 真机跑导出玩家 NOT VERIFIED。跨运行时 raceHash 逐字相等仅 Node↔浏览器 SwiftShader 实测口径，不同 CPU/引擎版本未验。
+- 空气阻力为车辆模型常数（非 tuning 字段）；snapshot/restore 与不间断运行有浮点级差异（接触缓存不恢复，双恢复逐字一致）；AI 为纯追踪+刹车曲线，无防守/超车策略；赛道编辑为数值编辑（无可视化拖拽）；车辆/赛道为程序化低模美术。详见 TD-044 与 docs/G5_REPORT.md。
+
+## KI-2026-12-07-VN 转场竞态（既有失败，非 G5 回归）
+
+- `tests/e2e-vn-galgame.mts:220` 断言 `universal transition completed (crossfade)` 失败：G5 U4 回归时发现，已在 merge-base `1a096d3`（G5 之前）干净 worktree 复现同一失败（Playwright chrome-headless-shell 与完整 Chromium 143 均复现）；G5 范围未改 `apps/player/src/vn.ts`、VN 故事数据与该测试。疑似 vn.ts 并发 runTransition 在 dataset.transitionDone 上竞态（ch2_told 的 crossfade 覆盖 ch2_pier_told 的 universal）。证据 docs/evidence/g5/regressions.json。断言未弱化；修复归 VN 后续维护，不阻塞 G5 裁决口径（回归如实记 FAIL）。
