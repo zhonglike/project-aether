@@ -1,0 +1,37 @@
+{
+  "failures": 0,
+  "evidence": {
+    "m0AuthoringHash": "ee2dc22d0ae0fc6187acb575784846b0370b17201e928fb32a70731fdaf2e2e5",
+    "rpg01to05": {
+      "gold": 70,
+      "instances": 4
+    },
+    "crashWindows": {
+      "goldBeforeSettle": 130,
+      "goldAfterCrash": 110,
+      "hashFinal": "2223427c266592957098525f549f75480b76a80f490a08bef5ff0b68e3ccc92b"
+    },
+    "m18Hash": "8002f273c0ee7de3a88f706a62ee18105993137c89bf91db676aa64aecafddb3",
+    "m28BackupId": "b1-67992d89",
+    "emberPlaythrough": {
+      "finalHash": "ca1435e0023899443ddcf5718a48cfd4805c466496818cc4d721167c63f79833",
+      "gold": 178,
+      "level": 5
+    },
+    "frostPlaythrough": {
+      "finalHash": "ea4324b4b1b5fd92dc073c31ef1a80ccab3c6c70ab2a8d2777ef9cf44b98b197",
+      "gold": 174,
+      "level": 4
+    },
+    "rpg10": {
+      "savedHash": "63680f7f6e0443c68605e39bf5ad67dee60f7caab99e9bc2abad9c3245238c94",
+      "continuationHash": "fa8a14218a2af91975aaecb662fe45822ee0bbfe52940133cf577ed329d48b28"
+    },
+    "perfSim": {
+      "steps": 600,
+      "totalMs": 161.81727700000192,
+      "perStepMs": 0.26969546166666986,
+      "note": "headless CPU sim (60 NPCs + 20 patrolling enemies); browser frame baseline in e2e-g1-browser (SwiftShader, GPU NOT VERIFIED)"
+    }
+  }
+}

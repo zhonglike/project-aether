@@ -19,6 +19,7 @@ import gameEn from '@aether/localization/locales/game.en.json';
 import gameDe from '@aether/localization/locales/game.de.json';
 import { captureScreenshot, downloadBytes, type ScreenshotResult } from './screenshot.js';
 import { PlayerMultiplayer, mountJoinUi } from './multiplayer.js';
+import { mountRpgUi, type RpgUi } from './rpg-ui.js';
 
 // ---------- M35 localization + settings ----------
 const tables = new StringTableSet('en');
@@ -512,8 +513,280 @@ async function main(): Promise<void> {
     // G2: 2D session evidence for tests/diagnostics.
     twoD: runtime.twoDState(),
     twoDRender: backend.twoDStats(),
+    // G1: RPG session evidence for tests/diagnostics.
+    rpg: runtime.rpgState(),
+    rpgBot: { busy: rpgBotBusy, error: rpgBotError, target: rpgBotTarget },
     renderStats: backend.stats(),
   });
+
+  // G1: RPG overlay UI (mounted lazily when an RPG scene loads).
+  let rpgUi: RpgUi | null = null;
+  const ensureRpgUi = () => {
+    if (runtime.rpg && !rpgUi) rpgUi = mountRpgUi(runtime, (key, vars) => t(key, vars));
+    if (!runtime.rpg && rpgUi) { rpgUi.dispose(); rpgUi = null; }
+  };
+
+  // G1: settings.autoBot='rpg' — deterministic data-driven demo bot.
+  // It reads the RPG database from the scene (quests, dialogue
+  // effects, shop stock) and plays: accept quest -> fight -> shop ->
+  // boss -> turn in -> victory flag. No dataset-specific ids.
+  let rpgBotBusy = false;
+  let rpgBotError = '';
+  let rpgBotTarget = '';
+  let botStall = 0;
+  let botLastPos = { x: 0, y: 0 };
+  let botSlide = 0;
+  let botSlideFlip = false;
+  const rpgBotTick = async (): Promise<void> => {
+    if (rpgBotBusy || !runtime.rpg) return;
+    rpgBotBusy = true;
+    try {
+      const session = runtime.rpg;
+      const s = runtime.rpgState()!;
+      const db = (runtime.renderScene?.settings['rpg'] as { database?: unknown } | undefined)?.database as {
+        items: { id: string; kind: string; slot?: string; price: number; effects?: { kind: string }[] }[];
+        skills: { id: string; mpCost: number; kind: string; target: string }[];
+        quests: { id: string; title: string; prereqQuestId?: string; objectives: { kind: string; targetId: string; count: number }[] }[];
+        dialogues: { id: string; nodes: { id: string; choices?: { effects?: { kind: string; questId?: string; flag?: string; shopId?: string }[] }[] }[] }[];
+        shops: { id: string; stock: { itemId: string }[] }[];
+      } | undefined;
+      if (!db) return;
+      const itemDef = (id: string) => db.items.find((i) => i.id === id);
+      const skillDef = (id: string) => db.skills.find((sk) => sk.id === id);
+      const questDef = (id: string) => db.quests.find((q) => q.id === id);
+      const questStatus = (qid: string) => s.quests.find((q) => q.questId === qid)?.status ?? 'notAccepted';
+      const questIds = db.quests.map((q) => q.id);
+      const currentQuest = questIds.find((qid) => questStatus(qid) !== 'turnedIn');
+      const allTurnedIn = !currentQuest;
+      const npcForEffect = (kind: string, match: (fx: { questId?: string; flag?: string }) => boolean): { x: number; y: number } | null => {
+        for (const dlg of db.dialogues) {
+          const did = dlg.id;
+          const hit = dlg.nodes.some((n) => (n.choices ?? []).some((c) => (c.effects ?? []).some((fx) => fx.kind === kind && match(fx))));
+          if (!hit) continue;
+          for (const e of Object.values(runtime.renderScene!.entities)) {
+            const npc = e.components['RpgNpc'] as { dialogueId?: string } | undefined;
+            if (npc?.dialogueId === did) {
+              const live = s.npcs.find((n) => n.entityId === e.id);
+              const tr = e.components['Transform']?.['position'] as { x: number; y: number } | undefined;
+              return live ?? (tr ? { x: tr.x, y: tr.y } : null);
+            }
+          }
+        }
+        return null;
+      };
+      const gatePos = (): { x: number; y: number } | null => {
+        for (const e of Object.values(runtime.renderScene!.entities)) {
+          const tr = e.components['Trigger'] as { targetScene?: string } | undefined;
+          if (tr?.targetScene) {
+            const pos = e.components['Transform']?.['position'] as { x: number; y: number } | undefined;
+            if (pos) return pos;
+          }
+        }
+        return null;
+      };
+      const walkBurst = (tx: number, ty: number, steps = 200): void => {
+        for (let i = 0; i < steps; i++) {
+          const p = runtime.rpgState()!.playerPos;
+          const dx = tx - p.x; const dy = ty - p.y;
+          if (Math.hypot(dx, dy) < 0.35) return;
+          const held = new Set<string>();
+          if (botSlide > 0) {
+            botSlide--;
+            // Slide perpendicular to the blocked axis; alternate the
+            // slide direction on repeated stalls so a corner pocket
+            // cannot trap the bot forever.
+            const toward = Math.abs(dx) >= Math.abs(dy)
+              ? (dy >= 0 ? 'moveForward' : 'moveBack')
+              : (dx >= 0 ? 'moveRight' : 'moveLeft');
+            const away = toward === 'moveForward' ? 'moveBack'
+              : toward === 'moveBack' ? 'moveForward'
+                : toward === 'moveRight' ? 'moveLeft' : 'moveRight';
+            held.add(botSlideFlip ? away : toward);
+          } else if (Math.abs(dx) >= Math.abs(dy)) held.add(dx > 0 ? 'moveRight' : 'moveLeft');
+          else held.add(dy > 0 ? 'moveForward' : 'moveBack');
+          runtime.step(1 / 60, { held: held as Set<never>, pressed: new Set<never>(), lookYaw: 0, lookPitch: 0 });
+          const np = runtime.rpgState()!.playerPos;
+          if (Math.hypot(np.x - botLastPos.x, np.y - botLastPos.y) < 0.002) {
+            botStall++;
+            if (botStall >= 12) { botSlide = 18; botStall = 0; botSlideFlip = !botSlideFlip; }
+          } else botStall = 0;
+          botLastPos = np;
+        }
+      };
+      const interact = async (): Promise<void> => {
+        runtime.step(1 / 60, { held: new Set(['interact']) as Set<never>, pressed: new Set(['interact']) as Set<never>, lookYaw: 0, lookPitch: 0 });
+        await runtime.rpgPump();
+      };
+
+      if (s.dialogue) {
+        const nodeId = s.dialogue.nodeId;
+        let choiceEffects: { kind: string; questId?: string; flag?: string }[][] = [];
+        const dlg = db.dialogues.find((d) => d.id === s.dialogue!.dialogueId);
+        const node = dlg?.nodes.find((n) => n.id === nodeId);
+        if (node) choiceEffects = (node.choices ?? []).map((c) => c.effects ?? []);
+        const ownedKinds = new Set(s.inventory.items.map((i) => i.itemId));
+        const wantsShop = db.items.some((d) => d.kind === 'equipment' && d.slot
+          && !s.inventory.equipment[d.slot as 'weapon' | 'armor' | 'accessory']
+          && !ownedKinds.has(d.id)
+          && s.hud.gold >= d.price);
+        const healCount = s.inventory.items.filter((i) => i.kind === 'consumable').reduce((n, i) => n + i.count, 0);
+        let pick = -1;
+        const findChoice = (pred: (fxs: { kind: string; questId?: string; flag?: string }[]) => boolean) => {
+          const idx = choiceEffects.findIndex(pred);
+          if (idx >= 0) {
+            const view = s.dialogue!.choices.find((c) => c.index === idx);
+            if (view) pick = idx;
+          }
+        };
+        findChoice((fxs) => fxs.some((fx) => fx.kind === 'turnInQuest' && fx.questId && questStatus(fx.questId) === 'readyToTurnIn'));
+        if (pick < 0) findChoice((fxs) => fxs.some((fx) => fx.kind === 'acceptQuest' && fx.questId && questStatus(fx.questId) === 'notAccepted'
+          && (!questDef(fx.questId)?.prereqQuestId || questStatus(questDef(fx.questId)!.prereqQuestId!) === 'turnedIn')));
+        if (pick < 0 && allTurnedIn) findChoice((fxs) => fxs.some((fx) => fx.kind === 'setFlag' && fx.flag === 'game-complete'));
+        if (pick < 0 && (wantsShop || healCount < 2)) findChoice((fxs) => fxs.some((fx) => fx.kind === 'openShop'));
+        if (pick < 0 && s.hud.hp < s.hud.maxHp * 0.5) findChoice((fxs) => fxs.some((fx) => fx.kind === 'rest'));
+        if (pick < 0) {
+          const leave = s.dialogue.choices[s.dialogue.choices.length - 1];
+          if (leave) pick = leave.index;
+        }
+        if (s.dialogue.choices.length === 0) await session.advanceDialogue();
+        else if (pick >= 0) await session.chooseDialogue(pick);
+        await runtime.rpgPump();
+        return;
+      }
+      if (s.shop) {
+        const owned = new Set(s.inventory.items.map((i) => i.itemId));
+        for (const entry of s.shop.entries) {
+          const def = itemDef(entry.itemId);
+          if (!def || def.kind !== 'equipment' || !def.slot) continue;
+          const slot = def.slot as 'weapon' | 'armor' | 'accessory';
+          if (s.inventory.equipment[slot] || owned.has(entry.itemId)) continue;
+          if (entry.affordable && entry.stock !== 0) {
+            await session.buy(entry.itemId, 1);
+            const bought = runtime.rpgState()!.inventory.items.find((i) => i.itemId === entry.itemId);
+            if (bought) await session.equip(bought.instanceId);
+            return;
+          }
+        }
+        const heal = s.shop.entries.find((e) => itemDef(e.itemId)?.kind === 'consumable'
+          && (itemDef(e.itemId)?.effects ?? []).some((fx) => fx.kind === 'healHp'));
+        const healOwned = runtime.rpgState()!.inventory.items.filter((i) => i.itemId === heal?.itemId).reduce((n, i) => n + i.count, 0);
+        if (heal && healOwned < 3 && runtime.rpgState()!.hud.gold > heal.price * 2) {
+          await session.buy(heal.itemId, 1);
+          return;
+        }
+        session.closeShop();
+        await runtime.rpgPump();
+        return;
+      }
+      if (s.battle) {
+        const b = s.battle;
+        if (b.phase !== 'active') { await session.battleSettle(); await runtime.rpgPump(); return; }
+        const cur = b.combatants.find((c) => c.isCurrent);
+        if (!cur || cur.side !== 'party') { await runtime.rpgPump(); return; }
+        const foe = b.combatants.filter((c) => c.side === 'enemy' && c.alive).sort((x, y) => x.hp - y.hp)[0];
+        if (!foe) { await runtime.rpgPump(); return; }
+        if (cur.hp < cur.maxHp * 0.35) {
+          const healItem = s.inventory.items.find((i) => i.kind === 'consumable'
+            && (itemDef(i.itemId)?.effects ?? []).some((fx) => fx.kind === 'healHp'));
+          if (healItem) {
+            await session.battleAction({ kind: 'item', actorCid: cur.cid, instanceId: healItem.instanceId, targetCid: cur.cid });
+            await runtime.rpgPump();
+            return;
+          }
+        }
+        const actor = runtime.renderScene?.entities[Object.keys(runtime.renderScene.entities).find((id) => runtime.renderScene!.entities[id]!.components['RpgActor'])!]?.components['RpgActor'] as { learnedSkills?: string[] } | undefined;
+        const dmgSkill = (actor?.learnedSkills ?? []).find((sid) => {
+          const sk = skillDef(sid);
+          return sk && sk.target === 'enemy' && sk.kind === 'damage' && cur.mp >= sk.mpCost;
+        });
+        if (dmgSkill && foe.hp > foe.maxHp * 0.35) {
+          await session.battleAction({ kind: 'skill', actorCid: cur.cid, skillId: dmgSkill, targetCid: foe.cid });
+        } else {
+          await session.battleAction({ kind: 'attack', actorCid: cur.cid, targetCid: foe.cid });
+        }
+        await runtime.rpgPump();
+        return;
+      }
+      // Overworld.
+      if (s.hud.skillPoints > 0) {
+        const actor = runtime.renderScene?.entities[Object.keys(runtime.renderScene.entities).find((id) => runtime.renderScene!.entities[id]!.components['RpgActor'])!]?.components['RpgActor'] as { learnedSkills?: string[] } | undefined;
+        const known = new Set(actor?.learnedSkills ?? []);
+        const learn = db.skills.find((sk) => !known.has(sk.id) && sk.kind === 'damage')
+          ?? db.skills.find((sk) => !known.has(sk.id));
+        if (learn) { await session.learnSkill(learn.id); await runtime.rpgPump(); return; }
+      }
+      let target: { x: number; y: number } | null = null;
+      let talk = false;
+      // NPCs may live in another scene: walk to the gate first,
+      // the NPC becomes findable after the switch.
+      const npcOrGate = (kind: string, match: (fx: { questId?: string; flag?: string }) => boolean): { x: number; y: number } | null => {
+        const npc = npcForEffect(kind, match);
+        if (npc) { talk = true; return npc; }
+        return gatePos();
+      };
+      // Gear up before hard fights: while a quest is active, visit
+      // the shop when an equipment slot is empty and affordable.
+      const shopNeeded = currentQuest !== undefined && questStatus(currentQuest) === 'active' && db.items.some((d) => {
+        if (d.kind !== 'equipment' || !d.slot) return false;
+        if (s.inventory.equipment[d.slot as 'weapon' | 'armor' | 'accessory']) return false;
+        if (s.inventory.items.some((i) => i.itemId === d.id)) return false;
+        if (s.hud.gold < d.price) return false;
+        return db.shops.some((sh) => sh.stock.some((st) => st.itemId === d.id));
+      });
+      if (shopNeeded) {
+        target = npcOrGate('openShop', () => true);
+      } else if (allTurnedIn) {
+        target = npcOrGate('setFlag', (fx) => fx.flag === 'game-complete');
+      } else if (currentQuest) {
+        const status = questStatus(currentQuest);
+        if (status === 'notAccepted') {
+          if (s.groundDrops.length > 0) {
+            const d = s.groundDrops[0]!;
+            target = { x: d.x, y: d.y };
+          } else {
+            target = npcOrGate('acceptQuest', (fx) => fx.questId === currentQuest);
+          }
+        } else if (status === 'readyToTurnIn') {
+          target = npcOrGate('turnInQuest', (fx) => fx.questId === currentQuest);
+        } else {
+          const qv = s.quests.find((q) => q.questId === currentQuest);
+          const obj = qv?.objectives.find((o) => !o.done);
+          const defObj = questDef(currentQuest)?.objectives[qv?.objectives.indexOf(obj!) ?? 0];
+          if (obj?.kind === 'kill') {
+            const foe = s.enemies.filter((e) => !e.defeated && e.defId === obj.targetId)
+              .sort((a, b2) => Math.hypot(a.x - s.playerPos.x, a.y - s.playerPos.y) - Math.hypot(b2.x - s.playerPos.x, b2.y - s.playerPos.y))[0];
+            target = foe ? { x: foe.x, y: foe.y } : gatePos();
+          } else if (obj?.kind === 'collect') {
+            const drop = s.groundDrops.find((d) => d.defId === obj.targetId);
+            if (drop) target = { x: drop.x, y: drop.y };
+            else target = npcOrGate('openShop', () => true);
+          } else if (obj?.kind === 'talk') {
+            const npc = s.npcs.find((n) => n.entityId === obj.targetId);
+            if (npc) { target = npc; talk = true; }
+            else target = npcOrGate('questProgress', () => true);
+          } else if (obj?.kind === 'reach') {
+            const ent = runtime.renderScene?.entities[obj.targetId];
+            const pos = ent?.components['Transform']?.['position'] as { x: number; y: number } | undefined;
+            if (pos) target = { x: pos.x, y: pos.y };
+          }
+        }
+      }
+      if (!target) { await runtime.rpgPump(); return; }
+      rpgBotTarget = `${target.x.toFixed(1)},${target.y.toFixed(1)} talk=${talk} quest=${currentQuest ?? 'none'}`;
+      const dist = Math.hypot(target.x - s.playerPos.x, target.y - s.playerPos.y);
+      if (talk && dist < 1.5) await interact();
+      else {
+        walkBurst(target.x, target.y);
+        await runtime.rpgPump();
+        const s2 = runtime.rpgState()!;
+        if (talk && Math.hypot(target.x - s2.playerPos.x, target.y - s2.playerPos.y) < 1.5) await interact();
+      }
+    } catch (err) {
+      rpgBotError = err instanceof Error ? err.message : String(err);
+    } finally {
+      rpgBotBusy = false;
+    }
+  };
 
   let last = performance.now();
   let switching = false;
@@ -558,6 +831,9 @@ async function main(): Promise<void> {
         autoScriptLeft--;
         if (autoScriptLeft <= 0) autoScriptIdx++;
       }
+      frameInput = { held: new Set(), pressed: new Set(), lookYaw: 0, lookPitch: 0 };
+    } else if (auto && runtime.rpg && runtime.renderScene?.settings?.['autoBot'] === 'rpg') {
+      void rpgBotTick();
       frameInput = { held: new Set(), pressed: new Set(), lookYaw: 0, lookPitch: 0 };
     } else if (auto && runtime.player) {
       for (let i = 0; i < 300; i++) {
@@ -627,6 +903,10 @@ async function main(): Promise<void> {
         const line = t('npc.villager.line');
         toast(`${name}：${line}`);
         pushSubtitle('npc.talk', `${name}：${line}`, 'dialogue', 4200);
+      } else if (ev.type === 'rpg') {
+        if (ev.kind === 'battleSettled' || ev.kind === 'questUpdated' || ev.kind === 'levelUp') {
+          toast(ev.message ?? ev.kind);
+        }
       }
     }
 
@@ -638,6 +918,8 @@ async function main(): Promise<void> {
 
     updateHud();
     renderSubtitles();
+    ensureRpgUi();
+    if (rpgUi && runtime.rpg) rpgUi.update(runtime.rpgState()!);
     if (runtime.renderScene) {
       // Guard against overlapping syncs: scene sync is async (asset
       // loads); launching one per frame piles up redundant work and
@@ -658,6 +940,36 @@ async function main(): Promise<void> {
   }
 
   function updateHud(): void {
+    if (runtime.rpg) {
+      const s = runtime.rpgState()!;
+      $('quest-list').innerHTML = s.quests.filter((q) => q.status !== 'turnedIn').map((q) => {
+        const ready = q.status === 'readyToTurnIn';
+        return `<div class="quest${ready ? ' done' : ''}"><span>${ready ? '✓ ' : ''}${q.title}</span><span class="prog">${q.objectives.map((o) => `${o.current}/${o.needed}`).join(' ')}</span></div>`;
+      }).join('') || `<div class="quest">${t('hud.none')}</div>`;
+      const inv = s.inventory.items.map((i) => `${i.name} ×${i.count}`).join(' · ');
+      $('inventory').textContent = `${t('rpg.gold')} ${s.hud.gold} · ${inv || t('hud.inventoryEmpty')}`;
+      const prompt = $('prompt');
+      if (s.interact) {
+        prompt.innerHTML = `<b>${settings.bindings['interact'] ?? 'E'}</b> ${t('rpg.talkTo', { name: s.interact.displayName })}`;
+        prompt.style.display = 'block';
+      } else {
+        prompt.style.display = 'none';
+      }
+      const objectiveEl = $('objective');
+      const current = s.quests.find((q) => q.status !== 'turnedIn');
+      if (s.flags['game-complete']) {
+        objectiveEl.textContent = t('rpg.victory');
+        objectiveEl.style.display = 'block';
+      } else if (current) {
+        objectiveEl.textContent = t('rpg.objective', { title: current.title });
+        objectiveEl.style.display = 'block';
+      } else {
+        objectiveEl.style.display = 'none';
+      }
+      const stats = backend.stats();
+      $('status').innerHTML = `${runtime.renderScene?.name || runtime.sceneId}<br/>${stats.fps} fps · ${stats.drawCalls} draws`;
+      return;
+    }
     const mpHud = mp.hud();
     if (mpHud) {
       $('quest-list').innerHTML = mpHud.quests.map((q) =>

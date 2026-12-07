@@ -16,7 +16,8 @@
     "@aether/renderer": "workspace:*",
     "@aether/physics": "workspace:*",
     "@aether/scripting": "workspace:*",
-    "@aether/two-d": "workspace:*"
+    "@aether/two-d": "workspace:*",
+    "@aether/rpg": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^24.0.0"

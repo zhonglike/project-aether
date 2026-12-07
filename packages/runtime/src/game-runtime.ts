@@ -29,6 +29,7 @@ import {
 import { RuntimeCommandSink, createRuntimeHost, type RuntimeScriptBridge, type Vec3Like } from './scripting.js';
 import type { ScriptSaveState } from './game-state.js';
 import { TwoDSession, isTwoDScene } from './twod-session.js';
+import { RpgSession, isRpgScene, rpgWorldOf, type RpgEvent } from './rpg-session.js';
 
 export const CAMERA2D_ENTITY_ID = '__camera2d';
 
@@ -44,7 +45,8 @@ export type GameEvent =
   | { type: 'sceneSwitch'; targetScene: string }
   | { type: 'npcTalk'; entityId: string; displayName: string }
   | { type: 'message'; text: string }
-  | { type: 'playerRespawn'; reason: 'fall' | 'enemy'; deaths: number };
+  | { type: 'playerRespawn'; reason: 'fall' | 'enemy'; deaths: number }
+  | { type: 'rpg'; kind: string; message?: string };
 
 export interface InteractTarget {
   entityId: string;
@@ -174,6 +176,9 @@ export class GameRuntime {
   private animators = new Map<string, AnimatorRuntime>();
   // G2 2D pipeline: platformer session when the scene is 2D.
   twoD: TwoDSession | null = null;
+  // G1 RPG: RPG session when the scene is an RPG scene (checked
+  // before 2D — RPG scenes also carry Tilemap/Camera2D content).
+  rpg: RpgSession | null = null;
   private animationClipMap = new Map<string, AnimClipInfo[]>();
   /** Explicit animation setup failures (never silent). */
   readonly animationErrors: { entityId: string; message: string }[] = [];
@@ -187,6 +192,10 @@ export class GameRuntime {
   }
 
   animatorState(entityId: string): { state: string; stateTime: number; params: Record<string, number | boolean>; history: string[] } | null {
+    if (this.rpg && entityId === PLAYER_ENTITY_ID) {
+      const s = this.rpg.animatorState();
+      return s ? { state: s.state, stateTime: 0, params: s.params, history: s.history } : null;
+    }
     if (this.twoD && entityId === PLAYER_ENTITY_ID) {
       const s = this.twoD.animatorState();
       return s ? { state: s.state, stateTime: 0, params: s.params, history: s.history } : null;
@@ -199,6 +208,16 @@ export class GameRuntime {
   /** G2: public 2D session state (null for 3D scenes). */
   twoDState(): ReturnType<TwoDSession['state']> | null {
     return this.twoD ? this.twoD.state() : null;
+  }
+
+  /** G1: public RPG session state (null for non-RPG scenes). */
+  rpgState(): ReturnType<RpgSession['state']> | null {
+    return this.rpg ? this.rpg.state() : null;
+  }
+
+  /** G1: drain queued RPG commands (tests/UI await this). */
+  async rpgPump(): Promise<void> {
+    if (this.rpg) await this.rpg.pump();
   }
 
   private buildAnimator(entityId: string, animator: Record<string, unknown> | undefined, assetId: string): void {
@@ -280,6 +299,17 @@ export class GameRuntime {
   }
 
   async load(scene: SceneData, opts?: { keepState?: boolean; animationClips?: Map<string, AnimClipInfo[]> }): Promise<void> {
+    // G1: scene-switch carry is validated BEFORE the old session is
+    // disposed — an incompatible carry (items/quests referencing
+    // definitions the target scene lacks) refuses the switch with
+    // the old scene still playable, never a silent state loss.
+    let rpgCarry: ReturnType<RpgSession['exportCarry']> | null = null;
+    if (this.rpg && opts?.keepState && isRpgScene(scene)) {
+      if (this.rpg.battle) throw new Error('scene switch refused: RPG battle in progress');
+      rpgCarry = this.rpg.exportCarry();
+      const carryError = RpgSession.validateCarry(rpgCarry, rpgWorldOf(scene)!.database!);
+      if (carryError) throw new Error(`scene switch refused: RPG carry incompatible: ${carryError}`);
+    }
     this.disposeWorld();
     if (opts?.animationClips) {
       for (const [k, v] of opts.animationClips) this.animationClipMap.set(k, v);
@@ -315,6 +345,51 @@ export class GameRuntime {
         };
         this.state.registerQuest(def);
       }
+    }
+
+    // G1: RPG scenes run the RPG session (M0-backed authoritative
+    // state + top-down overworld). Checked before 2D because RPG
+    // scenes also carry Tilemap/Camera2D content.
+    this.rpg = null;
+    if (isRpgScene(scene)) {
+      this.rpg = new RpgSession(scene);
+      if (rpgCarry) {
+        const carryError = this.rpg.applyCarry(rpgCarry);
+        if (carryError) throw new Error(`RPG carry install failed: ${carryError}`);
+      }
+      const leader = Object.values(scene.entities).find((e) => e.components['RpgActor'])!;
+      const startEntity = Object.values(scene.entities).find((e) => e.components['PlayerStart']) ?? leader;
+      const spawnPos = this.rpg.position;
+      const avatar: EntityData = {
+        id: PLAYER_ENTITY_ID, name: 'Player', parentId: null, tags: ['player'],
+        components: {
+          Transform: { position: { x: spawnPos.x, y: spawnPos.y, z: 0 }, rotation: { x: 0, y: 0, z: 0 }, scale: { x: 1, y: 1, z: 1 } },
+          ...(startEntity?.components['SpriteRenderer'] ? { SpriteRenderer: structuredClone(startEntity.components['SpriteRenderer']) } : {}),
+          ...(startEntity?.components['Animator'] ? { Animator: structuredClone(startEntity.components['Animator']) } : {}),
+          ...(startEntity?.components['Collider2D'] ? { Collider2D: structuredClone(startEntity.components['Collider2D']) } : {}),
+        },
+      };
+      this.renderScene.entities[PLAYER_ENTITY_ID] = avatar;
+      if (this.renderScene.entities[leader.id]) this.renderScene.entities[leader.id]!.visible = false;
+      if (startEntity.id !== leader.id && this.renderScene.entities[startEntity.id]) {
+        this.renderScene.entities[startEntity.id]!.visible = false;
+      }
+      const camEntity = Object.values(scene.entities).find((e) => e.components['Camera2D']);
+      this.renderScene.entities[CAMERA2D_ENTITY_ID] = {
+        id: CAMERA2D_ENTITY_ID, name: 'Game Camera 2D', parentId: null, tags: [],
+        components: {
+          Transform: { position: { x: spawnPos.x, y: spawnPos.y, z: 10 }, rotation: { x: 0, y: 0, z: 0 }, scale: { x: 1, y: 1, z: 1 } },
+          Camera2D: camEntity ? structuredClone(camEntity.components['Camera2D']!) : { zoom: 1, viewHeight: 12, followEntityId: '__player', smoothing: 0.12, bounds: null, offsetX: 0, offsetY: 0 },
+        },
+      };
+      this.interactables = [];
+      this.triggers = [];
+      this.initScripts(scene);
+      this.phase = 'running';
+      this.syncRenderScene();
+      this.loadCount++;
+      this.dispatchScriptEvent({ eventId: `start:${this.sceneId}:${this.loadCount}`, type: 'start', payload: {} });
+      return;
     }
 
     // G2: 2D scenes run the platformer session instead of the Rapier
@@ -1152,6 +1227,29 @@ export class GameRuntime {
 
   /** Advance the simulation by frame dt (fixed-step internally). */
   step(frameDt: number, input: InputFrame): void {
+    if (this.rpg) {
+      if (this.phase !== 'running') return;
+      if (input.pressed.has('pause')) {
+        this.phase = 'paused';
+        this.rpg.onLifecycle();
+        return;
+      }
+      this.accumulator += Math.min(frameDt, 0.25);
+      let first = true;
+      while (this.accumulator >= FIXED_DT) {
+        this.fixedStepRpg(FIXED_DT, first ? input : { ...input, pressed: new Set(), lookYaw: 0, lookPitch: 0 });
+        first = false;
+        this.accumulator -= FIXED_DT;
+      }
+      // Drain authoritative commands behind the in-flight guard:
+      // pump() is re-entrant-safe, so overlapping frames never
+      // double-apply (the #33 A04 guard pattern applied to saves +
+      // scene switches + command bursts).
+      void this.rpg.pump();
+      this.translateRpgEvents(this.rpg.drainEvents());
+      this.syncRenderScene();
+      return;
+    }
     if (this.twoD) {
       if (this.phase !== 'running') return;
       if (input.pressed.has('pause')) {
@@ -1238,6 +1336,70 @@ export class GameRuntime {
     }
   }
 
+  private translateRpgEvents(events: RpgEvent[]): void {
+    for (const ev of events) {
+      switch (ev.type) {
+        case 'sceneSwitch':
+          this.pendingSceneSwitch = ev.targetScene;
+          this.events.push({ type: 'sceneSwitch', targetScene: ev.targetScene });
+          break;
+        case 'pickup':
+          this.events.push({ type: 'pickup', entityId: ev.instanceId, itemId: ev.itemId, count: 1 });
+          this.playSfx('pickup');
+          break;
+        case 'questUpdated':
+          this.events.push({ type: 'rpg', kind: 'questUpdated', message: `${ev.questId}:${ev.status}` });
+          if (ev.status === 'readyToTurnIn' || ev.status === 'turnedIn') this.playSfx('questComplete');
+          break;
+        case 'levelUp':
+          this.events.push({ type: 'rpg', kind: 'levelUp', message: String(ev.level) });
+          this.playSfx('questComplete');
+          break;
+        case 'battleStarted':
+          this.events.push({ type: 'rpg', kind: 'battleStarted', message: ev.encounterId });
+          this.playSfx('trigger');
+          break;
+        case 'battleEnded':
+          this.events.push({ type: 'rpg', kind: 'battleEnded', message: ev.phase });
+          break;
+        case 'battleSettled':
+          this.events.push({ type: 'rpg', kind: 'battleSettled', message: ev.phase });
+          this.playSfx(ev.phase === 'victory' ? 'questComplete' : 'respawn');
+          break;
+        case 'dialogueOpened':
+          this.events.push({ type: 'npcTalk', entityId: ev.npcId, displayName: ev.dialogueId });
+          this.playSfx('talk');
+          break;
+        case 'commandRejected':
+          this.events.push({ type: 'rpg', kind: 'commandRejected', message: `${ev.commandType}: ${ev.message}` });
+          break;
+        case 'message':
+          this.events.push({ type: 'message', text: ev.text });
+          break;
+        default:
+          this.events.push({ type: 'rpg', kind: ev.type });
+      }
+    }
+  }
+
+  private fixedStepRpg(dt: number, input: InputFrame): void {
+    const session = this.rpg!;
+    this.state.playTimeSec += dt;
+    this.lastInput = input;
+    this.stepCount++;
+    this.translateRpgEvents(session.step(dt, input));
+    this.drainEventsToScripts();
+    if (this.scriptInstances.size > 0) {
+      for (const action of input.pressed) {
+        this.dispatchScriptEvent({ eventId: `input-${this.stepCount}-${action}`, type: 'input', payload: { action } });
+      }
+      this.dispatchScriptEvent({
+        eventId: `tick-${this.stepCount}`, type: 'tick',
+        payload: { dt, time: this.state.playTimeSec },
+      });
+    }
+  }
+
   private fixedStep2D(dt: number, input: InputFrame): void {
     const session = this.twoD!;
     this.state.playTimeSec += dt;
@@ -1293,6 +1455,10 @@ export class GameRuntime {
   }
 
   currentInteractTarget(): InteractTarget | null {
+    if (this.rpg) {
+      const t = this.rpg.interactTarget();
+      return t ? { entityId: t.entityId, kind: 'talk', prompt: `与 ${t.displayName} 对话`, distance: t.distance } : null;
+    }
     if (this.twoD) return null; // 2D pickups collect on touch
     if (!this.player) return null;
     const p = this.player.position;
@@ -1365,12 +1531,14 @@ export class GameRuntime {
     if (this.phase === 'running') {
       this.phase = 'paused';
       this.twoD?.onLifecycle();
+      this.rpg?.onLifecycle();
     }
   }
   resume(): void {
     if (this.phase === 'paused') {
       this.phase = 'running';
       this.twoD?.onLifecycle();
+      this.rpg?.onLifecycle();
     }
   }
   stop(): void { this.phase = 'stopped'; }
@@ -1383,18 +1551,26 @@ export class GameRuntime {
   // ---- Save / load ---------------------------------------------------------
 
   save(storage: SaveStorage, slot = 'slot1'): SaveData {
-    if (!this.player && !this.twoD) throw new Error('runtime not loaded');
-    const data = this.state.serialize(this.sceneId, this.twoD
+    if (!this.player && !this.twoD && !this.rpg) throw new Error('runtime not loaded');
+    const data = this.state.serialize(this.sceneId, this.rpg
       ? {
-        position: { x: this.twoD.playerPos.x, y: this.twoD.playerPos.y, z: 0 },
+        position: { x: this.rpg.position.x, y: this.rpg.position.y, z: 0 },
         yaw: 0, pitch: 0, cameraMode: 'third' as const,
       }
-      : {
-        position: { ...this.player!.position },
-        yaw: this.player!.yaw,
-        pitch: this.player!.pitch,
-        cameraMode: this.player!.cameraMode,
-      });
+      : this.twoD
+        ? {
+          position: { x: this.twoD.playerPos.x, y: this.twoD.playerPos.y, z: 0 },
+          yaw: 0, pitch: 0, cameraMode: 'third' as const,
+        }
+        : {
+          position: { ...this.player!.position },
+          yaw: this.player!.yaw,
+          pitch: this.player!.pitch,
+          cameraMode: this.player!.cameraMode,
+        });
+    // G1: the RPG slice is the authoritative RPG state; it is
+    // integrity-hashed and deep-validated on load.
+    if (this.rpg) data.rpg = this.rpg.exportSaveSlice();
     if (this.scriptInstances.size > 0 || this.scriptOverrides.size > 0 || this.scriptPersistentFields.size > 0) {
       data.scriptState = this.collectScriptState();
     }
@@ -1430,11 +1606,21 @@ export class GameRuntime {
     }
     this.state.restore(data);
     if (data.scriptState) this.restoreScriptState(data.scriptState);
+    // G1: RPG slice install is all-or-nothing — a corrupt or
+    // incompatible slice throws with live state untouched.
+    if (this.rpg) {
+      if (!data.rpg) throw new Error('save has no RPG slice but the loaded scene is an RPG scene (incompatible save)');
+      const rpgError = this.rpg.importSaveSlice(data.rpg);
+      if (rpgError) throw new Error(`RPG save load refused: ${rpgError}`);
+    } else if (data.rpg) {
+      throw new Error('save carries an RPG slice but the loaded scene is not an RPG scene (incompatible save)');
+    }
     // FID-02: restore persisted objective; older saves without the
     // field keep the scene's initial objective (set by start scripts).
     if (data.objective !== undefined) this.objective = data.objective;
     this.player?.teleport(data.player.position, data.player.yaw, data.player.pitch);
     if (this.player) this.player.cameraMode = data.player.cameraMode;
+    if (this.rpg) this.rpg.onLifecycle();
     if (this.twoD) {
       this.twoD.teleportPlayer({ x: data.player.position.x, y: data.player.position.y });
       this.twoD.onLifecycle();
@@ -1447,6 +1633,10 @@ export class GameRuntime {
   // ---- Rendering sync --------------------------------------------------------
 
   private syncRenderScene(): void {
+    if (this.rpg) {
+      if (this.renderScene) this.rpg.syncRenderScene(this.renderScene, PLAYER_ENTITY_ID, CAMERA2D_ENTITY_ID);
+      return;
+    }
     if (this.twoD) {
       if (this.renderScene) this.twoD.syncRenderScene(this.renderScene, PLAYER_ENTITY_ID, CAMERA2D_ENTITY_ID);
       return;

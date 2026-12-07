@@ -428,5 +428,70 @@ export function builtinRegistry(): ComponentRegistry {
       pingpong: { type: 'boolean', default: true },
     },
   });
+  // ---- G1 RPG framework (2.3.0) ------------------------------------------
+  // Item instances live in the settings.rpg registry (single
+  // ownership authority); RpgActor holds progression state only.
+  r.register({
+    type: 'RpgActor',
+    fields: {
+      classId: { type: 'string', default: '' },
+      level: { type: 'number', default: 1, min: 1 },
+      xp: { type: 'number', default: 0, min: 0 },
+      hp: { type: 'number', default: 1, min: 0 },
+      mp: { type: 'number', default: 0, min: 0 },
+      gold: { type: 'number', default: 0, min: 0 },
+      capacity: { type: 'number', default: 20, min: 1 },
+      storageCapacity: { type: 'number', default: 50, min: 0 },
+      skillPoints: { type: 'number', default: 0, min: 0 },
+      learnedSkills: { type: 'any', default: [] },
+      quests: { type: 'any', default: {} },
+      flags: { type: 'any', default: {} },
+      statusEffects: { type: 'any', default: [] },
+      battleSeq: { type: 'number', default: 0, min: 0 },
+    },
+  });
+  r.register({
+    type: 'RpgBattle',
+    fields: {
+      active: { type: 'boolean', default: false },
+      encounterId: { type: 'string', default: '' },
+      seed: { type: 'number', default: 0, min: 0 },
+      rngState: { type: 'number', default: 0, min: 0 },
+      round: { type: 'number', default: 1, min: 1 },
+      turnIndex: { type: 'number', default: 0, min: 0 },
+      turnOrder: { type: 'any', default: [] },
+      combatants: { type: 'any', default: [] },
+      phase: { type: 'string', default: 'idle' },
+      settled: { type: 'boolean', default: false },
+      settleTxId: { type: 'string', default: '' },
+      kills: { type: 'any', default: [] },
+      enemyEntityIds: { type: 'any', default: [] },
+      fleeAllowed: { type: 'boolean', default: true },
+      log: { type: 'any', default: [] },
+    },
+  });
+  r.register({
+    type: 'RpgNpc',
+    fields: {
+      dialogueId: { type: 'string', default: '' },
+      shopId: { type: 'string', default: '' },
+      displayName: { type: 'string', default: 'NPC' },
+      // Gold cost of a full rest at this NPC (0 = no inn service).
+      innCost: { type: 'number', default: 0, min: 0 },
+    },
+  });
+  r.register({
+    type: 'RpgEnemy',
+    fields: {
+      enemyDefId: { type: 'string', default: '' },
+      groupId: { type: 'string', default: '' },
+      behavior: { type: 'string', default: 'patrol' }, // patrol|chase|idle
+      senseRange: { type: 'number', default: 5, min: 0 },
+      speed: { type: 'number', default: 1.2, min: 0 },
+      patrolPoints: { type: 'any', default: [] },
+      respawn: { type: 'boolean', default: false },
+      fleeAllowed: { type: 'boolean', default: true },
+    },
+  });
   return r;
 }

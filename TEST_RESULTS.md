@@ -2,6 +2,22 @@
 
 只记真实执行过的测试。格式：日期 / 阶段 / 命令 / 结果 / 证据路径。
 
+## 2026-12-07 — G1 RPG
+
+| # | 命令 | 结果 | 证据 |
+|---|---|---|---|
+| G1-1 | pnpm test（packages/engine-core） | 293/293 通过（含 RPG 24） | packages/engine-core/test/rpg.test.ts |
+| G1-2 | pnpm test（packages/rpg） | 11/11 通过 | packages/rpg/test/rpg.test.ts |
+| G1-3 | pnpm test（packages/runtime） | 73/73 通过（含 RPG 会话 9、触发器进入边沿回归） | packages/runtime/test/rpg-session.test.ts |
+| G1-4 | pnpm test（packages/two-d） | 28/28 通过（含拐角穿透脱困回归） | packages/two-d/test/two-d.test.ts |
+| G1-5 | pnpm exec tsx tests/e2e-g1-rpg.mts | ALL PASS（RPG-01…12、崩溃窗口、M18/M28、双通关×2 哈希一致、性能模拟 0.270ms/step） | docs/evidence/g1/e2e-g1-rpg.json |
+| G1-6 | CHROME=… pnpm exec tsx tests/e2e-g1-browser.mts | PASS（Ember Lv5/Frost Lv4 通关、性能 avg 11.37ms/p95 61.3ms SwiftShader、编辑器面板 revision 3→4） | docs/evidence/g1/browser-summary.json、perf-baseline.json、g1-01…04 截图 |
+| G1-7 | pnpm exec tsx tools/generate-capability-manifest.mts | 80 命令/30 组件 | docs/ai-authoring/capability-manifest.json |
+| G1-8 | pnpm exec tsx tools/verify-agent-guide.mts | OK（21 文件/80 命令/64 节点/110 路由） | docs/ai-authoring/19-rpg.md |
+| G1-9 | VN 回归：pnpm test（visual-novel）+ tests/e2e-vn-galgame.mts | 42/42；E2E PASS | — |
+| G1-10 | G3 回归：tests/e2e-g3-animation.mts | ALL PASS | — |
+| G1-11 | M34 回归：pnpm test（multiplayer）+ tests/e2e-m34-multiplayer.mts | 28/28；PASS | — |
+
 ## 2026-12-07 — G2 2D 管线
 
 | # | 命令 | 结果 | 证据 |

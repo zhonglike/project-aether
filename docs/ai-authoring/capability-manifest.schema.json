@@ -862,6 +862,9 @@
     "visualNovel": {
       "type": "object"
     },
+    "rpg": {
+      "type": "object"
+    },
     "versioning": {
       "properties": {
         "engineVersion": {
@@ -977,6 +980,7 @@
     "multiplayer",
     "plugins",
     "visualNovel",
+    "rpg",
     "versioning",
     "backups"
   ],

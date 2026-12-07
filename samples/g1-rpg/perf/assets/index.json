@@ -1,0 +1,14 @@
+{
+  "captain": "captain.png",
+  "drop": "drop.png",
+  "elder": "elder.png",
+  "golem": "golem.png",
+  "hero": "hero.png",
+  "innkeeper": "innkeeper.png",
+  "shopkeeper": "shopkeeper.png",
+  "slime": "slime.png",
+  "tiles-frost": "tiles-frost.png",
+  "tiles": "tiles.png",
+  "wolf": "wolf.png",
+  "yeti": "yeti.png"
+}

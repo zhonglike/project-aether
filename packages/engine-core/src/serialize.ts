@@ -4,6 +4,10 @@
 import { AetherError, ERR } from './errors.js';
 import { CURRENT_FORMAT_VERSION, type SceneData } from './scene.js';
 import { sha256Hex } from './hash.js';
+import {
+  validateRpgWorld, validateRpgActor, validateRpgBattle, validateRpgNpc,
+  validateRpgEnemy, type RpgWorldState,
+} from './rpg.js';
 
 export function canonicalStringify(value: unknown): string {
   if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null';
@@ -57,6 +61,30 @@ export function validateSceneData(raw: unknown): SceneData {
     if (e['parentId'] !== null && typeof e['parentId'] !== 'string') throw new AetherError(ERR.VALIDATION, `entity ${id}.parentId invalid`);
     if (!Array.isArray(e['tags'])) e['tags'] = [];
     if (!isRecord(e['components'])) e['components'] = {};
+  }
+  // G1: RPG state gets deep validation on every scene load/restore —
+  // a snapshot or backup carrying incoherent item ownership, phantom
+  // equipment or unsettled quest records is refused, never guessed.
+  const rpgSettings = (migrated['settings'] as Record<string, unknown>)['rpg'];
+  const hasRpgComponents = Object.values(entities).some((e) => {
+    const comps = (e as Record<string, unknown>)['components'] as Record<string, unknown>;
+    return comps['RpgActor'] || comps['RpgBattle'] || comps['RpgNpc'] || comps['RpgEnemy'];
+  });
+  if (rpgSettings !== undefined || hasRpgComponents) {
+    const errors: string[] = [];
+    const world = (rpgSettings ?? null) as RpgWorldState | null;
+    if (world) errors.push(...validateRpgWorld(world));
+    const db = world?.database ?? null;
+    for (const [id, e] of Object.entries(entities)) {
+      const comps = (e as Record<string, unknown>)['components'] as Record<string, Record<string, unknown>>;
+      if (comps['RpgActor']) errors.push(...validateRpgActor(db, world, id, comps['RpgActor']));
+      if (comps['RpgBattle']) errors.push(...validateRpgBattle(db, comps['RpgBattle']));
+      if (comps['RpgNpc']) errors.push(...validateRpgNpc(comps['RpgNpc']));
+      if (comps['RpgEnemy']) errors.push(...validateRpgEnemy(db, comps['RpgEnemy']));
+    }
+    if (errors.length > 0) {
+      throw new AetherError(ERR.VALIDATION, `invalid RPG state: ${errors.slice(0, 6).join('; ')}`, { errors });
+    }
   }
   return migrated as unknown as SceneData;
 }
