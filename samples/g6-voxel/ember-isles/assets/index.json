@@ -1,0 +1,204 @@
+{
+  "atlas": {
+    "hash": "6095be96fb81d57a3f82fd1b65c488ffab2c84c7e5a371d8dedd87072e84fa0d",
+    "width": 80,
+    "height": 80,
+    "tileSize": 16,
+    "tiles": {
+      "1:top": {
+        "u0": 0,
+        "v0": 0,
+        "u1": 0.2,
+        "v1": 0.2
+      },
+      "1:side": {
+        "u0": 0.2,
+        "v0": 0,
+        "u1": 0.4,
+        "v1": 0.2
+      },
+      "1:bottom": {
+        "u0": 0.4,
+        "v0": 0,
+        "u1": 0.6,
+        "v1": 0.2
+      },
+      "2:top": {
+        "u0": 0.6,
+        "v0": 0,
+        "u1": 0.8,
+        "v1": 0.2
+      },
+      "2:side": {
+        "u0": 0.8,
+        "v0": 0,
+        "u1": 1,
+        "v1": 0.2
+      },
+      "2:bottom": {
+        "u0": 0,
+        "v0": 0.2,
+        "u1": 0.2,
+        "v1": 0.4
+      },
+      "3:top": {
+        "u0": 0.2,
+        "v0": 0.2,
+        "u1": 0.4,
+        "v1": 0.4
+      },
+      "3:side": {
+        "u0": 0.4,
+        "v0": 0.2,
+        "u1": 0.6,
+        "v1": 0.4
+      },
+      "3:bottom": {
+        "u0": 0.6,
+        "v0": 0.2,
+        "u1": 0.8,
+        "v1": 0.4
+      },
+      "4:top": {
+        "u0": 0.8,
+        "v0": 0.2,
+        "u1": 1,
+        "v1": 0.4
+      },
+      "4:side": {
+        "u0": 0,
+        "v0": 0.4,
+        "u1": 0.2,
+        "v1": 0.6
+      },
+      "4:bottom": {
+        "u0": 0.2,
+        "v0": 0.4,
+        "u1": 0.4,
+        "v1": 0.6
+      },
+      "5:top": {
+        "u0": 0.4,
+        "v0": 0.4,
+        "u1": 0.6,
+        "v1": 0.6
+      },
+      "5:side": {
+        "u0": 0.6,
+        "v0": 0.4,
+        "u1": 0.8,
+        "v1": 0.6
+      },
+      "5:bottom": {
+        "u0": 0.8,
+        "v0": 0.4,
+        "u1": 1,
+        "v1": 0.6
+      },
+      "6:top": {
+        "u0": 0,
+        "v0": 0.6,
+        "u1": 0.2,
+        "v1": 0.8
+      },
+      "6:side": {
+        "u0": 0.2,
+        "v0": 0.6,
+        "u1": 0.4,
+        "v1": 0.8
+      },
+      "6:bottom": {
+        "u0": 0.4,
+        "v0": 0.6,
+        "u1": 0.6,
+        "v1": 0.8
+      },
+      "7:top": {
+        "u0": 0.6,
+        "v0": 0.6,
+        "u1": 0.8,
+        "v1": 0.8
+      },
+      "7:side": {
+        "u0": 0.8,
+        "v0": 0.6,
+        "u1": 1,
+        "v1": 0.8
+      },
+      "7:bottom": {
+        "u0": 0,
+        "v0": 0.8,
+        "u1": 0.2,
+        "v1": 1
+      }
+    },
+    "provenance": "procedural: packages/runtime/src/voxel-mesh.ts buildVoxelAtlas (deterministic per-pixel noise over BlockDef colors)"
+  },
+  "blocks": [
+    {
+      "id": 0,
+      "name": "air",
+      "color": "#000000",
+      "solid": false,
+      "transparent": true
+    },
+    {
+      "id": 1,
+      "name": "grass",
+      "color": "#58a447",
+      "solid": true,
+      "transparent": false
+    },
+    {
+      "id": 2,
+      "name": "sand",
+      "color": "#e3d18b",
+      "solid": true,
+      "transparent": false
+    },
+    {
+      "id": 3,
+      "name": "stone",
+      "color": "#7d7d7d",
+      "solid": true,
+      "transparent": false
+    },
+    {
+      "id": 4,
+      "name": "wood",
+      "color": "#7a4a21",
+      "solid": true,
+      "transparent": false
+    },
+    {
+      "id": 5,
+      "name": "leaves",
+      "color": "#3f7d2e",
+      "solid": true,
+      "transparent": true
+    },
+    {
+      "id": 6,
+      "name": "glass",
+      "color": "#cfe8ef",
+      "solid": true,
+      "transparent": true
+    },
+    {
+      "id": 7,
+      "name": "ember crystal",
+      "color": "#ff7a33",
+      "solid": true,
+      "transparent": false
+    }
+  ],
+  "terrain": {
+    "seed": 20261208,
+    "generatorVersion": 1,
+    "baseHeight": 8,
+    "amplitude": 10,
+    "seaLevel": 10,
+    "biomeScale": 24,
+    "provenance": "deterministic integer-noise generator (engine-core voxel.ts); no external assets"
+  }
+}

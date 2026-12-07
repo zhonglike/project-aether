@@ -20,7 +20,8 @@
     "@aether/rpg": "workspace:*",
     "@aether/rts": "workspace:*",
     "@aether/scripting": "workspace:*",
-    "@aether/two-d": "workspace:*"
+    "@aether/two-d": "workspace:*",
+    "@aether/voxel": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^24.0.0"

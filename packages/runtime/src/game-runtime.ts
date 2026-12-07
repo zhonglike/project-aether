@@ -43,6 +43,13 @@ import {
   buildRtsHudView, runRtsAutoBot,
   type RtsBotPlan, type RtsBotResult, type RtsHudView,
 } from '@aether/rts';
+import {
+  VoxelObjectiveTracker, buildVoxelHudView, decodeVoxelSaveSlice,
+  encodeVoxelSaveSlice, freshVoxelObjectiveState, runVoxelObjectiveBot,
+  validateVoxelObjectives,
+  type VoxelHudView, type VoxelObjectiveBotResult, type VoxelObjectiveDef,
+  type VoxelObjectiveState,
+} from '@aether/voxel';
 
 export const CAMERA2D_ENTITY_ID = '__camera2d';
 
@@ -230,8 +237,14 @@ export class GameRuntime {
   // identical in Node and the browser, worldHash included).
   voxel: VoxelSession | null = null;
   private voxelStepPromise: Promise<void> | null = null;
-  private voxelBotPromise: Promise<VoxelBotResult> | null = null;
+  private voxelBotPromise: Promise<VoxelBotResult | VoxelObjectiveBotResult> | null = null;
   private voxelBotResult: VoxelBotResult | null = null;
+  // G6 U3: objective tracker fed from committed session events
+  // (exactly-once settlement); defs come from
+  // settings.voxelSample.objectives at scene load.
+  private voxelTracker: VoxelObjectiveTracker | null = null;
+  private voxelObjectiveDefs: VoxelObjectiveDef[] = [];
+  private voxelObjectiveBotResult: VoxelObjectiveBotResult | null = null;
   private animationClipMap = new Map<string, AnimClipInfo[]>();
   /** Explicit animation setup failures (never silent). */
   readonly animationErrors: { entityId: string; message: string }[] = [];
@@ -417,18 +430,43 @@ export class GameRuntime {
   }
 
   /** G6: public voxel session state (null for non-voxel scenes). */
-  voxelState(): (ReturnType<VoxelSession['state']> & { bot: VoxelBotResult | null; botRunning: boolean }) | null {
+  voxelState(): (ReturnType<VoxelSession['state']> & {
+    bot: VoxelBotResult | null;
+    objectiveBot: VoxelObjectiveBotResult | null;
+    botRunning: boolean;
+    objectives: VoxelObjectiveState | null;
+    settled: boolean;
+  }) | null {
     if (!this.voxel) return null;
     return {
       ...this.voxel.state(),
       bot: this.voxelBotResult ? structuredClone(this.voxelBotResult) : null,
-      botRunning: this.voxelBotPromise !== null && this.voxelBotResult === null,
+      objectiveBot: this.voxelObjectiveBotResult ? structuredClone(this.voxelObjectiveBotResult) : null,
+      botRunning: this.voxelBotPromise !== null
+        && this.voxelBotResult === null && this.voxelObjectiveBotResult === null,
+      objectives: this.voxelTracker ? this.voxelTracker.state() : null,
+      settled: this.voxelTracker?.settled ?? false,
     };
   }
 
   /** G6: HUD view model (null for non-voxel scenes). */
   voxelView(): VoxelView | null {
     return this.voxel ? this.voxel.voxelView() : null;
+  }
+
+  /** G6 U3: player HUD view model (buildVoxelHudView). */
+  voxelHudView(): VoxelHudView | null {
+    if (!this.voxel) return null;
+    return buildVoxelHudView(this.voxel.voxelView(), this.voxel.database, {
+      ...(this.voxelTracker
+        ? { objectives: { defs: this.voxelObjectiveDefs, state: this.voxelTracker.state() } }
+        : {}),
+    });
+  }
+
+  /** G6 U3: objective state snapshot (null without objectives). */
+  voxelObjectives(): VoxelObjectiveState | null {
+    return this.voxelTracker ? this.voxelTracker.state() : null;
   }
 
   /** G6: await the in-flight voxel fixed step (tests/UI await this). */
@@ -660,6 +698,9 @@ export class GameRuntime {
     this.voxelStepPromise = null;
     this.voxelBotPromise = null;
     this.voxelBotResult = null;
+    this.voxelTracker = null;
+    this.voxelObjectiveDefs = [];
+    this.voxelObjectiveBotResult = null;
     if (isRtsScene(scene)) {
       this.renderScene = structuredClone(scene);
       this.renderScene.entities[CAMERA_ENTITY_ID] = {
@@ -694,6 +735,19 @@ export class GameRuntime {
       };
       const session = new VoxelSession(scene);
       this.voxel = session;
+      // G6 U3: objective definitions ride in the sample
+      // settings; invalid definitions fail the load closed
+      // (named VOX_OBJ_* problems), mirroring the session's
+      // refusal of an invalid world.
+      const sampleSettings = scene.settings?.['voxelSample'] as { objectives?: unknown } | undefined;
+      if (sampleSettings?.objectives !== undefined) {
+        const problems = validateVoxelObjectives(sampleSettings.objectives, session.database);
+        if (problems.length > 0) {
+          throw new Error(`voxel objectives invalid: ${problems.join('; ')}`);
+        }
+        this.voxelObjectiveDefs = structuredClone(sampleSettings.objectives) as VoxelObjectiveDef[];
+        this.voxelTracker = new VoxelObjectiveTracker(this.voxelObjectiveDefs, session.database);
+      }
       this.phase = 'running';
       this.syncRenderScene();
       this.loadCount++;
@@ -1989,8 +2043,25 @@ export class GameRuntime {
 
   private ensureVoxelBot(): void {
     if (this.voxelBotPromise || !this.voxel) return;
-    const sample = this.sourceScene?.settings?.['voxelSample'] as { botPlan?: VoxelBotPlan } | undefined;
     const session = this.voxel;
+    // G6 U3: scenes with objectives run the objective-driven
+    // bot (mine/place/reach to settlement); scenes without
+    // keep the U2 target-list bot.
+    if (this.voxelTracker) {
+      const defs = this.voxelObjectiveDefs;
+      this.voxelBotPromise = runVoxelObjectiveBot(session, defs, {
+        // Pump committed events into the runtime tracker per
+        // step so both trackers judge identical batches.
+        onStep: () => this.translateVoxelEvents(session.drainEvents()),
+      }).then((result) => {
+        this.voxelObjectiveBotResult = result;
+        this.translateVoxelEvents(session.drainEvents());
+        this.syncRenderScene();
+        return result;
+      });
+      return;
+    }
+    const sample = this.sourceScene?.settings?.['voxelSample'] as { botPlan?: VoxelBotPlan } | undefined;
     const plan = sample?.botPlan ?? defaultVoxelBotPlan(session);
     this.voxelBotPromise = runVoxelAutoBot(session, plan).then((result) => {
       this.voxelBotResult = result;
@@ -2006,6 +2077,24 @@ export class GameRuntime {
       if (ev.kind === 'blockMined') this.playSfx('voxelMine');
       else if (ev.kind === 'blockPlaced') this.playSfx('voxelPlace');
       else if (ev.kind === 'editRejected' || ev.kind === 'commandRejected') this.playSfx('voxelReject');
+    }
+    // G6 U3: objective judging reads committed events +
+    // observer; settlement fires exactly once (tracker latch).
+    if (this.voxelTracker && this.voxel) {
+      const result = this.voxelTracker.applyEvents(events, this.voxel.observer, this.voxel.stepCount);
+      for (const id of result.newlyCompleted) {
+        const def = this.voxelObjectiveDefs.find((d) => d.id === id);
+        this.events.push({
+          type: 'voxel', kind: 'objectiveComplete',
+          message: def ? `${def.label} complete` : `objective ${id} complete`,
+        });
+        this.playSfx('voxelObjective');
+      }
+      if (result.settledNow) {
+        this.events.push({ type: 'voxel', kind: 'objectivesSettled', message: 'all objectives complete' });
+        this.events.push({ type: 'message', text: 'All objectives complete!' });
+        this.playSfx('voxelWin');
+      }
     }
   }
 
@@ -2202,7 +2291,7 @@ export class GameRuntime {
   // ---- Save / load ---------------------------------------------------------
 
   save(storage: SaveStorage, slot = 'slot1'): SaveData {
-    if (!this.player && !this.twoD && !this.rpg && !this.cards && !this.racing) throw new Error('runtime not loaded');
+    if (!this.player && !this.twoD && !this.rpg && !this.cards && !this.racing && !this.voxel) throw new Error('runtime not loaded');
     const data = this.state.serialize(this.sceneId, this.rpg
       ? {
         position: { x: this.rpg.position.x, y: this.rpg.position.y, z: 0 },
@@ -2225,6 +2314,13 @@ export class GameRuntime {
               position: { ...(this.racing.vehicleState(this.racing.humanRacerId)?.position ?? { x: 0, y: 0, z: 0 }) },
               yaw: 0, pitch: 0, cameraMode: 'third' as const,
             }
+          : this.voxel
+            ? {
+              // G6: voxel progress persists via the voxel save
+              // slice below; the player transform is the observer.
+              position: this.voxel.observer,
+              yaw: this.voxel.lookYaw, pitch: this.voxel.lookPitch, cameraMode: 'first' as const,
+            }
           : {
             position: { ...this.player!.position },
             yaw: this.player!.yaw,
@@ -2240,6 +2336,14 @@ export class GameRuntime {
     // G5: the racing slice carries the authoritative race world +
     // vehicle states + full input log, integrity-hashed.
     if (this.racing) data.racing = this.racing.exportSaveSlice();
+    // G6: the voxel slice carries the authoritative world +
+    // session state + objective progress, integrity-hashed.
+    if (this.voxel) {
+      data.voxel = encodeVoxelSaveSlice(
+        this.voxel.snapshot(),
+        this.voxelTracker ? this.voxelTracker.state() : freshVoxelObjectiveState([]),
+      );
+    }
     if (this.scriptInstances.size > 0 || this.scriptOverrides.size > 0 || this.scriptPersistentFields.size > 0) {
       data.scriptState = this.collectScriptState();
     }
@@ -2315,6 +2419,36 @@ export class GameRuntime {
       void this.racingRestorePromise.catch(() => undefined);
     } else if (data.racing) {
       throw new Error('save carries a racing slice but the loaded scene is not a racing scene (incompatible save)');
+    }
+    // G6: voxel slice install is all-or-nothing — decode
+    // (integrity + world deep-validation + objective ledger
+    // coherence) and tracker pre-validation run before the
+    // session swap, so a corrupt slice throws with live state
+    // untouched and a completed settlement never re-fires.
+    if (this.voxel) {
+      if (!data.voxel) throw new Error('save has no voxel slice but the loaded scene is a voxel scene (incompatible save)');
+      const decoded = decodeVoxelSaveSlice(data.voxel, this.voxel.database, this.voxelObjectiveDefs);
+      if (!decoded.ok) throw new Error(`voxel save load refused: ${decoded.error}`);
+      if (this.voxelTracker) {
+        const problems = this.voxelTracker.validateState(
+          decoded.slice.objectives, decoded.slice.snapshot.session.step,
+        );
+        if (problems.length > 0) throw new Error(`voxel save load refused: ${problems.join('; ')}`);
+      }
+      const restoreError = this.voxel.restore(decoded.slice.snapshot);
+      if (restoreError) throw new Error(`voxel save load refused: ${restoreError}`);
+      if (this.voxelTracker) {
+        const installError = this.voxelTracker.restoreState(
+          decoded.slice.objectives, decoded.slice.snapshot.session.step,
+        );
+        if (installError) throw new Error(`voxel save load refused: ${installError}`);
+      }
+      // Restored events are history, not new input: drain the
+      // restore marker without re-judging objectives.
+      this.voxel.drainEvents();
+      this.syncRenderScene();
+    } else if (data.voxel) {
+      throw new Error('save carries a voxel slice but the loaded scene is not a voxel scene (incompatible save)');
     }
     // FID-02: restore persisted objective; older saves without the
     // field keep the scene's initial objective (set by start scripts).

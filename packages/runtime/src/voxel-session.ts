@@ -435,21 +435,40 @@ export class VoxelSession {
 
   isResident(key: string): boolean { return this.resident.has(key); }
 
-  /** Voxel raycast from the eye along the look direction (Amanatides-Woo). */
-  targetBlock(): VoxelTarget | null {
-    const eye = this.eyePosition;
-    const cp = Math.cos(this.pitch);
-    const dir = { x: -Math.sin(this.yaw) * cp, y: Math.sin(this.pitch), z: -Math.cos(this.yaw) * cp };
-    let x = Math.floor(eye.x), y = Math.floor(eye.y), z = Math.floor(eye.z);
-    const stepX = dir.x > 0 ? 1 : -1, stepY = dir.y > 0 ? 1 : -1, stepZ = dir.z > 0 ? 1 : -1;
-    const tDeltaX = dir.x !== 0 ? Math.abs(1 / dir.x) : Infinity;
-    const tDeltaY = dir.y !== 0 ? Math.abs(1 / dir.y) : Infinity;
-    const tDeltaZ = dir.z !== 0 ? Math.abs(1 / dir.z) : Infinity;
-    let tMaxX = dir.x !== 0 ? (dir.x > 0 ? (x + 1 - eye.x) : (eye.x - x)) * tDeltaX : Infinity;
-    let tMaxY = dir.y !== 0 ? (dir.y > 0 ? (y + 1 - eye.y) : (eye.y - y)) * tDeltaY : Infinity;
-    let tMaxZ = dir.z !== 0 ? (dir.z > 0 ? (z + 1 - eye.z) : (eye.z - z)) * tDeltaZ : Infinity;
+  /** True when a ray should stop on this block (solid or opaque). */
+  private isRaycastHit(block: number): boolean {
+    if (block === 0) return false;
+    const def = this.db.blocks.find((b) => b.id === block);
+    // Non-solid transparent blocks (water) are pass-through:
+    // the ray targets the first solid/opaque block behind them.
+    return !(def && !def.solid && def.transparent === true);
+  }
+
+  /**
+   * Deterministic voxel raycast (Amanatides-Woo DDA) from an
+   * arbitrary origin along a direction: the first solid/opaque
+   * block within maxDist, with the hit face normal. Ties
+   * resolve X, then Y, then Z — same inputs, same hit, in any
+   * runtime. Returns null when nothing is hit within maxDist.
+   */
+  raycastFrom(
+    origin: { x: number; y: number; z: number },
+    dir: { x: number; y: number; z: number },
+    maxDist: number = VOXEL_REACH,
+  ): VoxelTarget | null {
+    const len = Math.hypot(dir.x, dir.y, dir.z);
+    if (!(len > 0) || !(maxDist > 0)) return null;
+    const d = { x: dir.x / len, y: dir.y / len, z: dir.z / len };
+    let x = Math.floor(origin.x), y = Math.floor(origin.y), z = Math.floor(origin.z);
+    const stepX = d.x > 0 ? 1 : -1, stepY = d.y > 0 ? 1 : -1, stepZ = d.z > 0 ? 1 : -1;
+    const tDeltaX = d.x !== 0 ? Math.abs(1 / d.x) : Infinity;
+    const tDeltaY = d.y !== 0 ? Math.abs(1 / d.y) : Infinity;
+    const tDeltaZ = d.z !== 0 ? Math.abs(1 / d.z) : Infinity;
+    let tMaxX = d.x !== 0 ? (d.x > 0 ? (x + 1 - origin.x) : (origin.x - x)) * tDeltaX : Infinity;
+    let tMaxY = d.y !== 0 ? (d.y > 0 ? (y + 1 - origin.y) : (origin.y - y)) * tDeltaY : Infinity;
+    let tMaxZ = d.z !== 0 ? (d.z > 0 ? (z + 1 - origin.z) : (origin.z - z)) * tDeltaZ : Infinity;
     let nx = 0, ny = 0, nz = 0, t = 0;
-    for (let i = 0; i < 128; i++) {
+    for (let i = 0; i < 256; i++) {
       if (tMaxX <= tMaxY && tMaxX <= tMaxZ) {
         x += stepX; t = tMaxX; tMaxX += tDeltaX; nx = -stepX; ny = 0; nz = 0;
       } else if (tMaxY <= tMaxZ) {
@@ -457,11 +476,18 @@ export class VoxelSession {
       } else {
         z += stepZ; t = tMaxZ; tMaxZ += tDeltaZ; nx = 0; ny = 0; nz = -stepZ;
       }
-      if (t > VOXEL_REACH) return null;
+      if (t > maxDist) return null;
       const block = this.blockAt(x, y, z);
-      if (block !== 0) return { x, y, z, block, nx, ny, nz, distance: t };
+      if (this.isRaycastHit(block)) return { x, y, z, block, nx, ny, nz, distance: t };
     }
     return null;
+  }
+
+  /** Voxel raycast from the eye along the look direction. */
+  targetBlock(): VoxelTarget | null {
+    const cp = Math.cos(this.pitch);
+    const dir = { x: -Math.sin(this.yaw) * cp, y: Math.sin(this.pitch), z: -Math.cos(this.yaw) * cp };
+    return this.raycastFrom(this.eyePosition, dir, VOXEL_REACH);
   }
 
   // ---- intents ------------------------------------------------------------------
@@ -604,6 +630,18 @@ export class VoxelSession {
         editId: i.editId, kind: i.kind, x: i.x, y: i.y, z: i.z,
         ...(i.block !== undefined ? { block: i.block } : {}),
       }));
+      // Pre-edit block per intent (for blockMined events, which
+      // carry the mined block id for objective counting). The
+      // shadow map resolves same-cell sequences inside one
+      // batch in submission order, mirroring the core.
+      const preBlockByEditId = new Map<string, number>();
+      const shadow = new Map<string, number>();
+      for (const intent of intents) {
+        const key = `${intent.x},${intent.y},${intent.z}`;
+        const pre = shadow.get(key) ?? this.blockAt(intent.x, intent.y, intent.z);
+        preBlockByEditId.set(intent.editId, pre);
+        shadow.set(key, intent.kind === 'mine' ? 0 : (intent.block ?? pre));
+      }
       const local = applyVoxelSessionStep(this.world(), { step: this.step, edits });
       if (!local.ok) {
         this.recordRejection('voxel.sessionStep', local.code, local.message);
@@ -624,11 +662,16 @@ export class VoxelSession {
           for (const editId of local.value.applied) {
             const intent = byId.get(editId)!;
             appliedEdits++;
+            // Mined events carry the block that was mined;
+            // placed events carry the block placed.
+            const eventBlock = intent.kind === 'mine'
+              ? preBlockByEditId.get(editId)
+              : intent.block;
             this.events.push({
               step: this.step,
               kind: intent.kind === 'mine' ? 'blockMined' : 'blockPlaced',
               editId, x: intent.x, y: intent.y, z: intent.z,
-              ...(intent.block !== undefined ? { block: intent.block } : {}),
+              ...(eventBlock !== undefined ? { block: eventBlock } : {}),
             });
             for (const key of meshStaleChunkKeys(intent.x, intent.y, intent.z)) {
               const entry = this.resident.get(key);
