@@ -74,4 +74,13 @@ export interface IRenderBackend {
   setAnimationParams(entityId: string, params: Record<string, number | boolean>): void;
   triggerAnimation(entityId: string, name: string): void;
   animationStats(): { animatedEntities: number; mixers: number; loadedAssets: number };
+  // ---- G2 2D pipeline ---------------------------------------------------
+  /** 2D render state for one entity (null when it has no 2D content). */
+  twoDInfo(entityId: string): import('./two-d.js').TwoDEntityInfo | null;
+  /** Editor-local sprite playback override (never authoritative). */
+  setSpritePreview(entityId: string, preview: import('./two-d.js').SpritePreviewOverride | null): void;
+  twoDStats(): import('./two-d.js').TwoDStats;
+  /** Editor 2D camera override (pan/zoom); null = authored/runtime camera. */
+  setTwoDCameraOverride(override: import('./two-d.js').TwoDCameraOverride | null): void;
+  twoDActive(): boolean;
 }

@@ -321,6 +321,9 @@ importers:
       '@aether/engine-core':
         specifier: workspace:*
         version: link:../engine-core
+      '@aether/two-d':
+        specifier: workspace:*
+        version: link:../two-d
     devDependencies:
       '@types/node':
         specifier: ^24.0.0
@@ -564,6 +567,9 @@ importers:
       '@aether/terrain':
         specifier: workspace:*
         version: link:../terrain
+      '@aether/two-d':
+        specifier: workspace:*
+        version: link:../two-d
       three:
         specifier: ^0.187.0
         version: 0.187.0
@@ -589,6 +595,9 @@ importers:
       '@aether/scripting':
         specifier: workspace:*
         version: link:../scripting
+      '@aether/two-d':
+        specifier: workspace:*
+        version: link:../two-d
     devDependencies:
       '@types/node':
         specifier: ^24.0.0
@@ -606,6 +615,19 @@ importers:
 
   packages/terrain:
     dependencies:
+      '@aether/engine-core':
+        specifier: workspace:*
+        version: link:../engine-core
+    devDependencies:
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.19.4
+
+  packages/two-d:
+    dependencies:
+      '@aether/animation':
+        specifier: workspace:*
+        version: link:../animation
       '@aether/engine-core':
         specifier: workspace:*
         version: link:../engine-core

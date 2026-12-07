@@ -1,5 +1,13 @@
 # DEVELOPMENT_LOG.md — 开发日志（时间序）
 
+## 2026-12-07 — G2 2D 管线（2.3.0 模块 2）
+
+- U1+U2（5b006eb）：@aether/two-d 新包（坐标/相机/排序/精灵帧动画/tilemap/扫掠碰撞/平台控制器/输入闩锁，零 DOM/Three）；engine-core 2D 模型校验+6 组件+4 条 twod.* M0 命令（paintTiles 原子、component.set 深校验无旁路）；two-d 27/27（修复浮点尘埃致地板误判为墙，回归测试入仓）、engine-core 269/269。
+- U3（f34bfa8）：runtime TwoDSession 确定性固定步长平台模拟（敌人巡逻/移动平台/触碰拾取/触发器/相机跟随/重生，物理参数驱动 G3 AnimatorRuntime 帧动画）；renderer TwoDRenderer 正交路径（精灵 UV 帧切换/合并 tilemap 几何/排序/缺纹理洋红占位+具名错误）；资产管线精灵表切片校验；播放器 2D 自动通关（autoBot platformer）；runtime 64/64、renderer 20/20、asset-pipeline 21/21。
+- U4（0498375）：程序化原创素材（英雄/敌人/机器人精灵表+双 tileset，SHA 清单）与三场景（Meadow Dash 通关、Night Yard 复用、200×60+300 精灵性能场）；e2e-g2-twod ALL PASS（M0 原子拒绝/M18+M28 恢复精确/1000 与 300 u/s 穿隧止步/坐标往返精确/输入无残留/故障注入）。
+- U5（3159658）：编辑器 2D 面板（绘制/图层/精灵表/相机，全经 M0，zh/en 70 键对等）；视口正交导航（滚轮缩放、Alt/中键平移）。
+- U6：浏览器 E2E PASS（导出玩家通关、SwiftShader 性能基线 avg≈16–24ms/p95≈70–78ms 105 draws、编辑器面板绘制 revision 8→9）；修复 ImageBitmap 忽略 UNPACK_FLIP_Y 致纹理上下颠倒（解码期翻转）、播放器 syncScene 重叠堆积；G3 回归（animation 18/18+e2e-g3 ALL PASS）、M34 回归（multiplayer 28/28+e2e-m34 PASS）；指南第 18 章；能力清单重生（55 命令/26 组件）；报告 docs/G2_REPORT.md，残留 TD-040。待桥接 #33，未推送。
+
 ## 2026-12-07 — G3 骨骼动画（2.3.0 模块 1）
 
 - U1–U4（98fbdfe）：@aether/animation（AnimatorRuntime 状态机/混合/根运动、inspectGltfAnimation 蒙皮校验、CPU 蒙皮数值证据）；engine-core Animator 组件+4 条 M0 命令；renderer SkeletalAnimator 每实体独立 SkeletonUtils 克隆+mixer（修预存「克隆不动画/共享骨骼」缺陷）；M2 导入蒙皮校验；运行时参数驱动+根运动驱动；原创程序化示例英雄（16 关节）+机器人（12 关节四足）可玩通关与复用场景；E2E 全过（M18 快照恢复+M28 备份恢复动画状态一致、故障注入显式错误、卸载零悬空）。

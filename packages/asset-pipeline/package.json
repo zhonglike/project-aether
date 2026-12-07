@@ -12,7 +12,8 @@
   },
   "dependencies": {
     "@aether/animation": "workspace:*",
-    "@aether/engine-core": "workspace:*"
+    "@aether/engine-core": "workspace:*",
+    "@aether/two-d": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^24.0.0"

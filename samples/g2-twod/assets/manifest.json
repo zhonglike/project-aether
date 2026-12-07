@@ -1,0 +1,30 @@
+{
+  "hero.png": {
+    "sha256": "e85a08b051d93f471cdaa46bf94c465c0a09503a68df296667d030fdb19bfda3",
+    "bytes": 523
+  },
+  "enemy.png": {
+    "sha256": "3ef75df8b761c507f6411baeaa5bf9084edaea5b60fabad6b594ec976f7eaf18",
+    "bytes": 196
+  },
+  "tiles.png": {
+    "sha256": "af9e80ad7e0735c7805f33873d0e4377d79a76c77d3f8f60499f9fc24d11622a",
+    "bytes": 548
+  },
+  "tiles2.png": {
+    "sha256": "613d523e01cc38765668e42f3c5fdcc1117e4154ebe5fff09ad6178e23318858",
+    "bytes": 539
+  },
+  "crystal.png": {
+    "sha256": "ba446a84d4481ff43ecd08d12c43fffb5238af47fe378e07537b7c8cd1589db3",
+    "bytes": 184
+  },
+  "flag.png": {
+    "sha256": "663a3c5777e0d9b8821330d24f950683997cd3244b35abf27386d6bcc66c4f3d",
+    "bytes": 178
+  },
+  "robot.png": {
+    "sha256": "42ab4df540cd4d1a6dedb3aa7a85e6e27013207c5dbd32ac332a47c61293298c",
+    "bytes": 357
+  }
+}

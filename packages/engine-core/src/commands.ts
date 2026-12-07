@@ -16,6 +16,11 @@ import {
   validateStateMachine, validateAnimatorComponent, normalizeStateMachine,
   defaultAnimParameters, type AnimStateMachineDef,
 } from './animation.js';
+import {
+  validateTileset, validateTilemapData, validateSpriteRenderer,
+  validateCamera2D, validateCollider2D, validatePaintEdits,
+  type TilemapData, type TilesetDef, type PaintEdit,
+} from './two-d.js';
 
 export interface AssetRef { assetId: string; contentHash?: string | undefined }
 
@@ -428,6 +433,23 @@ export const BUILTIN_COMMANDS: CommandDef[] = [
       if (!fields || typeof fields !== 'object' || Array.isArray(fields)) throw new AetherError(ERR.VALIDATION, 'fields must be an object');
       const errors = ctx.registry.validate(type, fields as Record<string, unknown>);
       if (errors.length > 0) throw new AetherError(ERR.VALIDATION, errors.join('; '), { errors });
+      // G2: deep validation for components whose payloads carry nested
+      // definitions (schema types alone cannot check them). The merged
+      // component must stay valid, so component.set cannot bypass the
+      // dedicated twod.*/animation.* validation.
+      const e = mustEntity(state, str(params, 'entityId'));
+      const merged = { ...(e.components[type] ?? ctx.registry.create(type)), ...(fields as Record<string, unknown>) };
+      const deep: string[] = [];
+      if (type === 'Animator') deep.push(...validateAnimatorComponent(merged));
+      else if (type === 'SpriteRenderer') deep.push(...validateSpriteRenderer(merged));
+      else if (type === 'Camera2D') deep.push(...validateCamera2D(merged));
+      else if (type === 'Collider2D') deep.push(...validateCollider2D(merged));
+      else if (type === 'Tilemap') {
+        const tileset = merged['tileset'] as TilesetDef | null;
+        if (tileset !== null && tileset !== undefined) deep.push(...validateTileset(tileset));
+        deep.push(...validateTilemapData(merged, tileset ?? undefined));
+      }
+      if (deep.length > 0) throw new AetherError(ERR.VALIDATION, deep.join('; '), { errors: deep });
     },
     apply: (params, state, ctx) => {
       const e = mustEntity(state, str(params, 'entityId'));
@@ -1685,6 +1707,150 @@ export const BUILTIN_COMMANDS: CommandDef[] = [
       if (params['rootMotion'] !== undefined) next['rootMotion'] = params['rootMotion'];
       if (params['clip'] !== undefined) next['clip'] = params['clip'];
       e.components['Animator'] = next;
+    },
+  },
+  // ---- G2 2D pipeline (2.3.0) --------------------------------------------
+  // Authoritative 2D authoring: tilemap replacement, atomic tile
+  // painting, sprite and 2D camera setup. Deep validation names the
+  // concrete defect (layer, coordinates, tile id); a paint batch is
+  // all-or-nothing so a bad edit can never half-apply.
+  {
+    type: 'twod.setTilemap',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params) => ({
+      read: [{ kind: 'existence', entityId: str(params, 'entityId') }],
+      write: [{ kind: 'component', entityId: str(params, 'entityId'), componentType: 'Tilemap' }],
+    }),
+    validate: (params, state) => {
+      mustUnlocked(state, str(params, 'entityId'));
+      mustEntity(state, str(params, 'entityId'));
+      const errors: string[] = [];
+      errors.push(...validateTileset(params['tileset']));
+      if (errors.length === 0) {
+        errors.push(...validateTilemapData(
+          { width: params['width'], height: params['height'], tileSize: params['tileSize'], layers: params['layers'] },
+          params['tileset'] as TilesetDef,
+        ));
+      }
+      if (errors.length > 0) throw new AetherError(ERR.VALIDATION, errors.join('; '), { errors });
+    },
+    apply: (params, state, ctx) => {
+      const e = mustEntity(state, str(params, 'entityId'));
+      const existing = e.components['Tilemap'] ?? ctx.registry.create('Tilemap');
+      e.components['Tilemap'] = {
+        ...existing,
+        tileset: structuredClone(params['tileset']),
+        width: params['width'],
+        height: params['height'],
+        tileSize: params['tileSize'],
+        layers: structuredClone(params['layers']),
+        ...(params['texture'] !== undefined ? { texture: structuredClone(params['texture']) } : {}),
+      };
+    },
+    assetRefs: (params) => {
+      const tex = params['texture'] as { assetId?: unknown; contentHash?: string } | undefined;
+      return tex && typeof tex.assetId === 'string' && tex.assetId !== ''
+        ? [{ assetId: tex.assetId, contentHash: tex.contentHash }]
+        : [];
+    },
+  },
+  {
+    type: 'twod.paintTiles',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params) => ({
+      read: [{ kind: 'existence', entityId: str(params, 'entityId') }],
+      write: [{ kind: 'field', entityId: str(params, 'entityId'), componentType: 'Tilemap', field: 'layers' }],
+    }),
+    validate: (params, state) => {
+      mustUnlocked(state, str(params, 'entityId'));
+      const e = mustEntity(state, str(params, 'entityId'));
+      const tm = e.components['Tilemap'];
+      if (!tm) throw new AetherError(ERR.VALIDATION, `entity ${str(params, 'entityId')} has no Tilemap component`);
+      const tileset = tm['tileset'] as TilesetDef | null;
+      if (!tileset) throw new AetherError(ERR.VALIDATION, 'tilemap has no tileset; set one with twod.setTilemap first');
+      const tilemap: TilemapData = {
+        width: tm['width'] as number, height: tm['height'] as number,
+        tileSize: tm['tileSize'] as number, layers: tm['layers'] as TilemapData['layers'],
+      };
+      const errors = validatePaintEdits(params['edits'], tilemap, tileset);
+      if (errors.length > 0) throw new AetherError(ERR.VALIDATION, errors.join('; '), { errors });
+    },
+    apply: (params, state) => {
+      const e = mustEntity(state, str(params, 'entityId'));
+      const tm = e.components['Tilemap']!;
+      const layers = structuredClone(tm['layers']) as TilemapData['layers'];
+      const byName = new Map(layers.map((l) => [l.name, l]));
+      const width = tm['width'] as number;
+      for (const edit of params['edits'] as PaintEdit[]) {
+        byName.get(edit.layer)!.tiles[edit.y * width + edit.x] = edit.tile;
+      }
+      e.components['Tilemap'] = { ...tm, layers };
+    },
+  },
+  {
+    type: 'twod.setSprite',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params) => ({
+      read: [{ kind: 'existence', entityId: str(params, 'entityId') }],
+      write: [{ kind: 'component', entityId: str(params, 'entityId'), componentType: 'SpriteRenderer' }],
+    }),
+    validate: (params, state, ctx) => {
+      mustUnlocked(state, str(params, 'entityId'));
+      const e = mustEntity(state, str(params, 'entityId'));
+      const merged = { ...(e.components['SpriteRenderer'] ?? ctx.registry.create('SpriteRenderer')) };
+      for (const f of ['texture', 'sheet', 'animation', 'frame', 'flipX', 'flipY', 'layer', 'orderInLayer', 'ySort', 'pivotX', 'pivotY', 'playing', 'speed', 'color']) {
+        if (params[f] !== undefined) merged[f] = params[f];
+      }
+      const errors = validateSpriteRenderer(merged);
+      if (errors.length > 0) throw new AetherError(ERR.VALIDATION, errors.join('; '), { errors });
+    },
+    apply: (params, state, ctx) => {
+      const e = mustEntity(state, str(params, 'entityId'));
+      const next = { ...(e.components['SpriteRenderer'] ?? ctx.registry.create('SpriteRenderer')) };
+      for (const f of ['texture', 'sheet', 'animation', 'frame', 'flipX', 'flipY', 'layer', 'orderInLayer', 'ySort', 'pivotX', 'pivotY', 'playing', 'speed', 'color']) {
+        if (params[f] !== undefined) next[f] = structuredClone(params[f]);
+      }
+      e.components['SpriteRenderer'] = next;
+    },
+    assetRefs: (params) => {
+      const tex = params['texture'] as { assetId?: unknown; contentHash?: string } | undefined;
+      return tex && typeof tex.assetId === 'string' && tex.assetId !== ''
+        ? [{ assetId: tex.assetId, contentHash: tex.contentHash }]
+        : [];
+    },
+  },
+  {
+    type: 'twod.setCamera',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params) => ({
+      read: [{ kind: 'existence', entityId: str(params, 'entityId') }],
+      write: [{ kind: 'component', entityId: str(params, 'entityId'), componentType: 'Camera2D' }],
+    }),
+    validate: (params, state, ctx) => {
+      mustUnlocked(state, str(params, 'entityId'));
+      const e = mustEntity(state, str(params, 'entityId'));
+      const merged = { ...(e.components['Camera2D'] ?? ctx.registry.create('Camera2D')) };
+      for (const f of ['zoom', 'viewHeight', 'followEntityId', 'smoothing', 'bounds', 'offsetX', 'offsetY']) {
+        if (params[f] !== undefined) merged[f] = params[f];
+      }
+      const errors = validateCamera2D(merged);
+      if (errors.length > 0) throw new AetherError(ERR.VALIDATION, errors.join('; '), { errors });
+      const follow = merged['followEntityId'];
+      if (typeof follow === 'string' && follow !== '' && follow !== '__player' && !state.entities[follow]) {
+        throw new AetherError(ERR.VALIDATION, `followEntityId '${follow}' does not exist in the scene`);
+      }
+    },
+    apply: (params, state, ctx) => {
+      const e = mustEntity(state, str(params, 'entityId'));
+      const next = { ...(e.components['Camera2D'] ?? ctx.registry.create('Camera2D')) };
+      for (const f of ['zoom', 'viewHeight', 'followEntityId', 'smoothing', 'bounds', 'offsetX', 'offsetY']) {
+        if (params[f] !== undefined) next[f] = structuredClone(params[f]);
+      }
+      e.components['Camera2D'] = next;
     },
   },
   {

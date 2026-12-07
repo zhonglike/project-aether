@@ -10,6 +10,7 @@ import { buildMaterial, captureShaderDiagnostics, resolveMaterialDef, sceneMater
 import type { ShaderDiagnostic } from './shader-graph.js';
 import { TerrainRenderer } from './terrain-mesh.js';
 import { WorldRenderer } from './world-mesh.js';
+import { TwoDRenderer, type SpritePreviewOverride, type TwoDCameraOverride, type TwoDEntityInfo, type TwoDStats } from './two-d.js';
 
 interface Vec3 { x: number; y: number; z: number }
 
@@ -125,6 +126,8 @@ export class ThreeBackend implements IRenderBackend {
   private groups = new Map<string, THREE.Group>();
   /** G3: skeletal animation (per-entity clones + mixers + state machines). */
   private skeletal = new SkeletalAnimator();
+  /** G2: 2D sprites/tilemaps + orthographic camera path. */
+  private twoD = new TwoDRenderer();
   private clock = new FrameClock();
   private lastFrameMs = 0;
   private fpsEma = 60;
@@ -250,6 +253,8 @@ export class ThreeBackend implements IRenderBackend {
         this.skeletal.detach(id);
       }
     }
+    // G2: 2D content (sprites/tilemaps/camera) syncs into the same groups.
+    await this.twoD.sync(scene, resolveAsset, this.groups);
     // Scene camera component (first found) when no editor override
     const camEntity = Object.values(scene.entities).find((e) => e.components['Camera']);
     if (camEntity && !this.editorCamera) {
@@ -275,7 +280,7 @@ export class ThreeBackend implements IRenderBackend {
       }
       this.camera.updateProjectionMatrix();
     }
-    this.grid.visible = this.showGrid;
+    this.grid.visible = this.showGrid && !this.twoD.active;
   }
 
   private applyTransform(group: THREE.Group, entity: EntityData): void {
@@ -384,6 +389,17 @@ export class ThreeBackend implements IRenderBackend {
     if (!this.renderer) return;
     const start = performance.now();
     const dt = this.clock.getDelta();
+    if (this.twoD.active) {
+      this.twoD.update(dt, this.viewWidth / Math.max(1, this.viewHeight));
+      if (this.lastScene) this.twoD.refreshFrames(this.lastScene);
+      const prevBg = this.scene.background;
+      this.scene.background = new THREE.Color(this.twoD.background);
+      this.renderer.render(this.scene, this.twoD.camera);
+      this.scene.background = prevBg;
+      this.lastFrameMs = performance.now() - start;
+      if (dt > 0) this.fpsEma = this.fpsEma * 0.92 + (1 / dt) * 0.08;
+      return;
+    }
     this.skeletal.update(dt);
     for (const built of this.builtMaterials) built.tick(this.clock.elapsedTime);
     const cam = this.editorCamera ?? this.camera;
@@ -483,7 +499,7 @@ export class ThreeBackend implements IRenderBackend {
   }
 
   pick(ndcX: number, ndcY: number): string | null {
-    this.raycaster.setFromCamera(new THREE.Vector2(ndcX, ndcY), this.editorCamera ?? this.camera);
+    this.raycaster.setFromCamera(new THREE.Vector2(ndcX, ndcY), this.twoD.active ? this.twoD.camera : (this.editorCamera ?? this.camera));
     const hits = this.raycaster.intersectObjects(this.scene.children, true);
     for (const hit of hits) {
       let obj: THREE.Object3D | null = hit.object;
@@ -497,7 +513,7 @@ export class ThreeBackend implements IRenderBackend {
   }
 
   pickPoint(ndcX: number, ndcY: number): { entityId: string | null; point: { x: number; y: number; z: number }; terrain: boolean } | null {
-    this.raycaster.setFromCamera(new THREE.Vector2(ndcX, ndcY), this.editorCamera ?? this.camera);
+    this.raycaster.setFromCamera(new THREE.Vector2(ndcX, ndcY), this.twoD.active ? this.twoD.camera : (this.editorCamera ?? this.camera));
     const hits = this.raycaster.intersectObjects(this.scene.children, true);
     for (const hit of hits) {
       if (hit.object.userData['water']) continue;
@@ -618,8 +634,34 @@ export class ThreeBackend implements IRenderBackend {
 
   dispose(): void {
     this.skeletal.dispose();
+    this.twoD.dispose();
     this.renderer?.dispose();
     this.renderer = null;
+  }
+
+  // ---- G2 2D pipeline ---------------------------------------------------
+  twoDInfo(entityId: string): TwoDEntityInfo | null {
+    return this.twoD.info(entityId);
+  }
+
+  setSpritePreview(entityId: string, preview: SpritePreviewOverride | null): void {
+    this.twoD.setSpritePreview(entityId, preview);
+  }
+
+  twoDStats(): TwoDStats {
+    return this.twoD.stats();
+  }
+
+  setTwoDCameraOverride(override: TwoDCameraOverride | null): void {
+    this.twoD.setCameraOverride(override);
+  }
+
+  twoDActive(): boolean {
+    return this.twoD.active;
+  }
+
+  twoDCameraState(): { x: number; y: number; zoom: number; viewHeight: number } {
+    return this.twoD.effectiveCamera();
   }
 
   // ---- G3 skeletal animation -------------------------------------------

@@ -73,6 +73,7 @@
     "toast.loaded": "进度已读取",
     "toast.noSave": "没有存档",
     "toast.pickup": "获得 {item} ×{count}",
+    "toast.respawn": "已重生（死亡 {deaths} 次）",
     "toast.questComplete": "任务完成：{title}",
     "toast.restarted": "已重新开始",
     "toast.saveFailed": "保存失败：{error}",

@@ -163,7 +163,7 @@ async function main(): Promise<void> {
     }
     const candidates = assetIndex[assetId]
       ? [`assets/${assetIndex[assetId]}`]
-      : [`assets/${assetId}.glb`, `assets/${assetId}.gltf`];
+      : [`assets/${assetId}.glb`, `assets/${assetId}.gltf`, `assets/${assetId}.png`, `assets/${assetId}.webp`, `assets/${assetId}.jpg`];
     let bytes: Uint8Array | null = null;
     for (const url of candidates) {
       try {
@@ -470,6 +470,24 @@ async function main(): Promise<void> {
     ];
   let winStage = 0;
   let autoInteracted = false;
+  // G2: 2D scenes declare a deterministic auto-play script
+  // (settings.autoScript: [{hold:[actions], frames, press?}]).
+  const autoScriptRaw = runtime.renderScene?.settings?.['autoScript'];
+  const autoScript = Array.isArray(autoScriptRaw)
+    ? (autoScriptRaw as { hold?: string[]; press?: string[]; frames: number }[])
+    : null;
+  let autoScriptIdx = 0;
+  let autoScriptLeft = 0;
+  // G2: settings.autoBot='platformer' — a small deterministic demo bot:
+  // run right, jump when blocked / enemy ahead / walked off an edge
+  // (coyote jump), hold jump while rising.
+  const autoBot = runtime.renderScene?.settings?.['autoBot'] === 'platformer';
+  const autoBotTargetX = typeof runtime.renderScene?.settings?.['autoBotTargetX'] === 'number'
+    ? (runtime.renderScene.settings['autoBotTargetX'] as number)
+    : Number.POSITIVE_INFINITY;
+  let botLastX = 0;
+  let botStalled = 0;
+  let botWasGrounded = true;
 
   (window as unknown as Record<string, unknown>)['__aetherPlayerState'] = () => ({
     locale: settings.locale,
@@ -491,18 +509,57 @@ async function main(): Promise<void> {
     },
     playerPos: runtime.player ? { ...runtime.player.position } : null,
     playerAnimState: runtime.player?.animState ?? null,
+    // G2: 2D session evidence for tests/diagnostics.
+    twoD: runtime.twoDState(),
+    twoDRender: backend.twoDStats(),
     renderStats: backend.stats(),
   });
 
   let last = performance.now();
   let switching = false;
+  let syncing = false;
   const loop = (now: number) => {
     requestAnimationFrame(loop);
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
 
     let frameInput: InputFrame = input.poll();
-    if (auto && runtime.player) {
+    if (auto && runtime.twoD && autoBot) {
+      for (let i = 0; i < 600; i++) {
+        const s = runtime.twoDState()!;
+        const dir = s.playerPos.x < autoBotTargetX ? 1 : -1;
+        const held = new Set<string>([dir > 0 ? 'moveRight' : 'moveLeft']);
+        const pressed = new Set<string>();
+        const enemyAhead = s.enemies.some((e) => (e.x - s.playerPos.x) * dir > 0.4 && (e.x - s.playerPos.x) * dir < 2.2 && Math.abs(e.y - s.playerPos.y) < 1.2);
+        const walkedOff = botWasGrounded && !s.grounded && s.vy <= 0;
+        if ((s.grounded && (botStalled >= 3 || enemyAhead)) || walkedOff) {
+          pressed.add('jump');
+          held.add('jump');
+        } else if (!s.grounded && s.vy > 0) {
+          held.add('jump');
+        }
+        botWasGrounded = s.grounded;
+        runtime.step(1 / 60, { held: held as Set<never>, pressed: pressed as Set<never>, lookYaw: 0, lookPitch: 0 });
+        const nx = runtime.twoDState()!.playerPos.x;
+        botStalled = Math.abs(nx - botLastX) < 0.001 ? botStalled + 1 : 0;
+        botLastX = nx;
+      }
+      frameInput = { held: new Set(), pressed: new Set(), lookYaw: 0, lookPitch: 0 };
+    } else if (auto && runtime.twoD && autoScript) {
+      for (let i = 0; i < 600; i++) {
+        const seg = autoScript[autoScriptIdx];
+        if (!seg) break;
+        if (autoScriptLeft <= 0) autoScriptLeft = Math.max(1, seg.frames);
+        const held = new Set(seg.hold ?? []) as Set<never>;
+        const pressed = autoScriptLeft === Math.max(1, seg.frames)
+          ? new Set(seg.press ?? []) as Set<never>
+          : new Set<never>();
+        runtime.step(1 / 60, { held, pressed, lookYaw: 0, lookPitch: 0 });
+        autoScriptLeft--;
+        if (autoScriptLeft <= 0) autoScriptIdx++;
+      }
+      frameInput = { held: new Set(), pressed: new Set(), lookYaw: 0, lookPitch: 0 };
+    } else if (auto && runtime.player) {
       for (let i = 0; i < 300; i++) {
         const p = runtime.player.position;
         let target: { x: number; z: number } | null = null;
@@ -562,6 +619,9 @@ async function main(): Promise<void> {
       } else if (ev.type === 'message') {
         toast(resolveText(ev.text));
         pushSubtitle('msg', resolveText(ev.text), 'dialogue', 3600);
+      } else if (ev.type === 'playerRespawn') {
+        toast(t('toast.respawn', { deaths: ev.deaths }));
+        pushSubtitle('sfx.respawn', 'sfx.respawn', 'sfx', 1800);
       } else if (ev.type === 'npcTalk') {
         const name = npcNameKeys.has(ev.displayName) ? t(npcNameKeys.get(ev.displayName)!) : ev.displayName;
         const line = t('npc.villager.line');
@@ -579,7 +639,17 @@ async function main(): Promise<void> {
     updateHud();
     renderSubtitles();
     if (runtime.renderScene) {
-      void backend.syncScene(runtime.renderScene, resolveAsset).then(() => backend.render());
+      // Guard against overlapping syncs: scene sync is async (asset
+      // loads); launching one per frame piles up redundant work and
+      // delays first complete sync. Render every frame with the
+      // latest synced state.
+      if (!syncing) {
+        syncing = true;
+        void backend.syncScene(runtime.renderScene, resolveAsset)
+          .catch(() => { /* sync errors surface via backend stats */ })
+          .finally(() => { syncing = false; });
+      }
+      backend.render();
     }
   };
 

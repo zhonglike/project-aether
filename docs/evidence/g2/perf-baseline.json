@@ -1,0 +1,11 @@
+{
+  "renderer": "SwiftShader (software WebGL2, headless Chrome) — GPU NOT VERIFIED",
+  "tilemap": "200x60",
+  "sprites": 303,
+  "tileQuads": 587,
+  "frameMsAvg": 21.63,
+  "frameMsP95": 75.1,
+  "drawCalls": 105,
+  "triangles": 2548,
+  "fps": 11
+}

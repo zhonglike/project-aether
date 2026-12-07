@@ -131,6 +131,7 @@ the manifest `platforms` section.
 | [15-version-management](ai-authoring/15-version-management.md) | Versions: snapshots, non-destructive rollback, migrations, compatibility checks, audit |
 | [16-disaster-recovery](ai-authoring/16-disaster-recovery.md) | Backups: verified cuts, content-addressed storage, restore with recovery points and permission tombstones, drills, retention |
 | [17-skeletal-animation](ai-authoring/17-skeletal-animation.md) | Skeletal animation: glTF skins/clips, Animator component, state machines, root motion, M0 commands |
+| [18-2d-pipeline](ai-authoring/18-2d-pipeline.md) | 2D pipeline: sprites/sheets, tilemaps, frame animation on the G3 state machine, platformer runtime, editor level panel |
 
 A complete worked game built by following this guide (the self-scored exam
 dogfood) lives in `ai-authoring/examples/exam-adventure/` with evidence under

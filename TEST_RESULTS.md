@@ -2,6 +2,22 @@
 
 只记真实执行过的测试。格式：日期 / 阶段 / 命令 / 结果 / 证据路径。
 
+## 2026-12-07 — G2 2D 管线
+
+| # | 命令 | 结果 | 证据 |
+|---|---|---|---|
+| G2-1 | pnpm --filter @aether/two-d test | 27/27 通过（含浮点尘埃回归测试） | packages/two-d/test/two-d.test.ts |
+| G2-2 | pnpm --filter @aether/engine-core test | 269/269 通过（257+12 新增） | packages/engine-core/test/two-d.test.ts |
+| G2-3 | pnpm --filter @aether/runtime test | 64/64 通过 | packages/runtime/test/twod.test.ts |
+| G2-4 | pnpm --filter @aether/renderer test | 20/20 通过 | packages/renderer/test/two-d.test.ts |
+| G2-5 | pnpm --filter @aether/asset-pipeline test | 21/21 通过（需 CHROME env；无 env 时缩略图 spawn ENOENT，环境问题记录保留） | packages/asset-pipeline |
+| G2-6 | pnpm --filter @aether/localization test | 18/18 通过（zh/en 键对等） | packages/localization |
+| G2-7 | tsx tests/e2e-g2-twod.mts | ALL PASS（M0 拒绝/M18+M28 精确恢复/穿隧/往返/无残留/故障注入；模拟 0.83ms/步） | docs/evidence/g2/e2e-g2-twod.json |
+| G2-8 | tsx tests/e2e-g2-browser.mts | PASS（玩家通关；性能 avg≈16–24ms/p95≈70–78ms SwiftShader；编辑器绘制 revision 8→9） | docs/evidence/g2/perf-baseline.json、g2-01..03 截图 |
+| G2-9 | 回归：animation test + e2e-g3-animation | 18/18 + ALL PASS | tests/e2e-g3-animation.mts |
+| G2-10 | 回归：multiplayer test + e2e-m34-multiplayer | 28/28 + PASS | tests/e2e-m34-multiplayer.mts |
+| G2-11 | typecheck（engine-core/two-d/runtime/renderer/asset-pipeline/player/editor） | 全部 exit 0 | — |
+
 ## 2026-12-07 — G3 骨骼动画
 
 | # | 命令 | 结果 | 证据 |

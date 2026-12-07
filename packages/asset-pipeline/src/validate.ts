@@ -1,5 +1,7 @@
 // Per-format validation with specific rejection reasons + metadata extraction.
 import { inspectGltfAnimation } from '@aether/animation';
+import { inspectSpriteSheet } from '@aether/two-d';
+import type { SpriteSheetDef } from '@aether/engine-core';
 
 /**
  * G3: deep skin/clip integrity. Corrupt skins (bad IBM, joint indices
@@ -49,7 +51,36 @@ function pass(metadata: Record<string, unknown>, dependencies: string[] = [], wa
   return { ok: true, errors: [], warnings, metadata, dependencies };
 }
 
-export function validateAsset(format: AssetFormat, bytes: Uint8Array): ValidationResult {
+export function validateAsset(format: AssetFormat, bytes: Uint8Array, spriteSheet?: unknown): ValidationResult {
+  const base = validateAssetFormat(format, bytes);
+  if (!base.ok || spriteSheet === undefined) return base;
+  // G2: sprite-sheet slicing validation against the real image dims.
+  // A sheet that does not fit the image is an import error naming the
+  // defect; valid sheets record slicing metadata for the editor.
+  if (format !== 'png' && format !== 'jpeg' && format !== 'webp') {
+    return fail([`spriteSheet metadata requires an image asset, got format '${format}'`], base.metadata, base.dependencies);
+  }
+  const width = base.metadata['width'];
+  const height = base.metadata['height'];
+  if (typeof width !== 'number' || typeof height !== 'number') {
+    return fail(['image dimensions unavailable for sprite-sheet validation'], base.metadata, base.dependencies);
+  }
+  const inspection = inspectSpriteSheet({ width, height }, spriteSheet as SpriteSheetDef);
+  if (!inspection.ok) return fail(inspection.errors, base.metadata, base.dependencies);
+  return pass({
+    ...base.metadata,
+    spriteSheet: {
+      frameWidth: (spriteSheet as SpriteSheetDef).frameWidth,
+      frameHeight: (spriteSheet as SpriteSheetDef).frameHeight,
+      columns: (spriteSheet as SpriteSheetDef).columns,
+      rows: inspection.rows,
+      frameCount: inspection.frameCount,
+      animations: inspection.animations,
+    },
+  }, base.dependencies, base.warnings);
+}
+
+function validateAssetFormat(format: AssetFormat, bytes: Uint8Array): ValidationResult {
   switch (format) {
     case 'glb': return validateGlb(bytes);
     case 'gltf': return validateGltf(bytes);

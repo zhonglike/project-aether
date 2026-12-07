@@ -345,5 +345,88 @@ export function builtinRegistry(): ComponentRegistry {
       rootMotion: { type: 'boolean', default: false },
     },
   });
+  // ---- G2 2D pipeline (2.3.0) -------------------------------------------
+  r.register({
+    type: 'SpriteRenderer',
+    fields: {
+      texture: { type: 'assetRef', default: { assetId: '' } },
+      // SpriteSheetDef (see two-d.ts) or null for a single-frame sprite.
+      sheet: { type: 'any', default: null },
+      // Current sheet animation name ('' = static frame).
+      animation: { type: 'string', default: '' },
+      frame: { type: 'number', default: 0, min: 0 },
+      flipX: { type: 'boolean', default: false },
+      flipY: { type: 'boolean', default: false },
+      // Render layer name; order comes from settings.twoD.layers.
+      layer: { type: 'string', default: 'Default' },
+      orderInLayer: { type: 'number', default: 0 },
+      // Sort by world Y within the layer (lower Y draws on top).
+      ySort: { type: 'boolean', default: false },
+      pivotX: { type: 'number', default: 0.5, min: 0, max: 1 },
+      pivotY: { type: 'number', default: 0.5, min: 0, max: 1 },
+      playing: { type: 'boolean', default: true },
+      speed: { type: 'number', default: 1, min: 0 },
+      color: { type: 'color', default: '#ffffff' },
+    },
+  });
+  r.register({
+    type: 'Tilemap',
+    fields: {
+      // TilesetDef (see two-d.ts) or null until authored.
+      tileset: { type: 'any', default: null },
+      // Tileset texture asset; empty = untextured (palette-colored tiles).
+      texture: { type: 'assetRef', default: { assetId: '' } },
+      width: { type: 'number', default: 1, min: 1 },
+      height: { type: 'number', default: 1, min: 1 },
+      tileSize: { type: 'number', default: 1, min: 0.01 },
+      layers: { type: 'any', default: [{ name: 'ground', collision: true, tiles: [0] }] },
+    },
+  });
+  r.register({
+    type: 'Camera2D',
+    fields: {
+      zoom: { type: 'number', default: 1, min: 0.01 },
+      // World units visible vertically at zoom 1.
+      viewHeight: { type: 'number', default: 12, min: 0.1 },
+      followEntityId: { type: 'string', default: '' },
+      // 0 = instant follow, 1 = never catches up (lerp factor per second-ish).
+      smoothing: { type: 'number', default: 0.12, min: 0, max: 1 },
+      bounds: { type: 'any', default: null },
+      offsetX: { type: 'number', default: 0 },
+      offsetY: { type: 'number', default: 0 },
+    },
+  });
+  r.register({
+    type: 'Collider2D',
+    fields: {
+      shape: { type: 'string', default: 'aabb' }, // aabb|circle
+      sizeX: { type: 'number', default: 1, min: 0.01 },
+      sizeY: { type: 'number', default: 1, min: 0.01 },
+      radius: { type: 'number', default: 0.5, min: 0.01 },
+      offsetX: { type: 'number', default: 0 },
+      offsetY: { type: 'number', default: 0 },
+      isTrigger: { type: 'boolean', default: false },
+    },
+  });
+  r.register({
+    type: 'CharacterController2D',
+    fields: {
+      moveSpeed: { type: 'number', default: 6, min: 0 },
+      jumpSpeed: { type: 'number', default: 13, min: 0 },
+      gravity: { type: 'number', default: 30, min: 0 },
+      maxFallSpeed: { type: 'number', default: 22, min: 0 },
+      coyoteTime: { type: 'number', default: 0.1, min: 0 },
+      jumpBufferTime: { type: 'number', default: 0.12, min: 0 },
+    },
+  });
+  r.register({
+    type: 'MovingPlatform2D',
+    fields: {
+      // Waypoints [{x,y}] in world space; platform moves between them.
+      points: { type: 'any', default: [] },
+      speed: { type: 'number', default: 2, min: 0 },
+      pingpong: { type: 'boolean', default: true },
+    },
+  });
   return r;
 }

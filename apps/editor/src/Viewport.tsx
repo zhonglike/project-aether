@@ -39,6 +39,15 @@ export function Viewport() {
       setPreview: (entityId: string, preview: unknown) => backend.setAnimationPreview(entityId, preview as never),
       stats: () => backend.animationStats(),
     };
+    // G2: 2D panel bridge (info/stats + local camera override + sprite preview).
+    (window as unknown as Record<string, unknown>)['__aetherTwoD'] = {
+      info: (entityId: string) => backend.twoDInfo(entityId),
+      setSpritePreview: (entityId: string, preview: unknown) => backend.setSpritePreview(entityId, preview as never),
+      stats: () => backend.twoDStats(),
+      setCameraOverride: (override: unknown) => backend.setTwoDCameraOverride(override as never),
+      active: () => backend.twoDActive(),
+      cameraState: () => backend.twoDCameraState(),
+    };
     let raf = 0;
     let disposed = false;
     void (async () => {
@@ -61,6 +70,40 @@ export function Viewport() {
       if (camPos) cam.position.set(camPos[0]!, camPos[1]!, camPos[2]!);
       if (camTarget) controls.target.set(camTarget[0]!, camTarget[1]!, camTarget[2]!);
       controls.enableDamping = true;
+      // G2: 2D viewport navigation — wheel zooms, Alt/middle-drag pans
+      // (writes the local camera override; never scene data).
+      const onWheel2D = (ev: WheelEvent) => {
+        if (!backend.twoDActive()) return;
+        ev.preventDefault();
+        const cam = backend.twoDCameraState();
+        const zoom = Math.min(16, Math.max(0.1, cam.zoom * Math.exp(-ev.deltaY * 0.0012)));
+        backend.setTwoDCameraOverride({ x: cam.x, y: cam.y, zoom, viewHeight: cam.viewHeight });
+      };
+      let panStart: { px: number; py: number; camX: number; camY: number; wpp: number } | null = null;
+      const onPointerDown2D = (ev: PointerEvent) => {
+        if (!backend.twoDActive()) return;
+        if (!(ev.button === 1 || (ev.button === 0 && ev.altKey))) return;
+        const cam = backend.twoDCameraState();
+        panStart = {
+          px: ev.clientX, py: ev.clientY, camX: cam.x, camY: cam.y,
+          wpp: (cam.viewHeight / cam.zoom) / Math.max(1, canvas.clientHeight),
+        };
+        canvas.setPointerCapture(ev.pointerId);
+      };
+      const onPointerMove2D = (ev: PointerEvent) => {
+        if (!panStart) return;
+        const cam = backend.twoDCameraState();
+        backend.setTwoDCameraOverride({
+          x: panStart.camX - (ev.clientX - panStart.px) * panStart.wpp,
+          y: panStart.camY + (ev.clientY - panStart.py) * panStart.wpp,
+          zoom: cam.zoom, viewHeight: cam.viewHeight,
+        });
+      };
+      const onPointerUp2D = () => { panStart = null; };
+      canvas.addEventListener('wheel', onWheel2D, { passive: false });
+      canvas.addEventListener('pointerdown', onPointerDown2D);
+      canvas.addEventListener('pointermove', onPointerMove2D);
+      canvas.addEventListener('pointerup', onPointerUp2D);
       // M9 gizmo: TransformControls on a proxy at the selection centroid.
       // Drag = local preview only; release commits one transaction; Esc cancels.
       const proxy = new THREE.Object3D();
@@ -138,8 +181,14 @@ export function Viewport() {
       const ro = new ResizeObserver(resize);
       if (canvas.parentElement) ro.observe(canvas.parentElement);
       let lastStats = 0;
+      let wasTwoD = false;
       const loop = () => {
         if (disposed) return;
+        // G2: in 2D scenes the ortho camera owns the view; orbit off.
+        const twoD = backend.twoDActive();
+        if (twoD) controls.enabled = false;
+        else if (wasTwoD) controls.enabled = true;
+        wasTwoD = twoD;
         controls.update();
         backend.render();
         const now = performance.now();
@@ -154,6 +203,10 @@ export function Viewport() {
         ro.disconnect();
         gizmo.dispose();
         controls.dispose();
+        canvas.removeEventListener('wheel', onWheel2D);
+        canvas.removeEventListener('pointerdown', onPointerDown2D);
+        canvas.removeEventListener('pointermove', onPointerMove2D);
+        canvas.removeEventListener('pointerup', onPointerUp2D);
       };
     })();
     return () => {
