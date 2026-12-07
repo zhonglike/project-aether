@@ -588,6 +588,16 @@ importers:
         specifier: ^24.0.0
         version: 24.19.4
 
+  packages/racing:
+    dependencies:
+      '@aether/engine-core':
+        specifier: workspace:*
+        version: link:../engine-core
+    devDependencies:
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.19.4
+
   packages/renderer:
     dependencies:
       '@aether/animation':
