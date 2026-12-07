@@ -200,7 +200,7 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
   server.registerTool('aether_capabilities', {
     description: 'Query real engine capabilities from the registry-generated manifest: M0 commands (type, required capability, params), components, platform states, verification areas and limits. Listing a capability does not grant permission to use it.',
     inputSchema: {
-      area: z.enum(['commands', 'components', 'platforms', 'verification', 'cards', 'rpg', 'all']).optional()
+      area: z.enum(['commands', 'components', 'platforms', 'verification', 'cards', 'rpg', 'agent', 'all']).optional()
         .describe('Which manifest area to return (default: summary + commands)'),
       query: z.string().optional().describe('Substring filter for command types'),
     },
@@ -223,6 +223,7 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
     if (area === 'verification' || area === 'all') result['verification'] = manifest['verification'];
     if (area === 'cards' || area === 'all') result['cards'] = manifest['cards'];
     if (area === 'rpg' || area === 'all') result['rpg'] = manifest['rpg'];
+    if (area === 'agent' || area === 'all') result['agentIntegration'] = manifest['agentIntegration'];
     return { result, outcome: 'ok', grantId: 'none' };
   }));
 

@@ -3,7 +3,7 @@
 // Regenerate: ./node_modules/.bin/tsx tools/generate-mcp-tools.mts
 // Drift check: ./node_modules/.bin/tsx tools/generate-mcp-tools.mts --check
 
-export const MCP_CATALOG_MANIFEST_SHA256 = '409248ef6ce22e12a38fe04bb2ff95e93a82e5a95f48d8519834e1172a5339fa';
+export const MCP_CATALOG_MANIFEST_SHA256 = '8ec115852791f45dac33f4845cea983463243e650d5fe752b04aa15d657049af';
 export const MCP_CATALOG_ENGINE_VERSION = '2.2.0';
 
 export interface McpCommandCatalogEntry {
