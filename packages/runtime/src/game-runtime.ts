@@ -28,6 +28,9 @@ import {
 } from '@aether/scripting';
 import { RuntimeCommandSink, createRuntimeHost, type RuntimeScriptBridge, type Vec3Like } from './scripting.js';
 import type { ScriptSaveState } from './game-state.js';
+import { TwoDSession, isTwoDScene } from './twod-session.js';
+
+export const CAMERA2D_ENTITY_ID = '__camera2d';
 
 export const PLAYER_ENTITY_ID = '__player';
 export const CAMERA_ENTITY_ID = '__camera';
@@ -40,7 +43,8 @@ export type GameEvent =
   | { type: 'trigger'; entityId: string; action: string; message: string }
   | { type: 'sceneSwitch'; targetScene: string }
   | { type: 'npcTalk'; entityId: string; displayName: string }
-  | { type: 'message'; text: string };
+  | { type: 'message'; text: string }
+  | { type: 'playerRespawn'; reason: 'fall' | 'enemy'; deaths: number };
 
 export interface InteractTarget {
   entityId: string;
@@ -168,6 +172,8 @@ export class GameRuntime {
   private lastInput: InputFrame | null = null;
   // G3 skeletal animation: deterministic animator runtimes per entity.
   private animators = new Map<string, AnimatorRuntime>();
+  // G2 2D pipeline: platformer session when the scene is 2D.
+  twoD: TwoDSession | null = null;
   private animationClipMap = new Map<string, AnimClipInfo[]>();
   /** Explicit animation setup failures (never silent). */
   readonly animationErrors: { entityId: string; message: string }[] = [];
@@ -181,9 +187,18 @@ export class GameRuntime {
   }
 
   animatorState(entityId: string): { state: string; stateTime: number; params: Record<string, number | boolean>; history: string[] } | null {
+    if (this.twoD && entityId === PLAYER_ENTITY_ID) {
+      const s = this.twoD.animatorState();
+      return s ? { state: s.state, stateTime: 0, params: s.params, history: s.history } : null;
+    }
     const rt = this.animators.get(entityId);
     if (!rt) return null;
     return { state: rt.state, stateTime: rt.time, params: rt.paramsSnapshot(), history: rt.history.map((h) => h.state) };
+  }
+
+  /** G2: public 2D session state (null for 3D scenes). */
+  twoDState(): ReturnType<TwoDSession['state']> | null {
+    return this.twoD ? this.twoD.state() : null;
   }
 
   private buildAnimator(entityId: string, animator: Record<string, unknown> | undefined, assetId: string): void {
@@ -300,6 +315,52 @@ export class GameRuntime {
         };
         this.state.registerQuest(def);
       }
+    }
+
+    // G2: 2D scenes run the platformer session instead of the Rapier
+    // world. Quests (above), scripts, save/load and events stay shared.
+    this.twoD = null;
+    if (isTwoDScene(scene)) {
+      this.twoD = new TwoDSession(scene);
+      const startEntity = Object.values(scene.entities).find((e) => e.components['PlayerStart']);
+      const spawnPos = this.twoD.playerPos;
+      const avatar: EntityData = {
+        id: PLAYER_ENTITY_ID, name: 'Player', parentId: null, tags: ['player'],
+        components: {
+          Transform: { position: { x: spawnPos.x, y: spawnPos.y, z: 0 }, rotation: { x: 0, y: 0, z: 0 }, scale: { x: 1, y: 1, z: 1 } },
+          ...(startEntity?.components['SpriteRenderer'] ? { SpriteRenderer: structuredClone(startEntity.components['SpriteRenderer']) } : {}),
+          ...(startEntity?.components['Animator'] ? { Animator: structuredClone(startEntity.components['Animator']) } : {}),
+          ...(startEntity?.components['Collider2D'] ? { Collider2D: structuredClone(startEntity.components['Collider2D']) } : {}),
+        },
+      };
+      this.renderScene.entities[PLAYER_ENTITY_ID] = avatar;
+      if (startEntity && this.renderScene.entities[startEntity.id]) {
+        this.renderScene.entities[startEntity.id]!.visible = false;
+      }
+      const camEntity = Object.values(scene.entities).find((e) => e.components['Camera2D']);
+      this.renderScene.entities[CAMERA2D_ENTITY_ID] = {
+        id: CAMERA2D_ENTITY_ID, name: 'Game Camera 2D', parentId: null, tags: [],
+        components: {
+          Transform: { position: { x: spawnPos.x, y: spawnPos.y, z: 10 }, rotation: { x: 0, y: 0, z: 0 }, scale: { x: 1, y: 1, z: 1 } },
+          Camera2D: camEntity ? structuredClone(camEntity.components['Camera2D']!) : { zoom: 1, viewHeight: 12, followEntityId: '__player', smoothing: 0.12, bounds: null, offsetX: 0, offsetY: 0 },
+        },
+      };
+      // Interactables/triggers lists (save consistency + hideConsumed).
+      this.interactables = [];
+      this.triggers = [];
+      for (const e of Object.values(scene.entities)) {
+        const inter = deriveInteractable(e);
+        if (inter) this.interactables.push(inter);
+        const trig = deriveTrigger(e);
+        if (trig) this.triggers.push(trig);
+      }
+      this.hideConsumed();
+      this.initScripts(scene);
+      this.phase = 'running';
+      this.syncRenderScene();
+      this.loadCount++;
+      this.dispatchScriptEvent({ eventId: `start:${this.sceneId}:${this.loadCount}`, type: 'start', payload: {} });
+      return;
     }
 
     // Physics world + player body.
@@ -1091,6 +1152,23 @@ export class GameRuntime {
 
   /** Advance the simulation by frame dt (fixed-step internally). */
   step(frameDt: number, input: InputFrame): void {
+    if (this.twoD) {
+      if (this.phase !== 'running') return;
+      if (input.pressed.has('pause')) {
+        this.phase = 'paused';
+        this.twoD.onLifecycle();
+        return;
+      }
+      this.accumulator += Math.min(frameDt, 0.25);
+      let first = true;
+      while (this.accumulator >= FIXED_DT) {
+        this.fixedStep2D(FIXED_DT, first ? input : { ...input, pressed: new Set(), lookYaw: 0, lookPitch: 0 });
+        first = false;
+        this.accumulator -= FIXED_DT;
+      }
+      this.syncRenderScene();
+      return;
+    }
     if (this.phase !== 'running' || !this.player || !this.world) return;
     if (input.pressed.has('pause')) {
       this.phase = 'paused';
@@ -1160,7 +1238,62 @@ export class GameRuntime {
     }
   }
 
+  private fixedStep2D(dt: number, input: InputFrame): void {
+    const session = this.twoD!;
+    this.state.playTimeSec += dt;
+    this.lastInput = input;
+    this.stepCount++;
+    for (const ev of session.step(dt, input)) {
+      if (ev.type === 'pickup') {
+        const count = ev.itemId ? this.state.addItem(ev.itemId) : 0;
+        if (ev.itemId) this.events.push({ type: 'pickup', entityId: ev.entityId, itemId: ev.itemId, count });
+        const entry = this.interactables.find((i) => i.entityId === ev.entityId);
+        if (entry?.once) {
+          this.state.consumedInteractables.add(ev.entityId);
+          this.hideConsumed();
+        }
+        this.emitQuestCompletions(this.state.refreshQuests());
+        this.playSfx('pickup');
+      } else if (ev.type === 'trigger') {
+        this.events.push({ type: 'trigger', entityId: ev.entityId, action: ev.action, message: ev.message });
+        if (ev.message) this.events.push({ type: 'message', text: ev.message });
+        if (ev.action === 'questComplete' && ev.questId) {
+          this.emitQuestCompletions(this.state.forceCompleteQuest(ev.questId));
+        } else if (ev.action === 'sceneSwitch' && ev.targetScene) {
+          this.pendingSceneSwitch = ev.targetScene;
+          this.events.push({ type: 'sceneSwitch', targetScene: ev.targetScene });
+        }
+        this.playSfx('trigger');
+      } else if (ev.type === 'playerRespawn') {
+        this.events.push({ type: 'playerRespawn', reason: ev.reason, deaths: ev.deaths });
+        this.playSfx('respawn');
+      }
+    }
+    // Reach quests (2D distance; target Y from its Transform).
+    const p = session.playerPos;
+    for (const q of this.state.activeQuests()) {
+      if (q.def.objectiveKind === 'reach') {
+        const target = this.renderScene?.entities[q.def.targetId];
+        const tp = target?.components['Transform']?.['position'] as { x?: number; y?: number } | undefined;
+        if (tp && Math.hypot(p.x - (tp.x ?? 0), p.y - (tp.y ?? 0)) <= 1.5) {
+          this.emitQuestCompletions(this.state.advanceObjective('reach', q.def.targetId));
+        }
+      }
+    }
+    this.drainEventsToScripts();
+    if (this.scriptInstances.size > 0) {
+      for (const action of input.pressed) {
+        this.dispatchScriptEvent({ eventId: `input-${this.stepCount}-${action}`, type: 'input', payload: { action } });
+      }
+      this.dispatchScriptEvent({
+        eventId: `tick-${this.stepCount}`, type: 'tick',
+        payload: { dt, time: this.state.playTimeSec },
+      });
+    }
+  }
+
   currentInteractTarget(): InteractTarget | null {
+    if (this.twoD) return null; // 2D pickups collect on touch
     if (!this.player) return null;
     const p = this.player.position;
     let best: InteractTarget | null = null;
@@ -1228,8 +1361,18 @@ export class GameRuntime {
     }
   }
 
-  pause(): void { if (this.phase === 'running') this.phase = 'paused'; }
-  resume(): void { if (this.phase === 'paused') this.phase = 'running'; }
+  pause(): void {
+    if (this.phase === 'running') {
+      this.phase = 'paused';
+      this.twoD?.onLifecycle();
+    }
+  }
+  resume(): void {
+    if (this.phase === 'paused') {
+      this.phase = 'running';
+      this.twoD?.onLifecycle();
+    }
+  }
   stop(): void { this.phase = 'stopped'; }
 
   /** Restart the current scene from scratch (fresh state). */
@@ -1240,13 +1383,18 @@ export class GameRuntime {
   // ---- Save / load ---------------------------------------------------------
 
   save(storage: SaveStorage, slot = 'slot1'): SaveData {
-    if (!this.player) throw new Error('runtime not loaded');
-    const data = this.state.serialize(this.sceneId, {
-      position: { ...this.player.position },
-      yaw: this.player.yaw,
-      pitch: this.player.pitch,
-      cameraMode: this.player.cameraMode,
-    });
+    if (!this.player && !this.twoD) throw new Error('runtime not loaded');
+    const data = this.state.serialize(this.sceneId, this.twoD
+      ? {
+        position: { x: this.twoD.playerPos.x, y: this.twoD.playerPos.y, z: 0 },
+        yaw: 0, pitch: 0, cameraMode: 'third' as const,
+      }
+      : {
+        position: { ...this.player!.position },
+        yaw: this.player!.yaw,
+        pitch: this.player!.pitch,
+        cameraMode: this.player!.cameraMode,
+      });
     if (this.scriptInstances.size > 0 || this.scriptOverrides.size > 0 || this.scriptPersistentFields.size > 0) {
       data.scriptState = this.collectScriptState();
     }
@@ -1287,6 +1435,10 @@ export class GameRuntime {
     if (data.objective !== undefined) this.objective = data.objective;
     this.player?.teleport(data.player.position, data.player.yaw, data.player.pitch);
     if (this.player) this.player.cameraMode = data.player.cameraMode;
+    if (this.twoD) {
+      this.twoD.teleportPlayer({ x: data.player.position.x, y: data.player.position.y });
+      this.twoD.onLifecycle();
+    }
     this.hideConsumed();
     this.syncRenderScene();
     return data;
@@ -1295,6 +1447,10 @@ export class GameRuntime {
   // ---- Rendering sync --------------------------------------------------------
 
   private syncRenderScene(): void {
+    if (this.twoD) {
+      if (this.renderScene) this.twoD.syncRenderScene(this.renderScene, PLAYER_ENTITY_ID, CAMERA2D_ENTITY_ID);
+      return;
+    }
     if (!this.renderScene || !this.player || !this.world) return;
     // Dynamic rigidbodies.
     this.world.syncToScene(this.renderScene);

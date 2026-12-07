@@ -374,6 +374,8 @@ export function builtinRegistry(): ComponentRegistry {
     fields: {
       // TilesetDef (see two-d.ts) or null until authored.
       tileset: { type: 'any', default: null },
+      // Tileset texture asset; empty = untextured (palette-colored tiles).
+      texture: { type: 'assetRef', default: { assetId: '' } },
       width: { type: 'number', default: 1, min: 1 },
       height: { type: 'number', default: 1, min: 1 },
       tileSize: { type: 'number', default: 1, min: 0.01 },

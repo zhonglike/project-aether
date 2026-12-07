@@ -73,6 +73,7 @@
     "toast.loaded": "Progress loaded",
     "toast.noSave": "No save found",
     "toast.pickup": "Picked up {item} ×{count}",
+    "toast.respawn": "Respawned (deaths: {deaths})",
     "toast.questComplete": "Quest complete: {title}",
     "toast.restarted": "Restarted",
     "toast.saveFailed": "Save failed: {error}",

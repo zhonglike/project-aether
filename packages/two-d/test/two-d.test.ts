@@ -268,6 +268,28 @@ describe('tilemap + swept collision', () => {
     expect(r3.y).toBeCloseTo(1.5, 12);
   });
 
+  it('resting mover with float-dust bottom edge crosses tile boundaries freely', () => {
+    // Regression: cy-hy = 1.4-0.4 = 0.9999999999999999 in float64.
+    // The floor row must not act as a wall at every tile boundary.
+    const wide = new TilemapRuntime(makeMap([' '.repeat(30), '#'.repeat(30)]), TILESET);
+    let x = 5.5;
+    const y = 1.4;
+    for (let i = 0; i < 300; i++) {
+      const r = moveAabb({ cx: x, cy: y, hx: 0.35, hy: 0.4 }, 0.02, -0.01, wide);
+      expect(r.hitRight).toBe(false);
+      expect(r.hitDown).toBe(true);
+      x = r.x;
+    }
+    expect(x).toBeCloseTo(5.5 + 300 * 0.02, 9);
+    // Same leftwards.
+    for (let i = 0; i < 300; i++) {
+      const r = moveAabb({ cx: x, cy: y, hx: 0.35, hy: 0.4 }, -0.02, -0.01, wide);
+      expect(r.hitLeft).toBe(false);
+      x = r.x;
+    }
+    expect(x).toBeCloseTo(5.5, 9);
+  });
+
   it('ceiling hit and corner sliding', () => {
     const ceil = new TilemapRuntime(makeMap([
       '#####',

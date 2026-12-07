@@ -4,8 +4,7 @@
 // height (early release cuts upward velocity), max fall speed,
 // moving-platform carry. Same input script + same initial state =>
 // identical trajectory (no randomness, no wall clock).
-import { moveAabb, probeGround, type Aabb, type SolidBox } from './collision.js';
-import type { TilemapRuntime } from './tilemap.js';
+import { moveAabb, probeGround, type Aabb, type SolidBox, type TilemapInput } from './collision.js';
 import type { Vec2 } from './coords.js';
 
 export interface CharacterConfig {
@@ -91,7 +90,7 @@ export class CharacterController {
    * ALREADY moved this step; when the character stood on one last
    * step it is carried by that platform's delta before its own move.
    */
-  step(dt: number, input: CharacterInput, tilemap: TilemapRuntime | null, platforms: SolidBox[] = []): CharacterState {
+  step(dt: number, input: CharacterInput, tilemap: TilemapInput, platforms: SolidBox[] = []): CharacterState {
     if (!Number.isFinite(dt) || dt <= 0) throw new Error('dt must be a finite number > 0');
     const s = this.state;
     const cfg = this.config;

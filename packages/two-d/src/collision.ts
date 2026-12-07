@@ -86,8 +86,15 @@ export function circlesOverlap(a: Circle, b: Circle): boolean {
 const EPS = 1e-9;
 
 interface SweepWorld {
-  tilemap: TilemapRuntime | null;
+  tilemaps: TilemapRuntime[];
   solids: SolidBox[];
+}
+
+export type TilemapInput = TilemapRuntime | TilemapRuntime[] | null;
+
+function asTilemaps(input: TilemapInput): TilemapRuntime[] {
+  if (!input) return [];
+  return Array.isArray(input) ? input : [input];
 }
 
 /**
@@ -102,10 +109,12 @@ function sweepX(box: Aabb, dx: number, world: SweepWorld): { dx: number; hit: bo
   const minY = box.cy - box.hy;
   const maxY = box.cy + box.hy;
   // Tiles: scan columns in the swept span, rows overlapped by the box.
-  const tm = world.tilemap;
-  if (tm) {
+  // The perpendicular range is EPS-shrunk: a mover resting exactly on
+  // a floor (bottom edge on a tile boundary, possibly with float
+  // dust) must not treat the floor row as a wall.
+  for (const tm of world.tilemaps) {
     const ts = tm.tileSize;
-    const rows = tm.tileRangeForRect({ minX: box.cx - box.hx, minY, maxX: box.cx + box.hx, maxY });
+    const rows = tm.tileRangeForRect({ minX: box.cx - box.hx, minY: minY + EPS, maxX: box.cx + box.hx, maxY: maxY - EPS });
     const leadX = dir > 0 ? box.cx + box.hx : box.cx - box.hx;
     const startCol = Math.floor((leadX - tm.origin.x) / ts);
     const endCol = Math.floor((leadX + dx - tm.origin.x) / ts);
@@ -144,10 +153,9 @@ function sweepY(box: Aabb, dy: number, world: SweepWorld): { dy: number; hit: bo
   let groundTile = false;
   const minX = box.cx - box.hx;
   const maxX = box.cx + box.hx;
-  const tm = world.tilemap;
-  if (tm) {
+  for (const tm of world.tilemaps) {
     const ts = tm.tileSize;
-    const cols = tm.tileRangeForRect({ minX, minY: box.cy - box.hy, maxX, maxY: box.cy + box.hy });
+    const cols = tm.tileRangeForRect({ minX: minX + EPS, minY: box.cy - box.hy, maxX: maxX - EPS, maxY: box.cy + box.hy });
     const leadY = dir > 0 ? box.cy + box.hy : box.cy - box.hy;
     const startRow = Math.floor((leadY - tm.origin.y) / ts);
     const endRow = Math.floor((leadY + dy - tm.origin.y) / ts);
@@ -188,9 +196,9 @@ function sweepY(box: Aabb, dy: number, world: SweepWorld): { dy: number; hit: bo
  * penetrating a dynamic solid it is pushed out along the smaller
  * penetration axis first.
  */
-export function moveAabb(box: Aabb, dx: number, dy: number, tilemap: TilemapRuntime | null, solids: SolidBox[] = []): MoveResult {
+export function moveAabb(box: Aabb, dx: number, dy: number, tilemap: TilemapInput, solids: SolidBox[] = []): MoveResult {
   if (!Number.isFinite(dx) || !Number.isFinite(dy)) throw new Error('move delta must be finite');
-  const world: SweepWorld = { tilemap, solids };
+  const world: SweepWorld = { tilemaps: asTilemaps(tilemap), solids };
   let cx = box.cx;
   let cy = box.cy;
   // Depenetrate against dynamic solids (e.g. a platform moved into us).
@@ -228,8 +236,9 @@ export function moveAabb(box: Aabb, dx: number, dy: number, tilemap: TilemapRunt
  * circle cannot skip over a tile; each substep resolves penetration
  * by closest-point push-out. Axis order X then Y per substep.
  */
-export function moveCircle(circle: Circle, dx: number, dy: number, tilemap: TilemapRuntime | null, solids: SolidBox[] = []): MoveResult {
+export function moveCircle(circle: Circle, dx: number, dy: number, tilemap: TilemapInput, solids: SolidBox[] = []): MoveResult {
   if (!Number.isFinite(dx) || !Number.isFinite(dy)) throw new Error('move delta must be finite');
+  const tilemaps = asTilemaps(tilemap);
   const dist = Math.hypot(dx, dy);
   const steps = Math.max(1, Math.ceil(dist / (circle.r / 2)));
   const sx = dx / steps;
@@ -245,11 +254,11 @@ export function moveCircle(circle: Circle, dx: number, dy: number, tilemap: Tile
 
   const resolve = (axis: 'x' | 'y'): void => {
     const solidsHere: { rect: { minX: number; minY: number; maxX: number; maxY: number }; box: SolidBox | null }[] = [];
-    if (tilemap) {
-      const r = tilemap.tileRangeForRect({ minX: cx - circle.r, minY: cy - circle.r, maxX: cx + circle.r, maxY: cy + circle.r });
+    for (const tm of tilemaps) {
+      const r = tm.tileRangeForRect({ minX: cx - circle.r + EPS, minY: cy - circle.r + EPS, maxX: cx + circle.r - EPS, maxY: cy + circle.r - EPS });
       for (let ty = r.ty0; ty <= r.ty1; ty++) {
         for (let tx = r.tx0; tx <= r.tx1; tx++) {
-          if (tilemap.isSolid(tx, ty)) solidsHere.push({ rect: tilemap.rectOf(tx, ty), box: null });
+          if (tm.isSolid(tx, ty)) solidsHere.push({ rect: tm.rectOf(tx, ty), box: null });
         }
       }
     }
@@ -298,7 +307,7 @@ export function moveCircle(circle: Circle, dx: number, dy: number, tilemap: Tile
 }
 
 /** True when the AABB rests exactly on solid ground (probe 1mm down). */
-export function probeGround(box: Aabb, tilemap: TilemapRuntime | null, solids: SolidBox[] = []): boolean {
+export function probeGround(box: Aabb, tilemap: TilemapInput, solids: SolidBox[] = []): boolean {
   const r = moveAabb(box, 0, -0.001, tilemap, solids);
   return r.hitDown;
 }

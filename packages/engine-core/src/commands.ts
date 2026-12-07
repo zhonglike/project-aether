@@ -1745,7 +1745,14 @@ export const BUILTIN_COMMANDS: CommandDef[] = [
         height: params['height'],
         tileSize: params['tileSize'],
         layers: structuredClone(params['layers']),
+        ...(params['texture'] !== undefined ? { texture: structuredClone(params['texture']) } : {}),
       };
+    },
+    assetRefs: (params) => {
+      const tex = params['texture'] as { assetId?: unknown; contentHash?: string } | undefined;
+      return tex && typeof tex.assetId === 'string' && tex.assetId !== ''
+        ? [{ assetId: tex.assetId, contentHash: tex.contentHash }]
+        : [];
     },
   },
   {

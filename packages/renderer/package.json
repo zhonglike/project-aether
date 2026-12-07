@@ -14,7 +14,8 @@
     "three": "^0.187.0",
     "@aether/animation": "workspace:*",
     "@aether/engine-core": "workspace:*",
-    "@aether/terrain": "workspace:*"
+    "@aether/terrain": "workspace:*",
+    "@aether/two-d": "workspace:*"
   },
   "devDependencies": {
     "@types/three": "^0.187.0"

@@ -46,10 +46,10 @@ export class AssetPipeline {
   async importAsset(
     bytes: Uint8Array,
     name: string,
-    opts: { availableFiles?: string[]; source?: string } = {},
+    opts: { availableFiles?: string[]; source?: string; spriteSheet?: unknown } = {},
   ): Promise<ImportResult> {
     const format = detectFormat(bytes, name);
-    const validation = validateAsset(format, bytes);
+    const validation = validateAsset(format, bytes, opts.spriteSheet);
     if (!validation.ok) return { ok: false, validation, format };
 
     const contentHash = createHash('sha256').update(bytes).digest('hex');

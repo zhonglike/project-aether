@@ -210,6 +210,34 @@ describe('M2 validation', () => {
     expect(r.errors.join(' ')).toMatch(/CRC/);
   });
 
+  it('G2 sprite sheet: slicing metadata recorded; ill-fitting sheet rejected by name', () => {
+    const png = buildPng(64, 32);
+    const sheet = {
+      frameWidth: 32, frameHeight: 32, columns: 2, rows: 1,
+      animations: [{ name: 'idle', frames: [0, 1], fps: 4, loop: true }],
+    };
+    const ok = validateAsset('png', png, sheet);
+    expect(ok.ok).toBe(true);
+    const meta = ok.metadata['spriteSheet'] as { frameCount: number; animations: { name: string; frames: number }[] };
+    expect(meta.frameCount).toBe(2);
+    expect(meta.animations.map((a) => a.name)).toEqual(['idle']);
+    expect(meta.animations[0]!.frames).toBe(2);
+    // Sheet wider than the image: named rejection.
+    const bad = validateAsset('png', png, { ...sheet, columns: 3 });
+    expect(bad.ok).toBe(false);
+    expect(bad.errors.join(' ')).toMatch(/columns|width/);
+    // Animation referencing a missing frame: named rejection.
+    const badAnim = validateAsset('png', png, {
+      ...sheet, animations: [{ name: 'x', frames: [0, 7], fps: 4, loop: true }],
+    });
+    expect(badAnim.ok).toBe(false);
+    expect(badAnim.errors.join(' ')).toMatch(/frame 7/);
+    // Sheet metadata on a non-image asset: named rejection.
+    const notImage = validateAsset('wav', buildWav(0.1, 8000), sheet);
+    expect(notImage.ok).toBe(false);
+    expect(notImage.errors.join(' ')).toMatch(/requires an image/);
+  });
+
   it('WAV metadata: duration computed from data chunk', () => {
     const r = validateAsset('wav', buildWav(0.5, 8000));
     expect(r.ok).toBe(true);

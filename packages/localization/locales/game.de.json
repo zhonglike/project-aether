@@ -73,6 +73,7 @@
     "toast.loaded": "Fortschritt geladen",
     "toast.noSave": "Kein Spielstand gefunden",
     "toast.pickup": "{item} ×{count} aufgehoben",
+    "toast.respawn": "Wiederbelebt (Tode: {deaths})",
     "toast.questComplete": "Aufgabe abgeschlossen: {title}",
     "toast.restarted": "Neu gestartet",
     "toast.saveFailed": "Speichern fehlgeschlagen: {error}",
