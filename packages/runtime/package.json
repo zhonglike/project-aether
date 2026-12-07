@@ -18,7 +18,8 @@
     "@aether/scripting": "workspace:*",
     "@aether/two-d": "workspace:*",
     "@aether/rpg": "workspace:*",
-    "@aether/cards": "workspace:*"
+    "@aether/cards": "workspace:*",
+    "@aether/racing": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^24.0.0"

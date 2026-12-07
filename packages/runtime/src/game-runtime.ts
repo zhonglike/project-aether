@@ -33,6 +33,7 @@ import { RpgSession, isRpgScene, rpgWorldOf, type RpgEvent } from './rpg-session
 import { CardsSession, isCardsScene, type CardsEvent } from './cards-session.js';
 import { RacingSession, isRacingScene, type RacingSessionEvent } from './racing-session.js';
 import type { DriverInput } from '@aether/physics';
+import { buildRacingView, createAiDriver, type AiDriver, type RacingView } from '@aether/racing';
 
 export const CAMERA2D_ENTITY_ID = '__camera2d';
 
@@ -191,6 +192,11 @@ export class GameRuntime {
   // (3D track scene with settings.racing + RacingEntry entities).
   racing: RacingSession | null = null;
   private racingStepPromise: Promise<void> | null = null;
+  // G5 U3: per-racer AI drivers (rebuilt when raceSeq/track change)
+  // and the in-flight save-slice install (physics rebuild is async).
+  private racingDrivers = new Map<string, AiDriver>();
+  private racingDriverKey = '';
+  private racingRestorePromise: Promise<string | null> | null = null;
   private animationClipMap = new Map<string, AnimClipInfo[]>();
   /** Explicit animation setup failures (never silent). */
   readonly animationErrors: { entityId: string; message: string }[] = [];
@@ -249,7 +255,22 @@ export class GameRuntime {
 
   /** G5: await the in-flight racing fixed step (tests/UI await this). */
   async racingPump(): Promise<void> {
+    if (this.racingRestorePromise) await this.racingRestorePromise;
     if (this.racingStepPromise) await this.racingStepPromise;
+  }
+
+  /** G5: HUD view model for the human racer (null for non-racing scenes). */
+  racingView(): RacingView | null {
+    if (!this.racing) return null;
+    const race = this.racing.race();
+    if (!race) return null;
+    const displayNames: Record<string, string> = {};
+    for (const e of this.racing.entryList) displayNames[e.racerId] = e.displayName;
+    return buildRacingView(race, this.racing.state().vehicles, this.racing.humanRacerId, {
+      displayNames,
+      nowStep: this.racing.mirrorStep,
+      countdownLeft: this.racing.countdownLeftLive,
+    });
   }
 
   private buildAnimator(entityId: string, animator: Record<string, unknown> | undefined, assetId: string): void {
@@ -405,6 +426,9 @@ export class GameRuntime {
     // M0 race state; a fresh race auto-starts on the first track
     // when the scene carries no in-progress race.
     this.racing = null;
+    this.racingDrivers.clear();
+    this.racingDriverKey = '';
+    this.racingRestorePromise = null;
     if (isRacingScene(scene)) {
       this.renderScene = structuredClone(scene);
       this.renderScene.entities[CAMERA_ENTITY_ID] = {
@@ -1508,16 +1532,63 @@ export class GameRuntime {
     };
   }
 
+  /**
+   * G5 U3 AI driver provisioning. Drivers are rebuilt whenever the
+   * race identity (raceSeq + trackId) changes, so a restarted race
+   * gets fresh drivers. Seed derivation: FNV-1a over
+   * `raceSeq:racerId` — deterministic per race+racer, so replays
+   * and tests reproduce exactly, while different races perturb
+   * differently. Skill derivation: stable per racerId (FNV-1a over
+   * `skill:racerId` mapped to 0.62..0.98) so a named AI rival
+   * keeps its character across races; the autoBot human driver
+   * uses a fixed 0.9. Vehicle tuning differences come from each
+   * entry's vehicleId in the scene database.
+   */
+  private ensureRacingDrivers(): void {
+    const session = this.racing!;
+    const race = session.race();
+    const track = session.currentTrack;
+    if (!race || !track) return;
+    const key = `${race.raceSeq}:${race.trackId}`;
+    if (key === this.racingDriverKey) return;
+    this.racingDriverKey = key;
+    this.racingDrivers.clear();
+    const fnv = (s: string): number => {
+      let h = 0x811c9dc5;
+      for (let i = 0; i < s.length; i++) {
+        h ^= s.charCodeAt(i);
+        h = Math.imul(h, 0x01000193);
+      }
+      return h >>> 0;
+    };
+    for (const entry of session.entryList) {
+      const seed = fnv(`${race.raceSeq}:${entry.racerId}`);
+      const skill = entry.isAi ? 0.62 + (fnv(`skill:${entry.racerId}`) % 1000) / 1000 * 0.36 : 0.9;
+      this.racingDrivers.set(entry.racerId, createAiDriver(track, { skill, seed }));
+    }
+  }
+
   private fixedStepRacing(input: InputFrame): void {
     const session = this.racing!;
     this.state.playTimeSec += FIXED_DT;
     this.lastInput = input;
     this.stepCount++;
+    if (this.racingRestorePromise) return; // save install rebuilding physics; drop this tick
     if (this.racingStepPromise) return; // previous step still reporting events; drop this tick
+    this.ensureRacingDrivers();
+    // settings.autoBot='racing': the human racer is driven by its
+    // AI driver too (browser E2E auto-completion, mirroring the
+    // cards autoBot convention).
+    const autoBot = this.sourceScene?.settings?.['autoBot'] === 'racing';
     const inputs = new Map<string, DriverInput>();
     for (const entry of session.entryList) {
-      // AI racers get zero input in U2; the U3 AI driver replaces this.
-      inputs.set(entry.racerId, entry.isAi ? { steer: 0, throttle: 0, brake: 0 } : this.driverInputFromFrame(input));
+      if (entry.isAi || autoBot) {
+        const driver = this.racingDrivers.get(entry.racerId);
+        const view = session.buildAiView(entry.racerId);
+        inputs.set(entry.racerId, driver && view ? driver(view) : { steer: 0, throttle: 0, brake: 0 });
+      } else {
+        inputs.set(entry.racerId, this.driverInputFromFrame(input));
+      }
     }
     const run = session.step(inputs);
     this.racingStepPromise = run;
@@ -1766,9 +1837,8 @@ export class GameRuntime {
           }
           : this.racing
             ? {
-              // U2: race progress persists via RacingSession
-              // snapshot/restore, not the GameRuntime save slice
-              // (slice wiring is a U3 sample-game decision).
+              // G5: race progress persists via the racing save
+              // slice below; the player transform is the human car.
               position: { ...(this.racing.vehicleState(this.racing.humanRacerId)?.position ?? { x: 0, y: 0, z: 0 }) },
               yaw: 0, pitch: 0, cameraMode: 'third' as const,
             }
@@ -1784,6 +1854,9 @@ export class GameRuntime {
     // G4: the cards slice carries the full authoritative match
     // (hidden zones + RNG), integrity-hashed, deep-validated.
     if (this.cards) data.cards = this.cards.exportSaveSlice();
+    // G5: the racing slice carries the authoritative race world +
+    // vehicle states + full input log, integrity-hashed.
+    if (this.racing) data.racing = this.racing.exportSaveSlice();
     if (this.scriptInstances.size > 0 || this.scriptOverrides.size > 0 || this.scriptPersistentFields.size > 0) {
       data.scriptState = this.collectScriptState();
     }
@@ -1836,6 +1909,29 @@ export class GameRuntime {
       if (cardsError) throw new Error(`cards save load refused: ${cardsError}`);
     } else if (data.cards) {
       throw new Error('save carries a cards slice but the loaded scene is not a cards scene (incompatible save)');
+    }
+    // G5: racing slice install is all-or-nothing. Validation
+    // (integrity + validateRaceState deep check + entry coherence)
+    // runs synchronously here so a corrupt slice is refused on the
+    // existing error path with live state untouched; the physics
+    // rebuild then completes asynchronously (await racingPump()).
+    if (this.racing) {
+      if (!data.racing) throw new Error('save has no racing slice but the loaded scene is a racing scene (incompatible save)');
+      const racingError = this.racing.validateSaveSlice(data.racing);
+      if (racingError) throw new Error(`racing save load refused: ${racingError}`);
+      const session = this.racing;
+      this.racingRestorePromise = session.importSaveSlice(data.racing).then((err) => {
+        this.racingRestorePromise = null;
+        if (err) throw new Error(`racing save load refused: ${err}`);
+        this.racingDriverKey = ''; // force driver rebuild for the restored race
+        this.syncRenderScene();
+        return null;
+      });
+      // The rejection surfaces through racingPump(); swallow here
+      // only to avoid an unhandled rejection before anyone awaits.
+      void this.racingRestorePromise.catch(() => undefined);
+    } else if (data.racing) {
+      throw new Error('save carries a racing slice but the loaded scene is not a racing scene (incompatible save)');
     }
     // FID-02: restore persisted objective; older saves without the
     // field keep the scene's initial objective (set by start scripts).

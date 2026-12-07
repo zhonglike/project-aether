@@ -644,6 +644,9 @@ importers:
       '@aether/physics':
         specifier: workspace:*
         version: link:../physics
+      '@aether/racing':
+        specifier: workspace:*
+        version: link:../racing
       '@aether/renderer':
         specifier: workspace:*
         version: link:../renderer

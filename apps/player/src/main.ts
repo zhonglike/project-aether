@@ -828,6 +828,23 @@ async function main(): Promise<void> {
     }
   };
 
+  // G5: racing autoBot stepper (busy-flagged like the cards bot).
+  // Runs a burst of fixed steps per tick; stops once settled.
+  let racingBotBusy = false;
+  const racingBotTick = async (): Promise<void> => {
+    if (racingBotBusy || !runtime.racing) return;
+    racingBotBusy = true;
+    try {
+      const empty: InputFrame = { held: new Set(), pressed: new Set(), lookYaw: 0, lookPitch: 0 };
+      for (let i = 0; i < 90 && !runtime.racing.isSettled; i++) {
+        runtime.step(1 / 60, empty);
+        await runtime.racingPump();
+      }
+    } finally {
+      racingBotBusy = false;
+    }
+  };
+
   let last = performance.now();
   let switching = false;
   let syncing = false;
@@ -877,6 +894,13 @@ async function main(): Promise<void> {
       frameInput = { held: new Set(), pressed: new Set(), lookYaw: 0, lookPitch: 0 };
     } else if (auto && runtime.rpg && runtime.renderScene?.settings?.['autoBot'] === 'rpg') {
       void rpgBotTick();
+      frameInput = { held: new Set(), pressed: new Set(), lookYaw: 0, lookPitch: 0 };
+    } else if (auto && runtime.racing && runtime.renderScene?.settings?.['autoBot'] === 'racing') {
+      // G5: settings.autoBot='racing' — GameRuntime drives every
+      // racer (human included) with the @aether/racing AI driver;
+      // the bot just advances fixed steps as fast as physics
+      // reporting allows (each step is async-chained).
+      void racingBotTick();
       frameInput = { held: new Set(), pressed: new Set(), lookYaw: 0, lookPitch: 0 };
     } else if (auto && runtime.player) {
       for (let i = 0; i < 300; i++) {

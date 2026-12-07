@@ -76,6 +76,10 @@ export interface AiDriverState {
   noiseCountdown: number;
   stepCount: number;
   arcSamples: number[];
+  /** Consecutive stuck episodes without healthy progress (0..3). */
+  stuckEscalation: number;
+  /** Arc position when the current reverse maneuver started. */
+  reverseStartArc: number;
 }
 
 export type AiDriver = ((view: AiView) => RacingDriverInput) & {
@@ -170,6 +174,8 @@ export function createAiDriver(track: TrackDef, opts?: AiDriverOptions): AiDrive
     noiseCountdown: 0,
     stepCount: 0,
     arcSamples: [],
+    stuckEscalation: 0,
+    reverseStartArc: 0,
   };
 
   function pointAtArc(arcPos: number): { x: number; z: number; idx: number } {
@@ -256,31 +262,55 @@ export function createAiDriver(track: TrackDef, opts?: AiDriverOptions): AiDrive
 
     // Stuck detection: sustained near-zero speed, or no arc
     // progress over a ~3 s window (sliding along a wall).
-    if (state.reverseLeft > 0) {
-      state.reverseLeft--;
-      const revSteer = clamp(diff / steerDivisor, -1, 1);
-      state.steer = revSteer;
-      return { steer: revSteer, throttle: -0.85, brake: 0 };
-    }
+    // Recovery escalates: each failed episode lengthens the
+    // reverse and steers the reverse toward the closest point on
+    // the racing line (frees nose-on-wall corner wedges where
+    // reversing along the pursuit heading just re-pins the car).
+    // Healthy arc progress resets the escalation.
+    const arcAdvance = (from: number, to: number): number => {
+      const d = to - from;
+      return ((d % totalLength) + totalLength * 1.5) % totalLength - totalLength / 2;
+    };
     if (state.stepCount % 30 === 0) {
       state.arcSamples.push(arcPos);
       if (state.arcSamples.length > 6) state.arcSamples.shift();
+      if (state.arcSamples.length === 6 && arcAdvance(state.arcSamples[0]!, arcPos) > 25) {
+        state.stuckEscalation = 0;
+      }
+    }
+    if (state.reverseLeft > 0) {
+      state.reverseLeft--;
+      // Reverse toward the racing line when far from it; toward
+      // the pursuit target when close.
+      const linePoint = pointAtArc(arcPos);
+      const useLine = closest.dist > 3;
+      const revTarget = useLine ? linePoint : { x: tx, z: tz };
+      const revDiff = wrapDeg(Math.atan2(revTarget.x - px, revTarget.z - pz) / DEG - view.headingDeg);
+      const revSteer = clamp(revDiff / steerDivisor, -1, 1);
+      state.steer = revSteer;
+      if (state.reverseLeft === 0) {
+        // Episode over: if the maneuver gained no arc progress,
+        // escalate the next one.
+        if (arcAdvance(state.reverseStartArc, arcPos) < 4) {
+          state.stuckEscalation = Math.min(3, state.stuckEscalation + 1);
+        }
+        state.arcSamples = [];
+      }
+      return { steer: revSteer, throttle: -0.9, brake: 0 };
     }
     let arcStuck = false;
     if (state.arcSamples.length === 6) {
-      let advance = arcPos - state.arcSamples[0]!;
-      advance = ((advance % totalLength) + totalLength * 1.5) % totalLength - totalLength / 2;
-      arcStuck = advance < 3;
+      arcStuck = arcAdvance(state.arcSamples[0]!, arcPos) < 3;
     }
     if (speed < 0.6) state.stuckSteps++; else state.stuckSteps = 0;
     const stuckLimit = Math.abs(diff) > 110 ? 30 : 65;
     if (state.stuckSteps > stuckLimit || arcStuck) {
       state.stuckSteps = 0;
-      state.arcSamples = [];
-      state.reverseLeft = 42;
+      state.reverseStartArc = arcPos;
+      state.reverseLeft = 42 + state.stuckEscalation * 36;
       const revSteer = clamp(diff / steerDivisor, -1, 1);
       state.steer = revSteer;
-      return { steer: revSteer, throttle: -0.85, brake: 0 };
+      return { steer: revSteer, throttle: -0.9, brake: 0 };
     }
 
     // Corner speed: distance-aware braking curve. A waypoint at
@@ -334,6 +364,8 @@ export function createAiDriver(track: TrackDef, opts?: AiDriverOptions): AiDrive
     state.noiseCountdown = s.noiseCountdown;
     state.stepCount = s.stepCount;
     state.arcSamples = [...s.arcSamples];
+    state.stuckEscalation = s.stuckEscalation ?? 0;
+    state.reverseStartArc = s.reverseStartArc ?? 0;
   };
   Object.defineProperty(driver, 'skill', { value: skill });
   Object.defineProperty(driver, 'seed', { value: seed });

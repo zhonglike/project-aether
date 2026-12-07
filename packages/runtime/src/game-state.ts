@@ -4,6 +4,7 @@
 // player shell can use localStorage while tests use memory.
 import type { RpgSaveSlice } from '@aether/rpg';
 import type { CardsSaveSlice } from '@aether/cards';
+import type { RacingSaveSlice } from '@aether/racing';
 
 export interface QuestDef {
   questId: string;
@@ -72,6 +73,10 @@ export interface SaveData {
    *  settlement records), integrity-hashed; deep-validated by
    *  decodeCardsSaveSlice; parseSave checks structure only. */
   cards?: CardsSaveSlice;
+  /** G5: race state (authoritative race world + vehicle states +
+   *  full input log), integrity-hashed; deep-validated by
+   *  decodeRacingSaveSlice; parseSave checks structure only. */
+  racing?: RacingSaveSlice;
 }
 
 export interface SaveStorage {
@@ -249,6 +254,14 @@ export function parseSave(json: string): SaveData {
     if (typeof c['integrity'] !== 'string' || (c['integrity'] as string).length === 0) throw bad('cards slice integrity missing');
     if (!Number.isInteger(c['matchSeq']) || (c['matchSeq'] as number) < 0) throw bad('cards slice matchSeq invalid');
     if (c['match'] !== null && (typeof c['match'] !== 'object' || c['match'] === null || Array.isArray(c['match']))) throw bad('cards slice match invalid');
+  }
+  if (data.racing !== undefined) {
+    const r = data.racing as unknown as Record<string, unknown>;
+    if (typeof r !== 'object' || r === null || Array.isArray(r)) throw bad('racing slice invalid');
+    if (r['format'] !== 1) throw bad('racing slice format unsupported');
+    if (typeof r['integrity'] !== 'string' || (r['integrity'] as string).length === 0) throw bad('racing slice integrity missing');
+    if (typeof r['snapshot'] !== 'object' || r['snapshot'] === null || Array.isArray(r['snapshot'])) throw bad('racing slice snapshot invalid');
+    if (!Array.isArray(r['inputsLog'])) throw bad('racing slice inputsLog invalid');
   }
   return data;
 }

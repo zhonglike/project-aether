@@ -37,6 +37,10 @@ import {
   quaternionForYawDeg, quatToEuler, vehicleSpawnY, yawDegForDirection,
   type DriverInput, type VehicleState,
 } from '@aether/physics';
+import {
+  decodeRacingSaveSlice, encodeRacingSaveSlice,
+  type AiView, type RacingSaveSlice,
+} from '@aether/racing';
 
 export interface RacingRejection {
   step: number;
@@ -78,6 +82,8 @@ export interface RacingSnapshot {
 
 const FIXED_DT = 1 / 60;
 const FALL_Y = -5;
+/** Sustained inverted/beached steps before auto-respawn (1.5 s). */
+const STRANDED_RESPAWN_STEPS = 90;
 const GRID_ROW_SIZE = 4;
 const GRID_LATERAL_SPACING = 3;
 const GRID_ROW_SPACING = 5;
@@ -104,6 +110,7 @@ export class RacingSession {
   private settled = false;
   private started = false;
   private inside = new Map<string, Set<string>>();
+  private strandedSteps = new Map<string, number>();
   private pendingControls: string[] = [];
   private eventCursor = 0;
   readonly rejections: RacingRejection[] = [];
@@ -205,6 +212,7 @@ export class RacingSession {
 
   private recomputeInside(): void {
     this.inside.clear();
+    this.strandedSteps.clear();
     if (!this.track) return;
     for (const entry of this.entries) {
       const vehicle = this.vehicles.get(entry.racerId);
@@ -230,6 +238,27 @@ export class RacingSession {
 
   private execState(): SceneData { return this.executor.getState(); }
 
+  // Race-state read cache: executor.getState() deep-clones the
+  // whole scene (hundreds of entities on sample tracks), and
+  // race() is called several times per fixed step. The cache is
+  // keyed by executor revision (every committed command bumps
+  // it), so it can never serve stale race state. race() returns
+  // the cached object directly — treat it as READ-ONLY (all
+  // internal callers only read; state() clones for external
+  // consumers).
+  private raceCacheRevision = -1;
+  private raceCache: RaceState | null = null;
+
+  race(): RaceState | null {
+    const revision = this.executor.currentRevision;
+    if (revision !== this.raceCacheRevision) {
+      const world = racingWorldOfScene(this.execState());
+      this.raceCache = world?.race ? structuredClone(world.race) : null;
+      this.raceCacheRevision = revision;
+    }
+    return this.raceCache;
+  }
+
   get database(): RacingDatabase { return this.db; }
   get entryList(): RacingEntryInfo[] { return [...this.entries]; }
   get humanRacerId(): string { return this.humanEntry.racerId; }
@@ -238,14 +267,12 @@ export class RacingSession {
   get isSettled(): boolean { return this.settled; }
   get isStarted(): boolean { return this.started; }
   get countdownTotal(): number { return this.db.rules.countdownSteps; }
+  /** Live countdown steps remaining (core countdownLeft is event-frozen). */
+  get countdownLeftLive(): number { return Math.max(0, this.countdownTotal - this.physStep); }
   /** Race steps since the green light (the core clock mirror). */
   get mirrorStep(): number { return Math.max(0, this.physStep - this.countdownTotal); }
   get physicsStep(): number { return this.physStep; }
   get currentTrack(): TrackDef | null { return this.track; }
-
-  race(): RaceState | null {
-    return racingWorldOfScene(this.execState())?.race ?? null;
-  }
 
   raceHashNow(): string | null {
     const r = this.race();
@@ -270,6 +297,29 @@ export class RacingSession {
     const out = this.events.slice(this.eventCursor);
     this.eventCursor = this.events.length;
     return out;
+  }
+
+  /**
+   * Build the AI driver's view for one racer: own vehicle state +
+   * own race progress + (via the driver constructor) the public
+   * track. No other racer's data is included (U3 isolation).
+   */
+  buildAiView(racerId: string): AiView | null {
+    const vehicle = this.vehicles.get(racerId);
+    const race = this.race();
+    if (!vehicle || !race) return null;
+    const racer = race.racers.find((r) => r.racerId === racerId);
+    if (!racer) return null;
+    const s = vehicle.getState();
+    return {
+      position: { ...s.position },
+      headingDeg: headingDegFromQuaternion(s.quaternion),
+      velocity: { ...s.linvel },
+      nextCheckpointIndex: racer.nextCheckpoint,
+      lap: racer.lap,
+      finished: racer.finished,
+      step: this.mirrorStep,
+    };
   }
 
   // ---- M0 submission --------------------------------------------------------------
@@ -338,10 +388,30 @@ export class RacingSession {
     if (!vehicle || !race || !this.track) return;
     const racer = race.racers.find((r) => r.racerId === racerId);
     if (!racer || racer.finished) return;
-    const pos = vehicle.getState().position;
+    const state = vehicle.getState();
+    const pos = state.position;
     if (pos.y < FALL_Y) {
       await this.doRespawn(racerId, true);
       return;
+    }
+    // Flip / beached recovery (U3): an inverted raycast vehicle
+    // (up vector below horizontal) or one resting with no wheel
+    // contact cannot drive itself free; after a sustained period
+    // (step-counted, deterministic) it auto-respawns at the last
+    // checkpoint, same as a fall.
+    const upY = 1 - 2 * (state.quaternion.x ** 2 + state.quaternion.z ** 2);
+    const speed = Math.hypot(state.linvel.x, state.linvel.z);
+    const stranded = upY < 0.1 || (state.groundedWheels === 0 && speed < 0.5);
+    if (stranded) {
+      const n = (this.strandedSteps.get(racerId) ?? 0) + 1;
+      this.strandedSteps.set(racerId, n);
+      if (n >= STRANDED_RESPAWN_STEPS) {
+        this.strandedSteps.set(racerId, 0);
+        await this.doRespawn(racerId, true);
+        return;
+      }
+    } else {
+      this.strandedSteps.set(racerId, 0);
     }
     const insideSet = this.inside.get(racerId) ?? new Set<string>();
     for (const cp of this.track.checkpoints) {
@@ -490,6 +560,8 @@ export class RacingSession {
       initialScene: next, registry: builtinRegistry(), persistence: new MemoryPersistence(next),
       initialGrants: { player: ['scene.edit'] },
     });
+    this.raceCacheRevision = -1; // new executor: revision numbers restart
+    this.raceCache = null;
     if (snap.world.database) this.db = snap.world.database;
     this.track = snap.trackId ? (trackDef(this.db, snap.trackId) ?? null) : null;
     await this.rebuildPhysics(snap.vehicles);
@@ -506,11 +578,15 @@ export class RacingSession {
   }
 
   private async rebuildPhysics(vehicleStates: Record<string, VehicleState>): Promise<void> {
+    // Clear vehicles BEFORE disposing the world: render sync can
+    // run while the rebuild is in flight (GameRuntime.loadSave
+    // syncs synchronously), and reading a vehicle whose Rapier
+    // body was freed throws inside the wasm bindings.
+    this.vehicles.clear();
     this.physics?.dispose();
     this.physics = new PhysicsWorld();
     await this.physics.init();
     this.physics.buildFromScene(this.scene);
-    this.vehicles.clear();
     if (this.track) {
       for (const entry of this.entries) {
         const tuning = vehicleDef(this.db, entry.vehicleId)!.tuning;
@@ -549,6 +625,54 @@ export class RacingSession {
       await session.step(entry.inputs);
     }
     return { raceHash: session.raceHashNow(), vehicleHashes: session.vehicleHashes(), session };
+  }
+
+  // ---- save slice (U3) ------------------------------------------------------------------
+
+  /** Export the integrity-hashed save slice (snapshot + full input log). */
+  exportSaveSlice(): RacingSaveSlice {
+    return encodeRacingSaveSlice(this.snapshot(), this.inputsLog);
+  }
+
+  private decodeSlice(raw: unknown): { ok: true; slice: RacingSaveSlice } | { ok: false; error: string } {
+    const decoded = decodeRacingSaveSlice(raw, this.db);
+    if (!decoded.ok) return decoded;
+    const race = decoded.slice.snapshot.world.race;
+    if (race) {
+      const entryIds = this.entries.map((e) => e.racerId).sort();
+      const raceIds = race.racers.map((r) => r.racerId).sort();
+      if (JSON.stringify(entryIds) !== JSON.stringify(raceIds)) {
+        return { ok: false, error: `RACING_SAVE_INCOHERENT: save racers [${raceIds.join(', ')}] do not match scene entries [${entryIds.join(', ')}]` };
+      }
+    }
+    return decoded;
+  }
+
+  /** Synchronous slice validation (decode + deep validation +
+   *  scene-entry coherence). Returns a named error or null; live
+   *  state is untouched. GameRuntime.loadSave runs this before
+   *  starting the async install so a corrupt slice is refused on
+   *  the existing synchronous error path. */
+  validateSaveSlice(raw: unknown): string | null {
+    const decoded = this.decodeSlice(raw);
+    return decoded.ok ? null : decoded.error;
+  }
+
+  /**
+   * Install a save slice: decode (named refusal on any defect,
+   * live state untouched), then restore through the authoritative
+   * validated path and adopt the slice's input log so replay
+   * continues from the saved history. Async because physics is
+   * rebuilt fresh (Rapier init); callers await racingPump().
+   */
+  async importSaveSlice(raw: unknown): Promise<string | null> {
+    const decoded = this.decodeSlice(raw);
+    if (!decoded.ok) return decoded.error;
+    const err = await this.restore(decoded.slice.snapshot as RacingSnapshot);
+    if (err) return err;
+    this.inputsLog.length = 0;
+    for (const entry of decoded.slice.inputsLog) this.inputsLog.push(structuredClone(entry));
+    return null;
   }
 
   // ---- render sync + state --------------------------------------------------------------
@@ -600,7 +724,7 @@ export class RacingSession {
     const vehicles: Record<string, VehicleState> = {};
     for (const [id, v] of this.vehicles) vehicles[id] = v.getState();
     return {
-      race: this.race(),
+      race: this.race() ? structuredClone(this.race()) : null,
       vehicles,
       rejections: [...this.rejections],
       events: [...this.events],
