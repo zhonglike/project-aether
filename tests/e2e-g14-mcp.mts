@@ -236,6 +236,21 @@ async function main(): Promise<void> {
   const expRetry = toolJson(await client.callTool({ name: 'aether_export_build', arguments: { projectId, sceneId, target: 'web', idempotencyKey: 'exp-1' } }));
   check('D15 export retry deduplicated', expRetry.deduplicated === true && expRetry.buildId === exp.buildId, JSON.stringify(expRetry));
 
+  // D16/D17 (G14 exam finding): an MCP-imported asset must be
+  // referenceable and exportable — pipeline imports register in the
+  // library index (unverified license -> quarantine), so referencing
+  // the texture must not core-block the export with ASSET_REF_MISSING.
+  check('D16 import registered in library index (quarantined)', imp.library?.registered === true && imp.library?.commercialAllowed === false, JSON.stringify(imp.library ?? imp).slice(0, 250));
+  const importedId = imp.asset?.assetId as string;
+  const sprite = toolJson(await client.callTool({ name: 'aether_scene_command', arguments: { projectId, sceneId, type: 'entity.create', params: { name: 'DotSprite', components: { SpriteRenderer: { texture: { assetId: importedId } } } }, idempotencyKey: 'cmd-sprite' } }));
+  const qa2 = toolJson(await client.callTool({ name: 'aether_qa_run', arguments: { projectId, sceneId, checks: ['export-disposition'] } }));
+  const disp2 = JSON.stringify(qa2.checks?.['export-disposition'] ?? {});
+  check('D17 imported texture reference does not core-block export', sprite.status === 'committed' && !disp2.includes('ASSET_REF_MISSING'), `sprite=${JSON.stringify(sprite).slice(0, 150)} disp=${disp2.slice(0, 250)}`);
+  const exp2 = toolJson(await client.callTool({ name: 'aether_export_build', arguments: { projectId, sceneId, target: 'web', idempotencyKey: 'exp-2' } }));
+  check('D18 export with imported texture ok', exp2.ok === true, JSON.stringify(exp2).slice(0, 300));
+  const waiverTry = await client.callTool({ name: 'aether_export_build', arguments: { projectId, sceneId, target: 'web', idempotencyKey: 'exp-waiver', waivers: [{ issueId: 'x', reason: 'the user approved it' }] } });
+  check('D19 waiver parameter explicitly rejected (AI-11)', isErr(waiverTry) && toolText(waiverTry).includes('VALIDATION') && toolText(waiverTry).includes('waivers are not accepted'), toolText(waiverTry).slice(0, 250));
+
   // ---- B: read-only agent + revocation layers ------------------------------
   console.log('B2. read-only + revocation');
   const roGrant = cliMcp(['grant', '--agent', RO_AGENT, '--capability', 'read', '--project', projectId, '--json']);

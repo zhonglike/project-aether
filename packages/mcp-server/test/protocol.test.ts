@@ -96,6 +96,11 @@ describe('MCP protocol surface', () => {
       arguments: { projectId: 'p1', sceneId: 's1', idempotencyKey: 'k3', waivers: [{ ruleId: 'x', reason: 'trust me' }] },
     });
     expect((res as { isError?: boolean }).isError).toBe(true);
+    // Must be the explicit waiver VALIDATION, not a downstream denial:
+    // the schema declares `waivers` so the key reaches the handler
+    // (G14 exam finding: undeclared keys were stripped silently).
+    expect(resultText(res)).toContain('VALIDATION');
+    expect(resultText(res)).toContain('waivers are not accepted');
   });
 
   it('resources: manifest, guide index/chapter, own grants; scene snapshot denies ungranted', async () => {

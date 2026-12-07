@@ -12,7 +12,7 @@ import {
 import { SceneStore } from '@aether/engine-core/node';
 import { AssetPipeline, makeThumbnail } from '@aether/asset-pipeline';
 import { LibraryStore, adapterById, buildReferenceReport, deletionGuard, findDuplicates, mergeImpact, defaultJsonTransport, defaultTransport } from '@aether/asset-library';
-import { checkExport, type LicenseRecord } from '@aether/engine-core';
+import { checkExport, judgeLicense, unverifiedRecord, type LicenseRecord } from '@aether/engine-core';
 import { GenerationService, testDoubleProvider, createAgentProvider, DECLARED_PROVIDERS, GenerationError, type GenerationKind } from '@aether/providers';
 import { procedural3dProvider, gateModelBytes, GENERATORS, readGlb, buildLodChain, budgetReport, collisionBox, collisionHullPoints, collisionTrimesh, triangleCount } from '@aether/modeling';
 import {
@@ -531,10 +531,39 @@ async function main(): Promise<void> {
         const name = String(params['name'] ?? 'asset');
         const available = Array.isArray(params['availableFiles']) ? (params['availableFiles'] as string[]) : undefined;
         const result = await pipeline.importAsset(bytes, name, { ...(available ? { availableFiles: available } : {}), source: 'editor' });
+        if (!result.ok || !result.asset) {
+          return {
+            ok: result.ok, format: result.format,
+            errors: result.validation.errors, warnings: result.validation.warnings,
+            asset: result.asset ?? null,
+          };
+        }
+        // G14 exam finding: pipeline-published assets never entered the
+        // library index that export assembly reads, so referencing an
+        // imported asset core-blocked exports (ASSET_REF_MISSING).
+        // Register the published asset with an unverified license
+        // record (quarantine: commercial export stays blocked until a
+        // human records a real license via librarySetLicense).
+        const registered = library.registerPublished(result.asset.assetId, name, unverifiedRecord({}), 'pipeline-import');
+        if (!registered.ok) {
+          return {
+            ok: false, format: result.format,
+            errors: [`library registration failed: ${registered.error ?? 'unknown'}`],
+            warnings: result.validation.warnings,
+            asset: result.asset,
+          };
+        }
+        audits.push({ event: 'asset.import', name, assetId: result.asset.assetId, libraryRegistered: true });
         return {
-          ok: result.ok, format: result.format,
+          ok: true, format: result.format,
           errors: result.validation.errors, warnings: result.validation.warnings,
-          asset: result.asset ?? null,
+          asset: result.asset,
+          library: {
+            registered: true,
+            duplicate: registered.duplicate === true,
+            licenseMenu: judgeLicense(registered.entry!.license).menu,
+            commercialAllowed: judgeLicense(registered.entry!.license).commercialAllowed,
+          },
         };
       }
       case 'listAssets':

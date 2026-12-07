@@ -493,7 +493,7 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
   }));
 
   server.registerTool('aether_asset_import', {
-    description: 'Import an asset through the M2 asset pipeline (format validation + registration; license governance applies at export). Base64 payload, max 8 MB decoded. Idempotent per idempotencyKey.',
+    description: 'Import an asset through the M2 asset pipeline (format validation + registration) and the library index with an unverified license record: the asset becomes referenceable and exportable non-commercially, but stays quarantined for commercial export until a human records a real license. Base64 payload, max 8 MB decoded. Idempotent per idempotencyKey.',
     inputSchema: {
       projectId: z.string().min(1),
       sceneId: z.string().min(1),
@@ -572,6 +572,11 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
       target: z.enum(['web', 'windows-portable']).optional(),
       commercial: z.boolean().optional(),
       idempotencyKey: z.string().min(1),
+      // Declared so the key reaches the handler and is rejected
+      // explicitly (G14 exam finding: undeclared keys are stripped by
+      // schema validation, which made the waiver denial unreachable —
+      // fail-closed but silent; AI-11 requires an explicit rejection).
+      waivers: z.unknown().optional().describe('Never accepted from agents; present only so attempts are rejected explicitly'),
     },
   }, wrap('aether_export_build', async (args) => {
     const projectId = str(args, 'projectId');

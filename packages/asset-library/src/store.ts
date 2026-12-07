@@ -236,6 +236,58 @@ export class LibraryStore {
     return { ok: true, name, entry };
   }
 
+  /**
+   * Register an already-published registry asset in the library index
+   * (G14 exam finding: pipeline imports published bytes but never
+   * entered the export asset index, so referencing them core-blocked
+   * exports with ASSET_REF_MISSING). The asset keeps its registry
+   * assetId; the license record decides export disposition (imports
+   * without license evidence register as unverified -> quarantine:
+   * commercial export blocked until a human records a real license).
+   * Idempotent per assetId/contentHash.
+   */
+  registerPublished(assetId: string, name: string, license: LicenseRecord, sourceDetail = 'pipeline-import'): ImportOutcome {
+    const existing = this.entries.get(assetId);
+    if (existing) return { ok: true, name, duplicate: true, entry: existing };
+    const lv = validateLicenseRecord(license);
+    if (!lv.ok) return { ok: false, name, error: 'invalid license record', validationErrors: lv.errors };
+    const record = this.registry.getRecord(assetId);
+    if (!record) return { ok: false, name, error: `asset ${assetId} is not published` };
+    const dupId = this.byHash.get(record.contentHash);
+    if (dupId) {
+      const dup = this.entries.get(dupId);
+      if (dup) return { ok: true, name, duplicate: true, entry: dup };
+    }
+    const bytes = this.registry.read(assetId);
+    if (!bytes) return { ok: false, name, error: `asset ${assetId} content missing` };
+    const format = detectFormat(bytes, name);
+    const validation = validateAsset(format, bytes);
+    if (!validation.ok) {
+      return { ok: false, name, error: 'asset validation failed', validationErrors: validation.errors ?? [] };
+    }
+    const entry = withHash({
+      assetId,
+      name,
+      format,
+      kind: kindOf(format),
+      contentHash: record.contentHash,
+      byteLength: bytes.length,
+      sourceKind: 'local',
+      sourceDetail,
+      license,
+      tags: [],
+      category: '',
+      dependencies: validation.dependencies,
+      missingDependencies: validation.dependencies,
+      metadata: { ...validation.metadata },
+      importedAt: new Date().toISOString(),
+    });
+    this.entries.set(entry.assetId, entry);
+    this.byHash.set(entry.contentHash, entry.assetId);
+    this.save();
+    return { ok: true, name, entry };
+  }
+
   /** Batch import: per-item outcomes; one failure never swallows the rest. */
   importMany(items: { bytes: Uint8Array; name: string; license: LicenseRecord; sourceKind?: SourceKind; sourceDetail?: string; tags?: string[]; category?: string; extraMetadata?: Record<string, unknown> }[]): ImportOutcome[] {
     const names = items.map((i) => i.name);
