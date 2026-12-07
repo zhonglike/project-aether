@@ -119,6 +119,22 @@ export const apiClient = {
     api<{ ok: boolean; manifest: VersionManifestInfo }>(`/api/projects/${projectId}/versions/snapshot`, { method: 'POST', body: JSON.stringify({ label }) }),
   versionRollback: (projectId: string, targetVersion: number) =>
     api<{ ok: boolean; result: RollbackResultInfo }>(`/api/projects/${projectId}/versions/rollback`, { method: 'POST', body: JSON.stringify({ targetVersion }) }),
+  backups: (projectId: string) =>
+    api<{ ok: boolean; backups: BackupListEntryInfo[]; journal: RestoreJournalInfo | null }>(`/api/projects/${projectId}/backups`),
+  backupCreate: (projectId: string, label: string) =>
+    api<{ ok: boolean; manifest: BackupManifestInfo }>(`/api/projects/${projectId}/backups`, { method: 'POST', body: JSON.stringify({ label }) }),
+  backupVerify: (projectId: string, backupId: string) =>
+    api<{ ok: boolean; verify: BackupVerifyInfo }>(`/api/projects/${projectId}/backups/${backupId}/verify`, { method: 'POST', body: '{}' }),
+  backupDrill: (projectId: string, backupId: string) =>
+    api<{ ok: boolean; result: BackupDrillInfo }>(`/api/projects/${projectId}/backups/${backupId}/drill`, { method: 'POST', body: '{}' }),
+  backupRestore: (projectId: string, backupId: string) =>
+    api<{ ok: boolean; result: BackupRestoreInfo }>(`/api/projects/${projectId}/backups/${backupId}/restore`, { method: 'POST', body: '{}' }),
+  backupRestoreNew: (projectId: string, backupId: string, name: string) =>
+    api<{ ok: boolean; projectId?: string; result?: BackupRestoreInfo }>(`/api/projects/${projectId}/backups/${backupId}/restore-new`, { method: 'POST', body: JSON.stringify({ name }) }),
+  backupPrune: (projectId: string, keepLast: number) =>
+    api<{ ok: boolean; result: BackupPruneInfo }>(`/api/projects/${projectId}/backups/prune`, { method: 'POST', body: JSON.stringify({ keepLast }) }),
+  backupRollbackRestore: (projectId: string) =>
+    api<{ ok: boolean; result: { ok: boolean; restoreId: string; restoredScenes: string[]; message: string } }>(`/api/projects/${projectId}/backups/rollback-restore`, { method: 'POST', body: '{}' }),
   worldGenerate: (sceneId: string, body: { blueprint?: unknown; blueprintId?: string; version?: number }) =>
     api<WorldGenerateResult>(`/api/scenes/${sceneId}/world/generate`, { method: 'POST', body: JSON.stringify(body) }),
   worldQuality: (sceneId: string) =>
@@ -826,6 +842,81 @@ export interface RollbackResultInfo {
   resultVersion?: number;
   restoredScenes: string[];
   failedScenes: { sceneId: string; code: string; message: string }[];
+  message: string;
+}
+export interface BackupManifestInfo {
+  backupId: string;
+  backupNumber: number;
+  kind: 'full' | 'pre-restore';
+  label: string;
+  createdAt: string;
+  actor: string;
+  engineVersion: string;
+  partial: boolean;
+  skippedScenes: { sceneId: string; reason: string }[];
+  versionRef: { version: number; snapshotId: string } | null;
+  scenes: { sceneId: string; revision: number; stateHash: string; permissionEpoch: number }[];
+  auditChain: { count: number; headHash: string };
+  logicalBytes: number;
+  storedBytes: number;
+  dedupedBytes: number;
+}
+export interface BackupListEntryInfo {
+  backupId: string;
+  manifest?: BackupManifestInfo;
+  corrupt?: string;
+}
+export interface RestoreJournalInfo {
+  restoreId: string;
+  backupId: string;
+  actor: string;
+  phase: string;
+  startedAt: string;
+}
+export interface BackupVerifyInfo {
+  ok: boolean;
+  backupId: string;
+  errors: string[];
+  scenes: { sceneId: string; ok: boolean; revision?: number; stateHash?: string; errors: string[] }[];
+  auditChainOk: boolean;
+  compat: ProjectOpenAssessmentInfo | null;
+}
+export interface BackupSceneOutcomeInfo {
+  sceneId: string;
+  status: 'restored' | 'failed' | 'skipped-verified';
+  revision?: number;
+  stateHash?: string;
+  permissionEpochBefore?: number;
+  permissionEpochAfter?: number;
+  tombstonesApplied: { actor: string; capability: string; epoch: number }[];
+  grantsAfterBackupNotRestored: { actor: string; capability: string }[];
+  error?: string;
+}
+export interface BackupRestoreInfo {
+  ok: boolean;
+  backupId: string;
+  restoreId: string;
+  mode: 'in-place' | 'fresh';
+  recoveryPointBackupId: string | null;
+  recoveryPointSkipped: { sceneId: string; reason: string }[];
+  scenes: BackupSceneOutcomeInfo[];
+  scenesNotInBackup: string[];
+  resultVersion?: number;
+  message: string;
+}
+export interface BackupDrillInfo {
+  ok: boolean;
+  backupId: string;
+  verify: BackupVerifyInfo;
+  scenes: { sceneId: string; ok: boolean; revision?: number; stateHash?: string; error?: string }[];
+  message: string;
+}
+export interface BackupPruneInfo {
+  ok: boolean;
+  deletedBackups: string[];
+  keptBackups: string[];
+  gcBlobs: number;
+  freedBytes: number;
   message: string;
 }
 export interface WorldValidateResult { ok: boolean; issues: WorldBlueprintIssue[]; error?: string }

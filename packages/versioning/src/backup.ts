@@ -179,7 +179,7 @@ interface RestoreJournal {
 const RUNTIME_FILES = new Set([
   'authority.lock', 'authority.lock.json', 'authority.epoch', 'core-host.json',
 ]);
-const WAL_RUNTIME = /^wal\/(lock|req|resp|.*\.lock.*)$/;
+const WAL_RUNTIME = /^wal\/(lock|req|resp|.*\.lock.*|\.wal-lockctl-[^/]+\/.*)$/;
 
 function fsyncFile(p: string): void {
   const fd = fs.openSync(p, 'r');
@@ -193,15 +193,19 @@ function writeFileAtomic(p: string, content: string | Buffer): void {
   fs.renameSync(tmp, p);
 }
 
-function walkFiles(dir: string, base = ''): string[] {
+function walkFiles(dir: string, base = '', skipped?: string[]): string[] {
   const out: string[] = [];
   if (!fs.existsSync(dir)) return out;
   for (const name of fs.readdirSync(dir).sort()) {
     const full = path.join(dir, name);
     const rel = base ? `${base}/${name}` : name;
     const st = fs.statSync(full);
-    if (st.isDirectory()) out.push(...walkFiles(full, rel));
-    else out.push(rel);
+    if (st.isDirectory()) out.push(...walkFiles(full, rel, skipped));
+    // Regular files only: FIFOs/sockets/devices (e.g. the WAL lock
+    // helper's control pipes under wal/.wal-lockctl-*/) must never be
+    // read — readFileSync on a FIFO blocks forever.
+    else if (st.isFile()) out.push(rel);
+    else skipped?.push(rel);
   }
   return out;
 }
@@ -399,7 +403,8 @@ export class BackupStore {
   private sceneFileSet(sceneDir: string): { include: string[]; excluded: string[] } {
     const include: string[] = [];
     const excluded: string[] = [];
-    for (const rel of walkFiles(sceneDir)) {
+    const nonRegular: string[] = [];
+    for (const rel of walkFiles(sceneDir, '', nonRegular)) {
       const base = path.basename(rel);
       if (
         RUNTIME_FILES.has(base)
@@ -413,6 +418,7 @@ export class BackupStore {
         include.push(rel);
       }
     }
+    excluded.push(...nonRegular);
     return { include, excluded };
   }
 

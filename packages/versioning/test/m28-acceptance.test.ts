@@ -359,6 +359,25 @@ describe('M28 gate: compatibility refusal and audit continuity', () => {
   });
 });
 
+describe('M28 regression: WAL lock-helper FIFOs never block backup', () => {
+  it('backup completes with lockctl FIFOs present and records them excluded', async () => {
+    const { ex, store } = await openExecutor();
+    await addEntity(ex, 'hero');
+    store.close();
+    // Simulate the Core Host WAL lock helper control pipes.
+    const { execSync } = await import('node:child_process');
+    const ctlDir = path.join(sceneDirOf('main'), 'wal', '.wal-lockctl-4242-test');
+    fs.mkdirSync(ctlDir, { recursive: true });
+    execSync(`mkfifo ${path.join(ctlDir, 'req')} ${path.join(ctlDir, 'resp')}`);
+    const manifest = await backups().createBackup({ actor: 'owner', projectName: 'demo' });
+    const excluded = manifest.scenes[0]!.excludedFiles;
+    expect(excluded.some((f) => f.includes('.wal-lockctl-'))).toBe(true);
+    expect(Object.keys(manifest.scenes[0]!.files).some((f) => f.includes('lockctl'))).toBe(false);
+    const verify = await backups().verifyBackup(manifest.backupId);
+    expect(verify.ok).toBe(true);
+  });
+});
+
 describe('M28 gate: drill, fresh restore, dedup, prune, disk-full', () => {
   it('drill restores into a clean directory and every scene hash matches', async () => {
     const { ex, store } = await openExecutor();
@@ -450,8 +469,7 @@ describe('M28 gate: drill, fresh restore, dedup, prune, disk-full', () => {
     expect(backups().listBackups().filter((b) => b.manifest).length).toBe(2);
   });
 
-  it('disk-full during backup: no partial backup published, live data intact, failure audited', async () => {
-    const { ex, store } = await openExecutor();
+  it('disk-full during backup: no partial backup published, live data intact, failure audited', async () => {    const { ex, store } = await openExecutor();
     await addEntity(ex, 'hero');
     store.close();
     const failing = backups({
