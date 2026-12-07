@@ -292,24 +292,45 @@ export class RpgSession {
   }
 
   // ---- authoritative state accessors ---------------------------------------
+  // The executor's getState() deep-clones the whole scene; the
+  // session is its only writer, so a revision-keyed snapshot is
+  // exact and keeps per-frame reads O(1) between commands.
+
+  private stateCache: { revision: number; state: SceneData } | null = null;
+  private hashCache: { revision: number; hash: string } | null = null;
+  private lastSyncedRevision = -1;
+
+  private execState(): SceneData {
+    const rev = this.executor.currentRevision;
+    if (!this.stateCache || this.stateCache.revision !== rev) {
+      this.stateCache = { revision: rev, state: this.executor.getState() };
+    }
+    return this.stateCache.state;
+  }
 
   get db(): RpgDatabase {
-    return (this.executor.getState().settings['rpg'] as RpgWorldState).database!;
+    return (this.execState().settings['rpg'] as RpgWorldState).database!;
   }
   get world(): RpgWorldState {
-    return this.executor.getState().settings['rpg'] as RpgWorldState;
+    return this.execState().settings['rpg'] as RpgWorldState;
   }
   get actor(): RpgActorData {
-    return this.executor.getState().entities[this.leaderId]!.components['RpgActor'] as unknown as RpgActorData;
+    return this.execState().entities[this.leaderId]!.components['RpgActor'] as unknown as RpgActorData;
   }
   get battle(): RpgBattleData | null {
-    const b = this.executor.getState().entities[this.leaderId]?.components['RpgBattle'] as unknown as RpgBattleData | undefined;
+    const b = this.execState().entities[this.leaderId]?.components['RpgBattle'] as unknown as RpgBattleData | undefined;
     return b && b.active ? b : null;
   }
   get leaderEntityId(): string { return this.leaderId; }
   get position(): Vec2 { return { ...this.playerPos }; }
   get revision(): number { return this.executor.currentRevision; }
-  stateHash(): string { return this.executor.getStateHash(); }
+  stateHash(): string {
+    const rev = this.executor.currentRevision;
+    if (!this.hashCache || this.hashCache.revision !== rev) {
+      this.hashCache = { revision: rev, hash: this.executor.getStateHash() };
+    }
+    return this.hashCache.hash;
+  }
 
   /** Submit one rpg.* command; returns rejection message or null. */
   async command(type: string, params: Record<string, unknown>): Promise<string | null> {
@@ -754,7 +775,7 @@ export class RpgSession {
   // ---- save / carry ----------------------------------------------------------------
 
   exportSaveSlice(): RpgSaveSlice {
-    const b = this.executor.getState().entities[this.leaderId]?.components['RpgBattle'] as unknown as RpgBattleData | undefined;
+    const b = this.execState().entities[this.leaderId]?.components['RpgBattle'] as unknown as RpgBattleData | undefined;
     return encodeRpgSaveSlice({
       leaderEntityId: this.leaderId,
       actor: this.actor,
@@ -858,6 +879,9 @@ export class RpgSession {
     });
     this.defeatedByScene = structuredClone(defeatedByScene);
     if (playerPos) this.playerPos = { ...playerPos };
+    this.stateCache = null;
+    this.hashCache = null;
+    this.lastSyncedRevision = -1;
     this.dialogue = null;
     this.shopId = '';
     this.mode = battle ? 'battle' : 'overworld';
@@ -879,12 +903,17 @@ export class RpgSession {
 
   syncRenderScene(renderScene: SceneData, playerEntityId: string, cameraEntityId: string): void {
     // Mirror authoritative RPG state for UI/backend consumers.
-    renderScene.settings['rpg'] = structuredClone(this.world);
-    const leaderRender = renderScene.entities[this.leaderId];
-    if (leaderRender) {
-      leaderRender.components['RpgActor'] = structuredClone(this.actor) as unknown as Record<string, unknown>;
-      const b = this.executor.getState().entities[this.leaderId]?.components['RpgBattle'];
-      if (b) leaderRender.components['RpgBattle'] = structuredClone(b);
+    // The mirror only changes when the executor revision does.
+    if (this.revision !== this.lastSyncedRevision) {
+      this.lastSyncedRevision = this.revision;
+      renderScene.settings['rpg'] = structuredClone(this.world);
+      const leaderRender = renderScene.entities[this.leaderId];
+      if (leaderRender) {
+        leaderRender.components['RpgActor'] = structuredClone(this.actor) as unknown as Record<string, unknown>;
+        const b = this.execState().entities[this.leaderId]?.components['RpgBattle'];
+        if (b) leaderRender.components['RpgBattle'] = structuredClone(b);
+        else delete leaderRender.components['RpgBattle'];
+      }
     }
     const avatar = renderScene.entities[playerEntityId];
     if (avatar) {
