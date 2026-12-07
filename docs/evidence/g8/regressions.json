@@ -1,0 +1,99 @@
+{
+  "generatedAt": "2026-12-07T19:44:15+0000",
+  "results": {
+    "e2e-g1-rpg": {
+      "command": "TMPDIR=$PWD/.tmp ./node_modules/.bin/tsx tests/e2e-g1-rpg.mts",
+      "exitCode": 0,
+      "timedOut": false,
+      "durationSec": 19.5,
+      "pass": true,
+      "checksPassed": 316,
+      "failureLines": [],
+      "tail": [
+        "  ✓ perf scene: no session errors",
+        "  ✓ perf scene population as authored",
+        "G1 E2E: ALL PASS"
+      ]
+    },
+    "e2e-g2-twod": {
+      "command": "TMPDIR=$PWD/.tmp ./node_modules/.bin/tsx tests/e2e-g2-twod.mts",
+      "exitCode": 0,
+      "timedOut": false,
+      "durationSec": 9.8,
+      "pass": true,
+      "checksPassed": 51,
+      "failureLines": [],
+      "tail": [
+        "  ✓ perf sim step avg 1.142ms < 8ms (200x60 map, 300 animated props)",
+        "  ✓ perf scene: no session errors",
+        "G2 E2E: ALL PASS"
+      ]
+    },
+    "e2e-g3-animation": {
+      "command": "TMPDIR=$PWD/.tmp ./node_modules/.bin/tsx tests/e2e-g3-animation.mts",
+      "exitCode": 0,
+      "timedOut": false,
+      "durationSec": 9.0,
+      "pass": true,
+      "checksPassed": 43,
+      "failureLines": [],
+      "tail": [
+        "  ✓ unload leaves zero dangling animation references",
+        "  ✓ reload after unload attaches fresh",
+        "G3 E2E: ALL PASS"
+      ]
+    },
+    "e2e-g4-cards": {
+      "command": "TMPDIR=$PWD/.tmp ./node_modules/.bin/tsx tests/e2e-g4-cards.mts",
+      "exitCode": 0,
+      "timedOut": false,
+      "durationSec": 19.2,
+      "pass": true,
+      "checksPassed": 567,
+      "failureLines": [],
+      "tail": [
+        "  perf: 20 matches, 1271 actions in 487ms (2610 actions/s), p1 2 / p2 18 / draws 0",
+        "  ✓ perf sim completed",
+        "ALL G4 E2E CHECKS PASSED"
+      ]
+    },
+    "e2e-g5-racing": {
+      "command": "TMPDIR=$PWD/.tmp ./node_modules/.bin/tsx tests/e2e-g5-racing.mts",
+      "exitCode": 0,
+      "timedOut": false,
+      "durationSec": 82.0,
+      "pass": true,
+      "checksPassed": 291,
+      "failureLines": [],
+      "tail": [
+        "  ✓ RACE-16: no competitive/networked racing VERIFIED claim (G13 pending)",
+        "  RACE-16: racing section=true, verification areas=6, competitive registration=NOT VERIFIED (registered)",
+        "ALL G5 E2E CHECKS PASSED"
+      ]
+    },
+    "e2e-m34-multiplayer": {
+      "command": "TMPDIR=$PWD/.tmp ./node_modules/.bin/tsx tests/e2e-m34-multiplayer.mts",
+      "exitCode": 0,
+      "timedOut": false,
+      "durationSec": 114.0,
+      "pass": true,
+      "checksPassed": 41,
+      "failureLines": [],
+      "tail": [
+        "  ok: server responsive after flood",
+        "  ok: other client unaffected by flood",
+        "[m34-e2e] PASS"
+      ],
+      "checksNote": "m34 logs \"ok:\" lines instead of check marks; counted ok: lines"
+    },
+    "e2e-vn-galgame": {
+      "command": "not run (per G8 U4 task: pre-existing failure at merge-base, register only)",
+      "exitCode": null,
+      "timedOut": false,
+      "durationSec": 0,
+      "pass": null,
+      "note": "Pre-existing failure reproduced at merge-base in earlier units; not run in U4, U6 report to note it. Not weakened, not counted as G8 regression."
+    }
+  },
+  "allRunPassed": true
+}
