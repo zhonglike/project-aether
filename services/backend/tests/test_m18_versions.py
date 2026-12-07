@@ -99,6 +99,17 @@ def test_version_info_endpoint():
     body = r.json()
     assert body["engine"] == "2.2.0"
     assert body["sdk"] == "1.0.0"
+    rule = body["versionRule"]
+    assert rule["scheme"] == "X.Y.Z"
+    assert rule["featureDigit"] == 2
+    assert rule["patchDigit"] == 3
+    assert rule["nextFeature"] == "2.3.0"
+    assert rule["nextPatch"] == "2.2.1"
+    assert rule["compatibility"] == {
+        "sameFeatureLine": "COMPATIBLE",
+        "olderFeatureLine": "MIGRATION_REQUIRED",
+        "newerFeatureLine": "INCOMPATIBLE",
+    }
     assert body["dbSchema"]["version"] == 2
     format_ids = {f["formatId"] for f in body["formats"]}
     assert "aether.scene" in format_ids
@@ -132,6 +143,8 @@ def test_version_snapshot_and_rollback_flow():
 
     versions = client.get(f"/api/projects/{pid}/versions", headers=H).json()
     assert len(versions["versions"]) == 1
+    assert versions["projectOpen"]["verdict"] == "COMPATIBLE"
+    assert versions["projectOpen"]["engineLine"]["foundLine"] == "2.2.x"
 
     rb = client.post(f"/api/projects/{pid}/versions/rollback", json={"targetVersion": v1}, headers=H)
     assert rb.status_code == 200, rb.text

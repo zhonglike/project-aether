@@ -52,11 +52,11 @@ try {
   const store = new VersionStore(projectDir!, projectId!);
   switch (op) {
     case 'info': {
-      console.log(JSON.stringify({ ok: true, ...versionInfo(), projectId, versions: store.listVersions().length, nextVersion: store.nextVersion }));
+      console.log(JSON.stringify({ ok: true, ...versionInfo(), projectId, versions: store.listVersions().length, nextVersion: store.nextVersion, projectOpen: store.projectOpenAssessment() }));
       break;
     }
     case 'list': {
-      console.log(JSON.stringify({ ok: true, versions: store.listVersions() }));
+      console.log(JSON.stringify({ ok: true, versions: store.listVersions(), projectOpen: store.projectOpenAssessment() }));
       break;
     }
     case 'diff': {

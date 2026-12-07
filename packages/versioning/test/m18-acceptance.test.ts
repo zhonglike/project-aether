@@ -8,10 +8,11 @@ import {
   sha256Hex, stateHash, type SceneData,
 } from '@aether/engine-core';
 import {
-  AuditLog, VersionStore, assessCompatibility, buildAssetVersionIndex,
-  diffScenes, listFormats, migrateData, registerFormat, registerMigration,
-  resetFormatRegistryForTests, resetMigrationsForTests,
-  versionInfo, MigrationFailure, type SceneAuthority,
+  AuditLog, VersionStore, assessCompatibility, assessEngineLine, assessProjectOpen,
+  buildAssetVersionIndex, diffScenes, listFormats, migrateData,
+  nextFeatureVersion, nextPatchVersion, parseEngineVersion, registerFormat,
+  registerMigration, resetFormatRegistryForTests, resetMigrationsForTests,
+  versionBumpKind, versionInfo, MigrationFailure, type SceneAuthority,
 } from '../src/index.js';
 
 let tmp: string;
@@ -55,6 +56,8 @@ describe('acceptance #1: four version domains distinguished and queryable', () =
     const info = versionInfo();
     expect(info.engine).toBe('2.2.0');
     expect(info.sdk).toBe('1.0.0');
+    expect(info.versionRule.nextFeature).toBe('2.3.0');
+    expect(info.versionRule.nextPatch).toBe('2.2.1');
     const domains = new Set(info.formats.map((f) => f.domain));
     expect(domains.has('project')).toBe(true);
     expect(domains.has('resource')).toBe(true);
@@ -96,6 +99,82 @@ describe('acceptance #3/#7: compatibility identification, never misread old as n
       expect(assessCompatibility('aether.scene', bad).verdict).toBe('INCOMPATIBLE');
     }
     expect(assessCompatibility('aether.nope', 1).verdict).toBe('UNKNOWN_FORMAT');
+  });
+});
+
+describe('owner version-numbering rule: feature digit vs patch digit semantics', () => {
+  it('feature updates bump the second digit, small updates bump the third', () => {
+    expect(nextFeatureVersion('2.2.0')).toBe('2.3.0');
+    expect(nextFeatureVersion('2.3.4')).toBe('2.4.0');
+    expect(nextPatchVersion('2.3.0')).toBe('2.3.1');
+    expect(nextPatchVersion('2.2.0')).toBe('2.2.1');
+    expect(versionBumpKind('2.2.0', '2.3.0')).toBe('feature');
+    expect(versionBumpKind('2.3.0', '2.3.1')).toBe('patch');
+    expect(versionBumpKind('2.3.1', '2.3.1')).toBe('same');
+    expect(versionBumpKind('2.3.0', '3.0.0')).toBe('generation');
+    expect(versionBumpKind('2.3.0', '2.2.0')).toBe('downgrade');
+    expect(versionBumpKind('2.3', '2.3.1')).toBe('malformed');
+    expect(parseEngineVersion('2.3.1')).toEqual({ major: 2, feature: 3, patch: 1 });
+    expect(parseEngineVersion('v2.3.1')).toBeNull();
+  });
+
+  it('engine line: same X.Y compatible, older X.Y migrates, newer X.Y refused', () => {
+    expect(assessEngineLine('2.2.0', '2.2.0').verdict).toBe('COMPATIBLE');
+    expect(assessEngineLine('2.2.7', '2.2.0').verdict).toBe('COMPATIBLE'); // newer patch, same line
+    expect(assessEngineLine('2.2.0', '2.2.3').verdict).toBe('COMPATIBLE'); // older patch
+    expect(assessEngineLine('2.1.9', '2.2.0').verdict).toBe('MIGRATION_REQUIRED');
+    expect(assessEngineLine('1.9.0', '2.2.0').verdict).toBe('MIGRATION_REQUIRED');
+    expect(assessEngineLine('2.3.0', '2.2.0').verdict).toBe('INCOMPATIBLE'); // newer feature line
+    expect(assessEngineLine('3.0.0', '2.2.0').verdict).toBe('INCOMPATIBLE');
+    expect(assessEngineLine('garbage', '2.2.0').verdict).toBe('INCOMPATIBLE');
+    expect(assessEngineLine(undefined, '2.2.0').verdict).toBe('INCOMPATIBLE');
+    expect(assessEngineLine('2.2.0', 'not-a-version').verdict).toBe('INCOMPATIBLE');
+    expect(assessEngineLine('2.3.0', '2.2.0').reason).toMatch(/newer engine/);
+    expect(assessEngineLine('2.2.7', '2.2.0').foundLine).toBe('2.2.x');
+  });
+
+  it('project open verdict aggregates engine line and scene formats', () => {
+    const current = [{ sceneId: 's1', formatVersion: 2 }];
+    expect(assessProjectOpen({ engineVersion: '2.2.9', scenes: current }).verdict).toBe('COMPATIBLE');
+    const older = assessProjectOpen({ engineVersion: '2.1.0', scenes: [{ sceneId: 's1', formatVersion: 0 }] });
+    expect(older.verdict).toBe('MIGRATION_REQUIRED');
+    expect(older.sceneFormats[0]!.assessment.migrationPath).toEqual(['scene.v0-to-v1', 'scene.v1-to-v2']);
+    const newer = assessProjectOpen({ engineVersion: '2.3.0', scenes: current });
+    expect(newer.verdict).toBe('INCOMPATIBLE');
+    expect(newer.reason).toMatch(/newer engine/);
+    expect(assessProjectOpen({ scenes: current }).verdict).toBe('INCOMPATIBLE'); // missing engine version refused
+    expect(assessProjectOpen({ engineVersion: '2.2.0', scenes: [{ sceneId: 's1', formatVersion: 99 }] }).verdict).toBe('INCOMPATIBLE');
+  });
+
+  it('store open assessment + rollback refuses a newer-feature-line target untouched', async () => {
+    const scene = emptyScene('s1', 'Main');
+    const ex = initExecutor(scene);
+    await addEntity(ex, 'e1', 'First');
+    const store = new VersionStore(tmp, 'p1');
+    expect(store.projectOpenAssessment().verdict).toBe('COMPATIBLE');
+    const v1 = store.createSnapshot({
+      label: 'v1', actor: 'owner', projectName: 'P',
+      scenes: [{ sceneId: 's1', data: ex.getState(), revision: ex.currentRevision }],
+      assets: emptyAssets,
+    });
+    expect(store.projectOpenAssessment().verdict).toBe('COMPATIBLE');
+    // Simulate a snapshot recorded by the next feature line (2.3.0).
+    const manifestPath = path.join(tmp, '.aether', 'versions', v1.snapshotId, 'manifest.json');
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as Record<string, unknown>;
+    manifest['engineVersion'] = '2.3.0';
+    fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
+    const open = store.projectOpenAssessment();
+    expect(open.verdict).toBe('INCOMPATIBLE');
+    expect(open.engineLine?.foundLine).toBe('2.3.x');
+    const hashBefore = ex.getStateHash();
+    await expect(store.rollback(v1.version, {
+      actor: 'owner', projectName: 'P',
+      authorities: new Map([['s1', authorityOf(ex)]]), currentAssets: emptyAssets,
+    })).rejects.toThrow(/newer engine/);
+    expect(ex.getStateHash()).toBe(hashBefore);
+    expect(store.listVersions()).toHaveLength(1); // refused before preserving anything
+    expect(store.audit.list().some((a) => a.action === 'compat.reject')).toBe(true);
+    expect(store.audit.verify().ok).toBe(true);
   });
 });
 

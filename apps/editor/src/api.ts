@@ -110,7 +110,7 @@ export const apiClient = {
   versionInfo: () =>
     api<VersionInfoResult>('/api/version-info'),
   versions: (projectId: string) =>
-    api<{ ok: boolean; versions: VersionManifestInfo[] }>(`/api/projects/${projectId}/versions`),
+    api<{ ok: boolean; versions: VersionManifestInfo[]; projectOpen: ProjectOpenAssessmentInfo }>(`/api/projects/${projectId}/versions`),
   versionDiff: (projectId: string, fromVersion: number, toVersion: number) =>
     api<{ ok: boolean; diff: ProjectDiffInfo }>(`/api/projects/${projectId}/versions/diff?fromVersion=${fromVersion}&toVersion=${toVersion}`),
   versionAudit: (projectId: string) =>
@@ -749,8 +749,37 @@ export interface HistoryTimelineResult { entries: HistoryTimelineEntry[]; total:
 export interface VersionInfoResult {
   engine: string;
   sdk: string;
+  versionRule: {
+    scheme: string;
+    featureDigit: number;
+    patchDigit: number;
+    current: string;
+    nextFeature: string;
+    nextPatch: string;
+    compatibility: {
+      sameFeatureLine: string;
+      olderFeatureLine: string;
+      newerFeatureLine: string;
+    };
+    rule: string;
+  };
   dbSchema: { version: number; supportedVersion: number };
   formats: { formatId: string; domain: string; currentVersion: number; minReadableVersion: number }[];
+}
+export interface ProjectOpenAssessmentInfo {
+  verdict: 'COMPATIBLE' | 'MIGRATION_REQUIRED' | 'INCOMPATIBLE' | 'UNKNOWN_FORMAT';
+  basis: string;
+  engineLine: {
+    verdict: string;
+    foundEngineVersion: string | null;
+    runningEngineVersion: string;
+    foundLine: string | null;
+    runningLine: string | null;
+    bump: string;
+    reason: string;
+  } | null;
+  sceneFormats: { sceneId: string; assessment: { verdict: string; reason: string } }[];
+  reason: string;
 }
 export interface VersionManifestInfo {
   version: number;

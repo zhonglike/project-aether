@@ -355,6 +355,43 @@ def dev_session():
 ENGINE_VERSION = "2.2.0"
 SDK_VERSION = "1.0.0"
 
+
+def _parse_engine_version(v: str) -> tuple[int, int, int]:
+    parts = v.split(".")
+    if len(parts) != 3 or not all(p.isdigit() for p in parts):
+        raise ValueError(f"malformed engine version: {v}")
+    return int(parts[0]), int(parts[1]), int(parts[2])
+
+
+def _next_feature_version(v: str = ENGINE_VERSION) -> str:
+    major, feature, _patch = _parse_engine_version(v)
+    return f"{major}.{feature + 1}.0"
+
+
+def _next_patch_version(v: str = ENGINE_VERSION) -> str:
+    major, feature, patch = _parse_engine_version(v)
+    return f"{major}.{feature}.{patch + 1}"
+
+
+# Owner version-numbering rule (2026-12-07), mirrored from
+# @aether/versioning VERSION_NUMBERING_RULE: feature updates bump the
+# second digit, small updates bump the third; same X.Y line compatible,
+# older feature line migrates per-format, newer feature line refused.
+VERSION_RULE = {
+    "scheme": "X.Y.Z",
+    "featureDigit": 2,
+    "patchDigit": 3,
+    "current": ENGINE_VERSION,
+    "nextFeature": _next_feature_version(),
+    "nextPatch": _next_patch_version(),
+    "compatibility": {
+        "sameFeatureLine": "COMPATIBLE",
+        "olderFeatureLine": "MIGRATION_REQUIRED",
+        "newerFeatureLine": "INCOMPATIBLE",
+    },
+    "rule": "Feature updates increment the second digit and zero the third; small updates increment the third digit. Patch differences within one X.Y line are compatible; older feature lines migrate per-format; newer feature lines are refused by older engines.",
+}
+
 VERSION_FORMATS = [
     {"formatId": "aether.scene", "domain": "resource", "currentVersion": 2, "minReadableVersion": 0},
     {"formatId": "aether.vn-story", "domain": "resource", "currentVersion": 1, "minReadableVersion": 1},
@@ -457,6 +494,7 @@ def version_info(x_aether_token: str | None = Header(None), x_aether_actor: str 
     return {
         "engine": ENGINE_VERSION,
         "sdk": SDK_VERSION,
+        "versionRule": VERSION_RULE,
         "dbSchema": db.schema_info(),
         "formats": VERSION_FORMATS,
     }

@@ -153,6 +153,12 @@ const versions = await evalJs<{ version: number; kind: string }[]>('window.__aet
 assert(versions[0]?.version === 1, `version list shows v1 (${JSON.stringify(versions)})`);
 const auditOk = await evalJs<string>('document.body.innerText.includes("审计链") || document.body.innerText.includes("Audit chain") ? "yes" : "no"');
 assert(auditOk === 'yes', 'audit chain status rendered');
+const ruleInfo = await evalJs<{ nextFeature: string; nextPatch: string } | null>('window.__aetherVersions.info()?.versionRule ?? null');
+assert(ruleInfo?.nextFeature === '2.3.0' && ruleInfo?.nextPatch === '2.2.1', `panel shows numbering rule (${JSON.stringify(ruleInfo)})`);
+const openVerdict = await evalJs<string>('window.__aetherVersions.projectOpen()?.verdict ?? "missing"');
+assert(openVerdict === 'COMPATIBLE', `project open verdict COMPATIBLE (${openVerdict})`);
+const ruleText = await evalJs<string>('document.body.innerText.includes("2.3.0") && document.body.innerText.includes("2.2.1") ? "yes" : "no"');
+assert(ruleText === 'yes', 'next feature/patch versions rendered in panel');
 
 mkdirSync('docs/evidence/m18', { recursive: true });
 const shot = await send('Page.captureScreenshot', { format: 'png' }) as { data: string };

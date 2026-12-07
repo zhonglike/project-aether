@@ -127,6 +127,9 @@ assert(mig2.code === 0 && (mig2.json!['appliedSteps'] as unknown[]).length === 0
 console.log('== check + audit ==');
 const check = cli(['check']);
 assert(check.code === 0, `CLI check passes (${check.out.slice(0, 200)})`);
+const checkObj = check.json! as { projectOpen: { verdict: string; engineLine: { foundLine: string } | null } };
+assert(checkObj.projectOpen.verdict === 'COMPATIBLE', 'project open verdict COMPATIBLE on same engine line');
+assert(checkObj.projectOpen.engineLine?.foundLine === '2.2.x', 'project recorded on 2.2.x line');
 const audit = cli(['audit']);
 assert(audit.code === 0, 'audit chain verifies');
 const auditObj = audit.json! as { verify: { ok: boolean }; records: { action: string }[] };
@@ -137,6 +140,9 @@ assert(auditObj.records.some((r) => r.action === 'migration.apply'), 'migration 
 console.log('== info ==');
 const info = cli(['info']);
 assert(info.code === 0 && info.json!['engine'] === '2.2.0', 'info reports engine 2.2.0');
+const rule = info.json!['versionRule'] as { nextFeature: string; nextPatch: string; compatibility: Record<string, string> };
+assert(rule.nextFeature === '2.3.0' && rule.nextPatch === '2.2.1', 'info reports numbering rule (feature 2.3.0, patch 2.2.1)');
+assert(rule.compatibility['newerFeatureLine'] === 'INCOMPATIBLE', 'newer feature line refused by rule');
 
 evidence['root'] = root;
 fs.mkdirSync('docs/evidence/m18', { recursive: true });

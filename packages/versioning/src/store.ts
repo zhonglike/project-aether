@@ -23,7 +23,10 @@ import {
   validateSceneData, type SceneData, type SubmitResult,
 } from '@aether/engine-core';
 import { AuditLog } from './audit.js';
-import { assessCompatibility, type CompatAssessment } from './compat.js';
+import {
+  assessCompatibility, assessProjectOpen,
+  type CompatAssessment, type ProjectOpenAssessment,
+} from './compat.js';
 import { diffAssetIndexes, diffScenes, type AssetVersionEntry, type ProjectDiff } from './diff.js';
 import { migrateData, MigrationFailure } from './migrations.js';
 import {
@@ -146,6 +149,30 @@ export class VersionStore {
     return this.listVersions().find((v) => v.version === version);
   }
 
+  /**
+   * Open verdict for the latest recorded project version under the
+   * owner numbering rule (same X.Y compatible, older X.Y migrates,
+   * newer X.Y refused). Read-only: never writes audit records. A
+   * project with no recorded versions has nothing to refuse.
+   */
+  projectOpenAssessment(): ProjectOpenAssessment {
+    const latest = this.listVersions().at(-1);
+    if (!latest) {
+      return {
+        verdict: 'COMPATIBLE',
+        basis: 'no recorded project version',
+        engineLine: null,
+        sceneFormats: [],
+        reason: 'no recorded project version; nothing to assess',
+      };
+    }
+    return assessProjectOpen({
+      engineVersion: latest.engineVersion,
+      scenes: latest.scenes,
+      basis: `latest recorded project version v${latest.version} (${latest.snapshotId})`,
+    });
+  }
+
   private versionDir(manifest: VersionManifest): string {
     return path.join(this.dir, manifest.snapshotId);
   }
@@ -266,6 +293,22 @@ export class VersionStore {
   }): { ok: boolean; preservedVersion: number; targets: { sceneId: string; scene: SceneData; expectedCurrentHash: string }[]; failedScenes: RollbackResult['failedScenes'] } {
     const target = this.getVersion(targetVersion);
     if (!target) throw new AetherError(ERR.VALIDATION, `version ${targetVersion} not found`);
+    // Engine-line guard (owner numbering rule): a snapshot recorded by a
+    // newer feature line is refused before anything is preserved or
+    // restored; older lines proceed and migrate per-format on read.
+    const targetOpen = assessProjectOpen({
+      engineVersion: target.engineVersion,
+      scenes: target.scenes,
+      basis: `rollback target v${targetVersion} (${target.snapshotId})`,
+    });
+    if (targetOpen.verdict === 'INCOMPATIBLE' || targetOpen.verdict === 'UNKNOWN_FORMAT') {
+      this.audit.append({
+        actor: opts.actor, action: 'compat.reject', domain: 'project', subject: this.projectId,
+        fromVersion: target.engineVersion, toVersion: ENGINE_VERSION,
+        basis: target.snapshotId, detail: { targetVersion, reason: targetOpen.reason },
+      });
+      throw new AetherError(ERR.MIGRATION_FAILED, `rollback target v${targetVersion}: ${targetOpen.reason}`);
+    }
     const preserved = this.createSnapshot({
       label: `pre-rollback to v${targetVersion}`, actor: opts.actor, kind: 'pre-rollback',
       scenes: opts.currentScenes, assets: opts.currentAssets, projectName: opts.projectName,

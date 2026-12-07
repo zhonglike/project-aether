@@ -17,6 +17,106 @@ import { CURRENT_FORMAT_VERSION } from '@aether/engine-core';
 
 export const ENGINE_VERSION = '2.2.0';
 export const SDK_VERSION = '1.0.0';
+
+/**
+ * Engine version-numbering rule (owner, 2026-12-07):
+ *
+ *   X.Y.Z — a FEATURE update (大更新: new modules/game types/format
+ *   additions) increments the SECOND digit and zeroes the third
+ *   (2.2.0 -> 2.3.0). A SMALL update (小更新: fixes, polish) increments
+ *   the THIRD digit (2.3.0 -> 2.3.1). The first digit is reserved for
+ *   generational rewrites.
+ *
+ * Compatibility semantics that follow from the rule:
+ * - Same X.Y line (patch differs only): fully compatible both ways.
+ *   Small updates must never introduce incompatible data-format
+ *   changes; format changes belong to feature updates and ship with
+ *   migration steps.
+ * - Older X.Y line: the newer engine reads older data through the
+ *   format migration chains (MIGRATION_REQUIRED at the format level).
+ * - Newer X.Y line: an older engine must refuse (INCOMPATIBLE) —
+ *   the data may use formats/features it does not know.
+ */
+export interface EngineVersionParts { major: number; feature: number; patch: number }
+
+export function parseEngineVersion(v: string): EngineVersionParts | null {
+  const m = /^(\d+)\.(\d+)\.(\d+)$/.exec(v.trim());
+  if (!m) return null;
+  return { major: Number(m[1]), feature: Number(m[2]), patch: Number(m[3]) };
+}
+
+export function formatEngineVersion(p: EngineVersionParts): string {
+  return `${p.major}.${p.feature}.${p.patch}`;
+}
+
+/** Next feature (大更新) version: second digit +1, third zeroed. */
+export function nextFeatureVersion(v: string = ENGINE_VERSION): string {
+  const p = parseEngineVersion(v);
+  if (!p) throw new Error(`malformed engine version: ${v}`);
+  return formatEngineVersion({ major: p.major, feature: p.feature + 1, patch: 0 });
+}
+
+/** Next small-update (小更新) version: third digit +1. */
+export function nextPatchVersion(v: string = ENGINE_VERSION): string {
+  const p = parseEngineVersion(v);
+  if (!p) throw new Error(`malformed engine version: ${v}`);
+  return formatEngineVersion({ major: p.major, feature: p.feature, patch: p.patch + 1 });
+}
+
+export type VersionBumpKind = 'same' | 'patch' | 'feature' | 'generation' | 'downgrade' | 'malformed';
+
+/** Classify the change from one engine version to another. */
+export function versionBumpKind(from: string, to: string): VersionBumpKind {
+  const a = parseEngineVersion(from);
+  const b = parseEngineVersion(to);
+  if (!a || !b) return 'malformed';
+  const cmp = compareEngineVersions(from, to);
+  if (cmp === 0) return 'same';
+  if (cmp > 0) return 'downgrade';
+  if (b.major !== a.major) return 'generation';
+  if (b.feature !== a.feature) return 'feature';
+  return 'patch';
+}
+
+/** The X.Y feature line of an engine version, e.g. `2.2.x`. */
+export function engineLineOf(v: string): string | null {
+  const p = parseEngineVersion(v);
+  return p ? `${p.major}.${p.feature}.x` : null;
+}
+
+export interface VersionNumberingRule {
+  scheme: 'X.Y.Z';
+  /** Digit incremented by a feature update (大更新). */
+  featureDigit: 2;
+  /** Digit incremented by a small update (小更新). */
+  patchDigit: 3;
+  current: string;
+  nextFeature: string;
+  nextPatch: string;
+  compatibility: {
+    sameFeatureLine: 'COMPATIBLE';
+    olderFeatureLine: 'MIGRATION_REQUIRED';
+    newerFeatureLine: 'INCOMPATIBLE';
+  };
+  rule: string;
+}
+
+/** Machine-readable form of the owner version-numbering rule. */
+export const VERSION_NUMBERING_RULE: VersionNumberingRule = {
+  scheme: 'X.Y.Z',
+  featureDigit: 2,
+  patchDigit: 3,
+  current: ENGINE_VERSION,
+  nextFeature: nextFeatureVersion(),
+  nextPatch: nextPatchVersion(),
+  compatibility: {
+    sameFeatureLine: 'COMPATIBLE',
+    olderFeatureLine: 'MIGRATION_REQUIRED',
+    newerFeatureLine: 'INCOMPATIBLE',
+  },
+  rule: 'Feature updates increment the second digit and zero the third; small updates increment the third digit. Patch differences within one X.Y line are compatible; older feature lines migrate per-format; newer feature lines are refused by older engines.',
+};
+
 export const PROJECT_MANIFEST_FORMAT_VERSION = 1;
 export const VERSION_STORE_FORMAT_VERSION = 1;
 export const ASSET_VERSION_INDEX_FORMAT_VERSION = 1;
@@ -138,12 +238,13 @@ registerBuiltinFormats();
 export interface VersionInfo {
   engine: string;
   sdk: string;
+  versionRule: VersionNumberingRule;
   formats: FormatRegistration[];
 }
 
 /** The four domains at a glance (engine + sdk + every registered format). */
 export function versionInfo(): VersionInfo {
-  return { engine: ENGINE_VERSION, sdk: SDK_VERSION, formats: listFormats() };
+  return { engine: ENGINE_VERSION, sdk: SDK_VERSION, versionRule: VERSION_NUMBERING_RULE, formats: listFormats() };
 }
 
 /** Compare two semver-ish engine versions. Returns -1/0/1, NaN-safe. */

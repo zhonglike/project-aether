@@ -90,6 +90,7 @@ export async function runVersionCommand(sub: string, opts: VersionCliOptions): P
       const versions = store.listVersions();
       print(opts, [
         `engine ${info.engine} · sdk ${info.sdk}`,
+        `version rule ${info.versionRule.scheme}: feature update -> ${info.versionRule.nextFeature} (2nd digit), small update -> ${info.versionRule.nextPatch} (3rd digit); same ${info.engine.split('.').slice(0, 2).join('.')}.x line compatible, older line migrates, newer line refused`,
         ...info.formats.map((f) => `  ${f.formatId} (${f.domain}) current v${f.currentVersion}, readable from v${f.minReadableVersion}`),
         `project ${projectId}: ${versions.length} version(s), next v${store.nextVersion}`,
       ].join('\n'), { ok: true, ...info, projectId, versionCount: versions.length, nextVersion: store.nextVersion });
@@ -125,6 +126,7 @@ export async function runVersionCommand(sub: string, opts: VersionCliOptions): P
       return verify.ok ? 0 : 1;
     }
     case 'check': {
+      const projectOpen = store.projectOpenAssessment();
       const results: { sceneId: string; verdict: string; reason: string; foundVersion: number | null }[] = [];
       for (const { sceneId, dir } of sceneDirs(opts.projectDir)) {
         const snapDir = path.join(dir, 'snapshots');
@@ -143,9 +145,13 @@ export async function runVersionCommand(sub: string, opts: VersionCliOptions): P
         const a = assessCompatibility('aether.scene', found);
         results.push({ sceneId, verdict: a.verdict, reason: a.reason, foundVersion: a.foundVersion });
       }
-      const bad = results.some((r) => r.verdict === 'INCOMPATIBLE' || r.verdict === 'UNKNOWN_FORMAT');
-      print(opts, results.length === 0 ? '(no scenes)' : results.map((r) => `${r.sceneId}: ${r.verdict} — ${r.reason}`).join('\n'),
-        { ok: !bad, results });
+      const bad = projectOpen.verdict === 'INCOMPATIBLE' || projectOpen.verdict === 'UNKNOWN_FORMAT'
+        || results.some((r) => r.verdict === 'INCOMPATIBLE' || r.verdict === 'UNKNOWN_FORMAT');
+      const lines = [
+        `project open: ${projectOpen.verdict} — ${projectOpen.reason} [${projectOpen.basis}]`,
+        ...(results.length === 0 ? ['(no scenes)'] : results.map((r) => `${r.sceneId}: ${r.verdict} — ${r.reason}`)),
+      ];
+      print(opts, lines.join('\n'), { ok: !bad, projectOpen, results });
       return bad ? 1 : 0;
     }
     case 'migrate': {

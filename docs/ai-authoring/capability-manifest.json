@@ -224,6 +224,7 @@
   ],
   "permissions": {
     "commandCapabilities": [
+      "scene.admin",
       "scene.edit"
     ],
     "executorCapabilities": [
@@ -239,8 +240,8 @@
       },
       {
         "capability": "scene.admin",
-        "usedBy": "default owner grant (reserved; no built-in command requires it today)",
-        "source": "packages/engine-core/src/executor.ts"
+        "usedBy": "scene.restoreVersion (M18 version rollback/restore); default owner grant; plugins cannot obtain it via the M27 catalog",
+        "source": "packages/engine-core/src/commands.ts + executor.ts"
       }
     ],
     "defaultGrants": {
@@ -706,6 +707,21 @@
       "undoable": true,
       "hasRevalidate": false,
       "hasAssetRefs": false
+    },
+    {
+      "type": "scene.restoreVersion",
+      "capability": "scene.admin",
+      "determinism": "DETERMINISTIC",
+      "requiredParams": [],
+      "optionalParams": [
+        "expectedCurrentHash",
+        "scene",
+        "sourceVersion"
+      ],
+      "paramsSource": "static-analysis: str()/num()/pointParam()/pathPoints() reads in validate/apply/footprint (packages/engine-core/src/commands.ts)",
+      "undoable": true,
+      "hasRevalidate": false,
+      "hasAssetRefs": true
     },
     {
       "type": "scene.setSetting",
@@ -4148,6 +4164,25 @@
             "default": "None"
           }
         ]
+      },
+      "SnapshotRequest": {
+        "fields": [
+          {
+            "name": "label",
+            "type": "str",
+            "required": false,
+            "default": "\"snapshot\""
+          }
+        ]
+      },
+      "RollbackRequest": {
+        "fields": [
+          {
+            "name": "targetVersion",
+            "type": "int",
+            "required": true
+          }
+        ]
       }
     },
     "routes": [
@@ -4168,6 +4203,44 @@
         "path": "/api/dev/session",
         "handler": "dev_session",
         "auth": "public"
+      },
+      {
+        "method": "GET",
+        "path": "/api/version-info",
+        "handler": "version_info",
+        "auth": "token"
+      },
+      {
+        "method": "GET",
+        "path": "/api/projects/{project_id}/versions",
+        "handler": "list_versions",
+        "auth": "token"
+      },
+      {
+        "method": "GET",
+        "path": "/api/projects/{project_id}/versions/diff",
+        "handler": "diff_versions",
+        "auth": "token"
+      },
+      {
+        "method": "GET",
+        "path": "/api/projects/{project_id}/versions/audit",
+        "handler": "version_audit",
+        "auth": "token"
+      },
+      {
+        "method": "POST",
+        "path": "/api/projects/{project_id}/versions/snapshot",
+        "handler": "create_snapshot",
+        "auth": "token",
+        "requestModel": "SnapshotRequest"
+      },
+      {
+        "method": "POST",
+        "path": "/api/projects/{project_id}/versions/rollback",
+        "handler": "rollback_version",
+        "auth": "token",
+        "requestModel": "RollbackRequest"
       },
       {
         "method": "POST",
@@ -4851,6 +4924,27 @@
         },
         "mutates": true,
         "notes": "Writes <data-dir>/update-status.json. Must run at every engine startup; never auto-updates."
+      },
+      {
+        "name": "version",
+        "usage": "aether version <info|list|diff|audit|check|migrate|snapshot|rollback> --project <dir> [--json] [--project-id <id>] [--label <text>] [--from <n>] [--to <n>] [--file <scene.json>] [--actor <name>]",
+        "options": [
+          "--actor",
+          "--file",
+          "--from",
+          "--json",
+          "--label",
+          "--project",
+          "--project-id",
+          "--to"
+        ],
+        "exitCodes": {
+          "0": "ok (check: compatible or migration required)",
+          "1": "check/audit failed or rollback incomplete",
+          "2": "usage error"
+        },
+        "mutates": true,
+        "notes": "M18 version management. info/list/diff/audit/check are read-only; migrate/snapshot/rollback mutate. Snapshot/rollback refuse scenes held by a Core Host and always preserve newer data first; restore applies through the M0 scene.restoreVersion command."
       }
     ],
     "doctorChecks": [
@@ -4903,6 +4997,164 @@
         "title": "Runnable test inventory"
       }
     ]
+  },
+  "versioning": {
+    "engineVersion": "2.2.0",
+    "sdkVersion": "1.0.0",
+    "versionRule": {
+      "scheme": "X.Y.Z",
+      "featureDigit": 2,
+      "patchDigit": 3,
+      "current": "2.2.0",
+      "nextFeature": "2.3.0",
+      "nextPatch": "2.2.1",
+      "compatibility": {
+        "sameFeatureLine": "COMPATIBLE",
+        "olderFeatureLine": "MIGRATION_REQUIRED",
+        "newerFeatureLine": "INCOMPATIBLE"
+      },
+      "rule": "Feature updates increment the second digit and zero the third; small updates increment the third digit. Patch differences within one X.Y line are compatible; older feature lines migrate per-format; newer feature lines are refused by older engines."
+    },
+    "verdicts": [
+      "COMPATIBLE",
+      "MIGRATION_REQUIRED",
+      "INCOMPATIBLE",
+      "UNKNOWN_FORMAT"
+    ],
+    "bumpKinds": [
+      "same",
+      "patch",
+      "feature",
+      "generation",
+      "downgrade",
+      "malformed"
+    ],
+    "formats": [
+      {
+        "formatId": "aether.asset-versions",
+        "domain": "resource",
+        "currentVersion": 1,
+        "minReadableVersion": 1,
+        "legacyZeroWhenMissing": false,
+        "migrationSteps": {},
+        "description": "Asset version index (logical asset -> content versions)"
+      },
+      {
+        "formatId": "aether.backend-db",
+        "domain": "resource",
+        "currentVersion": 2,
+        "minReadableVersion": 1,
+        "legacyZeroWhenMissing": false,
+        "migrationSteps": {},
+        "description": "Backend SQLite schema (services/backend schema_migrations)"
+      },
+      {
+        "formatId": "aether.project-manifest",
+        "domain": "project",
+        "currentVersion": 1,
+        "minReadableVersion": 1,
+        "legacyZeroWhenMissing": false,
+        "migrationSteps": {},
+        "description": "Project manifest (project.json written by the version store)"
+      },
+      {
+        "formatId": "aether.scene",
+        "domain": "resource",
+        "currentVersion": 2,
+        "minReadableVersion": 0,
+        "legacyZeroWhenMissing": true,
+        "migrationSteps": {
+          "0": "scene.v0-to-v1",
+          "1": "scene.v1-to-v2"
+        },
+        "description": "Scene data (engine-core SceneData.formatVersion)"
+      },
+      {
+        "formatId": "aether.script-graph",
+        "domain": "resource",
+        "currentVersion": 1,
+        "minReadableVersion": 1,
+        "legacyZeroWhenMissing": false,
+        "migrationSteps": {},
+        "description": "Visual-scripting graph format (scripting GRAPH_FORMAT_VERSION)"
+      },
+      {
+        "formatId": "aether.version-store",
+        "domain": "project",
+        "currentVersion": 1,
+        "minReadableVersion": 1,
+        "legacyZeroWhenMissing": false,
+        "migrationSteps": {},
+        "description": "Version snapshot store layout (.aether/versions)"
+      },
+      {
+        "formatId": "aether.vn-story",
+        "domain": "resource",
+        "currentVersion": 1,
+        "minReadableVersion": 1,
+        "legacyZeroWhenMissing": false,
+        "migrationSteps": {},
+        "description": "Visual-novel story format (visual-novel VN_FORMAT_VERSION)"
+      }
+    ],
+    "functions": [
+      {
+        "name": "versionInfo",
+        "module": "@aether/versioning (registry.ts)"
+      },
+      {
+        "name": "assessCompatibility",
+        "module": "@aether/versioning (compat.ts)"
+      },
+      {
+        "name": "assessEngineLine",
+        "module": "@aether/versioning (compat.ts)"
+      },
+      {
+        "name": "assessProjectOpen",
+        "module": "@aether/versioning (compat.ts)"
+      },
+      {
+        "name": "migrateData",
+        "module": "@aether/versioning (migrations.ts)"
+      },
+      {
+        "name": "nextFeatureVersion",
+        "module": "@aether/versioning (registry.ts)"
+      },
+      {
+        "name": "nextPatchVersion",
+        "module": "@aether/versioning (registry.ts)"
+      },
+      {
+        "name": "versionBumpKind",
+        "module": "@aether/versioning (registry.ts)"
+      }
+    ],
+    "classes": {
+      "VersionStore": {
+        "methods": [
+          "beginRollback",
+          "createSnapshot",
+          "diffVersions",
+          "finishRollback",
+          "getVersion",
+          "listVersions",
+          "migrateSceneFile",
+          "persistStoreFile",
+          "projectOpenAssessment",
+          "readAssets",
+          "readScene",
+          "rollback",
+          "versionDir"
+        ],
+        "getters": [
+          "nextVersion",
+          "projectId"
+        ]
+      }
+    },
+    "notes": "Four version domains stay distinct: engine (X.Y.Z numbering rule), project (monotonic snapshot counter + manifest format), resource (registered data formats + per-asset content versions), SDK (plugin API version). Compatibility verdicts are explicit; rollback preserves newer data first and restores only through the M0 scene.restoreVersion command (capability scene.admin)."
   },
   "runtime": {
     "fixedDt": 0.016666666666666666,
@@ -6888,10 +7140,10 @@
     }
   ],
   "counts": {
-    "commands": 46,
+    "commands": 47,
     "components": 19,
     "scriptNodes": 64,
-    "backendRoutes": 103,
+    "backendRoutes": 109,
     "generators": 7
   }
 }

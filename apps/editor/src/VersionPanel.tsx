@@ -7,8 +7,8 @@ import {
   Badge, Button, SectionTitle, StatusBadge, TextInput, t, useI18n, useToast,
 } from '@aether/editor-ui';
 import {
-  apiClient, type ProjectDiffInfo, type VersionAuditRecord,
-  type VersionInfoResult, type VersionManifestInfo,
+  apiClient, type ProjectDiffInfo, type ProjectOpenAssessmentInfo,
+  type VersionAuditRecord, type VersionInfoResult, type VersionManifestInfo,
 } from './api.js';
 import { useEditor } from './store.js';
 
@@ -19,6 +19,7 @@ export function VersionPanel() {
   const revision = useEditor((s) => s.revision);
   const [info, setInfo] = useState<VersionInfoResult | null>(null);
   const [versions, setVersions] = useState<VersionManifestInfo[]>([]);
+  const [projectOpen, setProjectOpen] = useState<ProjectOpenAssessmentInfo | null>(null);
   const [audit, setAudit] = useState<{ ok: boolean; count: number } | null>(null);
   const [records, setRecords] = useState<VersionAuditRecord[]>([]);
   const [diff, setDiff] = useState<ProjectDiffInfo | null>(null);
@@ -38,6 +39,7 @@ export function VersionPanel() {
       ]);
       setInfo(vi);
       setVersions(vs.versions);
+      setProjectOpen(vs.projectOpen);
       setAudit(au.verify);
       setRecords([...au.records].reverse().slice(0, 12));
       setError('');
@@ -51,9 +53,11 @@ export function VersionPanel() {
   useEffect(() => {
     (window as unknown as Record<string, unknown>)['__aetherVersions'] = {
       versions: () => versions,
+      info: () => info,
+      projectOpen: () => projectOpen,
       reload: () => load(),
     };
-  }, [versions]);
+  }, [versions, info, projectOpen]);
 
   const snapshot = async () => {
     if (!projectId || busy) return;
@@ -108,10 +112,24 @@ export function VersionPanel() {
       {error && <div style={{ color: 'var(--aether-danger)', fontSize: 12 }}>{error}</div>}
       {info && (
         <div style={{ fontSize: 12, color: 'var(--aether-text-muted)', margin: '4px 0 8px' }}>
-          {t('ver.engine')} {info.engine} · SDK {info.sdk} · {t('ver.dbSchema')} v{info.dbSchema.version}
-          {audit && <> · {t('ver.audit')}: {audit.ok
-            ? <StatusBadge status="ok">{t('ver.auditOk')} ({audit.count})</StatusBadge>
-            : <StatusBadge status="error">{t('ver.auditBroken')}</StatusBadge>}</>}
+          <div>
+            {t('ver.engine')} {info.engine} · SDK {info.sdk} · {t('ver.dbSchema')} v{info.dbSchema.version}
+            {audit && <> · {t('ver.audit')}: {audit.ok
+              ? <StatusBadge status="ok">{t('ver.auditOk')} ({audit.count})</StatusBadge>
+              : <StatusBadge status="error">{t('ver.auditBroken')}</StatusBadge>}</>}
+          </div>
+          <div>
+            {t('ver.nextFeature')} {info.versionRule.nextFeature} · {t('ver.nextPatch')} {info.versionRule.nextPatch}
+            {projectOpen && <> · {t('ver.openVerdict')}: <StatusBadge status={projectOpen.verdict === 'COMPATIBLE' ? 'ok' : projectOpen.verdict === 'MIGRATION_REQUIRED' ? 'warning' : 'error'}>{
+              projectOpen.verdict === 'COMPATIBLE' ? t('ver.verdictCompatible')
+                : projectOpen.verdict === 'MIGRATION_REQUIRED' ? t('ver.verdictMigration')
+                  : projectOpen.verdict === 'UNKNOWN_FORMAT' ? t('ver.verdictUnknown')
+                    : t('ver.verdictIncompatible')
+            }</StatusBadge></>}
+          </div>
+          {projectOpen && projectOpen.verdict !== 'COMPATIBLE' && (
+            <div>{projectOpen.reason}</div>
+          )}
         </div>
       )}
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8 }}>
