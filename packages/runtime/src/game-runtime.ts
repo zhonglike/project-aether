@@ -33,6 +33,10 @@ import { RpgSession, isRpgScene, rpgWorldOf, type RpgEvent } from './rpg-session
 import { CardsSession, isCardsScene, type CardsEvent } from './cards-session.js';
 import { RacingSession, isRacingScene, type RacingSessionEvent } from './racing-session.js';
 import { RtsSession, isRtsScene, type RtsSessionEvent } from './rts-session.js';
+import {
+  VoxelSession, isVoxelScene, runVoxelAutoBot, defaultVoxelBotPlan,
+  type VoxelSessionEvent, type VoxelBotPlan, type VoxelBotResult, type VoxelView,
+} from './voxel-session.js';
 import type { DriverInput } from '@aether/physics';
 import { buildRacingView, createAiDriver, type AiDriver, type RacingView } from '@aether/racing';
 import {
@@ -58,7 +62,8 @@ export type GameEvent =
   | { type: 'rpg'; kind: string; message?: string }
   | { type: 'cards'; kind: string; message?: string }
   | { type: 'racing'; kind: string; message?: string }
-  | { type: 'rts'; kind: string; message?: string };
+  | { type: 'rts'; kind: string; message?: string }
+  | { type: 'voxel'; kind: string; message?: string };
 
 export interface InteractTarget {
   entityId: string;
@@ -216,6 +221,17 @@ export class GameRuntime {
   private rtsBotResult: RtsBotResult | null = null;
   private rtsPreview: { defId: string; cell: number } | null = null;
   private rtsRangeRing: { cell: number; range: number; ok: boolean | null } | null = null;
+  // G6 voxel streaming: session when the scene carries a
+  // VoxelWorld anchor component. The session owns streaming +
+  // meshing budgets; settings.autoBot='voxel' hands stepping
+  // to the deterministic voxel autoBot (it drives stepOnce
+  // itself, so the runtime fixed step only syncs rendering
+  // while the bot runs — the command/step sequence is then
+  // identical in Node and the browser, worldHash included).
+  voxel: VoxelSession | null = null;
+  private voxelStepPromise: Promise<void> | null = null;
+  private voxelBotPromise: Promise<VoxelBotResult> | null = null;
+  private voxelBotResult: VoxelBotResult | null = null;
   private animationClipMap = new Map<string, AnimClipInfo[]>();
   /** Explicit animation setup failures (never silent). */
   readonly animationErrors: { entityId: string; message: string }[] = [];
@@ -398,6 +414,54 @@ export class GameRuntime {
   async rtsTogglePause(): Promise<string | null> {
     if (!this.rts) return 'no rts session';
     return this.rtsPlayerCommand((s) => (s.phase === 'paused' ? s.resume() : s.pause()));
+  }
+
+  /** G6: public voxel session state (null for non-voxel scenes). */
+  voxelState(): (ReturnType<VoxelSession['state']> & { bot: VoxelBotResult | null; botRunning: boolean }) | null {
+    if (!this.voxel) return null;
+    return {
+      ...this.voxel.state(),
+      bot: this.voxelBotResult ? structuredClone(this.voxelBotResult) : null,
+      botRunning: this.voxelBotPromise !== null && this.voxelBotResult === null,
+    };
+  }
+
+  /** G6: HUD view model (null for non-voxel scenes). */
+  voxelView(): VoxelView | null {
+    return this.voxel ? this.voxel.voxelView() : null;
+  }
+
+  /** G6: await the in-flight voxel fixed step (tests/UI await this). */
+  async voxelPump(): Promise<void> {
+    if (this.voxelStepPromise) await this.voxelStepPromise;
+    if (this.voxelBotPromise) await this.voxelBotPromise;
+  }
+
+  private async voxelIntentCommand(queue: (session: VoxelSession) => string | null): Promise<string | null> {
+    if (!this.voxel) return 'no voxel session';
+    await this.voxelPump();
+    const editId = queue(this.voxel);
+    if (!editId) return 'no targeted block';
+    await this.voxel.stepOnce();
+    this.translateVoxelEvents(this.voxel.drainEvents());
+    this.syncRenderScene();
+    const rej = this.voxel.rejections.find((r) => r.editId === editId);
+    return rej ? `${rej.code}: ${rej.message}` : null;
+  }
+
+  /** G6: HUD mine button path (voxel.sessionStep M0 batch). */
+  async voxelMineTarget(): Promise<string | null> {
+    return this.voxelIntentCommand((s) => s.queueMineTarget());
+  }
+
+  /** G6: HUD place button path (voxel.sessionStep M0 batch). */
+  async voxelPlaceTarget(block?: number): Promise<string | null> {
+    return this.voxelIntentCommand((s) => s.queuePlaceTarget(block));
+  }
+
+  /** G6: select the block placed by the place action. */
+  voxelSetSelectedBlock(blockId: number): void {
+    this.voxel?.setSelectedBlock(blockId);
   }
 
   private buildAnimator(entityId: string, animator: Record<string, unknown> | undefined, assetId: string): void {
@@ -589,6 +653,13 @@ export class GameRuntime {
     this.rtsBotResult = null;
     this.rtsPreview = null;
     this.rtsRangeRing = null;
+    // Voxel session reset lives here (before the RTS branch
+    // returns) so a voxel -> rts scene switch can never leave
+    // a stale voxel session driving step().
+    this.voxel = null;
+    this.voxelStepPromise = null;
+    this.voxelBotPromise = null;
+    this.voxelBotResult = null;
     if (isRtsScene(scene)) {
       this.renderScene = structuredClone(scene);
       this.renderScene.entities[CAMERA_ENTITY_ID] = {
@@ -600,6 +671,29 @@ export class GameRuntime {
       };
       const session = new RtsSession(scene);
       this.rts = session;
+      this.phase = 'running';
+      this.syncRenderScene();
+      this.loadCount++;
+      this.dispatchScriptEvent({ eventId: `start:${this.sceneId}:${this.loadCount}`, type: 'start', payload: {} });
+      return;
+    }
+
+    // G6 voxel streaming: voxel scene (VoxelWorld anchor
+    // component with a world database). The session streams
+    // chunks around the observer and writes edits through M0
+    // commands; the render scene gets chunk mesh entities +
+    // a first-person camera the session positions.
+    if (isVoxelScene(scene)) {
+      this.renderScene = structuredClone(scene);
+      this.renderScene.entities[CAMERA_ENTITY_ID] = {
+        id: CAMERA_ENTITY_ID, name: 'Game Camera', parentId: null, tags: [],
+        components: {
+          Transform: { position: { x: 0.5, y: 14, z: 0.5 }, rotation: { x: 0, y: 0, z: 0 }, scale: { x: 1, y: 1, z: 1 } },
+          Camera: { fov: 70, near: 0.1, far: 600 },
+        },
+      };
+      const session = new VoxelSession(scene);
+      this.voxel = session;
       this.phase = 'running';
       this.syncRenderScene();
       this.loadCount++;
@@ -1487,6 +1581,23 @@ export class GameRuntime {
 
   /** Advance the simulation by frame dt (fixed-step internally). */
   step(frameDt: number, input: InputFrame): void {
+    if (this.voxel) {
+      if (this.phase !== 'running') return;
+      if (input.pressed.has('pause')) {
+        this.phase = 'paused';
+        return;
+      }
+      this.accumulator += Math.min(frameDt, 0.25);
+      let first = true;
+      while (this.accumulator >= FIXED_DT) {
+        this.fixedStepVoxel(first ? input : { ...input, pressed: new Set(), lookYaw: 0, lookPitch: 0 });
+        first = false;
+        this.accumulator -= FIXED_DT;
+      }
+      this.translateVoxelEvents(this.voxel.drainEvents());
+      this.syncRenderScene();
+      return;
+    }
     if (this.rts) {
       if (this.phase !== 'running') return;
       const botMode = this.sourceScene?.settings?.['autoBot'] === 'rts';
@@ -1851,6 +1962,53 @@ export class GameRuntime {
     }
   }
 
+  private fixedStepVoxel(input: InputFrame): void {
+    const session = this.voxel!;
+    this.state.playTimeSec += FIXED_DT;
+    this.lastInput = input;
+    this.stepCount++;
+    // settings.autoBot='voxel': the deterministic autoBot
+    // drives stepOnce itself (steering + intents interleaved
+    // with steps); the runtime only starts it once and syncs
+    // rendering, so frame timing can never perturb the
+    // command/step sequence.
+    if (this.sourceScene?.settings?.['autoBot'] === 'voxel') {
+      this.ensureVoxelBot();
+      return;
+    }
+    if (this.voxelStepPromise) return; // previous step still reporting; drop this tick
+    const run = session.stepOnce(input).then(() => {
+      this.translateVoxelEvents(session.drainEvents());
+      this.syncRenderScene();
+    });
+    this.voxelStepPromise = run;
+    void run.finally(() => {
+      if (this.voxelStepPromise === run) this.voxelStepPromise = null;
+    });
+  }
+
+  private ensureVoxelBot(): void {
+    if (this.voxelBotPromise || !this.voxel) return;
+    const sample = this.sourceScene?.settings?.['voxelSample'] as { botPlan?: VoxelBotPlan } | undefined;
+    const session = this.voxel;
+    const plan = sample?.botPlan ?? defaultVoxelBotPlan(session);
+    this.voxelBotPromise = runVoxelAutoBot(session, plan).then((result) => {
+      this.voxelBotResult = result;
+      this.translateVoxelEvents(session.drainEvents());
+      this.syncRenderScene();
+      return result;
+    });
+  }
+
+  private translateVoxelEvents(events: VoxelSessionEvent[]): void {
+    for (const ev of events) {
+      this.events.push({ type: 'voxel', kind: ev.kind, message: ev.message ?? ev.kind });
+      if (ev.kind === 'blockMined') this.playSfx('voxelMine');
+      else if (ev.kind === 'blockPlaced') this.playSfx('voxelPlace');
+      else if (ev.kind === 'editRejected' || ev.kind === 'commandRejected') this.playSfx('voxelReject');
+    }
+  }
+
   private fixedStepCards(dt: number): void {
     const session = this.cards!;
     this.state.playTimeSec += dt;
@@ -2178,6 +2336,10 @@ export class GameRuntime {
   // ---- Rendering sync --------------------------------------------------------
 
   private syncRenderScene(): void {
+    if (this.voxel) {
+      if (this.renderScene) this.voxel.syncRenderScene(this.renderScene, CAMERA_ENTITY_ID);
+      return;
+    }
     if (this.rts) {
       if (this.renderScene) this.rts.syncRenderScene(this.renderScene, CAMERA_ENTITY_ID, this.rtsRangeRing);
       return;

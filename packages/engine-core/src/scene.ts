@@ -530,5 +530,18 @@ export function builtinRegistry(): ComponentRegistry {
       enabled: { type: 'boolean', default: true },
     },
   });
+  // ---- G6 Voxel streaming framework (2.3.0) -------------------------------
+  // The VoxelWorld component on one anchor entity carries the
+  // authoritative voxel world (database + edited chunk records
+  // + session ledger; deep-validated on scene load, see
+  // serialize.ts). A fresh anchor has world null until
+  // voxel.setWorld runs.
+  r.register({
+    type: 'VoxelWorld',
+    fields: {
+      world: { type: 'any', default: null },
+      enabled: { type: 'boolean', default: true },
+    },
+  });
   return r;
 }

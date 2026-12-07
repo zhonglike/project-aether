@@ -99,6 +99,10 @@ export const VOX_ERR = {
   INVALID_ARGUMENT: 'VOX_INVALID_ARGUMENT',
   MALFORMED_PAYLOAD: 'VOX_MALFORMED_PAYLOAD',
   DUPLICATE_ID: 'VOX_DUPLICATE_ID',
+  DUPLICATE_WORLD: 'VOX_DUPLICATE_WORLD',
+  STALE_STEP: 'VOX_STALE_STEP',
+  NOTHING_TO_MINE: 'VOX_NOTHING_TO_MINE',
+  CELL_OCCUPIED: 'VOX_CELL_OCCUPIED',
 } as const;
 
 export class VoxelError extends AetherError {
@@ -188,6 +192,15 @@ export interface VoxelWorld {
   database: VoxelWorldDatabase | null;
   /** Edited chunk records only, keyed by chunkKey(cx, cy, cz). */
   chunks: Record<string, VoxelChunkRecord>;
+  /**
+   * Session exactly-once ledger (U2): editId -> session step at
+   * which the edit applied. Absent == empty. Part of the
+   * authoritative state (it decides future duplicate behavior),
+   * so worldHash covers it; editor commands never touch it.
+   */
+  appliedEdits?: Record<string, number>;
+  /** Last session step accepted by applyVoxelSessionStep. Absent == 0. */
+  lastSessionStep?: number;
 }
 
 export interface BlockEdit {
@@ -997,7 +1010,14 @@ export function setVoxelWorldDatabase(
   }
   const next = cloneWorld(world);
   next.database = structuredClone(db);
-  if (options?.reset === true && !sameFingerprint) next.chunks = {};
+  if (options?.reset === true && !sameFingerprint) {
+    next.chunks = {};
+    // A reset world is a new world: the session exactly-once
+    // ledger and step clock belong to the old world and reset
+    // with its edited records.
+    delete next.appliedEdits;
+    delete next.lastSessionStep;
+  }
   return ok(next);
 }
 
@@ -1178,17 +1198,20 @@ export function clearChunkEdits(world: VoxelWorld, cx: number, cy: number, cz: n
 }
 
 /**
- * Canonical world hash: SHA-256 over the database fingerprint
- * plus the sorted (key, checksum) list of edited records.
- * Depends only on authoritative state — resident/unloaded
- * runtime sets never affect it.
+ * Canonical world hash: SHA-256 over the database fingerprint,
+ * the sorted (key, checksum) list of edited records, and the
+ * session exactly-once ledger (last step + sorted applied
+ * editIds; absent fields canonicalize to 0/empty). Depends
+ * only on authoritative state — resident/unloaded runtime
+ * sets never affect it.
  */
 export function worldHash(world: VoxelWorld): string {
   const db = requireWorldDatabase(world);
   const entries = Object.keys(world.chunks).sort()
     .map((key) => `${key}:${world.chunks[key]!.checksum}`)
     .join(';');
-  return sha256Hex(`voxworld1|${seedFingerprint(db)}|${entries}`);
+  const edits = Object.keys(world.appliedEdits ?? {}).sort().join(',');
+  return sha256Hex(`voxworld1|${seedFingerprint(db)}|${entries}|step=${world.lastSessionStep ?? 0}|edits=${edits}`);
 }
 
 /** Hash of a world database alone (its seed fingerprint). */
@@ -1224,6 +1247,32 @@ export function validateVoxelWorld(world: unknown): VoxelValidationIssue[] {
     }
     for (const iss of validateChunkRecord(record, w.database)) {
       errors.push(issue(iss.code, `chunk '${key}': ${iss.message}`));
+    }
+  }
+  // Session exactly-once ledger (U2): when present it must be a
+  // record of editId -> step with every receipt step inside
+  // 0..lastSessionStep; a ledger without a step clock (or the
+  // reverse inconsistency) is forged state, refused by name.
+  const lastStep = w.lastSessionStep;
+  if (lastStep !== undefined && (!isInt(lastStep) || lastStep < 0)) {
+    errors.push(issue(VOX_ERR.INVALID_STATE, `lastSessionStep must be a non-negative integer, got ${lastStep}`));
+  }
+  if (w.appliedEdits !== undefined) {
+    if (!isRecord(w.appliedEdits)) {
+      errors.push(issue(VOX_ERR.INVALID_STATE, 'appliedEdits must be an object keyed by editId'));
+    } else {
+      const entries = Object.entries(w.appliedEdits);
+      if (entries.length > 0 && lastStep === undefined) {
+        errors.push(issue(VOX_ERR.INVALID_STATE, 'appliedEdits carries receipts but lastSessionStep is absent'));
+      }
+      for (const [editId, step] of entries) {
+        if (editId.length === 0) {
+          errors.push(issue(VOX_ERR.INVALID_STATE, 'appliedEdits keys must be non-empty editIds'));
+        }
+        if (!isInt(step) || step < 0 || (isInt(lastStep) && step > lastStep)) {
+          errors.push(issue(VOX_ERR.INVALID_STATE, `appliedEdits['${editId}'] step ${step} outside 0..${lastStep}`));
+        }
+      }
     }
   }
   return errors;
@@ -1319,4 +1368,294 @@ export function planStreaming(
     toUnload: toUnload.map((e) => e.key),
     deferred: missing.slice(loadCount),
   };
+}
+
+// ---- Session step (U2) ---------------------------------------------------------------------------
+//
+// The pure core behind the voxel.sessionStep M0 command,
+// mirroring applyRtsSessionStep's role: per-step player
+// mine/place intents travel the Command Pipeline (WAL/undo/
+// permissions) instead of bypassing it. Unlike the RTS batch
+// (all-or-nothing), voxel intents are validated per item
+// against the evolving world: a rejected intent is recorded
+// and skipped, the valid subset applies in submission order.
+// Exactly-once mirrors the RTS settlementId ledger: every
+// applied edit records its editId in world.appliedEdits, and
+// a resubmitted editId is reported as a duplicate and never
+// re-applied (even across snapshot/restore, since the ledger
+// is authoritative state). Rejected edits record no receipt,
+// so a corrected retry may still apply. A batch whose step
+// is older than the world's last accepted step is refused
+// wholesale (VOX_STALE_STEP) — replayed batches can never
+// resurrect old intents.
+
+export interface VoxelSessionEdit {
+  /** Exactly-once key, minted by the session (non-empty). */
+  editId: string;
+  kind: 'mine' | 'place';
+  x: number;
+  y: number;
+  z: number;
+  /** Place target block id (required for place; mine sets air). */
+  block?: number;
+}
+
+export interface VoxelEditRejection {
+  editId: string;
+  code: string;
+  message: string;
+}
+
+export interface VoxelSessionStepArgs {
+  step: number;
+  edits?: VoxelSessionEdit[];
+}
+
+export interface VoxelSessionStepOutcome {
+  world: VoxelWorld;
+  /** editIds applied by this batch, in submission order. */
+  applied: string[];
+  /** editIds already receipted (exactly-once duplicates). */
+  duplicates: string[];
+  /** Per-item rejections, in submission order. */
+  rejections: VoxelEditRejection[];
+  /** Chunk records written, one per touched chunk, sorted by key. */
+  records: VoxelChunkRecord[];
+}
+
+/** Bounded batch size (one fixed step of player intents). */
+export const MAX_VOXEL_STEP_EDITS = 1024;
+
+function isReplaceable(db: VoxelWorldDatabase, blockId: number): boolean {
+  if (blockId === 0) return true;
+  const def = blockDefOf(db, blockId);
+  return !!def && !def.solid && def.transparent === true;
+}
+
+/**
+ * Apply one session step of mine/place intents (pure). Batch-
+ * level failures (uninitialized world, malformed args, stale
+ * step) return err and leave the input untouched; item-level
+ * failures land in outcome.rejections with named codes while
+ * the valid subset applies. Mine requires a non-air target
+ * (VOX_NOTHING_TO_MINE); place requires a palette non-air
+ * block and a replaceable target cell — air or a non-solid
+ * transparent block such as water (VOX_CELL_OCCUPIED).
+ */
+export function applyVoxelSessionStep(
+  world: VoxelWorld, args: VoxelSessionStepArgs,
+): VoxelResult<VoxelSessionStepOutcome> {
+  const dbR = worldDatabaseResult(world);
+  if (!dbR.ok) return dbR;
+  const db = dbR.value;
+  if (!args || !isInt(args.step) || args.step < 0) {
+    return err(VOX_ERR.INVALID_ARGUMENT, `step must be a non-negative integer, got ${args?.step}`);
+  }
+  const edits = args.edits ?? [];
+  if (!Array.isArray(edits)) return err(VOX_ERR.INVALID_ARGUMENT, 'edits must be an array');
+  if (edits.length > MAX_VOXEL_STEP_EDITS) {
+    return err(VOX_ERR.INVALID_ARGUMENT, `edits count ${edits.length} exceeds ${MAX_VOXEL_STEP_EDITS}`);
+  }
+  const lastStep = world.lastSessionStep ?? 0;
+  if (args.step < lastStep) {
+    return err(VOX_ERR.STALE_STEP, `session step ${args.step} is older than the world's last accepted step ${lastStep}`);
+  }
+
+  let next = cloneWorld(world);
+  const appliedEdits: Record<string, number> = { ...(world.appliedEdits ?? {}) };
+  const applied: string[] = [];
+  const duplicates: string[] = [];
+  const rejections: VoxelEditRejection[] = [];
+  const recordsByKey = new Map<string, VoxelChunkRecord>();
+  const reject = (editId: string, code: string, message: string): void => {
+    rejections.push({ editId, code, message });
+  };
+
+  for (const [i, e] of edits.entries()) {
+    if (!isRecord(e)) {
+      reject(`#${i}`, VOX_ERR.INVALID_ARGUMENT, `edits[${i}] must be an object`);
+      continue;
+    }
+    const editId = typeof e['editId'] === 'string' && e['editId'].length > 0 ? e['editId'] : null;
+    if (editId === null) {
+      reject(`#${i}`, VOX_ERR.INVALID_ARGUMENT, `edits[${i}] editId must be a non-empty string`);
+      continue;
+    }
+    if (appliedEdits[editId] !== undefined) {
+      duplicates.push(editId);
+      continue;
+    }
+    const kind = e['kind'];
+    if (kind !== 'mine' && kind !== 'place') {
+      reject(editId, VOX_ERR.INVALID_ARGUMENT, `edit '${editId}' kind must be 'mine' or 'place', got ${kind}`);
+      continue;
+    }
+    const { x, y, z } = e as { x: unknown; y: unknown; z: unknown };
+    if (!isValidWorldCoord(x, y, z)) {
+      reject(editId, VOX_ERR.COORDINATE_OUT_OF_RANGE, `edit '${editId}' coordinate (${x}, ${y}, ${z}) outside the supported range`);
+      continue;
+    }
+    const wx = x as number, wy = y as number, wz = z as number;
+    let current: number;
+    try {
+      current = getBlock(next, wx, wy, wz);
+    } catch (thrown) {
+      if (thrown instanceof VoxelError) {
+        reject(editId, thrown.code, `edit '${editId}': ${thrown.message}`);
+        continue;
+      }
+      throw thrown;
+    }
+    let targetBlock: number;
+    if (kind === 'mine') {
+      if (current === 0) {
+        reject(editId, VOX_ERR.NOTHING_TO_MINE, `edit '${editId}' mines air at (${wx}, ${wy}, ${wz})`);
+        continue;
+      }
+      targetBlock = 0;
+    } else {
+      const block = e['block'];
+      if (!isInt(block) || block === 0) {
+        reject(editId, VOX_ERR.INVALID_ARGUMENT, `edit '${editId}' place block must be a non-air palette id, got ${block}`);
+        continue;
+      }
+      if (!blockDefOf(db, block)) {
+        reject(editId, VOX_ERR.BLOCK_NOT_IN_PALETTE, `edit '${editId}' block ${block} is not in the world palette`);
+        continue;
+      }
+      if (!isReplaceable(db, current)) {
+        reject(editId, VOX_ERR.CELL_OCCUPIED, `edit '${editId}' places into occupied cell (${wx}, ${wy}, ${wz}) holding block ${current}`);
+        continue;
+      }
+      targetBlock = block;
+    }
+    const setR = setBlockInWorld(next, wx, wy, wz, targetBlock);
+    if (!setR.ok) {
+      reject(editId, setR.code, `edit '${editId}': ${setR.message}`);
+      continue;
+    }
+    next = setR.value.world;
+    recordsByKey.set(chunkKey(worldToChunk(wx, wy, wz)), setR.value.record);
+    appliedEdits[editId] = args.step;
+    applied.push(editId);
+  }
+
+  next.appliedEdits = appliedEdits;
+  next.lastSessionStep = args.step;
+  const records = [...recordsByKey.entries()]
+    .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
+    .map(([, r]) => r);
+  return ok({ world: next, applied, duplicates, rejections, records });
+}
+
+// ---- Scene anchor (U2) ---------------------------------------------------------------------------
+//
+// The VoxelWorld component on one anchor entity carries the
+// authoritative VoxelWorld (database + edited records +
+// session ledger). Exactly one VoxelWorld component may exist
+// per scene; a second one is a forged/ambiguous scene and is
+// refused by name (VOX_DUPLICATE_WORLD), mirroring the G8
+// RtsMatch anchor. Unknown fields on the component are
+// preserved verbatim across writes.
+
+export interface VoxelWorldComponentData {
+  world: VoxelWorld | null;
+  enabled: boolean;
+  [key: string]: unknown;
+}
+
+export interface VoxelAnchor {
+  entityId: string;
+  component: VoxelWorldComponentData;
+}
+
+type VoxelSceneLike = {
+  entities: Record<string, { id: string; components: Record<string, Record<string, unknown>> }>;
+};
+
+/** Every entity carrying a VoxelWorld component, sorted by entity id. */
+export function voxelAnchorsOfScene(scene: VoxelSceneLike): VoxelAnchor[] {
+  const anchors: VoxelAnchor[] = [];
+  for (const e of Object.values(scene.entities)) {
+    const comp = e.components['VoxelWorld'];
+    if (!comp) continue;
+    anchors.push({ entityId: e.id, component: comp as unknown as VoxelWorldComponentData });
+  }
+  anchors.sort((a, b) => (a.entityId < b.entityId ? -1 : a.entityId > b.entityId ? 1 : 0));
+  return anchors;
+}
+
+/**
+ * The scene's single VoxelWorld anchor, or null when the
+ * scene has none. Throws VoxelError(VOX_DUPLICATE_WORLD)
+ * when more than one anchor exists (ambiguous authority is
+ * never guessed).
+ */
+export function voxelAnchorOfScene(scene: VoxelSceneLike): VoxelAnchor | null {
+  const anchors = voxelAnchorsOfScene(scene);
+  if (anchors.length === 0) return null;
+  if (anchors.length > 1) {
+    throw new VoxelError(VOX_ERR.DUPLICATE_WORLD,
+      `scene carries ${anchors.length} VoxelWorld components (${anchors.map((a) => a.entityId).join(', ')}); exactly one voxel authority is allowed`);
+  }
+  return anchors[0]!;
+}
+
+/**
+ * Deep-validate one VoxelWorld component payload (scene-load
+ * gate, G6_PLAN §4): shape, then the full world validation
+ * (database, every edited record's checksum/fingerprint/
+ * palette/payload, session ledger). A fresh anchor (world
+ * null, or a database-less world with no edited records and
+ * no session receipts) is valid; edited records or receipts
+ * without a database are forged state.
+ */
+export function validateVoxelWorldComponent(raw: unknown): VoxelValidationIssue[] {
+  if (!isRecord(raw)) return [issue(VOX_ERR.INVALID_STATE, 'VoxelWorld component must be an object')];
+  const issues: VoxelValidationIssue[] = [];
+  if (raw['enabled'] !== undefined && typeof raw['enabled'] !== 'boolean') {
+    issues.push(issue(VOX_ERR.INVALID_STATE, 'VoxelWorld.enabled must be a boolean'));
+  }
+  const world = raw['world'] ?? null;
+  if (world === null) return issues;
+  if (!isRecord(world)) {
+    issues.push(issue(VOX_ERR.INVALID_STATE, 'VoxelWorld.world must be an object or null'));
+    return issues;
+  }
+  const w = world as unknown as VoxelWorld;
+  if (w.database === null || w.database === undefined) {
+    if (isRecord(w.chunks) && Object.keys(w.chunks).length > 0) {
+      issues.push(issue(VOX_ERR.INVALID_STATE, 'VoxelWorld carries edited chunk records without a database'));
+    }
+    if (isRecord(w.appliedEdits) && Object.keys(w.appliedEdits).length > 0) {
+      issues.push(issue(VOX_ERR.INVALID_STATE, 'VoxelWorld carries session edit receipts without a database'));
+    }
+    if (w.chunks !== undefined && !isRecord(w.chunks)) {
+      issues.push(issue(VOX_ERR.INVALID_STATE, 'VoxelWorld.chunks must be an object keyed by chunk key'));
+    }
+    return issues;
+  }
+  issues.push(...validateVoxelWorld(w));
+  return issues;
+}
+
+/**
+ * Write a world into an anchor entity's VoxelWorld component
+ * (unknown component fields preserved). The entity must
+ * already exist; anchor creation is the command layer's job
+ * (it owns entity creation + footprints). Ownership mirrors
+ * writeRtsMatch: the passed world is adopted by reference,
+ * not cloned — callers pass freshly produced core states
+ * into an executor draft they already own and must not
+ * retain or mutate the passed object after the write.
+ */
+export function writeVoxelWorld(scene: VoxelSceneLike, entityId: string, world: VoxelWorld | null): void {
+  const entity = scene.entities[entityId];
+  if (!entity) throw new VoxelError(VOX_ERR.NOT_INITIALIZED, `VoxelWorld anchor entity '${entityId}' does not exist`);
+  const prev = (entity.components['VoxelWorld'] ?? {}) as Record<string, unknown>;
+  entity.components['VoxelWorld'] = {
+    ...prev,
+    world,
+    enabled: prev['enabled'] !== false,
+  } as Record<string, unknown>;
 }

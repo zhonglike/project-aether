@@ -10,6 +10,7 @@ import { buildMaterial, captureShaderDiagnostics, resolveMaterialDef, sceneMater
 import type { ShaderDiagnostic } from './shader-graph.js';
 import { TerrainRenderer } from './terrain-mesh.js';
 import { WorldRenderer } from './world-mesh.js';
+import { VoxelRenderer, type VoxelRenderStats } from './voxel-renderer.js';
 import { TwoDRenderer, type SpritePreviewOverride, type TwoDCameraOverride, type TwoDEntityInfo, type TwoDStats } from './two-d.js';
 
 interface Vec3 { x: number; y: number; z: number }
@@ -141,6 +142,8 @@ export class ThreeBackend implements IRenderBackend {
   private sceneSettings: Record<string, unknown> = {};
   private terrain = new TerrainRenderer();
   private world = new WorldRenderer();
+  /** G6: voxel chunk meshes + procedural atlas (derived data). */
+  private voxel = new VoxelRenderer();
   // M9 editor support: local preview transforms (never authoritative),
   // selection highlight boxes, editor-only scene objects (gizmo proxy).
   private previewTransforms = new Map<string, { position: Vec3; rotation: Vec3; scale: Vec3 }>();
@@ -168,6 +171,7 @@ export class ThreeBackend implements IRenderBackend {
     this.scene.add(this.grid);
     this.scene.add(this.terrain.group);
     this.scene.add(this.world.group);
+    this.scene.add(this.voxel.group);
   }
 
   async init(canvas: HTMLCanvasElement): Promise<void> {
@@ -197,6 +201,7 @@ export class ThreeBackend implements IRenderBackend {
     const cam = this.editorCamera ?? this.camera;
     this.terrain.sync(scene.terrain?.grid ?? null, { x: cam.position.x, z: cam.position.z });
     this.world.sync(scene);
+    this.voxel.sync(scene);
     // Scale atmosphere + shadow coverage to terrain extent so large worlds
     // are not fogged out / unshadowed (M1 large-terrain requirement).
     const grid = scene.terrain?.grid;
@@ -635,6 +640,7 @@ export class ThreeBackend implements IRenderBackend {
   dispose(): void {
     this.skeletal.dispose();
     this.twoD.dispose();
+    this.voxel.dispose();
     this.renderer?.dispose();
     this.renderer = null;
   }
@@ -646,6 +652,11 @@ export class ThreeBackend implements IRenderBackend {
 
   setSpritePreview(entityId: string, preview: SpritePreviewOverride | null): void {
     this.twoD.setSpritePreview(entityId, preview);
+  }
+
+  /** G6: live voxel chunk mesh counters (derived-data evidence). */
+  voxelStats(): VoxelRenderStats {
+    return this.voxel.stats();
   }
 
   twoDStats(): TwoDStats {

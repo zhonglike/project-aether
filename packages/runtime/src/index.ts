@@ -13,4 +13,6 @@ export * from './rpg-session.js';
 export * from './cards-session.js';
 export * from './racing-session.js';
 export * from './rts-session.js';
+export * from './voxel-mesh.js';
+export * from './voxel-session.js';
 export * from './scripting.js';

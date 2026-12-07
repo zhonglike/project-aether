@@ -52,6 +52,13 @@ import {
   RTS_ERR, type RtsDatabase, type RtsMatchState, type RtsResult,
   type RtsSessionStepArgs,
 } from './rts.js';
+import {
+  validateVoxelDatabase, createVoxelWorld, setVoxelWorldDatabase,
+  setBlockInWorld, applyBlockEdits, clearChunkEdits, applyVoxelSessionStep,
+  voxelAnchorsOfScene, writeVoxelWorld,
+  VOX_ERR, type VoxelWorldDatabase, type VoxelWorld, type VoxelResult,
+  type BlockEdit, type VoxelSessionEdit,
+} from './voxel.js';
 
 export interface AssetRef { assetId: string; contentHash?: string | undefined }
 
@@ -614,6 +621,149 @@ function rtsSessionStepArgs(params: Record<string, unknown>): RtsSessionStepArgs
     }
   }
   return args;
+}
+
+// ---- G6 voxel command helpers -------------------------------------------------
+// Same error-carrier convention as the rts helpers above: the
+// named VOX_* core code travels as the message prefix
+// ("VOX_...: ...") plus details.voxCode, because the executor
+// surfaces only code + message on rejection.
+//
+// Anchor resolution mirrors rts: commands accept an optional
+// entityId naming the VoxelWorld anchor entity. Without it,
+// the scene's single VoxelWorld component is the anchor (zero
+// anchors -> VOX_NOT_INITIALIZED, more than one ->
+// VOX_DUPLICATE_WORLD). voxel.setWorld additionally creates
+// the anchor entity when none exists (id: params.entityId,
+// else 'voxel-world').
+
+const VOXEL_DEFAULT_ANCHOR_ID = 'voxel-world';
+
+function throwVoxel<T>(r: VoxelResult<T>): T {
+  if (!r.ok) throw new AetherError(ERR.VALIDATION, `${r.code}: ${r.message}`, { voxCode: r.code });
+  return r.value;
+}
+
+function voxelInvalidArg(message: string): AetherError {
+  return new AetherError(ERR.VALIDATION, `${VOX_ERR.INVALID_ARGUMENT}: ${message}`, { voxCode: VOX_ERR.INVALID_ARGUMENT });
+}
+
+function voxelIntParam(params: Record<string, unknown>, key: string): number {
+  const v = params[key];
+  if (typeof v !== 'number' || !Number.isInteger(v)) throw voxelInvalidArg(`param ${key} must be an integer, got ${v}`);
+  return v;
+}
+
+function voxelStepParam(params: Record<string, unknown>): number {
+  const v = params['step'];
+  if (typeof v !== 'number' || !Number.isInteger(v) || v < 0) {
+    throw voxelInvalidArg(`param step must be a non-negative integer, got ${v}`);
+  }
+  return v;
+}
+
+function voxelAnchorEntityId(params: Record<string, unknown>, state: SceneData): string {
+  const named = params['entityId'];
+  if (named !== undefined) {
+    if (typeof named !== 'string' || named.length === 0) throw voxelInvalidArg('param entityId must be a non-empty string');
+    return named;
+  }
+  const anchors = voxelAnchorsOfScene(state);
+  if (anchors.length === 0) return VOXEL_DEFAULT_ANCHOR_ID;
+  if (anchors.length > 1) {
+    throw new AetherError(ERR.VALIDATION,
+      `${VOX_ERR.DUPLICATE_WORLD}: scene carries ${anchors.length} VoxelWorld components (${anchors.map((a) => a.entityId).join(', ')})`,
+      { voxCode: VOX_ERR.DUPLICATE_WORLD });
+  }
+  return anchors[0]!.entityId;
+}
+
+interface VoxelResolvedAnchor {
+  entityId: string;
+  world: VoxelWorld;
+}
+
+function mustVoxelAnchor(params: Record<string, unknown>, state: SceneData): VoxelResolvedAnchor {
+  const entityId = voxelAnchorEntityId(params, state);
+  const entity = state.entities[entityId];
+  const comp = entity?.components['VoxelWorld'] as { world?: unknown } | undefined;
+  if (!comp) {
+    throw new AetherError(ERR.VALIDATION,
+      `${VOX_ERR.NOT_INITIALIZED}: no VoxelWorld component on entity '${entityId}'; run voxel.setWorld first`,
+      { voxCode: VOX_ERR.NOT_INITIALIZED });
+  }
+  const world = comp.world as VoxelWorld | null | undefined;
+  if (!world || typeof world !== 'object' || !world.database || typeof world.database !== 'object') {
+    throw new AetherError(ERR.VALIDATION,
+      `${VOX_ERR.NOT_INITIALIZED}: voxel world database is not set on entity '${entityId}'; run voxel.setWorld first`,
+      { voxCode: VOX_ERR.NOT_INITIALIZED });
+  }
+  return { entityId, world };
+}
+
+function voxelFootprint(params: Record<string, unknown>, state: SceneData): Footprint {
+  let entityId = VOXEL_DEFAULT_ANCHOR_ID;
+  try {
+    entityId = voxelAnchorEntityId(params, state);
+  } catch {
+    // Duplicate anchors: footprint stays broad; validate rejects by name.
+  }
+  return {
+    read: [{ kind: 'collection', name: 'scene.entities' }],
+    write: [
+      { kind: 'collection', name: 'scene.entities' },
+      { kind: 'existence', entityId },
+      { kind: 'component', entityId, componentType: 'VoxelWorld' },
+    ],
+  };
+}
+
+/** Shape-check a voxel.setBlocks edits array; the core validates semantics. */
+function voxelBlockEditsParam(params: Record<string, unknown>): BlockEdit[] {
+  const raw = params['edits'];
+  if (!Array.isArray(raw)) throw voxelInvalidArg('param edits must be an array');
+  return raw.map((e, i) => {
+    if (!e || typeof e !== 'object' || Array.isArray(e)) {
+      throw voxelInvalidArg(`edits[${i}] must be an object {x,y,z,block}`);
+    }
+    const o = e as Record<string, unknown>;
+    for (const key of ['x', 'y', 'z', 'block'] as const) {
+      if (typeof o[key] !== 'number' || !Number.isInteger(o[key])) {
+        throw voxelInvalidArg(`edits[${i}].${key} must be an integer, got ${o[key]}`);
+      }
+    }
+    return { x: o['x'] as number, y: o['y'] as number, z: o['z'] as number, block: o['block'] as number };
+  });
+}
+
+/**
+ * Session-step edits pass through to the core, which validates
+ * per item and records rejections; the command layer only
+ * guarantees the array shape.
+ */
+function voxelSessionEditsParam(params: Record<string, unknown>): VoxelSessionEdit[] {
+  const raw = params['edits'];
+  if (raw === undefined) return [];
+  if (!Array.isArray(raw)) throw voxelInvalidArg('param edits must be an array');
+  return raw as VoxelSessionEdit[];
+}
+
+function voxelSetWorldNext(params: Record<string, unknown>, state: SceneData): VoxelWorld {
+  const issues = validateVoxelDatabase(params['database']);
+  if (issues.length > 0) {
+    throw new AetherError(ERR.VALIDATION,
+      `${issues[0]!.code}: invalid voxel database: ${issues.map((i) => i.message).join('; ')}`,
+      { voxCode: issues[0]!.code, errors: issues });
+  }
+  if (params['reset'] !== undefined && typeof params['reset'] !== 'boolean') {
+    throw voxelInvalidArg('param reset must be a boolean');
+  }
+  const db = structuredClone(params['database']) as VoxelWorldDatabase;
+  const entityId = voxelAnchorEntityId(params, state);
+  const comp = state.entities[entityId]?.components['VoxelWorld'] as { world?: VoxelWorld | null } | undefined;
+  const existing = comp?.world ?? null;
+  if (!existing) return throwVoxel(createVoxelWorld(db));
+  return throwVoxel(setVoxelWorldDatabase(existing, db, { reset: params['reset'] === true }));
 }
 
 function defaultBattleSeed(state: SceneData, leaderId: string, encounterId: string): number {
@@ -3616,6 +3766,117 @@ export const BUILTIN_COMMANDS: CommandDef[] = [
       const { entityId, database, match } = mustRtsAnchor(params, state);
       const r = throwRts(applyRtsSessionStep(match, database, rtsSessionStepArgs(params)));
       writeRtsMatch(state, entityId, database, r.state);
+    },
+  },
+  // ---- G6 Voxel streaming framework (2.3.0) ------------------------------
+  // Authoritative voxel state in the VoxelWorld anchor
+  // component (world database + edited chunk records + session
+  // exactly-once ledger). Every command runs the pure core op
+  // of the same name, so WAL replay of the command stream
+  // reproduces the world exactly and a rejected command leaves
+  // the world byte-identical. voxel.setWorld replaces world
+  // parameters (seed/generator/palette) and is therefore
+  // scene.admin-grade, mirroring scene.restoreVersion; the
+  // editing commands are scene.edit. Per-step player
+  // mine/place intents travel as one voxel.sessionStep batch
+  // per fixed step (per-item validation + rejection records +
+  // editId exactly-once in the core), so play never bypasses
+  // the pipeline.
+  {
+    type: 'voxel.setWorld',
+    capability: 'scene.admin',
+    determinism: 'DETERMINISTIC',
+    footprint: (params, state) => voxelFootprint(params, state),
+    validate: (params, state) => {
+      voxelSetWorldNext(params, state);
+    },
+    apply: (params, state, ctx) => {
+      const entityId = voxelAnchorEntityId(params, state);
+      const next = voxelSetWorldNext(params, state);
+      let entity = state.entities[entityId];
+      if (!entity) {
+        entity = emptyEntity(entityId, 'Voxel World');
+        entity.components['Transform'] = ctx.registry.create('Transform');
+        state.entities[entityId] = entity;
+      }
+      entity.components['VoxelWorld'] = ctx.registry.create('VoxelWorld', {
+        world: next, enabled: params['enabled'] !== false,
+      });
+    },
+  },
+  {
+    type: 'voxel.setBlock',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params, state) => voxelFootprint(params, state),
+    validate: (params, state) => {
+      const { world } = mustVoxelAnchor(params, state);
+      throwVoxel(setBlockInWorld(world,
+        voxelIntParam(params, 'x'), voxelIntParam(params, 'y'),
+        voxelIntParam(params, 'z'), voxelIntParam(params, 'block')));
+    },
+    apply: (params, state) => {
+      const { entityId, world } = mustVoxelAnchor(params, state);
+      const r = throwVoxel(setBlockInWorld(world,
+        voxelIntParam(params, 'x'), voxelIntParam(params, 'y'),
+        voxelIntParam(params, 'z'), voxelIntParam(params, 'block')));
+      writeVoxelWorld(state, entityId, r.world);
+    },
+  },
+  {
+    type: 'voxel.setBlocks',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params, state) => voxelFootprint(params, state),
+    validate: (params, state) => {
+      const { world } = mustVoxelAnchor(params, state);
+      throwVoxel(applyBlockEdits(world, voxelBlockEditsParam(params)));
+    },
+    apply: (params, state) => {
+      const { entityId, world } = mustVoxelAnchor(params, state);
+      const r = throwVoxel(applyBlockEdits(world, voxelBlockEditsParam(params)));
+      writeVoxelWorld(state, entityId, r.world);
+    },
+  },
+  {
+    type: 'voxel.clearChunkEdits',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params, state) => voxelFootprint(params, state),
+    validate: (params, state) => {
+      const { world } = mustVoxelAnchor(params, state);
+      throwVoxel(clearChunkEdits(world,
+        voxelIntParam(params, 'cx'), voxelIntParam(params, 'cy'), voxelIntParam(params, 'cz')));
+    },
+    apply: (params, state) => {
+      const { entityId, world } = mustVoxelAnchor(params, state);
+      const r = throwVoxel(clearChunkEdits(world,
+        voxelIntParam(params, 'cx'), voxelIntParam(params, 'cy'), voxelIntParam(params, 'cz')));
+      writeVoxelWorld(state, entityId, r.world);
+    },
+  },
+  {
+    // Session-internal per-step batch (player mine/place
+    // intents). Still scene.edit gated and WAL-logged: play
+    // writes never bypass the pipeline. Item-level rejections
+    // are recorded by the core and do not reject the command;
+    // batch-level failures (stale step, malformed args) do.
+    type: 'voxel.sessionStep',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params, state) => voxelFootprint(params, state),
+    validate: (params, state) => {
+      const { world } = mustVoxelAnchor(params, state);
+      throwVoxel(applyVoxelSessionStep(world, {
+        step: voxelStepParam(params), edits: voxelSessionEditsParam(params),
+      }));
+    },
+    apply: (params, state) => {
+      const { entityId, world } = mustVoxelAnchor(params, state);
+      const r = throwVoxel(applyVoxelSessionStep(world, {
+        step: voxelStepParam(params), edits: voxelSessionEditsParam(params),
+      }));
+      writeVoxelWorld(state, entityId, r.world);
     },
   },
 ];
