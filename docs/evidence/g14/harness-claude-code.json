@@ -1,0 +1,9 @@
+{
+  "harness": "Claude Code 2.1.337 (@anthropic-ai/claude-code, npm-installed in VM)",
+  "date": "2026-12-07",
+  "configVerified": "Project .mcp.json parsed: `claude mcp list` shows aether (stdio) pending approval; `claude mcp get aether` round-trips command/args/env. Project-scope servers require one interactive approval (run `claude` in the folder) before first connection.",
+  "modelSession": "BLOCKED: `claude -p` returns 'Not logged in - Please run /login'. Anthropic login is an owner credential action.",
+  "toolCallVerified": false,
+  "equivalentProtocolEvidence": "tests/e2e-g14-mcp.mts drives the identical server command/env shape over stdio with the official SDK client: 60/60 checks incl. read + authorized write + export",
+  "status": "NOT VERIFIED (login wall at model layer; config layer verified, server connection pending owner approval+login)"
+}

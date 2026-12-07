@@ -1,22 +1,24 @@
 # Aether MCP server for DSH (DeepSeek Harness).
-# Add this entry to your DSH profile's cordis.patch.yml plugin list.
+# Add this entry to your DSH profile's cordis.patch.yml (top-level array).
 # DSH registers the tools as mcp__aether__<tool>. DSH does not support
 # MCP prompt templates; tools and resources work normally.
 # The token file must contain ONLY this agent's backend actor token
 # (registered in the backend's AETHER_ACTOR_TOKENS), never the owner token.
 
-- id: mcp-aether
-  name: '@deepseek-ai/dsh-mcp-client'
-  config:
-    serverName: aether
-    transport: stdio
-    command: ./node_modules/.bin/tsx
-    args: ['packages/mcp-server/src/main.ts']
-    cwd: /path/to/project-aether
-    toolCallTimeoutMs: 120000
-    env:
-      AETHER_AGENT_ID: agent:dsh:dev
-      AETHER_BACKEND_URL: http://127.0.0.1:8000
-      AETHER_AGENT_TOKEN_FILE: /path/to/project-aether/data/mcp/agent-dsh-dev.token
-      AETHER_REPO_ROOT: /path/to/project-aether
-      AETHER_MCP_DATA_DIR: /path/to/project-aether/data/mcp
+- insert:
+    - id: mcp-aether
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: aether
+        transport: stdio
+        command: ./node_modules/.bin/tsx
+        args: ['packages/mcp-server/src/main.ts']
+        cwd: /path/to/project-aether
+        toolCallTimeoutMs: 120000
+        failOnStartupError: true
+        env:
+          AETHER_AGENT_ID: agent:dsh:dev
+          AETHER_BACKEND_URL: http://127.0.0.1:8000
+          AETHER_AGENT_TOKEN_FILE: /path/to/project-aether/data/mcp/agent-dsh-dev.token
+          AETHER_REPO_ROOT: /path/to/project-aether
+          AETHER_MCP_DATA_DIR: /path/to/project-aether/data/mcp

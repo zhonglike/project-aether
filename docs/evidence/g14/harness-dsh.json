@@ -1,0 +1,9 @@
+{
+  "harness": "DSH (DeepSeek Harness 0.2.1-rc.2, @deepseek-ai/dsh-mcp-client, model dsFlash1017)",
+  "date": "2026-12-07",
+  "configVerified": "headless profile cordis.patch.yml insert entry (failOnStartupError: true); server connected at startup, tools registered as mcp__aether__*",
+  "readVerified": "mcp__aether__aether_capabilities (area commands) returned 87 commands",
+  "writeVerified": "aether_project_create -> project 836e520eea38; aether_scene_create -> scene a6dd174a0f2a; aether_scene_open (creator caps scene.edit+scene.admin); aether_scene_command entity.create committed revision 1 commandId 80d7c7b3992983893f7c1ae7b8be747ba1be9a7e335f251f70608cfa0c219732; aether_scene_status revision 1 stateHash 69db57b5a0ba16bdeafa8a4ddb459ab1ce45001a2ceb822ce2f650b576d17b53",
+  "auditVerified": "mcp-audit-agent-dsh-dev.jsonl contains the session's calls with committed outcomes",
+  "status": "VERIFIED (real connection: read + authorized write)"
+}

@@ -1,0 +1,9 @@
+{
+  "harness": "Codex (codex-cli 0.164.0-alpha.9)",
+  "date": "2026-12-07",
+  "configVerified": "CODEX_HOME config.toml with [mcp_servers.aether] accepted: `codex mcp list` shows aether enabled (stdio, cwd set); `codex mcp get aether` round-trips command/args/env/timeouts",
+  "modelSession": "BLOCKED: `codex login status` = Not logged in; `codex exec` fails with HTTP 401 Unauthorized (wss://api.openai.com/v1/responses). Login is an owner credential action.",
+  "toolCallVerified": false,
+  "equivalentProtocolEvidence": "tests/e2e-g14-mcp.mts drives the identical server command/env shape over stdio with the official SDK client: 60/60 checks incl. read + authorized write + export",
+  "status": "NOT VERIFIED (login wall at model layer; config + protocol layers verified)"
+}
