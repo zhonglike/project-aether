@@ -21,6 +21,18 @@ import {
   validateCamera2D, validateCollider2D, validatePaintEdits,
   type TilemapData, type TilesetDef, type PaintEdit,
 } from './two-d.js';
+import {
+  emptyRpgWorld, validateRpgDatabase, validateRpgWorld, validateRpgActor,
+  validateRpgBattle, validateRpgNpc, validateRpgEnemy, validateRpgSettings,
+  deriveStats, clampVitals, gainXp, addToInventory, removeOwned, equipInstance,
+  unequipSlot, useConsumable, buyItem, sellItem, storeInstance, retrieveInstance,
+  pickupInstance, dropInstance, splitInstance, learnSkill, acceptQuest,
+  questProgressEvent, turnInQuest, refreshQuestStates, createBattle,
+  applyBattleAction, settleBattle, createInstance, terminateInstance,
+  inventoryInstances, equipmentOf, appendLedger, classDef, itemDef, questDef,
+  RPG_ERR, type RpgWorldState, type RpgDatabase, type RpgActorData,
+  type RpgBattleData, type BattleAction, type EquipSlot, type RpgResult,
+} from './rpg.js';
 
 export interface AssetRef { assetId: string; contentHash?: string | undefined }
 
@@ -242,6 +254,166 @@ function mustInstance(state: SceneData, instanceId: string): { root: EntityData;
   };
 }
 
+// ---- G1 RPG command helpers -------------------------------------------------
+// Every rpg.* command validates by dry-running the pure core op on
+// clones; apply re-runs the same op on the draft. Validation and
+// application therefore cannot diverge, and a rejected command
+// leaves the state hash untouched.
+
+function rpgWorldOf(state: SceneData): RpgWorldState {
+  const w = state.settings['rpg'] as RpgWorldState | undefined;
+  if (!w || typeof w !== 'object') {
+    throw new AetherError(ERR.VALIDATION, 'RPG is not initialized in this scene; run rpg.setDatabase first');
+  }
+  return w;
+}
+
+function mustRpg(state: SceneData): { world: RpgWorldState; db: RpgDatabase } {
+  const world = rpgWorldOf(state);
+  if (!world.database) throw new AetherError(ERR.VALIDATION, 'RPG database is not set; run rpg.setDatabase first');
+  return { world, db: world.database };
+}
+
+function mustRpgActor(state: SceneData, entityId: string): RpgActorData {
+  const e = mustEntity(state, entityId);
+  const a = e.components['RpgActor'];
+  if (!a) throw new AetherError(ERR.VALIDATION, `entity ${entityId} has no RpgActor component`);
+  return a as unknown as RpgActorData;
+}
+
+function throwRpg<T>(r: RpgResult<T>): T {
+  if (!r.ok) throw new AetherError(ERR.VALIDATION, `${r.code}: ${r.message}`, { rpgCode: r.code });
+  return r.value;
+}
+
+function rpgFootprint(params: Record<string, unknown>, components: string[] = ['RpgActor']): Footprint {
+  const id = str(params, 'entityId');
+  return {
+    read: [{ kind: 'existence', entityId: id }, { kind: 'sceneSetting', key: 'rpg' }],
+    write: [
+      ...components.map((c) => ({ kind: 'component', entityId: id, componentType: c } as Scope)),
+      { kind: 'sceneSetting', key: 'rpg' },
+    ],
+  };
+}
+
+/** Economy/equipment changes are locked while the actor is in an active battle. */
+function assertNotInBattle(state: SceneData, entityId: string): void {
+  const b = state.entities[entityId]?.components['RpgBattle'] as unknown as RpgBattleData | undefined;
+  if (b?.active) {
+    throw new AetherError(ERR.VALIDATION,
+      `${RPG_ERR.EQUIP_DURING_BATTLE}: entity ${entityId} is in active battle '${b.encounterId}'; economy and equipment changes are locked until settle`,
+      { rpgCode: RPG_ERR.EQUIP_DURING_BATTLE });
+  }
+}
+
+function writeActor(state: SceneData, entityId: string, actor: RpgActorData): void {
+  state.entities[entityId]!.components['RpgActor'] = structuredClone(actor) as unknown as Record<string, unknown>;
+}
+
+function writeBattle(state: SceneData, entityId: string, battle: RpgBattleData): void {
+  state.entities[entityId]!.components['RpgBattle'] = structuredClone(battle) as unknown as Record<string, unknown>;
+}
+
+function writeWorld(state: SceneData, world: RpgWorldState): void {
+  state.settings['rpg'] = structuredClone(world) as unknown as Record<string, unknown>;
+}
+
+function numParam(params: Record<string, unknown>, key: string): number {
+  const v = params[key];
+  if (typeof v !== 'number' || !Number.isFinite(v)) throw new AetherError(ERR.VALIDATION, `param ${key} must be a finite number`);
+  return v;
+}
+
+function defaultBattleSeed(state: SceneData, leaderId: string, encounterId: string): number {
+  const actor = state.entities[leaderId]?.components['RpgActor'] as unknown as RpgActorData | undefined;
+  let h = 2166136261;
+  const s = `${state.sceneId}:${encounterId}:${actor?.battleSeq ?? 0}`;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function battleGroundPos(params: Record<string, unknown>, state: SceneData, leaderId: string): { x: number; y: number } {
+  if (typeof params['groundX'] === 'number' && typeof params['groundY'] === 'number') {
+    return { x: params['groundX'], y: params['groundY'] };
+  }
+  const t = state.entities[leaderId]?.components['Transform']?.['position'] as { x?: number; y?: number } | undefined;
+  return { x: typeof t?.x === 'number' ? t.x : 0, y: typeof t?.y === 'number' ? t.y : 0 };
+}
+
+/**
+ * rpg.setActor application (shared by validate dry-run and apply).
+ * Authoring semantics: scalar fields merge; `inventory`/`equipment`
+ * seeds replace the actor's held instances — replaced instances
+ * terminate as 'destroyed' with reason 'actor-reseed' so the audit
+ * trail survives authoring. Vitals clamp to derived maxima.
+ */
+function applySetActor(params: Record<string, unknown>, state: SceneData, ctx: CommandContext): void {
+  const entityId = str(params, 'entityId');
+  const { world, db } = mustRpg(state);
+  assertNotInBattle(state, entityId);
+  const e = mustEntity(state, entityId);
+  const existing = (e.components['RpgActor'] ?? ctx.registry.create('RpgActor')) as unknown as RpgActorData;
+  const actor: RpgActorData = structuredClone(existing);
+  if (params['classId'] !== undefined) {
+    const cid = str(params, 'classId');
+    if (cid !== '' && !classDef(db, cid)) {
+      throw new AetherError(ERR.VALIDATION, `${RPG_ERR.UNKNOWN_DEF}: unknown class '${cid}'`, { rpgCode: RPG_ERR.UNKNOWN_DEF });
+    }
+    actor.classId = cid;
+  }
+  for (const f of ['level', 'xp', 'gold', 'capacity', 'storageCapacity', 'skillPoints'] as const) {
+    if (params[f] !== undefined) actor[f] = numParam(params, f);
+  }
+  if (params['learnedSkills'] !== undefined) {
+    if (!Array.isArray(params['learnedSkills'])) throw new AetherError(ERR.VALIDATION, 'learnedSkills must be an array');
+    actor.learnedSkills = [...(params['learnedSkills'] as string[])];
+  }
+  if (params['flags'] !== undefined) actor.flags = structuredClone(params['flags']) as Record<string, boolean>;
+  if (params['quests'] !== undefined) actor.quests = structuredClone(params['quests']) as RpgActorData['quests'];
+  if (params['statusEffects'] !== undefined) actor.statusEffects = structuredClone(params['statusEffects']) as RpgActorData['statusEffects'];
+
+  const reseeding = params['inventory'] !== undefined || params['equipment'] !== undefined;
+  if (reseeding) {
+    for (const inst of [...inventoryInstances(world, entityId), ...Object.values(equipmentOf(world, entityId)).filter((i) => i !== null)]) {
+      throwRpg(terminateInstance(world, inst.instanceId, 'destroyed', 'actor-reseed'));
+    }
+  }
+  if (params['inventory'] !== undefined) {
+    if (!Array.isArray(params['inventory'])) throw new AetherError(ERR.VALIDATION, 'inventory seed must be an array of {itemId, count}');
+    for (const seed of params['inventory'] as { itemId: string; count: number }[]) {
+      throwRpg(addToInventory(db, world, actor, entityId, seed.itemId, seed.count, 'author-seed'));
+    }
+  }
+  if (params['equipment'] !== undefined) {
+    if (!params['equipment'] || typeof params['equipment'] !== 'object') throw new AetherError(ERR.VALIDATION, 'equipment seed must be an object {slot: itemId}');
+    for (const [slot, itemId] of Object.entries(params['equipment'] as Record<string, string>)) {
+      const def = itemDef(db, itemId);
+      if (!def) throw new AetherError(ERR.VALIDATION, `${RPG_ERR.UNKNOWN_DEF}: unknown item '${itemId}'`, { rpgCode: RPG_ERR.UNKNOWN_DEF });
+      if (def.slot !== slot) {
+        throw new AetherError(ERR.VALIDATION, `${RPG_ERR.SLOT_MISMATCH}: item '${itemId}' belongs in slot '${def.slot}', not '${slot}'`, { rpgCode: RPG_ERR.SLOT_MISMATCH });
+      }
+      const inst = createInstance(world, itemId, 1, { kind: 'inventory', actorId: entityId }, 'author-seed');
+      throwRpg(equipInstance(db, world, actor, entityId, inst.instanceId));
+    }
+  }
+  if (actor.classId) {
+    const stats = deriveStats(db, world, entityId, actor);
+    actor.hp = params['hp'] !== undefined ? numParam(params, 'hp') : (existing.classId ? actor.hp : stats.maxHp);
+    actor.mp = params['mp'] !== undefined ? numParam(params, 'mp') : (existing.classId ? actor.mp : stats.maxMp);
+    clampVitals(stats, actor);
+  } else {
+    if (params['hp'] !== undefined) actor.hp = numParam(params, 'hp');
+    if (params['mp'] !== undefined) actor.mp = numParam(params, 'mp');
+  }
+  appendLedger(world, { op: 'set-actor', actorId: entityId, detail: reseeding ? 'reseed' : 'fields' });
+  writeActor(state, entityId, actor);
+  writeWorld(state, world);
+}
+
 export const BUILTIN_COMMANDS: CommandDef[] = [
   {
     type: 'entity.create',
@@ -264,12 +436,29 @@ export const BUILTIN_COMMANDS: CommandDef[] = [
       for (const t of tags) write.push({ kind: 'collection', name: `tag:${t}` });
       return { read, write };
     },
-    validate: (params, state) => {
+    validate: (params, state, ctx) => {
       const id = str(params, 'entityId');
       if (id in state.entities) throw new AetherError(ERR.ENTITY_EXISTS, `entity ${id} already exists`, { entityId: id });
       str(params, 'name');
       const parentId = params['parentId'];
       if (typeof parentId === 'string') mustEntity(state, parentId);
+      // G1: RPG components entering via entity.create get the same
+      // deep validation as component.set (no creation-path bypass).
+      const comps = params['components'];
+      if (comps && typeof comps === 'object') {
+        const world = (state.settings['rpg'] ?? null) as RpgWorldState | null;
+        const db = world?.database ?? null;
+        for (const [type, data] of Object.entries(comps as Record<string, Record<string, unknown>>)) {
+          if (type !== 'RpgActor' && type !== 'RpgBattle' && type !== 'RpgNpc' && type !== 'RpgEnemy') continue;
+          const merged = ctx.registry.create(type, data ?? {});
+          const deep: string[] = [];
+          if (type === 'RpgActor') deep.push(...validateRpgActor(db, world, id, merged));
+          else if (type === 'RpgBattle') deep.push(...validateRpgBattle(db, merged));
+          else if (type === 'RpgNpc') deep.push(...validateRpgNpc(merged));
+          else deep.push(...validateRpgEnemy(db, merged));
+          if (deep.length > 0) throw new AetherError(ERR.VALIDATION, deep.join('; '), { errors: deep });
+        }
+      }
     },
     apply: (params, state, ctx) => {
       const id = str(params, 'entityId');
@@ -444,6 +633,18 @@ export const BUILTIN_COMMANDS: CommandDef[] = [
       else if (type === 'SpriteRenderer') deep.push(...validateSpriteRenderer(merged));
       else if (type === 'Camera2D') deep.push(...validateCamera2D(merged));
       else if (type === 'Collider2D') deep.push(...validateCollider2D(merged));
+      else if (type === 'RpgActor' || type === 'RpgBattle' || type === 'RpgNpc' || type === 'RpgEnemy') {
+        // G1: RPG payloads are validated against the scene database +
+        // instance registry, so component.set cannot craft duplicate
+        // instances, phantom equipment or unsettled quest states.
+        const world = (state.settings['rpg'] ?? null) as RpgWorldState | null;
+        const db = world?.database ?? null;
+        const entityId = str(params, 'entityId');
+        if (type === 'RpgActor') deep.push(...validateRpgActor(db, world, entityId, merged));
+        else if (type === 'RpgBattle') deep.push(...validateRpgBattle(db, merged));
+        else if (type === 'RpgNpc') deep.push(...validateRpgNpc(merged));
+        else deep.push(...validateRpgEnemy(db, merged));
+      }
       else if (type === 'Tilemap') {
         const tileset = merged['tileset'] as TilesetDef | null;
         if (tileset !== null && tileset !== undefined) deep.push(...validateTileset(tileset));
@@ -480,7 +681,15 @@ export const BUILTIN_COMMANDS: CommandDef[] = [
     capability: 'scene.edit',
     determinism: 'DETERMINISTIC',
     footprint: (params) => ({ read: [], write: [{ kind: 'sceneSetting', key: str(params, 'key') }] }),
-    validate: (params) => { str(params, 'key'); },
+    validate: (params) => {
+      str(params, 'key');
+      // G1: wholesale settings.rpg replacement gets the same deep
+      // validation as rpg.setDatabase (registry coherence included).
+      if (params['key'] === 'rpg') {
+        const errors = validateRpgSettings(params['value']);
+        if (errors.length > 0) throw new AetherError(ERR.VALIDATION, errors.join('; '), { errors });
+      }
+    },
     apply: (params, state) => { state.settings[str(params, 'key')] = structuredClone(params['value']); },
   },
   {
@@ -1851,6 +2060,623 @@ export const BUILTIN_COMMANDS: CommandDef[] = [
         if (params[f] !== undefined) next[f] = structuredClone(params[f]);
       }
       e.components['Camera2D'] = next;
+    },
+  },
+  // ---- G1 RPG framework (2.3.0) -------------------------------------------
+  // Authoritative RPG state changes. Definitions and the item
+  // registry live in settings.rpg; progression lives in RpgActor /
+  // RpgBattle components. Every economy operation is one command:
+  // preconditions validate before the WAL append, settlement is
+  // atomic inside apply, and terminal guards (quest turnedIn,
+  // battle settled, instance terminal records) make retries and
+  // crash recovery converge to exactly one settlement.
+  {
+    type: 'rpg.setDatabase',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: () => ({
+      read: [{ kind: 'sceneSetting', key: 'rpg' }, { kind: 'collection', name: 'scene.entities' }],
+      write: [{ kind: 'sceneSetting', key: 'rpg' }],
+    }),
+    validate: (params, state) => {
+      const errors = validateRpgDatabase(params['database']);
+      if (errors.length > 0) throw new AetherError(ERR.VALIDATION, errors.join('; '), { errors });
+      const db = params['database'] as RpgDatabase;
+      // A new database must not orphan live state.
+      const world = state.settings['rpg'] as RpgWorldState | undefined;
+      if (world?.database) {
+        const orphans: string[] = [];
+        for (const inst of Object.values(world.instances)) {
+          if (inst.status === 'active' && !itemDef(db, inst.defId)) orphans.push(`instance ${inst.instanceId} (${inst.defId})`);
+        }
+        for (const e of Object.values(state.entities)) {
+          const a = e.components['RpgActor'] as unknown as RpgActorData | undefined;
+          if (a?.classId && !classDef(db, a.classId)) orphans.push(`actor ${e.id} class ${a.classId}`);
+          for (const sid of a?.learnedSkills ?? []) if (!db.skills.some((s) => s.id === sid)) orphans.push(`actor ${e.id} skill ${sid}`);
+          for (const qid of Object.keys(a?.quests ?? {})) if (!questDef(db, qid)) orphans.push(`actor ${e.id} quest ${qid}`);
+          const en = e.components['RpgEnemy'];
+          if (en && typeof en['enemyDefId'] === 'string' && en['enemyDefId'] !== '' && !db.enemies.some((x) => x.id === en['enemyDefId'])) {
+            orphans.push(`enemy entity ${e.id} def ${en['enemyDefId'] as string}`);
+          }
+        }
+        if (orphans.length > 0) {
+          throw new AetherError(ERR.VALIDATION,
+            `new database would orphan live RPG state: ${orphans.slice(0, 8).join('; ')}${orphans.length > 8 ? ` (+${orphans.length - 8} more)` : ''}`,
+            { errors: orphans });
+        }
+      }
+      // Initial instances materialize only on the null -> set transition;
+      // their actor locations must reference existing entities then.
+      if (!world?.database) {
+        for (const ii of db.initialInstances ?? []) {
+          const loc = ii.location;
+          if ((loc.kind === 'inventory' || loc.kind === 'equipment' || loc.kind === 'storage') && !state.entities[loc.actorId]) {
+            throw new AetherError(ERR.VALIDATION, `initialInstances actor '${loc.actorId}' does not exist in the scene`);
+          }
+        }
+      }
+      if (params['defeatGoldLossPct'] !== undefined) {
+        const v = params['defeatGoldLossPct'];
+        if (typeof v !== 'number' || !Number.isInteger(v) || v < 0 || v > 100) {
+          throw new AetherError(ERR.VALIDATION, 'defeatGoldLossPct must be an integer in [0, 100]');
+        }
+      }
+    },
+    apply: (params, state) => {
+      const db = structuredClone(params['database']) as RpgDatabase;
+      const prev = state.settings['rpg'] as RpgWorldState | undefined;
+      const world: RpgWorldState = prev && typeof prev === 'object'
+        ? structuredClone(prev)
+        : emptyRpgWorld();
+      const firstSet = !world.database;
+      world.enabled = params['enabled'] !== false;
+      world.database = db;
+      if (params['defeatGoldLossPct'] !== undefined) world.defeatGoldLossPct = params['defeatGoldLossPct'] as number;
+      // Shop stock: preserve surviving counts, initialize new entries.
+      const nextStock: Record<string, Record<string, number | null>> = {};
+      for (const shop of db.shops) {
+        nextStock[shop.id] = {};
+        for (const entry of shop.stock) {
+          const kept = world.shopStock[shop.id]?.[entry.itemId];
+          nextStock[shop.id]![entry.itemId] = kept !== undefined ? kept : entry.stock;
+        }
+      }
+      world.shopStock = nextStock;
+      if (firstSet) {
+        for (const ii of db.initialInstances ?? []) {
+          createInstance(world, ii.defId, ii.count, structuredClone(ii.location), 'seed');
+        }
+      }
+      appendLedger(world, { op: 'set-database', detail: firstSet ? 'initial' : 'update' });
+      writeWorld(state, world);
+    },
+  },
+  {
+    type: 'rpg.setActor',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params) => rpgFootprint(params),
+    validate: (params, state, ctx) => {
+      mustUnlocked(state, str(params, 'entityId'));
+      mustEntity(state, str(params, 'entityId'));
+      const { world, db } = mustRpg(state);
+      const draft = structuredClone(state);
+      applySetActor(params, draft, ctx);
+      const actor = mustRpgActor(draft, str(params, 'entityId'));
+      const errors = validateRpgActor(db, draft.settings['rpg'] as RpgWorldState, str(params, 'entityId'), actor as unknown as Record<string, unknown>);
+      void world;
+      if (errors.length > 0) throw new AetherError(ERR.VALIDATION, errors.join('; '), { errors });
+    },
+    apply: (params, state, ctx) => { applySetActor(params, state, ctx); },
+  },
+  {
+    type: 'rpg.gainXp',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params) => rpgFootprint(params),
+    validate: (params, state) => {
+      mustUnlocked(state, str(params, 'entityId'));
+      const { world, db } = mustRpg(state);
+      assertNotInBattle(state, str(params, 'entityId'));
+      const actor = structuredClone(mustRpgActor(state, str(params, 'entityId')));
+      throwRpg(gainXp(db, structuredClone(world), str(params, 'entityId'), actor, numParam(params, 'amount')));
+    },
+    apply: (params, state) => {
+      const { world, db } = mustRpg(state);
+      const actor = structuredClone(mustRpgActor(state, str(params, 'entityId')));
+      throwRpg(gainXp(db, world, str(params, 'entityId'), actor, numParam(params, 'amount')));
+      writeActor(state, str(params, 'entityId'), actor);
+      writeWorld(state, world);
+    },
+  },
+  {
+    type: 'rpg.addItem',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params) => rpgFootprint(params),
+    validate: (params, state) => {
+      mustUnlocked(state, str(params, 'entityId'));
+      const { world, db } = mustRpg(state);
+      assertNotInBattle(state, str(params, 'entityId'));
+      const actor = mustRpgActor(state, str(params, 'entityId'));
+      throwRpg(addToInventory(db, structuredClone(world), actor, str(params, 'entityId'), str(params, 'itemId'), numParam(params, 'count'), 'author'));
+    },
+    apply: (params, state) => {
+      const { world, db } = mustRpg(state);
+      const actor = mustRpgActor(state, str(params, 'entityId'));
+      throwRpg(addToInventory(db, world, actor, str(params, 'entityId'), str(params, 'itemId'), numParam(params, 'count'),
+        typeof params['origin'] === 'string' ? params['origin'] : 'author'));
+      writeWorld(state, world);
+    },
+  },
+  {
+    type: 'rpg.removeItem',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params) => rpgFootprint(params),
+    validate: (params, state) => {
+      mustUnlocked(state, str(params, 'entityId'));
+      const { world } = mustRpg(state);
+      assertNotInBattle(state, str(params, 'entityId'));
+      throwRpg(removeOwned(structuredClone(world), str(params, 'entityId'), str(params, 'itemId'), numParam(params, 'count'), 'author-remove', params['includeStorage'] === true));
+    },
+    apply: (params, state) => {
+      const { world } = mustRpg(state);
+      throwRpg(removeOwned(world, str(params, 'entityId'), str(params, 'itemId'), numParam(params, 'count'), 'author-remove', params['includeStorage'] === true));
+      writeWorld(state, world);
+    },
+  },
+  {
+    type: 'rpg.useItem',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params) => rpgFootprint(params),
+    validate: (params, state) => {
+      mustUnlocked(state, str(params, 'entityId'));
+      const { world, db } = mustRpg(state);
+      assertNotInBattle(state, str(params, 'entityId'));
+      const targetId = typeof params['targetEntityId'] === 'string' ? params['targetEntityId'] : str(params, 'entityId');
+      const target = structuredClone(mustRpgActor(state, targetId));
+      throwRpg(useConsumable(db, structuredClone(world), str(params, 'entityId'), str(params, 'instanceId'), targetId, target));
+    },
+    apply: (params, state) => {
+      const { world, db } = mustRpg(state);
+      const targetId = typeof params['targetEntityId'] === 'string' ? params['targetEntityId'] : str(params, 'entityId');
+      const target = structuredClone(mustRpgActor(state, targetId));
+      throwRpg(useConsumable(db, world, str(params, 'entityId'), str(params, 'instanceId'), targetId, target));
+      writeActor(state, targetId, target);
+      writeWorld(state, world);
+    },
+  },
+  {
+    type: 'rpg.equip',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params) => rpgFootprint(params),
+    validate: (params, state) => {
+      mustUnlocked(state, str(params, 'entityId'));
+      const { world, db } = mustRpg(state);
+      assertNotInBattle(state, str(params, 'entityId'));
+      const actor = structuredClone(mustRpgActor(state, str(params, 'entityId')));
+      throwRpg(equipInstance(db, structuredClone(world), actor, str(params, 'entityId'), str(params, 'instanceId')));
+    },
+    apply: (params, state) => {
+      const { world, db } = mustRpg(state);
+      const actor = structuredClone(mustRpgActor(state, str(params, 'entityId')));
+      throwRpg(equipInstance(db, world, actor, str(params, 'entityId'), str(params, 'instanceId')));
+      writeActor(state, str(params, 'entityId'), actor);
+      writeWorld(state, world);
+    },
+  },
+  {
+    type: 'rpg.unequip',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params) => rpgFootprint(params),
+    validate: (params, state) => {
+      mustUnlocked(state, str(params, 'entityId'));
+      const { world, db } = mustRpg(state);
+      assertNotInBattle(state, str(params, 'entityId'));
+      const slot = str(params, 'slot');
+      if (!['weapon', 'armor', 'accessory'].includes(slot)) throw new AetherError(ERR.VALIDATION, `slot must be weapon|armor|accessory, got '${slot}'`);
+      const actor = structuredClone(mustRpgActor(state, str(params, 'entityId')));
+      throwRpg(unequipSlot(db, structuredClone(world), actor, str(params, 'entityId'), slot as EquipSlot));
+    },
+    apply: (params, state) => {
+      const { world, db } = mustRpg(state);
+      const actor = structuredClone(mustRpgActor(state, str(params, 'entityId')));
+      throwRpg(unequipSlot(db, world, actor, str(params, 'entityId'), str(params, 'slot') as EquipSlot));
+      writeActor(state, str(params, 'entityId'), actor);
+      writeWorld(state, world);
+    },
+  },
+  {
+    type: 'rpg.splitItem',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params) => rpgFootprint(params),
+    validate: (params, state) => {
+      mustUnlocked(state, str(params, 'entityId'));
+      const { world } = mustRpg(state);
+      assertNotInBattle(state, str(params, 'entityId'));
+      const inst = world.instances[str(params, 'instanceId')];
+      if (!inst || inst.location.kind !== 'inventory' || inst.location.actorId !== str(params, 'entityId')) {
+        throw new AetherError(ERR.VALIDATION, `${RPG_ERR.INSTANCE_WRONG_LOCATION}: instance '${str(params, 'instanceId')}' is not in ${str(params, 'entityId')}'s inventory`, { rpgCode: RPG_ERR.INSTANCE_WRONG_LOCATION });
+      }
+      if (inventoryInstances(world, str(params, 'entityId')).length + 1 > mustRpgActor(state, str(params, 'entityId')).capacity) {
+        throw new AetherError(ERR.VALIDATION, `${RPG_ERR.INVENTORY_FULL}: split needs a free slot`, { rpgCode: RPG_ERR.INVENTORY_FULL });
+      }
+      throwRpg(splitInstance(structuredClone(world), str(params, 'instanceId'), numParam(params, 'count')));
+    },
+    apply: (params, state) => {
+      const { world } = mustRpg(state);
+      throwRpg(splitInstance(world, str(params, 'instanceId'), numParam(params, 'count')));
+      writeWorld(state, world);
+    },
+  },
+  {
+    type: 'rpg.dropItem',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params) => rpgFootprint(params),
+    validate: (params, state) => {
+      mustUnlocked(state, str(params, 'entityId'));
+      const { world } = mustRpg(state);
+      assertNotInBattle(state, str(params, 'entityId'));
+      throwRpg(dropInstance(structuredClone(world), str(params, 'entityId'), str(params, 'instanceId'), numParam(params, 'count'),
+        state.sceneId, numParam(params, 'x'), numParam(params, 'y'), str(params, 'dropId')));
+    },
+    apply: (params, state) => {
+      const { world } = mustRpg(state);
+      throwRpg(dropInstance(world, str(params, 'entityId'), str(params, 'instanceId'), numParam(params, 'count'),
+        state.sceneId, numParam(params, 'x'), numParam(params, 'y'), str(params, 'dropId')));
+      writeWorld(state, world);
+    },
+  },
+  {
+    type: 'rpg.pickupItem',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params) => rpgFootprint(params),
+    validate: (params, state) => {
+      mustUnlocked(state, str(params, 'entityId'));
+      const { world, db } = mustRpg(state);
+      assertNotInBattle(state, str(params, 'entityId'));
+      const actor = mustRpgActor(state, str(params, 'entityId'));
+      throwRpg(pickupInstance(db, structuredClone(world), actor, str(params, 'entityId'), str(params, 'instanceId')));
+    },
+    apply: (params, state) => {
+      const { world, db } = mustRpg(state);
+      const actor = mustRpgActor(state, str(params, 'entityId'));
+      throwRpg(pickupInstance(db, world, actor, str(params, 'entityId'), str(params, 'instanceId')));
+      writeWorld(state, world);
+    },
+  },
+  {
+    type: 'rpg.storeItem',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params) => rpgFootprint(params),
+    validate: (params, state) => {
+      mustUnlocked(state, str(params, 'entityId'));
+      const { world } = mustRpg(state);
+      assertNotInBattle(state, str(params, 'entityId'));
+      throwRpg(storeInstance(structuredClone(world), mustRpgActor(state, str(params, 'entityId')), str(params, 'entityId'), str(params, 'instanceId')));
+    },
+    apply: (params, state) => {
+      const { world } = mustRpg(state);
+      throwRpg(storeInstance(world, mustRpgActor(state, str(params, 'entityId')), str(params, 'entityId'), str(params, 'instanceId')));
+      writeWorld(state, world);
+    },
+  },
+  {
+    type: 'rpg.retrieveItem',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params) => rpgFootprint(params),
+    validate: (params, state) => {
+      mustUnlocked(state, str(params, 'entityId'));
+      const { world } = mustRpg(state);
+      assertNotInBattle(state, str(params, 'entityId'));
+      throwRpg(retrieveInstance(structuredClone(world), mustRpgActor(state, str(params, 'entityId')), str(params, 'entityId'), str(params, 'instanceId')));
+    },
+    apply: (params, state) => {
+      const { world } = mustRpg(state);
+      throwRpg(retrieveInstance(world, mustRpgActor(state, str(params, 'entityId')), str(params, 'entityId'), str(params, 'instanceId')));
+      writeWorld(state, world);
+    },
+  },
+  {
+    type: 'rpg.buy',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params) => rpgFootprint(params),
+    validate: (params, state) => {
+      mustUnlocked(state, str(params, 'entityId'));
+      const { world, db } = mustRpg(state);
+      assertNotInBattle(state, str(params, 'entityId'));
+      const actor = structuredClone(mustRpgActor(state, str(params, 'entityId')));
+      throwRpg(buyItem(db, structuredClone(world), actor, str(params, 'entityId'), str(params, 'shopId'), str(params, 'itemId'), numParam(params, 'count')));
+    },
+    apply: (params, state) => {
+      const { world, db } = mustRpg(state);
+      const actor = structuredClone(mustRpgActor(state, str(params, 'entityId')));
+      throwRpg(buyItem(db, world, actor, str(params, 'entityId'), str(params, 'shopId'), str(params, 'itemId'), numParam(params, 'count')));
+      writeActor(state, str(params, 'entityId'), actor);
+      writeWorld(state, world);
+    },
+  },
+  {
+    type: 'rpg.sell',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params) => rpgFootprint(params),
+    validate: (params, state) => {
+      mustUnlocked(state, str(params, 'entityId'));
+      const { world, db } = mustRpg(state);
+      assertNotInBattle(state, str(params, 'entityId'));
+      const actor = structuredClone(mustRpgActor(state, str(params, 'entityId')));
+      throwRpg(sellItem(db, structuredClone(world), actor, str(params, 'entityId'), str(params, 'shopId'), str(params, 'instanceId'), numParam(params, 'count')));
+    },
+    apply: (params, state) => {
+      const { world, db } = mustRpg(state);
+      const actor = structuredClone(mustRpgActor(state, str(params, 'entityId')));
+      throwRpg(sellItem(db, world, actor, str(params, 'entityId'), str(params, 'shopId'), str(params, 'instanceId'), numParam(params, 'count')));
+      writeActor(state, str(params, 'entityId'), actor);
+      writeWorld(state, world);
+    },
+  },
+  {
+    type: 'rpg.learnSkill',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params) => rpgFootprint(params),
+    validate: (params, state) => {
+      mustUnlocked(state, str(params, 'entityId'));
+      const { db } = mustRpg(state);
+      assertNotInBattle(state, str(params, 'entityId'));
+      const actor = structuredClone(mustRpgActor(state, str(params, 'entityId')));
+      throwRpg(learnSkill(db, actor, str(params, 'skillId')));
+    },
+    apply: (params, state) => {
+      const { db } = mustRpg(state);
+      const actor = structuredClone(mustRpgActor(state, str(params, 'entityId')));
+      throwRpg(learnSkill(db, actor, str(params, 'skillId')));
+      writeActor(state, str(params, 'entityId'), actor);
+    },
+  },
+  {
+    type: 'rpg.questAccept',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params) => rpgFootprint(params),
+    validate: (params, state) => {
+      mustUnlocked(state, str(params, 'entityId'));
+      const { world, db } = mustRpg(state);
+      const actor = structuredClone(mustRpgActor(state, str(params, 'entityId')));
+      throwRpg(acceptQuest(db, structuredClone(world), str(params, 'entityId'), actor, str(params, 'questId')));
+    },
+    apply: (params, state) => {
+      const { world, db } = mustRpg(state);
+      const actor = structuredClone(mustRpgActor(state, str(params, 'entityId')));
+      throwRpg(acceptQuest(db, world, str(params, 'entityId'), actor, str(params, 'questId')));
+      writeActor(state, str(params, 'entityId'), actor);
+      writeWorld(state, world);
+    },
+  },
+  {
+    type: 'rpg.questProgress',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params) => rpgFootprint(params),
+    validate: (params, state) => {
+      mustUnlocked(state, str(params, 'entityId'));
+      const { world, db } = mustRpg(state);
+      const kind = str(params, 'kind');
+      if (kind === 'collect') {
+        throw new AetherError(ERR.VALIDATION, 'collect progress is derived from owned items; it cannot be set directly (pick up or receive the item instead)');
+      }
+      if (!['kill', 'talk', 'reach'].includes(kind)) throw new AetherError(ERR.VALIDATION, `kind must be kill|talk|reach, got '${kind}'`);
+      const actor = structuredClone(mustRpgActor(state, str(params, 'entityId')));
+      const amount = params['amount'] === undefined ? 1 : numParam(params, 'amount');
+      if (params['questId'] !== undefined) {
+        const qid = str(params, 'questId');
+        if (!questDef(db, qid)) throw new AetherError(ERR.VALIDATION, `${RPG_ERR.QUEST_UNKNOWN}: unknown quest '${qid}'`, { rpgCode: RPG_ERR.QUEST_UNKNOWN });
+        const qs = actor.quests[qid];
+        if (!qs || qs.status !== 'active') {
+          throw new AetherError(ERR.VALIDATION, `${RPG_ERR.QUEST_NOT_ACTIVE}: quest '${qid}' is not active`, { rpgCode: RPG_ERR.QUEST_NOT_ACTIVE });
+        }
+      }
+      throwRpg(questProgressEvent(db, structuredClone(world), str(params, 'entityId'), actor, kind as 'kill' | 'talk' | 'reach', str(params, 'targetId'), amount));
+    },
+    apply: (params, state) => {
+      const { world, db } = mustRpg(state);
+      const actor = structuredClone(mustRpgActor(state, str(params, 'entityId')));
+      const amount = params['amount'] === undefined ? 1 : numParam(params, 'amount');
+      throwRpg(questProgressEvent(db, world, str(params, 'entityId'), actor, str(params, 'kind') as 'kill' | 'talk' | 'reach', str(params, 'targetId'), amount));
+      writeActor(state, str(params, 'entityId'), actor);
+      writeWorld(state, world);
+    },
+  },
+  {
+    type: 'rpg.questTurnIn',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params) => rpgFootprint(params),
+    validate: (params, state) => {
+      mustUnlocked(state, str(params, 'entityId'));
+      const { world, db } = mustRpg(state);
+      assertNotInBattle(state, str(params, 'entityId'));
+      const actor = structuredClone(mustRpgActor(state, str(params, 'entityId')));
+      throwRpg(turnInQuest(db, structuredClone(world), str(params, 'entityId'), actor, str(params, 'questId')));
+    },
+    apply: (params, state) => {
+      const { world, db } = mustRpg(state);
+      const actor = structuredClone(mustRpgActor(state, str(params, 'entityId')));
+      throwRpg(turnInQuest(db, world, str(params, 'entityId'), actor, str(params, 'questId')));
+      writeActor(state, str(params, 'entityId'), actor);
+      writeWorld(state, world);
+    },
+  },
+  {
+    type: 'rpg.setFlag',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params) => rpgFootprint(params),
+    validate: (params, state) => {
+      mustUnlocked(state, str(params, 'entityId'));
+      mustRpg(state);
+      mustRpgActor(state, str(params, 'entityId'));
+      str(params, 'flag');
+      if (typeof params['value'] !== 'boolean') throw new AetherError(ERR.VALIDATION, 'value must be a boolean');
+    },
+    apply: (params, state) => {
+      const actor = structuredClone(mustRpgActor(state, str(params, 'entityId')));
+      actor.flags[str(params, 'flag')] = params['value'] as boolean;
+      writeActor(state, str(params, 'entityId'), actor);
+    },
+  },
+  {
+    type: 'rpg.rest',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params) => rpgFootprint(params),
+    validate: (params, state) => {
+      mustUnlocked(state, str(params, 'entityId'));
+      const { world, db } = mustRpg(state);
+      assertNotInBattle(state, str(params, 'entityId'));
+      const actor = mustRpgActor(state, str(params, 'entityId'));
+      const cost = numParam(params, 'cost');
+      if (!Number.isInteger(cost) || cost < 0) throw new AetherError(ERR.VALIDATION, 'cost must be a non-negative integer');
+      if (actor.gold < cost) {
+        throw new AetherError(ERR.VALIDATION, `${RPG_ERR.INSUFFICIENT_GOLD}: rest costs ${cost} gold, have ${actor.gold}`, { rpgCode: RPG_ERR.INSUFFICIENT_GOLD });
+      }
+      void world; void db;
+    },
+    apply: (params, state) => {
+      const { world, db } = mustRpg(state);
+      const actor = structuredClone(mustRpgActor(state, str(params, 'entityId')));
+      const cost = numParam(params, 'cost');
+      actor.gold -= cost;
+      const stats = deriveStats(db, world, str(params, 'entityId'), actor);
+      actor.hp = stats.maxHp;
+      actor.mp = stats.maxMp;
+      actor.statusEffects = [];
+      appendLedger(world, { op: 'rest', actorId: str(params, 'entityId'), goldDelta: -cost });
+      writeActor(state, str(params, 'entityId'), actor);
+      writeWorld(state, world);
+    },
+  },
+  {
+    type: 'rpg.battleStart',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params) => rpgFootprint(params, ['RpgActor', 'RpgBattle']),
+    validate: (params, state) => {
+      mustUnlocked(state, str(params, 'entityId'));
+      const { world, db } = mustRpg(state);
+      const leaderId = str(params, 'entityId');
+      const existing = state.entities[leaderId]?.components['RpgBattle'] as unknown as RpgBattleData | undefined;
+      if (existing?.active) {
+        throw new AetherError(ERR.VALIDATION, `${RPG_ERR.BATTLE_ALREADY_ACTIVE}: battle '${existing.encounterId}' is already active`, { rpgCode: RPG_ERR.BATTLE_ALREADY_ACTIVE });
+      }
+      const partyIds = Array.isArray(params['partyEntityIds']) ? (params['partyEntityIds'] as string[]) : [leaderId];
+      const party = partyIds.map((id) => ({ entityId: id, actor: structuredClone(mustRpgActor(state, id)) }));
+      const enemyDefIds = params['enemyDefIds'];
+      if (!Array.isArray(enemyDefIds) || enemyDefIds.length === 0 || !enemyDefIds.every((x) => typeof x === 'string')) {
+        throw new AetherError(ERR.VALIDATION, 'enemyDefIds must be a non-empty string array');
+      }
+      for (const eid of enemyDefIds as string[]) {
+        if (!db.enemies.some((e) => e.id === eid)) {
+          throw new AetherError(ERR.VALIDATION, `${RPG_ERR.UNKNOWN_DEF}: unknown enemy '${eid}'`, { rpgCode: RPG_ERR.UNKNOWN_DEF });
+        }
+      }
+      const seed = params['seed'] === undefined ? defaultBattleSeed(state, leaderId, str(params, 'encounterId')) : numParam(params, 'seed');
+      throwRpg(createBattle(db, world, party, enemyDefIds as string[], seed, str(params, 'encounterId'),
+        Array.isArray(params['enemyEntityIds']) ? (params['enemyEntityIds'] as string[]) : [],
+        params['fleeAllowed'] !== false));
+    },
+    apply: (params, state) => {
+      const { world, db } = mustRpg(state);
+      const leaderId = str(params, 'entityId');
+      const partyIds = Array.isArray(params['partyEntityIds']) ? (params['partyEntityIds'] as string[]) : [leaderId];
+      const party = partyIds.map((id) => ({ entityId: id, actor: structuredClone(mustRpgActor(state, id)) }));
+      const seed = params['seed'] === undefined ? defaultBattleSeed(state, leaderId, str(params, 'encounterId')) : numParam(params, 'seed');
+      const { battle } = throwRpg(createBattle(db, world, party, params['enemyDefIds'] as string[], seed, str(params, 'encounterId'),
+        Array.isArray(params['enemyEntityIds']) ? (params['enemyEntityIds'] as string[]) : [],
+        params['fleeAllowed'] !== false));
+      writeBattle(state, leaderId, battle);
+      const leader = structuredClone(mustRpgActor(state, leaderId));
+      leader.battleSeq++;
+      writeActor(state, leaderId, leader);
+      appendLedger(world, { op: 'battle-start', actorId: leaderId, detail: `${str(params, 'encounterId')} seed:${seed}` });
+      writeWorld(state, world);
+    },
+  },
+  {
+    type: 'rpg.battleAction',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params) => rpgFootprint(params, ['RpgActor', 'RpgBattle']),
+    validate: (params, state) => {
+      mustUnlocked(state, str(params, 'entityId'));
+      const { world, db } = mustRpg(state);
+      const leaderId = str(params, 'entityId');
+      const battle = state.entities[leaderId]?.components['RpgBattle'] as unknown as RpgBattleData | undefined;
+      if (!battle?.active) throw new AetherError(ERR.VALIDATION, `${RPG_ERR.BATTLE_NOT_ACTIVE}: no active battle on '${leaderId}'`, { rpgCode: RPG_ERR.BATTLE_NOT_ACTIVE });
+      const action = params['action'] as BattleAction;
+      if (!action || typeof action !== 'object') throw new AetherError(ERR.VALIDATION, 'action must be an object');
+      const actors: Record<string, RpgActorData> = {};
+      for (const c of battle.combatants) {
+        if (c.side === 'party' && c.entityId) actors[c.entityId] = structuredClone(mustRpgActor(state, c.entityId));
+      }
+      throwRpg(applyBattleAction(db, structuredClone(world), actors, structuredClone(battle), structuredClone(action)));
+    },
+    apply: (params, state) => {
+      const { world, db } = mustRpg(state);
+      const leaderId = str(params, 'entityId');
+      const battle = structuredClone(state.entities[leaderId]!.components['RpgBattle'] as unknown as RpgBattleData);
+      const actors: Record<string, RpgActorData> = {};
+      for (const c of battle.combatants) {
+        if (c.side === 'party' && c.entityId) actors[c.entityId] = structuredClone(mustRpgActor(state, c.entityId));
+      }
+      throwRpg(applyBattleAction(db, world, actors, battle, structuredClone(params['action']) as BattleAction));
+      writeBattle(state, leaderId, battle);
+      for (const [id, actor] of Object.entries(actors)) writeActor(state, id, actor);
+      writeWorld(state, world);
+    },
+  },
+  {
+    type: 'rpg.battleSettle',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params) => rpgFootprint(params, ['RpgActor', 'RpgBattle']),
+    validate: (params, state) => {
+      mustUnlocked(state, str(params, 'entityId'));
+      const { world, db } = mustRpg(state);
+      const leaderId = str(params, 'entityId');
+      const battle = state.entities[leaderId]?.components['RpgBattle'] as unknown as RpgBattleData | undefined;
+      if (!battle) throw new AetherError(ERR.VALIDATION, `${RPG_ERR.BATTLE_NOT_ACTIVE}: no battle on '${leaderId}'`, { rpgCode: RPG_ERR.BATTLE_NOT_ACTIVE });
+      const actors: Record<string, RpgActorData> = {};
+      for (const c of battle.combatants) {
+        if (c.side === 'party' && c.entityId) actors[c.entityId] = structuredClone(mustRpgActor(state, c.entityId));
+      }
+      const pos = battleGroundPos(params, state, leaderId);
+      throwRpg(settleBattle(db, structuredClone(world), actors, structuredClone(battle), leaderId, state.sceneId, pos.x, pos.y));
+    },
+    apply: (params, state) => {
+      const { world, db } = mustRpg(state);
+      const leaderId = str(params, 'entityId');
+      const battle = structuredClone(state.entities[leaderId]!.components['RpgBattle'] as unknown as RpgBattleData);
+      const actors: Record<string, RpgActorData> = {};
+      for (const c of battle.combatants) {
+        if (c.side === 'party' && c.entityId) actors[c.entityId] = structuredClone(mustRpgActor(state, c.entityId));
+      }
+      const pos = battleGroundPos(params, state, leaderId);
+      throwRpg(settleBattle(db, world, actors, battle, leaderId, state.sceneId, pos.x, pos.y));
+      writeBattle(state, leaderId, battle);
+      for (const [id, actor] of Object.entries(actors)) writeActor(state, id, actor);
+      writeWorld(state, world);
     },
   },
   {
