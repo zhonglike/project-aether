@@ -24,7 +24,7 @@ import {
 import {
   emptyRpgWorld, validateRpgDatabase, validateRpgWorld, validateRpgActor,
   validateRpgBattle, validateRpgNpc, validateRpgEnemy, validateRpgSettings,
-  deriveStats, clampVitals, gainXp, addToInventory, removeOwned, equipInstance,
+  deriveStats, clampVitals, gainXp, adjustGold, addToInventory, removeOwned, equipInstance,
   unequipSlot, useConsumable, buyItem, sellItem, storeInstance, retrieveInstance,
   pickupInstance, dropInstance, splitInstance, learnSkill, acceptQuest,
   questProgressEvent, turnInQuest, refreshQuestStates, createBattle,
@@ -356,7 +356,12 @@ function applySetActor(params: Record<string, unknown>, state: SceneData, ctx: C
   const { world, db } = mustRpg(state);
   assertNotInBattle(state, entityId);
   const e = mustEntity(state, entityId);
-  const existing = (e.components['RpgActor'] ?? ctx.registry.create('RpgActor')) as unknown as RpgActorData;
+  // Merge registry defaults under any partially-authored component
+  // so hand-built scenes cannot crash derivation with missing fields.
+  const existing = {
+    ...(ctx.registry.create('RpgActor') as unknown as RpgActorData),
+    ...((e.components['RpgActor'] ?? {}) as unknown as RpgActorData),
+  };
   const actor: RpgActorData = structuredClone(existing);
   if (params['classId'] !== undefined) {
     const cid = str(params, 'classId');
@@ -2185,6 +2190,27 @@ export const BUILTIN_COMMANDS: CommandDef[] = [
       const { world, db } = mustRpg(state);
       const actor = structuredClone(mustRpgActor(state, str(params, 'entityId')));
       throwRpg(gainXp(db, world, str(params, 'entityId'), actor, numParam(params, 'amount')));
+      writeActor(state, str(params, 'entityId'), actor);
+      writeWorld(state, world);
+    },
+  },
+  {
+    type: 'rpg.giveGold',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: (params) => rpgFootprint(params),
+    validate: (params, state) => {
+      mustUnlocked(state, str(params, 'entityId'));
+      const { world } = mustRpg(state);
+      assertNotInBattle(state, str(params, 'entityId'));
+      const actor = structuredClone(mustRpgActor(state, str(params, 'entityId')));
+      throwRpg(adjustGold(structuredClone(world), str(params, 'entityId'), actor, numParam(params, 'amount'), 'validate'));
+    },
+    apply: (params, state) => {
+      const { world } = mustRpg(state);
+      const actor = structuredClone(mustRpgActor(state, str(params, 'entityId')));
+      throwRpg(adjustGold(world, str(params, 'entityId'), actor, numParam(params, 'amount'),
+        typeof params['detail'] === 'string' ? params['detail'] : 'grant'));
       writeActor(state, str(params, 'entityId'), actor);
       writeWorld(state, world);
     },

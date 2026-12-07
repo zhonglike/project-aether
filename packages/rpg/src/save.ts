@@ -17,7 +17,7 @@
 // (settled/settleTxId travel inside the slice).
 import {
   canonicalStringify, sha256Hex, validateRpgActor, validateRpgBattle,
-  validateRpgWorld, type RpgActorData, type RpgBattleData,
+  validateRpgWorld, type LedgerEntry, type RpgActorData, type RpgBattleData,
   type RpgDatabase, type ItemInstance, type RpgWorldState,
 } from '@aether/engine-core';
 
@@ -30,6 +30,9 @@ export interface RpgSaveSlice {
   shopStock: Record<string, Record<string, number | null>>;
   nextInstanceSeq: number;
   ledgerSeq: number;
+  /** Full ledger entries (capped at LEDGER_CAP by the core) so the
+   *  audit trail survives save/load exactly. */
+  ledger: LedgerEntry[];
   ledgerPruned: number;
   defeatGoldLossPct: number;
   /** sceneId -> enemy entity ids already defeated (despawned). */
@@ -62,6 +65,7 @@ export function encodeRpgSaveSlice(input: RpgSaveInput): RpgSaveSlice {
     shopStock: structuredClone(input.world.shopStock),
     nextInstanceSeq: input.world.nextInstanceSeq,
     ledgerSeq: input.world.ledgerSeq,
+    ledger: structuredClone(input.world.ledger),
     ledgerPruned: input.world.ledgerPruned,
     defeatGoldLossPct: input.world.defeatGoldLossPct,
     defeatedByScene: structuredClone(input.defeatedByScene),
@@ -112,7 +116,7 @@ export function decodeRpgSaveSlice(raw: unknown, db: RpgDatabase): DecodeResult 
     shopStock: slice.shopStock,
     nextInstanceSeq: slice.nextInstanceSeq,
     ledgerSeq: slice.ledgerSeq,
-    ledger: [],
+    ledger: Array.isArray(slice.ledger) ? slice.ledger : [],
     ledgerPruned: slice.ledgerPruned,
     defeatGoldLossPct: slice.defeatGoldLossPct,
   };
@@ -149,7 +153,7 @@ export function worldFromSlice(slice: RpgSaveSlice, db: RpgDatabase): RpgWorldSt
     shopStock: structuredClone(slice.shopStock),
     nextInstanceSeq: slice.nextInstanceSeq,
     ledgerSeq: slice.ledgerSeq,
-    ledger: [],
+    ledger: structuredClone(Array.isArray(slice.ledger) ? slice.ledger : []),
     ledgerPruned: slice.ledgerPruned,
     defeatGoldLossPct: slice.defeatGoldLossPct,
   };

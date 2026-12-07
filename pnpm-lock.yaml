@@ -602,6 +602,9 @@ importers:
       '@aether/renderer':
         specifier: workspace:*
         version: link:../renderer
+      '@aether/rpg':
+        specifier: workspace:*
+        version: link:../rpg
       '@aether/scripting':
         specifier: workspace:*
         version: link:../scripting

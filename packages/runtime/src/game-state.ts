@@ -2,6 +2,7 @@
 // separately from editor scene state (M0 command history never sees it).
 // Save format is versioned JSON; storage goes through an adapter so the
 // player shell can use localStorage while tests use memory.
+import type { RpgSaveSlice } from '@aether/rpg';
 
 export interface QuestDef {
   questId: string;
@@ -61,6 +62,11 @@ export interface SaveData {
   objective?: string;
   /** M35: player accessibility/language settings persisted with the save. */
   settings?: { locale?: string; hudScale?: number; subtitles?: boolean; reducedMotion?: boolean };
+  /** G1: RPG save slice (actor/registry/battle integrity-hashed state).
+   *  Present exactly when the saved scene is an RPG scene. Deep
+   *  validation (hash + definition refs) runs in loadSave via
+   *  decodeRpgSaveSlice; parseSave checks structure only. */
+  rpg?: RpgSaveSlice;
 }
 
 export interface SaveStorage {
@@ -217,6 +223,19 @@ export function parseSave(json: string): SaveData {
     if (ss.persistentFields !== undefined && (typeof ss.persistentFields !== 'object' || ss.persistentFields === null || Array.isArray(ss.persistentFields))) throw bad('scriptState persistentFields invalid');
     if (typeof ss.transforms !== 'object' || ss.transforms === null || Array.isArray(ss.transforms)) throw bad('scriptState.transforms invalid');
     if (!Number.isInteger(ss.eventSeq) || ss.eventSeq < 0 || !Number.isInteger(ss.stepCount) || ss.stepCount < 0) throw bad('scriptState counters invalid');
+  }
+  if (data.rpg !== undefined) {
+    const r = data.rpg as unknown as Record<string, unknown>;
+    if (typeof r !== 'object' || r === null || Array.isArray(r)) throw bad('rpg slice invalid');
+    if (r['format'] !== 1) throw bad('rpg slice format unsupported');
+    if (typeof r['leaderEntityId'] !== 'string' || (r['leaderEntityId'] as string).length === 0) throw bad('rpg slice leaderEntityId invalid');
+    if (typeof r['integrity'] !== 'string' || (r['integrity'] as string).length === 0) throw bad('rpg slice integrity missing');
+    if (typeof r['actor'] !== 'object' || r['actor'] === null) throw bad('rpg slice actor invalid');
+    if (typeof r['instances'] !== 'object' || r['instances'] === null || Array.isArray(r['instances'])) throw bad('rpg slice instances invalid');
+    if (typeof r['shopStock'] !== 'object' || r['shopStock'] === null || Array.isArray(r['shopStock'])) throw bad('rpg slice shopStock invalid');
+    if (typeof r['defeatedByScene'] !== 'object' || r['defeatedByScene'] === null || Array.isArray(r['defeatedByScene'])) throw bad('rpg slice defeatedByScene invalid');
+    if (r['battle'] !== null && (typeof r['battle'] !== 'object' || r['battle'] === null)) throw bad('rpg slice battle invalid');
+    if (![r['nextInstanceSeq'], r['ledgerSeq'], r['ledgerPruned']].every((n) => Number.isInteger(n) && (n as number) >= 0)) throw bad('rpg slice counters invalid');
   }
   return data;
 }
