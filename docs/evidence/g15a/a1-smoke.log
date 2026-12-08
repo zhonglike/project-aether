@@ -1,0 +1,10 @@
+   Compiling aether-render v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-render)
+   Compiling aether-player v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-player)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 10.00s
+     Running `target/debug/aether-player`
+aether-player A1 headless smoke
+build: rustc=0.1.0 target=x86_64
+adapter: none (no wgpu adapter available in this environment; no Vulkan ICD / no EGL) GPU: NOT VERIFIED
+fixed-step skeleton: 60 steps at 1/60s OK
+window: NOT VERIFIED (headless environment, no display)
+GPU: NOT VERIFIED

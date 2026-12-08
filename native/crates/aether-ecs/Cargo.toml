@@ -1,0 +1,13 @@
+[package]
+name = "aether-ecs"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "Aether 自有 ECS 镜像：实体句柄簿记、组件存储、层级、变更追踪。第三方 ECS 永不作权威状态源。"
+
+[dependencies]
+aether-core-types = { path = "../aether-core-types" }
+aether-scene = { path = "../aether-scene" }
+
+[lints]
+workspace = true

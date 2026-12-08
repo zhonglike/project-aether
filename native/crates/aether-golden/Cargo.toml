@@ -1,0 +1,16 @@
+[package]
+name = "aether-golden"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "金标数据生成与比对工具（dev-only，不进发行包）。"
+
+[dependencies]
+aether-core-types = { path = "../aether-core-types" }
+aether-scene = { path = "../aether-scene" }
+aether-authority = { path = "../aether-authority" }
+aether-vn = { path = "../aether-vn" }
+aether-racing = { path = "../aether-racing" }
+
+[lints]
+workspace = true

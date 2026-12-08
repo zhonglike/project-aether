@@ -1,0 +1,109 @@
+$ vitest run
+
+ RUN  v3.2.7 /home/hatch/workspace/aether-g15/packages/engine-core
+
+ ✓ test/voxel.test.ts (59 tests) 4525ms
+   ✓ coordinates > localIndex is a bijection over 0..4095  707ms
+   ✓ deterministic generation > same seed generates byte-identical chunks and records  415ms
+   ✓ chunk codec > bit width follows palette-size boundaries and round-trips exactly  1406ms
+   ✓ chunk codec > generated chunks round-trip byte-identically  302ms
+ ✓ test/racing.test.ts (61 tests) 1604ms
+ ✓ test/rts.test.ts (39 tests) 1604ms
+ ✓ test/m9-editor.test.ts (41 tests) 7273ms
+   ✓ M9 unit 5: transform ops + TD-013 fix transaction > M9-T07: TD-013 fix transaction rolls back on rebuild failure (original road intact)  1794ms
+   ✓ M9 unit 5: transform ops + TD-013 fix transaction > M9-T08: TD-013 valid fix transaction commits once; Undo restores pre-fix state  1910ms
+   ✓ M9 bridge#7 gates: global transaction semantics > M9-T30: long-run 60 edits, undo-all returns to initial state, redo-all to final  325ms
+   ✓ M9 bridge#7 gates: M3 bridge connectivity audit > M9-T35: gizmo-style bridge move breaks connectivity in audit; moving back restores  1795ms
+ ✓ test/rpg.test.ts (24 tests) 5689ms
+   ✓ G1 stats derivation (single formula source) > RPG-04: equip/unequip cycles leave no residue  3307ms
+   ✓ G1 battle core > deterministic: same seed + actions -> identical outcome; out-of-turn rejected (RPG-11 core)  428ms
+ ✓ test/rts-commands.test.ts (12 tests) 1807ms
+   ✓ rts.* M0 commands (U2) > undo/redo restore gold and towers exactly; WAL replay reproduces the match  412ms
+ ✓ test/wal-epoch.test.ts (12 tests) 1690ms
+   ✓ fence #2 / #3 linearization (P2-R1) > EP-T06: fence #2 failure retains the durable frame (no rollback); recovery commits exactly once  412ms
+ ✓ test/executor.test.ts (35 tests) 909ms
+ ✓ test/cards.test.ts (22 tests) 913ms
+ ✓ test/qa-detectors.test.ts (33 tests) 13972ms
+   ✓ M32 QA framework > M32-T01: architecture — QA detectors are read-only (no store/executor access, scene untouched)  669ms
+   ✓ M32 QA framework > M32-T02: reproducibility bindings — same inputs same hash; bindings complete; config change attributable  1011ms
+   ✓ M32 collision detector > M32-T12 boundary: penetration exactly at threshold is legal; just above is an issue  776ms
+   ✓ M32 collision detector > GUIDE-FIX-02: collision fix separates horizontally (never lifts), so the diagnose-repair loop converges instead of oscillating with FLOATING/BURIED  1510ms
+   ✓ M32 navigation detector > FID-01a: bridge without gate -> item across river reachable (deck still unblocks water)  308ms
+   ✓ M32 navigation detector > FID-01e FP guard: narrow tall prop on deck blocks its cell but path goes around -> no finding  305ms
+   ✓ M32 navigation detector > GUIDE-FIX-03: reach-quest fix moves the target (not the quest holder); patrol-point fix rewrites patrolPoints through the planner  729ms
+   ✓ M32 asset detector > M32-T31 positive: missing ref + quarantined in commercial mode detected  981ms
+   ✓ M32 asset detector > M32-T32 boundary: noncommercial asset warns only in commercial mode; empty assetId (primitive) ignored  763ms
+   ✓ M32 flow detector > M32-T42 boundary: supply exactly equals count is legal; unknown switch target flagged only with scene list  399ms
+   ✓ M32 runtime detector > M32-T52 boundary: fall exactly at max is legal; multiple spawns warn  382ms
+   ✓ M32 UI detector > M32-T60 negative: short labels + unique ids -> zero UI issues  303ms
+   ✓ M32 authorized repair path (M13/M0 reuse) > M32-T70: unauthorized detection changes nothing; authorized batch fix is one transaction; Undo restores  1022ms
+   ✓ M32 authorized repair path (M13/M0 reuse) > M32-T71: stale diagnosis rejected; locked object rejected; batch with locked member rolls back whole  979ms
+ ✓ test/store.test.ts (24 tests) 2000ms
+ ✓ test/diagnostics.test.ts (17 tests) 2804ms
+   ✓ M13 roads & bridges > M13-T07b: joined roads and bridge-joined roads report no disconnect  469ms
+   ✓ M13 roads & bridges > M13-T08: bridge moved off the road network detected; snapped rebuild reconnects  483ms
+ ✓ test/voxel-commands.test.ts (12 tests) 1879ms
+   ✓ voxel.* M0 commands (U2) > permission gates: setWorld needs scene.admin, edits need scene.edit, state untouched on denial  310ms
+   ✓ voxel.* M0 commands (U2) > setBlock commits through M0; undo/redo and WAL replay reproduce the world exactly  612ms
+ ✓ test/rhythm.test.ts (24 tests) 201ms
+ ✓ test/export-disposition.test.ts (10 tests) 3818ms
+   ✓ FID-03 export disposition registry > FID03-T02: clean scene passes with zero blocking  492ms
+   ✓ FID-03 export disposition registry > FID03-T03: block path — quest target missing blocks with location; warn path — floating only warns  312ms
+   ✓ FID-03 export disposition registry > FID03-T05: waiver audit — non-core block waived with operator/reason/time; export passes; waiver without reason rejected  713ms
+   ✓ FID-03 export disposition registry > FID03-T06: issue-scoped waiver waives only the named finding  487ms
+   ✓ FID-03 export disposition registry > FID03-T08: commercialOnly license rule warns on non-commercial export  389ms
+   ✓ FID-03 export disposition registry > FID03-T09: stale report rejection — scene change, revision change, rule-version change, tampered hash  411ms
+   ✓ FID-03 export disposition registry > FID03-T10: deterministic — same inputs produce identical report hash (timestamps excluded)  395ms
+ ✓ test/wal-lock-win32.test.ts (10 tests) 22206ms
+   ✓ win32 LockFileEx lock-only helper (TD-010, review #22) > WL-W01: mechanism selection — helper present => win32-lockfile, absent => none-degraded, never mkfifo  1589ms
+   ✓ win32 LockFileEx lock-only helper (TD-010, review #22) > WL-W02: single acquire + fenced appends; helper never receives write ops  1493ms
+   ✓ win32 LockFileEx lock-only helper (TD-010, review #22) > WL-W03: dual contention — exactly one winner; loser acquires after release  3034ms
+   ✓ win32 LockFileEx lock-only helper (TD-010, review #22) > WL-W04: helper force-kill -> immediate disqualification, zero bytes, no unlocked fallback  794ms
+   ✓ win32 LockFileEx lock-only helper (TD-010, review #22) > WL-W05: helper crash right after acquire (IPC disconnect) disqualifies before any write  1173ms
+   ✓ win32 LockFileEx lock-only helper (TD-010, review #22) > WL-W06: epoch change — stale Host cannot write (fence revokes qualification)  517ms
+   ✓ win32 LockFileEx lock-only helper (TD-010, review #22) > WL-W07: PID-reuse guard — helper identity flip (starttime change) disqualifies  597ms
+   ✓ win32 LockFileEx lock-only helper (TD-010, review #22) > WL-W08: Host crash leaves no residual authority — helper exits, successor acquires  10499ms
+   ✓ win32 LockFileEx lock-only helper (TD-010, review #22) > WL-W09: concurrent commit linearization — serialized WAL appends keep the hash chain intact  1717ms
+   ✓ win32 LockFileEx lock-only helper (TD-010, review #22) > WL-W10: ops outside the critical section are refused  788ms
+ ✓ test/world.test.ts (10 tests) 31503ms
+   ✓ M3 world builder > WB-T01: road conforms to terrain with bounded grade  3021ms
+   ✓ M3 world builder > WB-T02: river water sits below banks and above a descending bed  3020ms
+   ✓ M3 world builder > WB-T03: bridge deck clears terrain, ends connect, piers grounded  2902ms
+   ✓ M3 world builder > WB-T04: building on a slope is grounded with a reaching foundation  2082ms
+   ✓ M3 world builder > WB-T05: town generation is deterministic and audits clean  4418ms
+   ✓ M3 world builder > WB-T06: auditor detects injected spatial errors with evidence  4488ms
+   ✓ M3 world builder > WB-T07: fixing detected errors makes the re-audit clean  3788ms
+   ✓ M3 world builder > WB-T08: world survives serialization round-trip with identical audit  3401ms
+   ✓ M3 world builder > WB-T09 (IT-02): terrain change flags road, rebuild re-conforms it  2820ms
+   ✓ M3 world builder > WB-T10: lake water stays below its rim  1487ms
+ ✓ test/two-d.test.ts (12 tests) 592ms
+ ✓ test/world-extreme.test.ts (8 tests) 34684ms
+   ✓ M32 TD-011 extreme terrain fixtures > M32-T80: steep-slope road + hairpin + narrow road build and audit without false errors  5720ms
+   ✓ M32 TD-011 extreme terrain fixtures > M32-T81: cross-map road (256m, many chunks) stays connected and audits clean  4593ms
+   ✓ M32 TD-011 extreme terrain fixtures > M32-T82: river into lake + river crossed by bridge audit clean; road crossing river without bridge is flagged by QA nav or audit  5681ms
+   ✓ M32 TD-011 extreme terrain fixtures > M32-T83: bridge with height-different ends + slope piers; terrain raise under end is detected (positive control)  3494ms
+   ✓ M32 TD-011 extreme terrain fixtures > M32-T84: buildings at extreme rotation on slope stay grounded (no false FLOATING/BURIED)  2826ms
+   ✓ M32 TD-012 legal contacts + audit scale > M32-T85: legal contacts (foundation, pier, road-bridge junction, resting stack) produce zero false positives  4578ms
+   ✓ M32 TD-012 legal contacts + audit scale > M32-T86b: center-origin resting crate audits clean; genuinely floating crate still detected (TD-012 FP fix)  1996ms
+   ✓ M32 TD-012 legal contacts + audit scale > M32-T86: audit + QA scale sanity at 1k/5k entities (zero FP on resting grid, bounded time)  5697ms
+ ✓ test/license.test.ts (18 tests) 192ms
+ ✓ test/wal-lock.test.ts (8 tests) 4815ms
+   ✓ WalLock critical section (review #4 R3) > WL-T01: two lock instances mutually exclude; second acquires after release  1420ms
+   ✓ WalLock critical section (review #4 R3) > WL-T02: helper death poisons the lock; acquire refuses (never writes unlocked)  486ms
+   ✓ WalLock critical section (review #4 R3) > WL-T03: epoch-check failure inside the section writes zero bytes and releases the lock  693ms
+   ✓ WalLock critical section (review #4 R3) > WL-T04 (review #5): holder-side epoch check rejects stale epoch with zero bytes  320ms
+   ✓ WalLock critical section (review #4 R3) > WL-T05 (review #5): helper death mid-append -> LOCK_LOST, partial frame truncatable, no ACK path  467ms
+   ✓ WalLock critical section (review #4 R3) > WL-T06 (review #5): truncate/rewrite/fsync/unlink execute in the holder  320ms
+   ✓ WalLock critical section (review #4 R3) > WL-T07 (review #5): flock-cli holder writes with epoch check and mutual exclusion  993ms
+ ✓ test/cp-supplement.test.ts (10 tests) 477ms
+ ✓ test/rhythm-commands.test.ts (7 tests) 401ms
+ ✓ test/timeline.test.ts (4 tests) 527ms
+ ✓ test/animation.test.ts (7 tests) 303ms
+ ✓ test/foundation.test.ts (9 tests) 276ms
+ ✓ test/m38-export.test.ts (2 tests) 20ms
+
+ Test Files  27 passed (27)
+      Tests  530 passed (530)
+   Start at  14:57:17
+   Duration  95.21s (transform 14.93s, setup 0ms, collect 51.57s, tests 146.68s, environment 24ms, prepare 26.16s)
+

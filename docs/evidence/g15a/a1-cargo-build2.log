@@ -1,0 +1,430 @@
+warning: missing `[lints]` to inherit `[workspace.lints]`
+  --> crates/aether-vn/Cargo.toml
+   = note: `cargo::missing_lints_inheritance` is set to `warn` by default
+help: to inherit `workspace.lints, add:
+   |
+10 ~ aether-scene = { path = "../aether-scene" }
+11 + [lints]
+12 + workspace = true
+   |
+help: to clarify your intent to not inherit, add:
+   |
+10 ~ aether-scene = { path = "../aether-scene" }
+11 + [lints]
+   |
+warning: `aether-vn` (manifest) generated 1 warning
+warning: missing `[lints]` to inherit `[workspace.lints]`
+  --> crates/aether-core-types/Cargo.toml
+   = note: `cargo::missing_lints_inheritance` is set to `warn` by default
+help: to inherit `workspace.lints, add:
+   |
+ 9 ~ 
+10 + [lints]
+11 + workspace = true
+   |
+help: to clarify your intent to not inherit, add:
+   |
+ 9 ~ 
+10 + [lints]
+   |
+warning: `aether-core-types` (manifest) generated 1 warning
+warning: missing `[lints]` to inherit `[workspace.lints]`
+  --> crates/aether-assets/Cargo.toml
+   = note: `cargo::missing_lints_inheritance` is set to `warn` by default
+help: to inherit `workspace.lints, add:
+   |
+ 9 ~ aether-core-types = { path = "../aether-core-types" }
+10 + [lints]
+11 + workspace = true
+   |
+help: to clarify your intent to not inherit, add:
+   |
+ 9 ~ aether-core-types = { path = "../aether-core-types" }
+10 + [lints]
+   |
+warning: `aether-assets` (manifest) generated 1 warning
+warning: missing `[lints]` to inherit `[workspace.lints]`
+  --> crates/aether-input/Cargo.toml
+   = note: `cargo::missing_lints_inheritance` is set to `warn` by default
+help: to inherit `workspace.lints, add:
+   |
+ 9 ~ aether-core-types = { path = "../aether-core-types" }
+10 + [lints]
+11 + workspace = true
+   |
+help: to clarify your intent to not inherit, add:
+   |
+ 9 ~ aether-core-types = { path = "../aether-core-types" }
+10 + [lints]
+   |
+warning: `aether-input` (manifest) generated 1 warning
+warning: missing `[lints]` to inherit `[workspace.lints]`
+  --> crates/aether-racing/Cargo.toml
+   = note: `cargo::missing_lints_inheritance` is set to `warn` by default
+help: to inherit `workspace.lints, add:
+   |
+10 ~ aether-physics = { path = "../aether-physics" }
+11 + [lints]
+12 + workspace = true
+   |
+help: to clarify your intent to not inherit, add:
+   |
+10 ~ aether-physics = { path = "../aether-physics" }
+11 + [lints]
+   |
+warning: `aether-racing` (manifest) generated 1 warning
+warning: missing `[lints]` to inherit `[workspace.lints]`
+  --> crates/aether-script/Cargo.toml
+   = note: `cargo::missing_lints_inheritance` is set to `warn` by default
+help: to inherit `workspace.lints, add:
+   |
+10 ~ aether-authority = { path = "../aether-authority" }
+11 + [lints]
+12 + workspace = true
+   |
+help: to clarify your intent to not inherit, add:
+   |
+10 ~ aether-authority = { path = "../aether-authority" }
+11 + [lints]
+   |
+warning: `aether-script` (manifest) generated 1 warning
+warning: missing `[lints]` to inherit `[workspace.lints]`
+  --> crates/aether-scene/Cargo.toml
+   = note: `cargo::missing_lints_inheritance` is set to `warn` by default
+help: to inherit `workspace.lints, add:
+   |
+ 9 ~ aether-core-types = { path = "../aether-core-types" }
+10 + [lints]
+11 + workspace = true
+   |
+help: to clarify your intent to not inherit, add:
+   |
+ 9 ~ aether-core-types = { path = "../aether-core-types" }
+10 + [lints]
+   |
+warning: `aether-scene` (manifest) generated 1 warning
+warning: missing `[lints]` to inherit `[workspace.lints]`
+  --> crates/aether-physics/Cargo.toml
+   = note: `cargo::missing_lints_inheritance` is set to `warn` by default
+help: to inherit `workspace.lints, add:
+   |
+10 ~ aether-ecs = { path = "../aether-ecs" }
+11 + [lints]
+12 + workspace = true
+   |
+help: to clarify your intent to not inherit, add:
+   |
+10 ~ aether-ecs = { path = "../aether-ecs" }
+11 + [lints]
+   |
+warning: `aether-physics` (manifest) generated 1 warning
+warning: missing `[lints]` to inherit `[workspace.lints]`
+  --> crates/aether-authority/Cargo.toml
+   = note: `cargo::missing_lints_inheritance` is set to `warn` by default
+help: to inherit `workspace.lints, add:
+   |
+11 ~ aether-ecs = { path = "../aether-ecs" }
+12 + [lints]
+13 + workspace = true
+   |
+help: to clarify your intent to not inherit, add:
+   |
+11 ~ aether-ecs = { path = "../aether-ecs" }
+12 + [lints]
+   |
+warning: `aether-authority` (manifest) generated 1 warning
+warning: missing `[lints]` to inherit `[workspace.lints]`
+  --> crates/aether-render/Cargo.toml
+   = note: `cargo::missing_lints_inheritance` is set to `warn` by default
+help: to inherit `workspace.lints, add:
+   |
+12 ~ wgpu = "0.20"
+13 + [lints]
+14 + workspace = true
+   |
+help: to clarify your intent to not inherit, add:
+   |
+12 ~ wgpu = "0.20"
+13 + [lints]
+   |
+warning: `aether-render` (manifest) generated 1 warning
+warning: missing `[lints]` to inherit `[workspace.lints]`
+  --> crates/aether-ecs/Cargo.toml
+   = note: `cargo::missing_lints_inheritance` is set to `warn` by default
+help: to inherit `workspace.lints, add:
+   |
+10 ~ aether-scene = { path = "../aether-scene" }
+11 + [lints]
+12 + workspace = true
+   |
+help: to clarify your intent to not inherit, add:
+   |
+10 ~ aether-scene = { path = "../aether-scene" }
+11 + [lints]
+   |
+warning: `aether-ecs` (manifest) generated 1 warning
+warning: missing `[lints]` to inherit `[workspace.lints]`
+  --> crates/aether-ipc/Cargo.toml
+   = note: `cargo::missing_lints_inheritance` is set to `warn` by default
+help: to inherit `workspace.lints, add:
+   |
+10 ~ aether-authority = { path = "../aether-authority" }
+11 + [lints]
+12 + workspace = true
+   |
+help: to clarify your intent to not inherit, add:
+   |
+10 ~ aether-authority = { path = "../aether-authority" }
+11 + [lints]
+   |
+warning: `aether-ipc` (manifest) generated 1 warning
+warning: missing `[lints]` to inherit `[workspace.lints]`
+  --> crates/aether-player/Cargo.toml
+   = note: `cargo::missing_lints_inheritance` is set to `warn` by default
+help: to inherit `workspace.lints, add:
+   |
+21 ~ aether-ipc = { path = "../aether-ipc" }
+22 + [lints]
+23 + workspace = true
+   |
+help: to clarify your intent to not inherit, add:
+   |
+21 ~ aether-ipc = { path = "../aether-ipc" }
+22 + [lints]
+   |
+warning: `aether-player` (manifest) generated 1 warning
+warning: missing `[lints]` to inherit `[workspace.lints]`
+  --> crates/aether-golden/Cargo.toml
+   = note: `cargo::missing_lints_inheritance` is set to `warn` by default
+help: to inherit `workspace.lints, add:
+   |
+13 ~ aether-racing = { path = "../aether-racing" }
+14 + [lints]
+15 + workspace = true
+   |
+help: to clarify your intent to not inherit, add:
+   |
+13 ~ aether-racing = { path = "../aether-racing" }
+14 + [lints]
+   |
+warning: `aether-golden` (manifest) generated 1 warning
+warning: missing `[lints]` to inherit `[workspace.lints]`
+  --> crates/aether-audio/Cargo.toml
+   = note: `cargo::missing_lints_inheritance` is set to `warn` by default
+help: to inherit `workspace.lints, add:
+   |
+ 9 ~ aether-core-types = { path = "../aether-core-types" }
+10 + [lints]
+11 + workspace = true
+   |
+help: to clarify your intent to not inherit, add:
+   |
+ 9 ~ aether-core-types = { path = "../aether-core-types" }
+10 + [lints]
+   |
+warning: `aether-audio` (manifest) generated 1 warning
+   Compiling wgpu-hal v0.21.1
+   Compiling wgpu v0.20.1
+   Compiling aether-physics v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-physics)
+   Compiling static_assertions v1.1.0
+   Compiling aether-racing v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-racing)
+   Compiling aether-vn v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-vn)
+   Compiling aether-assets v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-assets)
+   Compiling aether-ipc v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-ipc)
+   Compiling aether-script v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-script)
+   Compiling aether-input v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-input)
+   Compiling aether-audio v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-audio)
+   Compiling aether-golden v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-golden)
+   Compiling wgpu-core v0.21.1
+   Compiling aether-render v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-render)
+   Compiling aether-player v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-player)
+warning: unused dependency `aether-core-types`
+ --> crates/aether-assets/Cargo.toml:9:1
+  |
+9 | aether-core-types = { path = "../aether-core-types" }
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = note: `cargo::unused_dependencies` is set to `warn` by default
+help: consider removing the dependency on `aether-core-types`
+warning: `aether-assets` (manifest) generated 1 warning
+warning: unused dependency `aether-core-types`
+ --> crates/aether-audio/Cargo.toml:9:1
+  |
+9 | aether-core-types = { path = "../aether-core-types" }
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = note: `cargo::unused_dependencies` is set to `warn` by default
+help: consider removing the dependency on `aether-core-types`
+warning: `aether-audio` (manifest) generated 1 warning
+warning: unused dependency `aether-ecs`
+  --> crates/aether-authority/Cargo.toml:11:1
+   |
+11 | aether-ecs = { path = "../aether-ecs" }
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `cargo::unused_dependencies` is set to `warn` by default
+help: consider removing the dependency on `aether-ecs`
+warning: `aether-authority` (manifest) generated 1 warning
+warning: unused dependency `aether-scene`
+  --> crates/aether-ecs/Cargo.toml:10:1
+   |
+10 | aether-scene = { path = "../aether-scene" }
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `cargo::unused_dependencies` is set to `warn` by default
+help: consider removing the dependency on `aether-scene`
+warning: `aether-ecs` (manifest) generated 1 warning
+warning: unused dependency `aether-authority`
+  --> crates/aether-golden/Cargo.toml:11:1
+   |
+11 | aether-authority = { path = "../aether-authority" }
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `cargo::unused_dependencies` is set to `warn` by default
+help: consider removing the dependency on `aether-authority`
+warning: unused dependency `aether-racing`
+  --> crates/aether-golden/Cargo.toml:13:1
+   |
+13 | aether-racing = { path = "../aether-racing" }
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+help: consider removing the dependency on `aether-racing`
+warning: unused dependency `aether-vn`
+  --> crates/aether-golden/Cargo.toml:12:1
+   |
+12 | aether-vn = { path = "../aether-vn" }
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+help: consider removing the dependency on `aether-vn`
+warning: `aether-golden` (manifest) generated 3 warnings
+warning: unused dependency `aether-core-types`
+ --> crates/aether-input/Cargo.toml:9:1
+  |
+9 | aether-core-types = { path = "../aether-core-types" }
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = note: `cargo::unused_dependencies` is set to `warn` by default
+help: consider removing the dependency on `aether-core-types`
+warning: `aether-input` (manifest) generated 1 warning
+warning: unused dependency `aether-authority`
+  --> crates/aether-ipc/Cargo.toml:10:1
+   |
+10 | aether-authority = { path = "../aether-authority" }
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `cargo::unused_dependencies` is set to `warn` by default
+help: consider removing the dependency on `aether-authority`
+warning: `aether-ipc` (manifest) generated 1 warning
+warning: unused dependency `aether-ecs`
+  --> crates/aether-physics/Cargo.toml:10:1
+   |
+10 | aether-ecs = { path = "../aether-ecs" }
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `cargo::unused_dependencies` is set to `warn` by default
+help: consider removing the dependency on `aether-ecs`
+warning: `aether-physics` (manifest) generated 1 warning
+warning: unused dependency `aether-audio`
+  --> crates/aether-player/Cargo.toml:16:1
+   |
+16 | aether-audio = { path = "../aether-audio" }
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `cargo::unused_dependencies` is set to `warn` by default
+help: consider removing the dependency on `aether-audio`
+warning: unused dependency `aether-input`
+  --> crates/aether-player/Cargo.toml:17:1
+   |
+17 | aether-input = { path = "../aether-input" }
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+help: consider removing the dependency on `aether-input`
+warning: unused dependency `aether-ipc`
+  --> crates/aether-player/Cargo.toml:21:1
+   |
+21 | aether-ipc = { path = "../aether-ipc" }
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+help: consider removing the dependency on `aether-ipc`
+warning: unused dependency `aether-racing`
+  --> crates/aether-player/Cargo.toml:19:1
+   |
+19 | aether-racing = { path = "../aether-racing" }
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+help: consider removing the dependency on `aether-racing`
+warning: unused dependency `aether-render`
+  --> crates/aether-player/Cargo.toml:15:1
+   |
+15 | aether-render = { path = "../aether-render" }
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+help: consider removing the dependency on `aether-render`
+warning: unused dependency `aether-script`
+  --> crates/aether-player/Cargo.toml:20:1
+   |
+20 | aether-script = { path = "../aether-script" }
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+help: consider removing the dependency on `aether-script`
+warning: unused dependency `aether-vn`
+  --> crates/aether-player/Cargo.toml:18:1
+   |
+18 | aether-vn = { path = "../aether-vn" }
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+help: consider removing the dependency on `aether-vn`
+warning: `aether-player` (manifest) generated 7 warnings
+warning: unused dependency `aether-physics`
+  --> crates/aether-racing/Cargo.toml:10:1
+   |
+10 | aether-physics = { path = "../aether-physics" }
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `cargo::unused_dependencies` is set to `warn` by default
+help: consider removing the dependency on `aether-physics`
+warning: `aether-racing` (manifest) generated 1 warning
+warning: unused dependency `aether-assets`
+  --> crates/aether-render/Cargo.toml:11:1
+   |
+11 | aether-assets = { path = "../aether-assets" }
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `cargo::unused_dependencies` is set to `warn` by default
+help: consider removing the dependency on `aether-assets`
+warning: unused dependency `aether-ecs`
+  --> crates/aether-render/Cargo.toml:10:1
+   |
+10 | aether-ecs = { path = "../aether-ecs" }
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+help: consider removing the dependency on `aether-ecs`
+warning: `aether-render` (manifest) generated 2 warnings
+warning: unused dependency `aether-core-types`
+ --> crates/aether-scene/Cargo.toml:9:1
+  |
+9 | aether-core-types = { path = "../aether-core-types" }
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = note: `cargo::unused_dependencies` is set to `warn` by default
+help: consider removing the dependency on `aether-core-types`
+warning: `aether-scene` (manifest) generated 1 warning
+warning: unused dependency `aether-authority`
+  --> crates/aether-script/Cargo.toml:10:1
+   |
+10 | aether-authority = { path = "../aether-authority" }
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `cargo::unused_dependencies` is set to `warn` by default
+help: consider removing the dependency on `aether-authority`
+warning: `aether-script` (manifest) generated 1 warning
+warning: unused dependency `aether-scene`
+  --> crates/aether-vn/Cargo.toml:10:1
+   |
+10 | aether-scene = { path = "../aether-scene" }
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `cargo::unused_dependencies` is set to `warn` by default
+help: consider removing the dependency on `aether-scene`
+warning: `aether-vn` (manifest) generated 1 warning
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2m 18s

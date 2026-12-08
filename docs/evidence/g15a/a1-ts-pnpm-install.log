@@ -1,0 +1,17 @@
+[WARN] There are cyclic workspace dependencies: /home/hatch/workspace/aether-g15/packages/animation, /home/hatch/workspace/aether-g15/packages/modeling, /home/hatch/workspace/aether-g15/packages/asset-pipeline, /home/hatch/workspace/aether-g15/packages/two-d; /home/hatch/workspace/aether-g15/packages/rhythm, /home/hatch/workspace/aether-g15/packages/runtime
+Progress: resolved 1, reused 0, downloaded 0, added 0
+Packages are copied from the content-addressable store to the virtual store.
+  Content-addressable store is at: /home/hatch/.local/share/pnpm/store/v11
+  Virtual store is at:             node_modules/.pnpm
+Progress: resolved 143, reused 143, downloaded 0, added 136
+Progress: resolved 170, reused 169, downloaded 0, added 163
+Progress: resolved 192, reused 191, downloaded 0, added 186
+Progress: resolved 210, reused 210, downloaded 0, added 210, done
+Packages: +210 (100% reused)
+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+
+✓ Lockfile passes supply-chain policies
+✓ 2 dependency builds came from the side-effects cache: esbuild@0.25.12 and esbuild@0.28.2
+· Lockfile is up to date, resolution step is skipped
+
+Done in 10s using pnpm v12.25.1

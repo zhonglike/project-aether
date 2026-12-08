@@ -1,0 +1,365 @@
+== cargo fmt --all -- --check
+== cargo clippy --workspace --all-targets -- -D warnings
+    Checking aether-core-types v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-core-types)
+   Compiling proc-macro2 v1.0.107
+    Checking aether-scene v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-scene)
+    Checking aether-ecs v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-ecs)
+    Checking bitflags v2.13.2
+   Compiling unicode-ident v1.0.27
+    Checking cfg-if v1.0.5
+   Compiling cfg_aliases v0.1.1
+   Compiling quote v1.0.47
+   Compiling libc v0.2.191
+   Compiling autocfg v1.5.1
+   Compiling syn v2.0.119
+   Compiling num-traits v0.2.19
+   Compiling parking_lot_core v0.9.12
+   Compiling thiserror v1.0.69
+    Checking aether-authority v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-authority)
+    Checking equivalent v1.0.3
+   Compiling khronos-egl v6.0.0
+   Compiling ash v0.37.3+1.3.251
+    Checking hashbrown v0.17.2
+   Compiling thiserror-impl v1.0.69
+    Checking scopeguard v1.2.0
+    Checking foldhash v0.1.5
+    Checking unicode-width v0.1.14
+    Checking termcolor v1.4.1
+    Checking bit-vec v0.6.3
+    Checking smallvec v1.16.6
+    Checking bit-set v0.5.3
+    Checking codespan-reporting v0.11.1
+    Checking hashbrown v0.15.5
+    Checking lock_api v0.4.14
+    Checking indexmap v2.14.2
+   Compiling wgpu-hal v0.21.1
+    Checking libloading v0.7.4
+    Checking libloading v0.8.9
+    Checking spirv v0.3.0+sdk-1.3.268.0
+    Checking gpu-descriptor-types v0.2.0
+    Checking gpu-alloc-types v0.3.1
+    Checking unicode-xid v0.2.6
+    Checking log v0.4.35
+    Checking rustc-hash v1.1.0
+    Checking arrayvec v0.7.9
+    Checking hexf-parse v0.2.1
+    Checking gpu-alloc v0.6.2
+    Checking gpu-descriptor v0.3.2
+    Checking naga v0.20.0
+    Checking parking_lot v0.12.5
+   Compiling wgpu-core v0.21.1
+    Checking wgpu-types v0.20.0
+    Checking raw-window-handle v0.6.2
+    Checking once_cell v1.21.4
+    Checking profiling v1.0.18
+   Compiling litrs v1.1.0
+    Checking glow v0.13.1
+    Checking renderdoc-sys v1.1.0
+   Compiling document-features v0.2.12
+   Compiling wgpu v0.20.1
+    Checking aether-physics v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-physics)
+    Checking static_assertions v1.1.0
+    Checking aether-racing v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-racing)
+    Checking aether-vn v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-vn)
+    Checking aether-assets v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-assets)
+    Checking aether-ipc v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-ipc)
+    Checking aether-script v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-script)
+    Checking aether-audio v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-audio)
+    Checking aether-input v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-input)
+    Checking aether-golden v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-golden)
+    Checking aether-render v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-render)
+    Checking aether-player v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-player)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2m 57s
+== cargo test --workspace
+   Compiling aether-core-types v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-core-types)
+   Compiling bitflags v2.13.2
+   Compiling aether-scene v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-scene)
+   Compiling aether-ecs v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-ecs)
+   Compiling cfg-if v1.0.5
+   Compiling aether-authority v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-authority)
+   Compiling libc v0.2.191
+   Compiling unicode-width v0.1.14
+   Compiling smallvec v1.16.6
+   Compiling scopeguard v1.2.0
+   Compiling bit-vec v0.6.3
+   Compiling foldhash v0.1.5
+   Compiling hashbrown v0.17.2
+   Compiling termcolor v1.4.1
+   Compiling equivalent v1.0.3
+   Compiling codespan-reporting v0.11.1
+   Compiling indexmap v2.14.2
+   Compiling hashbrown v0.15.5
+   Compiling parking_lot_core v0.9.12
+   Compiling bit-set v0.5.3
+   Compiling lock_api v0.4.14
+   Compiling num-traits v0.2.19
+   Compiling thiserror v1.0.69
+   Compiling aether-physics v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-physics)
+   Compiling libloading v0.7.4
+   Compiling libloading v0.8.9
+   Compiling gpu-descriptor-types v0.2.0
+   Compiling gpu-alloc-types v0.3.1
+   Compiling spirv v0.3.0+sdk-1.3.268.0
+   Compiling rustc-hash v1.1.0
+   Compiling log v0.4.35
+   Compiling hexf-parse v0.2.1
+   Compiling unicode-xid v0.2.6
+   Compiling arrayvec v0.7.9
+   Compiling gpu-alloc v0.6.2
+   Compiling naga v0.20.0
+   Compiling gpu-descriptor v0.3.2
+   Compiling khronos-egl v6.0.0
+   Compiling ash v0.37.3+1.3.251
+   Compiling parking_lot v0.12.5
+   Compiling wgpu-types v0.20.0
+   Compiling raw-window-handle v0.6.2
+   Compiling renderdoc-sys v1.1.0
+   Compiling once_cell v1.21.4
+   Compiling profiling v1.0.18
+   Compiling glow v0.13.1
+   Compiling wgpu-hal v0.21.1
+   Compiling aether-racing v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-racing)
+   Compiling aether-vn v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-vn)
+   Compiling aether-assets v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-assets)
+   Compiling static_assertions v1.1.0
+   Compiling aether-script v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-script)
+   Compiling aether-ipc v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-ipc)
+   Compiling aether-input v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-input)
+   Compiling aether-audio v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-audio)
+   Compiling aether-golden v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-golden)
+   Compiling wgpu-core v0.21.1
+   Compiling wgpu v0.20.1
+   Compiling aether-render v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-render)
+   Compiling aether-player v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-player)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 4m 42s
+     Running unittests src/lib.rs (target/debug/build/aether-assets/2456bc9ce028bc73/out/aether_assets-2456bc9ce028bc73)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/build/aether-audio/d447192beb4de3cc/out/aether_audio-d447192beb4de3cc)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/build/aether-authority/2a3090bcb3d8c3d8/out/aether_authority-2a3090bcb3d8c3d8)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/boundary_skeleton.rs (target/debug/build/aether-authority/4eaf414e4d260066/out/boundary_skeleton-4eaf414e4d260066)
+
+running 4 tests
+test nat_l1_10_fencing_double_writer ... ignored, A2 实现后启用：NAT-L1-10 fencing 双写者（旧持有者 append 零字节中止）
+test nat_l1_41_bypass_attempt_rejected ... ignored, A2 实现后启用：NAT-L1-41 绕过尝试注入（直改镜像后结算被复算拒绝）
+test nat_l1_42_lease_contention_single_holder ... ignored, A2 实现后启用：NAT-L1-42 双进程同场景竞争恰一成功
+test nat_l1_40_authority_api_only_via_command_submit ... ok
+
+test result: ok. 1 passed; 0 failed; 3 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running unittests src/lib.rs (target/debug/build/aether-core-types/dceca27f65373e3c/out/aether_core_types-dceca27f65373e3c)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/build/aether-ecs/a3065e9a34fa3828/out/aether_ecs-a3065e9a34fa3828)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/build/aether-golden/8412063a48c20862/out/aether_golden-8412063a48c20862)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/build/aether-input/3444ce26ac30e071/out/aether_input-3444ce26ac30e071)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/build/aether-ipc/181c17172f55c36f/out/aether_ipc-181c17172f55c36f)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/build/aether-physics/721569b96cd60ecd/out/aether_physics-721569b96cd60ecd)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/build/aether-player/b4c652ef7cdfbca1/out/aether_player-b4c652ef7cdfbca1)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (target/debug/build/aether-player/2eefaef112f93420/out/aether_player-2eefaef112f93420)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/build/aether-racing/a0f0c9ed20af8728/out/aether_racing-a0f0c9ed20af8728)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/build/aether-render/ebd3032eb70c737c/out/aether_render-ebd3032eb70c737c)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/build/aether-scene/a04776c12925e254/out/aether_scene-a04776c12925e254)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/build/aether-script/e236b7f1ea1dfd07/out/aether_script-e236b7f1ea1dfd07)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/build/aether-vn/5cdf6f9531b13a94/out/aether_vn-5cdf6f9531b13a94)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests aether_assets
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests aether_audio
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests aether_authority
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests aether_core_types
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests aether_ecs
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests aether_golden
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests aether_input
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests aether_ipc
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests aether_physics
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests aether_player
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests aether_racing
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests aether_render
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests aether_scene
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests aether_script
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests aether_vn
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+== python3 tools/check-deps.py
+aether-assets: deps=['aether-core-types']
+aether-audio: deps=['aether-core-types']
+aether-authority: deps=['aether-core-types', 'aether-ecs', 'aether-scene']
+aether-core-types: deps=[]
+aether-ecs: deps=['aether-core-types', 'aether-scene']
+aether-golden: deps=['aether-authority', 'aether-core-types', 'aether-racing', 'aether-scene', 'aether-vn']
+aether-input: deps=['aether-core-types']
+aether-ipc: deps=['aether-authority', 'aether-core-types']
+aether-physics: deps=['aether-core-types', 'aether-ecs']
+aether-player: deps=['aether-assets', 'aether-audio', 'aether-authority', 'aether-core-types', 'aether-ecs', 'aether-input', 'aether-ipc', 'aether-physics', 'aether-racing', 'aether-render', 'aether-scene', 'aether-script', 'aether-vn']
+aether-racing: deps=['aether-core-types', 'aether-physics']
+aether-render: deps=['aether-assets', 'aether-core-types', 'aether-ecs']
+aether-scene: deps=['aether-core-types']
+aether-script: deps=['aether-authority', 'aether-core-types']
+aether-vn: deps=['aether-core-types', 'aether-scene']
+DEPENDENCY CHECK: PASS
+== cargo audit
+    Fetching advisory database from `https://github.com/RustSec/advisory-db.git`
+      Loaded 1629 security advisories (from /home/hatch/.cargo/advisory-db)
+    Updating crates.io index
+    Scanning Cargo.lock for vulnerabilities (137 crate dependencies)
+Crate:     paste
+Version:   1.0.15
+Warning:   unmaintained
+Title:     paste - no longer maintained
+Date:      2024-10-07
+ID:        RUSTSEC-2024-0436
+URL:       https://rustsec.org/advisories/RUSTSEC-2024-0436
+Solution:  No fixed upgrade is available!
+
+warning: 1 allowed warning found
+== reproducible build check (two clean builds, hash compare of player lib artifact list)
+reproducible (incremental no-op): PASS
+CI RESULT: PASS

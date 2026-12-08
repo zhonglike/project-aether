@@ -1,0 +1,14 @@
+[package]
+name = "aether-authority"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "M0 命令语义执行器（Rust 侧）：足迹/校验/应用/重基、幂等账本、权限 epoch、WAL 读写与哈希链校验、租约 fencing。A1 仅骨架+契约占位，不实现完整权威内核。不得依赖 render/audio/player/script 内部实现。"
+
+[dependencies]
+aether-core-types = { path = "../aether-core-types" }
+aether-scene = { path = "../aether-scene" }
+aether-ecs = { path = "../aether-ecs" }
+
+[lints]
+workspace = true

@@ -1,0 +1,12 @@
+[package]
+name = "aether-input"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "winit 输入归一化、输入边沿状态、输入日志录制/回放。"
+
+[dependencies]
+aether-core-types = { path = "../aether-core-types" }
+
+[lints]
+workspace = true

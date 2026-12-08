@@ -1,0 +1,15 @@
+[package]
+name = "aether-render"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "wgpu 渲染：PBR、GPU 骨骼蒙皮、2D 批渲染、文本/HUD、后处理基础。呈现层，永不回写权威。A1 含软件适配器冒烟（永不作 GPU 证据，HF-16）。"
+
+[dependencies]
+aether-core-types = { path = "../aether-core-types" }
+aether-ecs = { path = "../aether-ecs" }
+aether-assets = { path = "../aether-assets" }
+wgpu = "0.20"
+
+[lints]
+workspace = true

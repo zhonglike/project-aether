@@ -1,0 +1,12 @@
+[package]
+name = "aether-assets"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "资产包加载（glTF/KTX2/OGG/WAV/字体子集）、句柄簿记、引用计数、卸载与悬空防护。"
+
+[dependencies]
+aether-core-types = { path = "../aether-core-types" }
+
+[lints]
+workspace = true

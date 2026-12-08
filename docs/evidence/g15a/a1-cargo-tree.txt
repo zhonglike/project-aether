@@ -1,0 +1,57 @@
+aether-assets v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-assets)
+└── aether-core-types v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-core-types)
+
+aether-audio v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-audio)
+└── aether-core-types v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-core-types)
+
+aether-authority v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-authority)
+├── aether-core-types v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-core-types)
+├── aether-ecs v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-ecs)
+└── aether-scene v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-scene)
+
+aether-core-types v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-core-types)
+
+aether-ecs v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-ecs) (*)
+
+aether-golden v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-golden)
+├── aether-authority v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-authority) (*)
+├── aether-core-types v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-core-types)
+├── aether-racing v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-racing)
+├── aether-scene v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-scene) (*)
+└── aether-vn v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-vn)
+
+aether-input v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-input)
+└── aether-core-types v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-core-types)
+
+aether-ipc v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-ipc)
+├── aether-authority v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-authority) (*)
+└── aether-core-types v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-core-types)
+
+aether-physics v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-physics)
+├── aether-core-types v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-core-types)
+└── aether-ecs v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-ecs) (*)
+
+aether-player v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-player)
+├── aether-assets v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-assets) (*)
+├── aether-audio v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-audio) (*)
+├── aether-authority v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-authority) (*)
+├── aether-core-types v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-core-types)
+├── aether-ecs v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-ecs) (*)
+├── aether-input v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-input) (*)
+├── aether-ipc v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-ipc) (*)
+├── aether-physics v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-physics) (*)
+├── aether-racing v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-racing) (*)
+├── aether-render v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-render)
+├── aether-scene v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-scene) (*)
+├── aether-script v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-script)
+└── aether-vn v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-vn) (*)
+
+aether-racing v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-racing) (*)
+
+aether-render v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-render) (*)
+
+aether-scene v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-scene) (*)
+
+aether-script v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-script) (*)
+
+aether-vn v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-vn) (*)

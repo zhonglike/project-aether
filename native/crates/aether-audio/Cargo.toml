@@ -1,0 +1,12 @@
+[package]
+name = "aether-audio"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "原生音频后端封装、音频时钟（与逻辑时钟分离）。A1 仅候选评估骨架，选型未定版（#47 Q-05）。"
+
+[dependencies]
+aether-core-types = { path = "../aether-core-types" }
+
+[lints]
+workspace = true

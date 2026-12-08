@@ -1,0 +1,24 @@
+[package]
+name = "aether-player"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "二进制：窗口/主循环/切片装配/N1-N2 形态切换/崩溃报告。A1 仅 headless 冒烟入口，winit 窗口在无显示环境登记为未验证。"
+
+[dependencies]
+aether-core-types = { path = "../aether-core-types" }
+aether-scene = { path = "../aether-scene" }
+aether-ecs = { path = "../aether-ecs" }
+aether-authority = { path = "../aether-authority" }
+aether-assets = { path = "../aether-assets" }
+aether-physics = { path = "../aether-physics" }
+aether-render = { path = "../aether-render" }
+aether-audio = { path = "../aether-audio" }
+aether-input = { path = "../aether-input" }
+aether-vn = { path = "../aether-vn" }
+aether-racing = { path = "../aether-racing" }
+aether-script = { path = "../aether-script" }
+aether-ipc = { path = "../aether-ipc" }
+
+[lints]
+workspace = true

@@ -1,0 +1,13 @@
+[package]
+name = "aether-vn"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "VN 运行时 Rust 镜像（事件机、存档校验、双结局路径）。A1 仅骨架。"
+
+[dependencies]
+aether-core-types = { path = "../aether-core-types" }
+aether-scene = { path = "../aether-scene" }
+
+[lints]
+workspace = true

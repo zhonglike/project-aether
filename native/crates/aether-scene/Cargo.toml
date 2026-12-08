@@ -1,0 +1,12 @@
+[package]
+name = "aether-scene"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "SceneData 加载/深校验/迁移（formatVersion 0→1→2 纯函数链镜像）、未知字段保留、组件注册表镜像。"
+
+[dependencies]
+aether-core-types = { path = "../aether-core-types" }
+
+[lints]
+workspace = true

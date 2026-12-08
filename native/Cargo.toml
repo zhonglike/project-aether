@@ -1,0 +1,22 @@
+[workspace]
+resolver = "2"
+members = [
+  "crates/aether-core-types",
+  "crates/aether-scene",
+  "crates/aether-ecs",
+  "crates/aether-authority",
+  "crates/aether-assets",
+  "crates/aether-physics",
+  "crates/aether-render",
+  "crates/aether-audio",
+  "crates/aether-input",
+  "crates/aether-vn",
+  "crates/aether-racing",
+  "crates/aether-script",
+  "crates/aether-ipc",
+  "crates/aether-player",
+  "crates/aether-golden",
+]
+
+[workspace.lints.clippy]
+all = "warn"

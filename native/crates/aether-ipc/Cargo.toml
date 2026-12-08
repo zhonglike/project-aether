@@ -1,0 +1,13 @@
+[package]
+name = "aether-ipc"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "Preview IPC 服务端/客户端、会话与防重放、审计。A1 仅骨架。"
+
+[dependencies]
+aether-core-types = { path = "../aether-core-types" }
+aether-authority = { path = "../aether-authority" }
+
+[lints]
+workspace = true

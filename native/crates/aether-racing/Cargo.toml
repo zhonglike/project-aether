@@ -1,0 +1,13 @@
+[package]
+name = "aether-racing"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "G5 竞速权威逻辑 Rust 镜像（检查点/圈速/结算/会话快照）。A1 仅骨架。"
+
+[dependencies]
+aether-core-types = { path = "../aether-core-types" }
+aether-physics = { path = "../aether-physics" }
+
+[lints]
+workspace = true

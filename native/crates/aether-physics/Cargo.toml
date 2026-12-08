@@ -1,0 +1,13 @@
+[package]
+name = "aether-physics"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "Rapier Rust 封装：固定步世界、车辆控制器、世界快照/恢复、句柄映射校验。A1 仅骨架。"
+
+[dependencies]
+aether-core-types = { path = "../aether-core-types" }
+aether-ecs = { path = "../aether-ecs" }
+
+[lints]
+workspace = true

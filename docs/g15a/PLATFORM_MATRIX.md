@@ -14,9 +14,9 @@
 
 | 平台 | 目标 | 当前登记（设计期） | 升格条件 |
 |---|---|---|---|
-| Windows 10/11 x64（所有者真机） | 真 GPU 全切片 | NOT VERIFIED | A5 真机门全过：构建清单 + 三切片通关证据 + 性能报告达预登记阈值 + fencing 用例（Q-04） |
-| Linux x86_64（Ubuntu 24.04） | 构建/启动/切片自动化 | NOT VERIFIED | A1 构建清单 + A3/A4 自动化全绿（软件渲染明示，GPU 仍 NOT VERIFIED） |
-| Android（arm64） | 最低启动 | NOT VERIFIED | SDK/NDK 构建通过 + 模拟器/真机最低启动证据；真机全切片前上限 EXPERIMENTAL |
+| Windows 10/11 x64（所有者真机） | 真 GPU 全切片 | NOT VERIFIED（A1 未在 Windows 构建；验证路径：所有者 PC 按 native/tools/bootstrap.sh 等效步骤装锁定工具链后构建+真机门） | A5 真机门全过：构建清单 + 三切片通关证据 + 性能报告达预登记阈值 + fencing 用例（Q-04） |
+| Linux x86_64（Ubuntu 24.04） | 构建/启动/切片自动化 | A1 构建/冒烟已实测（见 docs/evidence/g15a/）；切片自动化 NOT VERIFIED | A3/A4 自动化全绿（软件渲染明示，GPU 仍 NOT VERIFIED） |
+| Android（arm64） | 最低启动 | NOT VERIFIED（A1 未做 Android 构建；验证路径：SDK/NDK 锁定后 arm64 构建+最低启动） | SDK/NDK 构建通过 + 模拟器/真机最低启动证据；真机全切片前上限 EXPERIMENTAL |
 | macOS | 不承诺 | UNSUPPORTED | 不在 G15-A 升格路径内 |
 | iOS | 不承诺 | UNSUPPORTED | 不在 G15-A 升格路径内 |
 

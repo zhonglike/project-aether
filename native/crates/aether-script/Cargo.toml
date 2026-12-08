@@ -1,0 +1,13 @@
+[package]
+name = "aether-script"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "WASM Component 宿主（默认零能力+显式 WASI allowlist+五项配额）+ Rhai 接口位（G15-A 不启用）。只能经 authority 命令提交接口影响世界，不得持有场景可变引用。A1 仅接口骨架。"
+
+[dependencies]
+aether-core-types = { path = "../aether-core-types" }
+aether-authority = { path = "../aether-authority" }
+
+[lints]
+workspace = true
