@@ -1,0 +1,1 @@
+{"bodyCount":5,"continuityBitwise":true,"eventContinuationIdentical":true,"finalProbeY":[1.4998631477355957,2.499392032623291,2.374929666519165],"fixture":"3 dynamic probe crates injected (sample scene has only static colliders + terrain grid)","scene":"samples/g3-animation/play/scenes/scene1.json","slice":"a-adventure","snapshotAtStep":150,"stepsTotal":300,"terrainRaycastY":0}

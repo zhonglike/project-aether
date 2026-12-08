@@ -8,6 +8,9 @@ description = "Rapier Rust 封装：固定步世界、车辆控制器、世界�
 [dependencies]
 aether-core-types = { path = "../aether-core-types" }
 aether-ecs = { path = "../aether-ecs" }
+bincode = "1.3"
+rapier3d = { version = "0.36.1", features = ["serde-serialize"] }
+serde = { version = "1", features = ["derive"] }
 
 [lints]
 workspace = true
