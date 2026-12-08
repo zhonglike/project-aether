@@ -48,7 +48,7 @@ export class EvidenceChain {
     return h;
   }
 
-  append(input: Omit<EvidenceRecord, 'id' | 'atMs' | 'prevHash' | 'hash' | 'ruleSetHash'> & { ruleSet: RuleSet }): EvidenceRecord {
+  append(input: Omit<EvidenceRecord, 'id' | 'atMs' | 'prevHash' | 'hash' | 'ruleSetHash' | 'ruleSetVersion'> & { ruleSet: RuleSet }): EvidenceRecord {
     const hash = this.registerRuleSet(input.ruleSet);
     const prevHash = this.records.length > 0 ? this.records[this.records.length - 1]!.hash : GENESIS;
     const base: Omit<EvidenceRecord, 'hash'> = {
