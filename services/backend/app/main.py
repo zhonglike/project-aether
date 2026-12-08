@@ -259,6 +259,9 @@ class MpStart(BaseModel):
     maxPlayers: int | None = None
     hostPlayerName: str | None = None
     transports: list[str] | None = None
+    anticheatCompetitive: bool | None = None
+    anticheatViewRadius: float | None = None
+    anticheatRules: dict | None = None
 
 
 class MpKick(BaseModel):
@@ -1476,6 +1479,55 @@ def mp_revoke(scene_id: str, body: MpRevoke, x_aether_token: str | None = Header
     client = host_client(scene, actor)
     result = ipc_or_502(lambda: client.call("mpRevoke", body.model_dump(exclude_none=True)))
     db.audit(actor, scene_id, "multiplayer.revoke", {"sessionId": body.sessionId, "ok": result.get("ok")})
+    return result
+
+
+@app.get("/api/scenes/{scene_id}/multiplayer/anticheat")
+def mp_anticheat(scene_id: str, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    return ipc_or_502(lambda: client.call("mpAnticheat", {}))
+
+
+@app.get("/api/scenes/{scene_id}/multiplayer/anticheat/evidence")
+def mp_anticheat_evidence(scene_id: str, limit: int = 100, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    return ipc_or_502(lambda: client.call("mpAnticheatEvidence", {"limit": limit}))
+
+
+class MpAnticheatPlayer(BaseModel):
+    playerId: str
+    note: str | None = None
+
+
+@app.post("/api/scenes/{scene_id}/multiplayer/anticheat/export")
+def mp_anticheat_export(scene_id: str, body: MpAnticheatPlayer, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    return ipc_or_502(lambda: client.call("mpAnticheatExport", {"playerId": body.playerId}))
+
+
+@app.post("/api/scenes/{scene_id}/multiplayer/anticheat/confirm-ban")
+def mp_anticheat_confirm_ban(scene_id: str, body: MpAnticheatPlayer, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.call("mpAnticheatConfirmBan", {"playerId": body.playerId}))
+    db.audit(actor, scene_id, "anticheat.ban-confirmed", {"playerId": body.playerId})
+    return result
+
+
+@app.post("/api/scenes/{scene_id}/multiplayer/anticheat/overturn")
+def mp_anticheat_overturn(scene_id: str, body: MpAnticheatPlayer, x_aether_token: str | None = Header(None), x_aether_actor: str | None = Header(None)):
+    actor = authenticate(x_aether_token, x_aether_actor)
+    scene = scene_or_404(scene_id)
+    client = host_client(scene, actor)
+    result = ipc_or_502(lambda: client.call("mpAnticheatOverturn", {"playerId": body.playerId, "note": body.note or "appeal reviewed"}))
+    db.audit(actor, scene_id, "anticheat.overturned", {"playerId": body.playerId})
     return result
 
 

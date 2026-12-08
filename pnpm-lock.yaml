@@ -315,6 +315,16 @@ importers:
         specifier: ^24.0.0
         version: 24.19.4
 
+  packages/anticheat:
+    dependencies:
+      '@aether/engine-core':
+        specifier: workspace:*
+        version: link:../engine-core
+    devDependencies:
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.19.4
+
   packages/asset-library:
     dependencies:
       '@aether/asset-pipeline':
@@ -466,6 +476,9 @@ importers:
 
   packages/multiplayer:
     dependencies:
+      '@aether/anticheat':
+        specifier: workspace:*
+        version: link:../anticheat
       '@aether/engine-core':
         specifier: workspace:*
         version: link:../engine-core

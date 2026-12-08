@@ -1,5 +1,7 @@
 # NEXT_ACTIONS.md
 
+更新：2026-12-08（**G13 自研反作弊 IMPLEMENTED+TESTED，分支 g13-anticheat，报告 docs/G13_REPORT.md，待桥接 #45 裁决**；TD-047 残留 OPEN；G13-Core VERIFIED（软件路径）、G13-Detection VERIFIED（合成样本双指标 20/20 vs 0/20）、G4/G5 竞技 LAN 集成口径、G8/G6 竞技 NOT VERIFIED、公网部署 NOT VERIFIED、GPU 真机 NOT VERIFIED；未推送。#45 PASS 后按 2.3.0 序进 G10 节奏）
+
 更新：2026-12-08（**G6 体素流式 IMPLEMENTED+TESTED，分支 g6-voxel-streaming，报告 docs/G6_REPORT.md，待桥接 #44 裁决**；TD-046 残留（10 项全 OPEN）；单机流式运行时/autoBot/编辑器/HUD VERIFIED（软件路径）、联网竞技 NOT VERIFIED 待 G13、GPU 真机 NOT VERIFIED；流式基线 r2/4/6=125/729/2197 驻留、派生内存 4.97/9.37/21.44MiB，计时样本 CONTAMINATED 标注（TD-007 证据节见报告）；未推送。#44 PASS 后按 2.3.0 序进 G13 反作弊）
 
 更新：2026-12-08（**G8 RTS/塔防 IMPLEMENTED+TESTED，分支 g8-rts-td，报告 docs/G8_REPORT.md，待桥接 #43 裁决**；TD-045 残留（8 项全 OPEN）；单机运行时/autoBot/编辑器/HUD VERIFIED、联网竞技 NOT VERIFIED 待 G13、GPU 真机 NOT VERIFIED；规模基线 100/300 敌人 16.3/59.8ms CPU 中位（M0 提交主导，不宣称 60fps）；未推送。#43 PASS 后按 2.3.0 序进 G6 体素流式）

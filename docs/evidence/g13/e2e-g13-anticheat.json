@@ -1,0 +1,45 @@
+{
+  "evidence": {
+    "attackMatrix": {
+      "records": 16,
+      "leaks": 0
+    },
+    "detection": {
+      "aimbotFlagged": 20,
+      "proBanned": 0,
+      "proKicked": 0,
+      "samples": 20
+    },
+    "perf": {
+      "intentMs": 78.47777700000006,
+      "moveMs": 6.345984999999928,
+      "cullMs": 4.460047000000031,
+      "note": "VM software run; host load uncontrolled — baseline only, GPU NOT VERIFIED"
+    },
+    "m28": {
+      "backupId": "b1-7398d399",
+      "records": 1
+    },
+    "g4Online": {
+      "winner": "p2",
+      "turns": 57,
+      "leakChecks": 57,
+      "cheatAttempts": 2,
+      "cheatRejected": 2,
+      "seedEntropy": "crypto"
+    },
+    "g5Online": {
+      "steps": 1736,
+      "winner": "ai-mira",
+      "moveChecks": 224,
+      "cheatAttempts": 3,
+      "cheatRejected": 3
+    }
+  },
+  "notes": [
+    "detection: aimbot flagged 20/20, pro banned 0/20, pro kicked 0/20",
+    "perf baseline measured on shared VM without load control: treat as order-of-magnitude, contamination possible (TD-007 discipline)",
+    "racing movement audit uses the on-foot default ruleset in this harness; AC_SPEED findings for cars are expected and recorded — racing deployments raise maxSpeed in their rule set (documented in guide ch25)"
+  ],
+  "failures": 0
+}

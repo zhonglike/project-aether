@@ -23,6 +23,17 @@ import {
 import { SessionManager, type IntentOutcome, type PersistedSession, type Session } from './session.js';
 import { AuthoritativeSim, SIM_TICK_RATE } from './sim.js';
 import type { ServerConnection } from './transport.js';
+import { AntiCheatEngine, EvidenceChain, cullFrame, type Visibility } from '@aether/anticheat';
+
+export interface AntiCheatServerOptions {
+  rules?: unknown;
+  /** Competitive mode: DEGRADED health blocks joins (fail-closed). */
+  competitive?: boolean;
+  /** Avatar/NPC visibility radius in world units; 0 = unlimited (co-op default). */
+  viewRadius?: number;
+  /** Game-registered scene-entity visibility (hidden entities never sent). */
+  entityVisibilityOf?: (viewerPlayerId: string, entityId: string) => Visibility;
+}
 
 export interface MultiplayerServerOptions {
   authority: AuthorityAdapter;
@@ -32,6 +43,8 @@ export interface MultiplayerServerOptions {
   /** Directory for session registry + audit persistence (optional). */
   persistDir?: string;
   now?: () => number;
+  /** G13 anti-cheat gate; omit for legacy behavior (no gate). */
+  anticheat?: AntiCheatServerOptions;
 }
 
 export interface AuditEntry {
@@ -76,6 +89,15 @@ export class MultiplayerServer {
   private intentsRejected = 0;
   /** Serializes M0-affecting intents (interact/edit/rpc) across connections. */
   private intentQueue: Promise<void> = Promise.resolve();
+  private ac: AntiCheatEngine | null = null;
+  private acOpts: AntiCheatServerOptions | null = null;
+  private bannedNames = new Set<string>();
+  /** G13 identity: bound to the player name so reconnects cannot whitewash disposition state. */
+  private acId(session: Session): string { return `name:${session.name}`; }
+  private sessionByAcId(acId: string): Session | undefined {
+    return this.sessions.all().find((x) => this.acId(x) === acId);
+  }
+  private lastAvatarPos = new Map<string, { x: number; y: number; z: number }>();
 
   constructor(opts: MultiplayerServerOptions) {
     this.authority = opts.authority;
@@ -94,6 +116,45 @@ export class MultiplayerServer {
           const parsed = JSON.parse(readFileSync(regPath, 'utf8')) as { sessions?: PersistedSession[] };
           if (Array.isArray(parsed.sessions)) this.sessions.restore(parsed.sessions);
         } catch { /* corrupted registry: start empty, sessions re-join fresh */ }
+      }
+    }
+    if (opts.anticheat !== undefined) {
+      this.acOpts = opts.anticheat;
+      const evidencePath = this.persistDir ? join(this.persistDir, 'anticheat-evidence.jsonl') : null;
+      this.ac = new AntiCheatEngine({
+        ...(opts.anticheat.rules !== undefined ? { rules: opts.anticheat.rules } : {}),
+        now: this.now,
+        authoritativeStateHash: () => this.authority.stateHash(),
+        ...(evidencePath ? { persistEvidenceLine: (line: string) => { try { appendFileSync(evidencePath, line + '\n'); } catch { /* evidence file best-effort at this layer; chain verify still runs in memory */ } } } : {}),
+      });
+      // Restore the evidence chain + ban list across restarts (M28 covers the scene dir).
+      if (this.persistDir) {
+        const bansPath = join(this.persistDir, 'anticheat-bans.json');
+        if (existsSync(bansPath)) {
+          try {
+            const parsed = JSON.parse(readFileSync(bansPath, 'utf8')) as { names?: string[] };
+            for (const n of parsed.names ?? []) this.bannedNames.add(n);
+          } catch { /* corrupted ban file: start empty, chain evidence remains authoritative */ }
+        }
+        if (evidencePath && existsSync(evidencePath)) {
+          try {
+            const rulesetsPath = join(this.persistDir, 'anticheat-rulesets.json');
+            const ruleSets = existsSync(rulesetsPath)
+              ? (JSON.parse(readFileSync(rulesetsPath, 'utf8')) as Record<string, never>)
+              : {};
+            const restored = EvidenceChain.fromLines(readFileSync(evidencePath, 'utf8').split('\n'), {
+              now: this.now,
+              persistLine: (line: string) => { try { appendFileSync(evidencePath, line + '\n'); } catch { /* best-effort */ } },
+              ruleSets,
+            });
+            this.ac.restoreEvidence(restored);
+            this.persistRuleSets();
+            this.logAudit('anticheat.evidence-restored', `${restored.all().length} records`, 'ok');
+          } catch (e) {
+            this.ac.setRules({ broken: true });
+            this.logAudit('anticheat.evidence-broken', e instanceof Error ? e.message : String(e), 'degraded');
+          }
+        }
       }
     }
   }
@@ -144,7 +205,110 @@ export class MultiplayerServer {
       intentsRejected: this.intentsRejected,
       tickMsP95: percentile(this.tickDurations, 95),
       simHash: this.sim.stateHash(),
+      ...(this.ac ? { anticheat: this.anticheatStatus() } : {}),
     };
+  }
+
+  anticheatStatus(): Record<string, unknown> {
+    if (!this.ac) return { enabled: false };
+    const health = this.ac.healthStatus();
+    return {
+      enabled: true,
+      health: health.state,
+      competitiveAllowed: health.competitiveAllowed,
+      competitive: this.acOpts?.competitive === true,
+      ruleSetVersion: health.ruleSetVersion,
+      errors: health.errors,
+      evidenceRecords: this.ac.evidence.all().length,
+      evidenceChainOk: this.ac.evidence.verify().ok,
+      bannedNames: [...this.bannedNames],
+      dispositions: (() => {
+        // Every identity with evidence or a ban, not only live
+        // sessions — offline banned players must stay administrable
+        // (appeal/overturn) from the panel.
+        const byAcId = new Map<string, { playerId: string | null; acId: string; name: string; level: string; banned: boolean; pendingReview: boolean; online: boolean }>();
+        for (const s of this.sessions.all()) {
+          const st = this.ac!.disposition.stateOf(this.acId(s));
+          byAcId.set(this.acId(s), { playerId: s.playerId, acId: this.acId(s), name: s.name, level: st.level, banned: st.banned, pendingReview: st.pendingReview, online: true });
+        }
+        for (const r of this.ac.evidence.all()) {
+          if (byAcId.has(r.playerId)) continue;
+          const st = this.ac!.disposition.stateOf(r.playerId);
+          byAcId.set(r.playerId, { playerId: null, acId: r.playerId, name: r.playerId.replace(/^name:/, ''), level: st.level, banned: st.banned, pendingReview: st.pendingReview, online: false });
+        }
+        for (const name of this.bannedNames) {
+          const acId = `name:${name}`;
+          if (byAcId.has(acId)) continue;
+          const st = this.ac!.disposition.stateOf(acId);
+          byAcId.set(acId, { playerId: null, acId, name, level: st.level, banned: true, pendingReview: st.pendingReview, online: false });
+        }
+        return [...byAcId.values()];
+      })(),
+    };
+  }
+
+  anticheatEvidence(limit = 100): unknown[] {
+    return this.ac ? this.ac.evidence.all().slice(-limit) : [];
+  }
+
+  anticheatExportEvidence(playerId: string): unknown {
+    return this.ac ? this.ac.exportEvidence(playerId) : null;
+  }
+
+  anticheatConfirmBan(playerId: string, adminActor: string): unknown {
+    if (!this.ac) return null;
+    const decision = this.ac.confirmBan('admin', playerId, adminActor);
+    const s = this.sessionByAcId(playerId);
+    if (s) { this.bannedNames.add(s.name); this.persistBans(); void this.kick(s.sessionId, decision.reasonCode); }
+    this.logAudit('anticheat.ban-confirmed', `${playerId} by ${adminActor}`, 'ok', s);
+    return decision;
+  }
+
+  anticheatOverturn(playerId: string, adminActor: string, note: string): unknown {
+    if (!this.ac) return null;
+    const decision = this.ac.overturn('admin', playerId, adminActor, note);
+    const s = this.sessionByAcId(playerId);
+    // Identity-bound: clear the ban even when the identity is offline.
+    const name = playerId.startsWith('name:') ? playerId.slice(5) : s?.name;
+    if (name && this.bannedNames.delete(name)) this.persistBans();
+    this.logAudit('anticheat.overturn', `${playerId} by ${adminActor}: ${note}`, 'ok', s);
+    return decision;
+  }
+
+  private persistRuleSets(): void {
+    if (!this.persistDir || !this.ac) return;
+    try { writeFileSync(join(this.persistDir, 'anticheat-rulesets.json'), JSON.stringify(this.ac.evidence.ruleSetsSnapshot())); } catch { /* best-effort */ }
+  }
+
+  private persistBans(): void {
+    if (!this.persistDir) return;
+    try { writeFileSync(join(this.persistDir, 'anticheat-bans.json'), JSON.stringify({ names: [...this.bannedNames] })); } catch { /* best-effort */ }
+  }
+
+  /** Execute queued disposition actions (warn/kick/ban). Runs on the server tick. */
+  private async executeDispositions(): Promise<void> {
+    if (!this.ac) return;
+    for (const action of this.ac.drainActions()) {
+      const s = this.sessionByAcId(action.playerId);
+      this.logAudit('anticheat.disposition', `${action.action} ${action.reasonCode} evidence=${action.evidenceId}`, action.action, s);
+      // Ban binds to identity even if a prior kick already removed the session.
+      if (action.action === 'ban') {
+        const name = action.playerId.startsWith('name:') ? action.playerId.slice(5) : s?.name;
+        if (name) { this.bannedNames.add(name); this.persistBans(); }
+      }
+      if (!s) continue;
+      if (action.action === 'warn' || action.action === 'rate-limit') {
+        for (const cs of this.conns.values()) {
+          if (cs.session?.sessionId === s.sessionId) {
+            this.send(cs, { type: 'error', code: 'AC_WARN', message: 'anti-cheat warning: abnormal behavior recorded; continued violations escalate' });
+          }
+        }
+      } else if (action.action === 'kick' || action.action === 'ban-pending-review') {
+        await this.kick(s.sessionId, action.reasonCode);
+      } else if (action.action === 'ban') {
+        await this.kick(s.sessionId, action.reasonCode);
+      }
+    }
   }
 
   playerInfos(): PlayerInfo[] {
@@ -160,8 +324,7 @@ export class MultiplayerServer {
     if (!s) return false;
     for (const cs of this.conns.values()) {
       if (cs.session?.sessionId === sessionId) {
-        this.send(cs, { type: 'kicked', reason });
-        cs.conn.close();
+        this.sendAndClose(cs, { type: 'kicked', reason });
       }
     }
     this.sessions.remove(sessionId);
@@ -214,6 +377,14 @@ export class MultiplayerServer {
     try { cs.conn.send(JSON.stringify(msg)); } catch { /* connection dead; close handler cleans up */ }
   }
 
+  /** Send a terminal error, then close after a flush grace period. */
+  private sendAndClose(cs: ConnState, msg: ServerMessage): void {
+    this.send(cs, msg);
+    const conn = cs.conn;
+    const timer = setTimeout(() => { try { conn.close(); } catch { /* gone */ } }, 25);
+    if (typeof timer === 'object' && 'unref' in timer) (timer as { unref: () => void }).unref();
+  }
+
   private snapshot(): SessionSnapshot {
     return {
       tick: this.sim.tickCount,
@@ -229,7 +400,16 @@ export class MultiplayerServer {
   private sendSnapshot(cs: ConnState): void {
     const revision = this.authority.getRevision();
     cs.clientRevision = revision;
-    this.send(cs, { type: 'snapshot', revision, scene: this.authority.getState(), session: this.snapshot() });
+    const hidden = this.hiddenFor(cs);
+    let scene = this.authority.getState();
+    if (hidden.sceneEntities.size > 0) {
+      scene = structuredClone(scene);
+      for (const id of hidden.sceneEntities) delete scene.entities[id];
+    }
+    const session = this.snapshot();
+    session.avatars = session.avatars.filter((a) => !hidden.players.has(a.playerId));
+    session.npcs = session.npcs.filter((n) => !hidden.npcs.has(n.entityId));
+    this.send(cs, { type: 'snapshot', revision, scene, session });
     cs.lastInventoryJson = JSON.stringify(this.sim.inventoryState());
     cs.lastQuestsJson = JSON.stringify(this.sim.questStates());
     cs.lastPlayersJson = JSON.stringify(this.playerInfos());
@@ -283,6 +463,18 @@ export class MultiplayerServer {
   }
 
   private async onHello(cs: ConnState, name: string, role: MpRole | undefined, resumeToken: string | undefined, freshSeq: boolean): Promise<void> {
+    if (this.ac) {
+      if (this.bannedNames.has(name)) {
+        this.sendAndClose(cs, { type: 'error', code: 'AC_BANNED', message: 'this identity is banned by anti-cheat disposition' });
+        this.logAudit('anticheat.join-banned', name, 'rejected');
+        return;
+      }
+      if (this.acOpts?.competitive === true && !this.ac.healthStatus().competitiveAllowed) {
+        this.sendAndClose(cs, { type: 'error', code: 'AC_DEGRADED', message: 'anti-cheat degraded: competitive joins are closed' });
+        this.logAudit('anticheat.join-degraded', name, 'rejected');
+        return;
+      }
+    }
     const joined = this.sessions.join(name, role, resumeToken, this.hostPlayerName, freshSeq);
     if (!joined.ok) {
       this.send(cs, { type: 'error', code: joined.code, message: joined.message });
@@ -300,6 +492,10 @@ export class MultiplayerServer {
     cs.session = session;
     await this.grantCapabilities(session);
     if (session.role !== 'spectator' && !this.sim.hasPlayer(session.playerId)) this.sim.addPlayer(session.playerId);
+    if (this.ac) {
+      const avatar = this.sim.avatarStates().find((a) => a.playerId === session.playerId);
+      if (avatar) this.ac.setAuthoritativePosition(this.acId(session), avatar.pos);
+    }
     this.send(cs, {
       type: 'welcome', v: MP_PROTOCOL_VERSION,
       sessionId: session.sessionId, playerId: session.playerId, role: session.role,
@@ -315,9 +511,33 @@ export class MultiplayerServer {
   }
 
   private async onIntent(cs: ConnState, session: Session, msg: IntentMessage): Promise<void> {
+    // A kicked/removed session must not apply further intents during the close grace period.
+    if (this.sessions.get(session.sessionId) !== session) return;
+    if (this.ac) {
+      // M34 revocation precedence: a revoked (demoted-to-spectator)
+      // session's non-move intents must surface MP_PERMISSION_REVOKED
+      // from applyIntent, not AC_UNAUTHORIZED from the gate. Skip
+      // the gate for that case; applyIntent rejects + audits.
+      const pre = session.revoked && msg.kind !== 'move'
+        ? { ok: true as const }
+        : this.ac.preCheckIntent(session.sessionId, this.acId(session), {
+          kind: msg.kind, role: session.role, seq: msg.seq,
+          ...(msg.clientTimeMs !== undefined ? { clientTimeMs: msg.clientTimeMs } : {}),
+        });
+      if (!pre.ok) {
+        this.logAudit('anticheat.intent-rejected', `${pre.code} ${pre.detail}`, 'rejected', session);
+        this.send(cs, { type: 'intentResult', seq: msg.seq, idemKey: msg.idemKey, status: 'rejected', code: pre.code, message: pre.detail });
+        return;
+      }
+    }
     const verdict = this.sessions.acceptSeq(session, msg);
     if (verdict.kind === 'duplicate') {
       const outcome = verdict.outcome;
+      // Old seq with an unknown idemKey = replay forgery (M34 returns no outcome).
+      if (this.ac && outcome === undefined) {
+        this.ac.recordIntegrityViolation(session.sessionId, this.acId(session), 'AC_REPLAY', msg.seq, `seq=${msg.seq} unknown-idemKey`);
+        this.logAudit('anticheat.replay', `seq=${msg.seq}`, 'rejected', session);
+      }
       this.send(cs, {
         type: 'intentResult', seq: msg.seq, idemKey: msg.idemKey, status: 'duplicate',
         ...(outcome?.revision !== undefined ? { revision: outcome.revision } : {}),
@@ -397,6 +617,15 @@ export class MultiplayerServer {
       switch (msg.kind) {
         case 'move': {
           const p = msg.payload as { dirX: number; dirZ: number; sprint?: boolean; yaw?: number };
+          if (this.ac) {
+            const magnitude = Math.hypot(p.dirX, p.dirZ);
+            if (magnitude > 1.001) {
+              this.ac.recordDeterministicViolation(session.sessionId, this.acId(session), 'AC_SPEED', msg.seq, `input-magnitude=${magnitude.toFixed(3)}`);
+              this.logAudit('anticheat.move-rejected', `AC_SPEED magnitude=${magnitude.toFixed(3)}`, 'rejected', session);
+              return finish({ status: 'rejected', code: 'AC_SPEED', message: 'movement input magnitude exceeds authoritative cap' }, true);
+            }
+            if (p.yaw !== undefined) this.ac.recordAim(this.acId(session), p.yaw);
+          }
           this.sim.setInput(session.playerId, p, msg.seq);
           return finish({ status: 'committed' }, true);
         }
@@ -465,21 +694,54 @@ export class MultiplayerServer {
     return null;
   }
 
+  /** G13 per-viewer hidden set: distance culling + game-registered scene visibility. */
+  private hiddenFor(cs: ConnState): { players: Set<string>; npcs: Set<string>; sceneEntities: Set<string> } {
+    const empty = { players: new Set<string>(), npcs: new Set<string>(), sceneEntities: new Set<string>() };
+    if (!this.ac || !cs.session) return empty;
+    const viewerId = cs.session.playerId;
+    const radius = this.acOpts?.viewRadius ?? 0;
+    const avatars = this.sim.avatarStates();
+    const viewer = avatars.find((a) => a.playerId === viewerId);
+    if (radius > 0 && viewer) {
+      for (const a of avatars) {
+        if (a.playerId === viewerId) continue;
+        const d = Math.hypot(a.pos.x - viewer.pos.x, a.pos.y - viewer.pos.y, a.pos.z - viewer.pos.z);
+        if (d > radius) empty.players.add(a.playerId);
+      }
+      for (const n of this.sim.npcStates()) {
+        const d = Math.hypot(n.pos.x - viewer.pos.x, n.pos.y - viewer.pos.y, n.pos.z - viewer.pos.z);
+        if (d > radius) empty.npcs.add(n.entityId);
+      }
+    }
+    const visOf = this.acOpts?.entityVisibilityOf;
+    if (visOf) {
+      for (const entityId of Object.keys(this.authority.getState().entities)) {
+        if (visOf(viewerId, entityId) === 'hidden') empty.sceneEntities.add(entityId);
+      }
+    }
+    return empty;
+  }
+
   private buildFrame(cs: ConnState, sceneChanges: { revision: number; delta: import('@aether/engine-core').Delta }[], events: SessionEvent[]): FrameMessage {
     const inventoryJson = JSON.stringify(this.sim.inventoryState());
     const questsJson = JSON.stringify(this.sim.questStates());
     const playersJson = JSON.stringify(this.playerInfos());
     const ackSeq: Record<string, number> = {};
     for (const s of this.sessions.all()) ackSeq[s.playerId] = s.expectedSeq - 1;
+    const hidden = this.hiddenFor(cs);
+    const culledChanges = hidden.sceneEntities.size === 0 ? sceneChanges : sceneChanges.map((c) => ({
+      revision: c.revision,
+      delta: c.delta.filter((op) => !(op.path[0] === 'entities' && op.path[1] !== undefined && hidden.sceneEntities.has(op.path[1]))),
+    }));
     const frame: FrameMessage = {
       type: 'frame',
       tick: this.sim.tickCount,
       serverTimeMs: this.now(),
       revision: this.authority.getRevision(),
-      sceneChanges,
-      avatars: this.sim.avatarStates(),
-      npcs: this.sim.npcStates(),
-      events,
+      sceneChanges: culledChanges,
+      avatars: this.sim.avatarStates().filter((a) => !hidden.players.has(a.playerId)),
+      npcs: this.sim.npcStates().filter((n) => !hidden.npcs.has(n.entityId)),
+      events: events.filter((e) => !('playerId' in e && typeof e.playerId === 'string' && hidden.players.has(e.playerId))),
       ackSeq,
     };
     if (inventoryJson !== cs.lastInventoryJson) { frame.inventory = this.sim.inventoryState(); cs.lastInventoryJson = inventoryJson; }
@@ -494,6 +756,29 @@ export class MultiplayerServer {
     const revision = this.authority.getRevision();
     this.refreshSimFromScene();
     const events = [...this.sim.step(), ...this.pendingEvents.splice(0)];
+    if (this.ac) {
+      this.ac.tick();
+      const positions: Record<string, { x: number; y: number; z: number }> = {};
+      for (const a of this.sim.avatarStates()) {
+        positions[a.playerId] = a.pos;
+        const s = this.sessions.all().find((x) => x.playerId === a.playerId);
+        if (!s) continue;
+        const prev = this.lastAvatarPos.get(a.playerId);
+        if (prev) {
+          const r = this.ac.checkMovement(s.sessionId, this.acId(s), a.pos, s.expectedSeq - 1, this.tickMs);
+          if (!r.accepted) {
+            this.logAudit('anticheat.displacement', `${r.code ?? ''} authoritative displacement exceeded cap`, 'flagged', s);
+            this.ac.setAuthoritativePosition(this.acId(s), a.pos);
+          }
+        } else {
+          this.ac.setAuthoritativePosition(this.acId(s), a.pos);
+        }
+        this.lastAvatarPos.set(a.playerId, a.pos);
+      }
+      this.ac.history.push(this.now(), positions);
+      this.ac.sweep('server', this.sessions.all().map((s) => this.acId(s)));
+      await this.executeDispositions();
+    }
     for (const cs of this.conns.values()) {
       if (!cs.session) continue;
       let changes: { revision: number; delta: import('@aether/engine-core').Delta }[] = [];

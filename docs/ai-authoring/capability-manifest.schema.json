@@ -968,6 +968,9 @@
     },
     "agentIntegration": {
       "type": "object"
+    },
+    "anticheat": {
+      "type": "object"
     }
   },
   "required": [
@@ -1001,7 +1004,8 @@
     "rts",
     "voxel",
     "versioning",
-    "backups"
+    "backups",
+    "anticheat"
   ],
   "title": "Aether capability manifest",
   "type": "object"

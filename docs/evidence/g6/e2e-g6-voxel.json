@@ -86,7 +86,7 @@
         "lastSessionStep": 1
       },
       "sigkillPrefix": {
-        "k": 6,
+        "k": 7,
         "observedLines": 6
       },
       "pass": true
@@ -131,7 +131,7 @@
         "placed": 5,
         "settledStep": 320,
         "worldHash": "90850c3266d0e195330544d8d2f45473e98c6999c17d223ae32aff1c65f44ed9",
-        "wallMs": 5317,
+        "wallMs": 1300,
         "countedEdits": 8
       },
       "ember-rerun": {
@@ -140,7 +140,7 @@
         "placed": 5,
         "settledStep": 320,
         "worldHash": "90850c3266d0e195330544d8d2f45473e98c6999c17d223ae32aff1c65f44ed9",
-        "wallMs": 4532,
+        "wallMs": 1094,
         "countedEdits": 8
       },
       "frost": {
@@ -149,7 +149,7 @@
         "placed": 3,
         "settledStep": 310,
         "worldHash": "37772448fd64fea7604cbc8d688a411fcbe542c2c80a050ce99b4c6c1fd81523",
-        "wallMs": 5795,
+        "wallMs": 1012,
         "countedEdits": 6
       },
       "frost-rerun": {
@@ -158,7 +158,7 @@
         "placed": 3,
         "settledStep": 310,
         "worldHash": "37772448fd64fea7604cbc8d688a411fcbe542c2c80a050ce99b4c6c1fd81523",
-        "wallMs": 3393,
+        "wallMs": 971,
         "countedEdits": 6
       },
       "runtime": {
@@ -173,17 +173,17 @@
           "classification": "CONTAMINATED",
           "meshGenerationMs": {
             "n": 125,
-            "mean": 14.896,
-            "p50": 3.093,
-            "p95": 75.975,
-            "max": 107.673
+            "mean": 2.382,
+            "p50": 1.624,
+            "p95": 3.894,
+            "max": 45.55
           },
           "steadyStepMs": {
             "n": 240,
-            "mean": 8.698,
-            "p50": 0.118,
-            "p95": 3.188,
-            "max": 503.033
+            "mean": 2.428,
+            "p50": 0.121,
+            "p95": 0.382,
+            "max": 114.033
           },
           "derivedMiB": 4.971
         },
@@ -191,17 +191,17 @@
           "classification": "CONTAMINATED",
           "meshGenerationMs": {
             "n": 729,
-            "mean": 5.225,
-            "p50": 2.114,
-            "p95": 40.014,
-            "max": 74.253
+            "mean": 2.502,
+            "p50": 1.892,
+            "p95": 3.563,
+            "max": 50.037
           },
           "steadyStepMs": {
             "n": 240,
-            "mean": 352.035,
-            "p50": 0.839,
-            "p95": 67.805,
-            "max": 16791.564
+            "mean": 97.595,
+            "p50": 0.714,
+            "p95": 2.261,
+            "max": 4027.678
           },
           "derivedMiB": 9.374
         },
@@ -209,17 +209,17 @@
           "classification": "CONTAMINATED",
           "meshGenerationMs": {
             "n": 2197,
-            "mean": 9.162,
-            "p50": 2.608,
-            "p95": 63.896,
-            "max": 100.427
+            "mean": 6.579,
+            "p50": 2.104,
+            "p95": 60.42,
+            "max": 103.861
           },
           "steadyStepMs": {
             "n": 240,
-            "mean": 714.956,
-            "p50": 5.592,
-            "p95": 100.575,
-            "max": 32700.497
+            "mean": 790.394,
+            "p50": 4.304,
+            "p95": 89.119,
+            "max": 35783.849
           },
           "derivedMiB": 21.436
         }
@@ -258,7 +258,7 @@
           "area": "voxel networked/competitive (multiplayer worlds, ranked/competitive maturity)",
           "status": "NOT VERIFIED",
           "evidence": "No networked voxel implementation exists; VOX-15 asserts this explicit NOT VERIFIED registration and the absence of any positive competitive claim",
-          "limits": "Pending G13-Core + G13-Detection + specialized attack tests; competitive maturity must not exceed G13 integration maturity. M34 cooperative multiplayer regression passing does not upgrade this registration."
+          "limits": "G13-Core + G13-Detection delivered (2026-12-08) but no voxel competitive integration sample exists yet. M34 cooperative multiplayer regression passing does not upgrade this registration."
         },
         {
           "area": "voxel GPU/real-device performance and runs",

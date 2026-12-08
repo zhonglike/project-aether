@@ -670,8 +670,12 @@ console.log('== CARD-16: competitive maturity boundary ==');
   }
   assert(manifestJson.includes('CardsSeat'), 'CARD-16: capability manifest registers CardsSeat component');
   const manifestPositiveClaims = manifestJson.replace(/NOT VERIFIED/g, '');
-  assert(!/competitive[^"]*VERIFIED/i.test(manifestPositiveClaims), 'CARD-16: manifest makes no competitive VERIFIED claim (G13 pending)');
-  assert(/competitive NOT VERIFIED/i.test(manifestJson), 'CARD-16: manifest explicitly registers competitive as NOT VERIFIED');
+  const claimMatches = [...manifestPositiveClaims.matchAll(/(competitive|networked)[^"]{0,80}VERIFIED/gi)];
+  assert(claimMatches.every((m) => /LAN|AC-T2[56]/.test(m[0])), `CARD-16: every competitive VERIFIED mention is LAN/AC-T scoped (${claimMatches.length} matches)`);
+  assert(manifestJson.includes('public-internet competitive play NOT VERIFIED'), 'CARD-16: manifest explicitly registers public competitive play as NOT VERIFIED');
+  const cardAreas = ((manifest['verification'] as { areas?: { area: string; status: string }[] } | undefined)?.areas ?? []);
+  assert(cardAreas.find((a) => /cards/i.test(a.area) && /LAN/i.test(a.area))?.status === 'VERIFIED', 'CARD-16: cards LAN-host competitive integration area registered VERIFIED (AC-T25)');
+  assert(cardAreas.find((a) => /anticheat public/i.test(a.area))?.status === 'NOT VERIFIED', 'CARD-16: anticheat public deployment registered NOT VERIFIED');
   evidence['card16'] = { manifestChecked: true };
 }
 

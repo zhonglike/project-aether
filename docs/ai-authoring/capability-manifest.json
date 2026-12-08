@@ -5534,6 +5534,24 @@
             "type": "list[str] | None",
             "required": false,
             "default": "None"
+          },
+          {
+            "name": "anticheatCompetitive",
+            "type": "bool | None",
+            "required": false,
+            "default": "None"
+          },
+          {
+            "name": "anticheatViewRadius",
+            "type": "float | None",
+            "required": false,
+            "default": "None"
+          },
+          {
+            "name": "anticheatRules",
+            "type": "dict | None",
+            "required": false,
+            "default": "None"
           }
         ]
       },
@@ -5729,6 +5747,21 @@
             "name": "keepLast",
             "type": "int",
             "required": true
+          }
+        ]
+      },
+      "MpAnticheatPlayer": {
+        "fields": [
+          {
+            "name": "playerId",
+            "type": "str",
+            "required": true
+          },
+          {
+            "name": "note",
+            "type": "str | None",
+            "required": false,
+            "default": "None"
           }
         ]
       }
@@ -6290,6 +6323,39 @@
         "handler": "mp_revoke",
         "auth": "token",
         "requestModel": "MpRevoke"
+      },
+      {
+        "method": "GET",
+        "path": "/api/scenes/{scene_id}/multiplayer/anticheat",
+        "handler": "mp_anticheat",
+        "auth": "token"
+      },
+      {
+        "method": "GET",
+        "path": "/api/scenes/{scene_id}/multiplayer/anticheat/evidence",
+        "handler": "mp_anticheat_evidence",
+        "auth": "token"
+      },
+      {
+        "method": "POST",
+        "path": "/api/scenes/{scene_id}/multiplayer/anticheat/export",
+        "handler": "mp_anticheat_export",
+        "auth": "token",
+        "requestModel": "MpAnticheatPlayer"
+      },
+      {
+        "method": "POST",
+        "path": "/api/scenes/{scene_id}/multiplayer/anticheat/confirm-ban",
+        "handler": "mp_anticheat_confirm_ban",
+        "auth": "token",
+        "requestModel": "MpAnticheatPlayer"
+      },
+      {
+        "method": "POST",
+        "path": "/api/scenes/{scene_id}/multiplayer/anticheat/overturn",
+        "handler": "mp_anticheat_overturn",
+        "auth": "token",
+        "requestModel": "MpAnticheatPlayer"
       },
       {
         "method": "GET",
@@ -8275,25 +8341,37 @@
     "classes": {
       "MultiplayerServer": {
         "methods": [
+          "acId",
+          "anticheatConfirmBan",
+          "anticheatEvidence",
+          "anticheatExportEvidence",
+          "anticheatOverturn",
+          "anticheatStatus",
           "applyIntent",
           "applyIntentQueued",
           "attach",
           "auditLog",
           "buildFrame",
           "editGate",
+          "executeDispositions",
           "grantCapabilities",
+          "hiddenFor",
           "kick",
           "logAudit",
           "onHello",
           "onIntent",
           "onMessage",
+          "persistBans",
+          "persistRuleSets",
           "persistSessions",
           "playerInfos",
           "refreshSimFromScene",
           "revoke",
           "revokeCapabilities",
           "send",
+          "sendAndClose",
           "sendSnapshot",
+          "sessionByAcId",
           "setRole",
           "snapshot",
           "start",
@@ -8314,9 +8392,11 @@
           "move",
           "nextIdem",
           "onClose",
+          "onError",
           "onEvent",
           "onFrame",
           "onFrameMsg",
+          "onKicked",
           "onMessage",
           "ping",
           "predictedSelfPos",
@@ -8635,7 +8715,7 @@
     "maxEffectSteps": 32,
     "maxEffectsPerCard": 8,
     "sample": "samples/g4-cards/play (Ember Duel) and samples/g4-cards/reuse (Gem Collector)",
-    "notes": "Data-driven card/board core in engine-core (cards.ts): card definitions separated from match instances in one registry with unique instanceIds and a single zone authority (deck/hand/board/discard/exile order arrays validated against the registry on load); all zone changes via one transfer path; destroyed tokens cease to exist in exile with audit records. 7 cards.* M0 commands, idempotent by commandId; rejected commands leave the state hash unchanged. Effect settlement is explicit: definition order, deaths after each effect, NO triggered abilities/response windows/chains/nesting in this version; 32-step settlement budget on a clone so failed settlements never partially commit. Deterministic mulberry32 RNG inside match state (snapshots/WAL/saves restore the exact future sequence); shuffles only inside startMatch/mulligan with shuffleSeq transaction ids; replayMatch reproduces the final matchHash. Visibility projections (player/spectator/admin) are the only consumer view: opponent hand count-only, decks count-only, no seed/RNG outside admin. @aether/cards: projection-only AI (legalActionsFromProjection verified equal to core enumeration; hidden-hand swap cannot change its decision), view models, integrity-hashed save slice. Runtime CardsSession over an in-process executor; player cards UI + settings.autoBot=cards bot; editor CardsPanel authors through M0 with per-seat projection preview. Maturity: single-player rules runtime verified (CARD-01..16); local AI matches respect projection isolation; networked competitive NOT VERIFIED pending the anti-cheat module + attack tests. Limits: 2 players only; no copy/transform effects; GPU performance NOT VERIFIED (SwiftShader baselines in docs/evidence/g4/)."
+    "notes": "Data-driven card/board core in engine-core (cards.ts): card definitions separated from match instances in one registry with unique instanceIds and a single zone authority (deck/hand/board/discard/exile order arrays validated against the registry on load); all zone changes via one transfer path; destroyed tokens cease to exist in exile with audit records. 7 cards.* M0 commands, idempotent by commandId; rejected commands leave the state hash unchanged. Effect settlement is explicit: definition order, deaths after each effect, NO triggered abilities/response windows/chains/nesting in this version; 32-step settlement budget on a clone so failed settlements never partially commit. Deterministic mulberry32 RNG inside match state (snapshots/WAL/saves restore the exact future sequence); shuffles only inside startMatch/mulligan with shuffleSeq transaction ids; replayMatch reproduces the final matchHash. Visibility projections (player/spectator/admin) are the only consumer view: opponent hand count-only, decks count-only, no seed/RNG outside admin. @aether/cards: projection-only AI (legalActionsFromProjection verified equal to core enumeration; hidden-hand swap cannot change its decision), view models, integrity-hashed save slice. Runtime CardsSession over an in-process executor; player cards UI + settings.autoBot=cards bot; editor CardsPanel authors through M0 with per-seat projection preview. Maturity: single-player rules runtime verified (CARD-01..16); local AI matches respect projection isolation; LAN-host competitive integration evidence AC-T25 (full Ember Duel under the G13 gate: server-entropy seed, forged/replayed intents rejected with zero state change, projection leak scans clean); public-internet competitive play NOT VERIFIED (TD-047). Limits: 2 players only; no copy/transform effects; GPU performance NOT VERIFIED (SwiftShader baselines in docs/evidence/g4/)."
   },
   "racing": {
     "errorCodes": [
@@ -8765,7 +8845,7 @@
     "fixedStepsPerSecond": 60,
     "checkpointSemantics": "ordered: checkpoints[0] is start/finish; a racer must pass 1..n-1 in order, then 0, to complete a lap; out-of-order passes reject with RACING_CHECKPOINT_OUT_OF_ORDER and leave state unchanged",
     "sample": "samples/g5-racing/play (Harbor Loop) and samples/g5-racing/reuse (Dune Sprint)",
-    "notes": "Data-driven racing core in engine-core (racing.ts): RacingDatabase (tracks with ordered checkpoints, vehicles with bounded VehicleTuning enforced by TUNING_BOUNDS, rules) in settings.racing; race state machine (countdown/running/paused/finished) with append-only lap times, event-driven step-addressed clock (*At ops advance the core clock to atStep inside each command; RACING_STEP_REGRESSION refuses backwards time), forged-state deep validation on load (validateRaceState recomputes lap arithmetic and settlement ordering). 7 racing.* M0 commands, idempotent by commandId; rejected commands leave the state hash unchanged. Physics: Rapier raycast four-wheel vehicle (@aether/physics RaycastVehicle) driven by tuning in fixed 1/60 steps; aerodynamic drag is a vehicle-model constant (quadratic, mass-scaled), not a tuning field. Runtime RacingSession reports checkpoint triggers edge-triggered as racing.checkpointPass commands; core rejections are recorded, never swallowed; falls (y<-5) and sustained flip/beached states (90 steps) auto-respawn at the last passed checkpoint. Determinism: same scene + same input log (inputs + recorded controls) reproduces raceHash and per-vehicle hashes (RacingSession.replay); snapshot restore installs the Rapier world snapshot captured with the snapshot (bodies/colliders/contact graph/solver state) and rebinds vehicle controllers to the restored bodies, so a restored run continues bit-identically to an uninterrupted run with the same subsequent inputs (TD-044(4) continuity verification: both tracks, two snapshot points each, open-loop and closed-loop — authoritative outcomes verbatim identical, zero float deviation; evidence docs/evidence/g5/continuity.json). Snapshots without physics bytes (legacy saves, deliberately edited snapshots) restore via the named legacy-rebuild mode (fresh world + teleports, session.lastRestoreMode) without a continuity guarantee; snapshots whose declared vehicle states disagree with their physics bytes are refused by name (RACING_RESTORE_VEHICLE_STATE_MISMATCH). @aether/racing: pure-pursuit AI driver whose only input is its own AiView (own vehicle state + own progress + public track; rival state cannot change its output), HUD view model (buildRacingView), integrity-hashed save slice (SHA-256 + deep validation, named RACING_SAVE_* refusals). Player racing HUD renders only racingView(); settings.autoBot=racing drives the human racer with its AI driver. Editor RacingPanel authors tracks/vehicles/rules and RacingEntry rows through M0 only (numeric editing; no visual drag editing of track geometry). Maturity: single-player racing runtime VERIFIED (RACE-01..16); local AI opponents VERIFIED (AiView isolation); editor authoring VERIFIED (M0 revision evidence); player HUD + exported-player playthrough VERIFIED under SwiftShader; networked/competitive racing NOT VERIFIED pending G13-Core + G13-Detection (competitive maturity must not exceed G13 integration maturity); GPU/real-device NOT VERIFIED (SwiftShader baselines in docs/evidence/g5/). Cross-runtime raceHash equality was measured byte-identical between Node and browser SwiftShader runs of both samples; that measurement does not extend to a claim of byte-identical determinism on other CPUs/engines (not established). Unsupported/not implemented: tire wear, vehicle damage, nitro/items, dynamic weather, replay spectator cameras, same-screen multiplayer, visual drag editing of tracks. Sample vehicles/tracks are procedural low-poly, not 3A assets."
+    "notes": "Data-driven racing core in engine-core (racing.ts): RacingDatabase (tracks with ordered checkpoints, vehicles with bounded VehicleTuning enforced by TUNING_BOUNDS, rules) in settings.racing; race state machine (countdown/running/paused/finished) with append-only lap times, event-driven step-addressed clock (*At ops advance the core clock to atStep inside each command; RACING_STEP_REGRESSION refuses backwards time), forged-state deep validation on load (validateRaceState recomputes lap arithmetic and settlement ordering). 7 racing.* M0 commands, idempotent by commandId; rejected commands leave the state hash unchanged. Physics: Rapier raycast four-wheel vehicle (@aether/physics RaycastVehicle) driven by tuning in fixed 1/60 steps; aerodynamic drag is a vehicle-model constant (quadratic, mass-scaled), not a tuning field. Runtime RacingSession reports checkpoint triggers edge-triggered as racing.checkpointPass commands; core rejections are recorded, never swallowed; falls (y<-5) and sustained flip/beached states (90 steps) auto-respawn at the last passed checkpoint. Determinism: same scene + same input log (inputs + recorded controls) reproduces raceHash and per-vehicle hashes (RacingSession.replay); snapshot restore installs the Rapier world snapshot captured with the snapshot (bodies/colliders/contact graph/solver state) and rebinds vehicle controllers to the restored bodies, so a restored run continues bit-identically to an uninterrupted run with the same subsequent inputs (TD-044(4) continuity verification: both tracks, two snapshot points each, open-loop and closed-loop — authoritative outcomes verbatim identical, zero float deviation; evidence docs/evidence/g5/continuity.json). Snapshots without physics bytes (legacy saves, deliberately edited snapshots) restore via the named legacy-rebuild mode (fresh world + teleports, session.lastRestoreMode) without a continuity guarantee; snapshots whose declared vehicle states disagree with their physics bytes are refused by name (RACING_RESTORE_VEHICLE_STATE_MISMATCH). @aether/racing: pure-pursuit AI driver whose only input is its own AiView (own vehicle state + own progress + public track; rival state cannot change its output), HUD view model (buildRacingView), integrity-hashed save slice (SHA-256 + deep validation, named RACING_SAVE_* refusals). Player racing HUD renders only racingView(); settings.autoBot=racing drives the human racer with its AI driver. Editor RacingPanel authors tracks/vehicles/rules and RacingEntry rows through M0 only (numeric editing; no visual drag editing of track geometry). Maturity: single-player racing runtime VERIFIED (RACE-01..16); local AI opponents VERIFIED (AiView isolation); editor authoring VERIFIED (M0 revision evidence); player HUD + exported-player playthrough VERIFIED under SwiftShader; LAN-host competitive integration evidence AC-T26 (full Harbor Loop under the G13 gate: forged finish/replay/amplified input rejected, standings server-derived); public-internet competitive racing NOT VERIFIED (TD-047; competitive maturity must not exceed G13 integration maturity); GPU/real-device NOT VERIFIED (SwiftShader baselines in docs/evidence/g5/). Cross-runtime raceHash equality was measured byte-identical between Node and browser SwiftShader runs of both samples; that measurement does not extend to a claim of byte-identical determinism on other CPUs/engines (not established). Unsupported/not implemented: tire wear, vehicle damage, nitro/items, dynamic weather, replay spectator cameras, same-screen multiplayer, visual drag editing of tracks. Sample vehicles/tracks are procedural low-poly, not 3A assets."
   },
   "rts": {
     "errorCodes": [
@@ -8870,7 +8950,7 @@
     "aiIsolation": "enemy AI only advances along its core route to the base; tower targeting follows the core rule (max path progress, instanceSeq tie-break); gold and lifecycles change only through M0 settlement commands",
     "scaleBaseline": "RTS-15 (1.5-shared-core VM, simulation-only): 100 alive enemies median 16.3ms CPU/step (max 30.9), 300 alive median 59.8ms CPU/step (max 85.7); dual-run matchHash equal at both tiers; step cost dominated by the M0 pipeline commit (full-state hash + delta/undo over match state), not session simulation compute; recorded baseline only — 60fps is not claimed and no 100-1000-unit pathfinding maturity is claimed",
     "sample": "samples/g8-rts/play (Ember Defense) and samples/g8-rts/reuse (Frost Line)",
-    "notes": "Data-driven RTS/tower-defense core in engine-core (rts.ts): RtsDatabase (grid map with blocked/spawn/base cells, tower defs with upgrade level tables, enemy defs, wave groups, economy) on the scene RtsMatch anchor; match state machine (build/wave/paused/won/lost) with an event-driven step-addressed clock (RTS_STEP_REGRESSION refuses backwards time); instance registry is the single lifecycle authority (alive/killed/leaked, terminal states never revive); forged-state deep validation on load (validateRtsMatchState recomputes registry uniqueness, terminal consistency, ledger arithmetic, base-HP accounting). 12 rts.* M0 commands (incl. rts.sessionStep per-step batch), idempotent by commandId; rejected commands leave the state hash unchanged. Runtime RtsSession simulates in fixed 1/60 steps: spawns register through the core spawn plan, enemies advance along core routes under a longitudinal queue separation model (bounded lateral render offset never affects core progress or targeting), stuck detection (90 steps below 1e-6 progress) triggers a deterministic 30-step separation-free unstuck window with stuck/unstuck events, towers target by the core rule (max path progress in range, instance-sequence tie-break), projectiles land after travel delay, kills/leaks/wave-clears settle through M0 commands; core rejections are recorded, never swallowed. Determinism: same scene + same input log reproduces matchHash (RtsSession.replay); snapshot restore (SHA-256 canonical payload + matchHash check + deep validation before executor swap) continues bit-identically to an uninterrupted run (verified mid-wave on both samples). @aether/rts: HUD view model (buildRtsHudView) with core-verdict placement previews (previewTowerPlacement), integrity-hashed save slice (SHA-256 + deep validation, named RTS_SAVE_* refusals incl. rehashed forgeries), deterministic data-driven autoBot (runRtsAutoBot over RtsBotPlan). Player RTS HUD renders only the HUD view; settings.autoBot=rts drives the bot. Editor RtsPanel authors the database and match operations through M0 only (placement preview marks out-of-bounds/would-block/unaffordable red and blocks submit; numeric/point-select editing, no drag path editing). Maturity: single-player RTS/TD runtime VERIFIED (RTS-01..17 software path); local autoBot VERIFIED (deterministic plans win both samples via the player M0 interface); editor authoring VERIFIED (M0 revision evidence); player HUD + exported-player playthrough VERIFIED under SwiftShader; networked/competitive RTS/TD pending G13-Core + G13-Detection (competitive maturity must not exceed G13 integration maturity); GPU/real-device performance baseline is SwiftShader software rendering (docs/evidence/g8/). Cross-runtime matchHash equality was measured byte-identical between Node and browser SwiftShader runs of both samples; that measurement does not extend to a claim of byte-identical determinism on other CPUs/engines (not established). Unsupported/not implemented: slow/frost effects, splash/area damage and other advanced tower effects, mass formations/formation pathfinding, fog of war, complex economies (markets/trade/tech trees), air/naval units, same-screen multiplayer, drag-based path editing. Sample art is procedural low-poly, not 3A assets."
+    "notes": "Data-driven RTS/tower-defense core in engine-core (rts.ts): RtsDatabase (grid map with blocked/spawn/base cells, tower defs with upgrade level tables, enemy defs, wave groups, economy) on the scene RtsMatch anchor; match state machine (build/wave/paused/won/lost) with an event-driven step-addressed clock (RTS_STEP_REGRESSION refuses backwards time); instance registry is the single lifecycle authority (alive/killed/leaked, terminal states never revive); forged-state deep validation on load (validateRtsMatchState recomputes registry uniqueness, terminal consistency, ledger arithmetic, base-HP accounting). 12 rts.* M0 commands (incl. rts.sessionStep per-step batch), idempotent by commandId; rejected commands leave the state hash unchanged. Runtime RtsSession simulates in fixed 1/60 steps: spawns register through the core spawn plan, enemies advance along core routes under a longitudinal queue separation model (bounded lateral render offset never affects core progress or targeting), stuck detection (90 steps below 1e-6 progress) triggers a deterministic 30-step separation-free unstuck window with stuck/unstuck events, towers target by the core rule (max path progress in range, instance-sequence tie-break), projectiles land after travel delay, kills/leaks/wave-clears settle through M0 commands; core rejections are recorded, never swallowed. Determinism: same scene + same input log reproduces matchHash (RtsSession.replay); snapshot restore (SHA-256 canonical payload + matchHash check + deep validation before executor swap) continues bit-identically to an uninterrupted run (verified mid-wave on both samples). @aether/rts: HUD view model (buildRtsHudView) with core-verdict placement previews (previewTowerPlacement), integrity-hashed save slice (SHA-256 + deep validation, named RTS_SAVE_* refusals incl. rehashed forgeries), deterministic data-driven autoBot (runRtsAutoBot over RtsBotPlan). Player RTS HUD renders only the HUD view; settings.autoBot=rts drives the bot. Editor RtsPanel authors the database and match operations through M0 only (placement preview marks out-of-bounds/would-block/unaffordable red and blocks submit; numeric/point-select editing, no drag path editing). Maturity: single-player RTS/TD runtime VERIFIED (RTS-01..17 software path); local autoBot VERIFIED (deterministic plans win both samples via the player M0 interface); editor authoring VERIFIED (M0 revision evidence); player HUD + exported-player playthrough VERIFIED under SwiftShader; networked/competitive RTS/TD NOT VERIFIED (G13-Core + G13-Detection delivered, but no RTS competitive integration sample exists yet; G4/G5 integration evidence must not be borrowed); GPU/real-device performance baseline is SwiftShader software rendering (docs/evidence/g8/). Cross-runtime matchHash equality was measured byte-identical between Node and browser SwiftShader runs of both samples; that measurement does not extend to a claim of byte-identical determinism on other CPUs/engines (not established). Unsupported/not implemented: slow/frost effects, splash/area damage and other advanced tower effects, mass formations/formation pathfinding, fog of war, complex economies (markets/trade/tech trees), air/naval units, same-screen multiplayer, drag-based path editing. Sample art is procedural low-poly, not 3A assets."
   },
   "voxel": {
     "errorCodes": [
@@ -8945,7 +9025,70 @@
     "meshing": "face-culled meshing with cross-chunk neighbor lookup (border edits stale both sides); greedy quad merging per face plane into a procedural texture atlas (hash-manifested); merged-quad UVs span the atlas tile (stretch, not repeat — registered tradeoff); streamed unit-face set verified equal to an independent non-streamed reference meshing",
     "streamingBaseline": "VOX-14 (1.5-shared-core VM, Node simulation-only, docs/evidence/g6/perf-baseline.json): radius 2/4/6 = 125/729/2197 resident chunks, derived memory 4.97/9.37/21.44 MiB, per-chunk mesh generation mean 4.4-13.4ms across attempts (pre-decoded inputs, decode counter-verified excluded); all full-cost timing attempts CONTAMINATED under M26 load-contamination methodology (availability 0.18-0.33 vs 0.70 floor, host-pause frames 3.75-14.58% vs 0.5% budget) and retained labelled — no clean frame-time claim is made from them; functional invariants (full residency, dual-run determinism, sampled mesh equality) held on every attempt; see docs/G6_REPORT.md TD-007 section",
     "sample": "samples/g6-voxel/play (Ember Isles) and samples/g6-voxel/reuse (Frost Hollow)",
-    "notes": "Data-driven voxel streaming core in engine-core (voxel.ts): VoxelWorldDatabase (uint32 seed, generatorVersion, terrain params baseHeight/amplitude/seaLevel/biomeScale, block palette with id 0 = air) on the scene VoxelWorld anchor (exactly one anchor; VOX_DUPLICATE_WORLD refuses a second); chunks are 16x16x16, edited chunks stored as canonical palette-compressed records (sorted palette + LSB-first bit-packed indices, encode->decode->encode byte-identical) with seedFingerprint + SHA-256 checksum; seed/version/coordinate mismatches and forged records are refused by name at load (VOX_SEED_MISMATCH, VOX_VERSION_UNSUPPORTED, VOX_CHECKSUM_MISMATCH, VOX_COORDINATE_OUT_OF_RANGE), and seed/generator changes with edited chunks reject VOX_WORLD_ACTIVE unless explicitly reset. 5 voxel.* M0 commands (voxel.setWorld scene.admin; voxel.setBlock/setBlocks/clearChunkEdits/sessionStep scene.edit), idempotent by commandId; rejected commands leave the state hash unchanged; sessionStep receipts each editId exactly once in the appliedEdits ledger. Runtime VoxelSession simulates in fixed 1/60 steps: streaming plan (radius + hysteresis, nearest-first), budget-sliced meshing, fly movement (no observer block collision), DDA raycast mine/place intents (reach 8 blocks, water pass-through), core rejections recorded never swallowed; snapshot/restore re-derives resident chunks from seed + edited records and reproduces the same worldHash. @aether/voxel: objective tracker (mine/place/reach, exactly-once settlement, deep-validated against the appliedEdits ledger), HUD view model (buildVoxelHudView), integrity-hashed save slice (SHA-256 + deep validation, named VOXEL_SAVE_* refusals), deterministic objective autoBot (runVoxelObjectiveBot). Player voxel HUD renders only the HUD view (position, streaming readout, palette hotbar, objectives, target panel, latched settlement); settings.autoBot=voxel drives the bot. Editor VoxelPanel authors the world database and numeric block edits through M0 only (core rejections verbatim). Maturity: single-player voxel streaming runtime VERIFIED (VOX-01..15 software path); local autoBot VERIFIED (deterministic bot settles both samples via the player intent path, cross-runtime worldHash byte-identical); editor authoring VERIFIED (M0 revision evidence); player HUD + exported-player playthrough VERIFIED under SwiftShader; networked/competitive voxel play pending G13-Core + G13-Detection (competitive maturity must not exceed G13 integration maturity); GPU/real-device performance baseline is SwiftShader software rendering (docs/evidence/g6/) and streaming timing samples on this VM are CONTAMINATED-labelled (see streamingBaseline). Cross-runtime worldHash equality was measured byte-identical between Node and browser SwiftShader runs of both samples; that measurement does not extend to a claim of byte-identical determinism on other CPUs/engines (not established). Unsupported/not implemented: fluid simulation, light propagation, redstone-like logic, block physics/gravity, entities/mobs/combat, inventory/crafting, observer block collision, texture repeat on merged quads (UV stretch), 3D brush editing, same-screen multiplayer. Sample art is procedural, not 3A assets."
+    "notes": "Data-driven voxel streaming core in engine-core (voxel.ts): VoxelWorldDatabase (uint32 seed, generatorVersion, terrain params baseHeight/amplitude/seaLevel/biomeScale, block palette with id 0 = air) on the scene VoxelWorld anchor (exactly one anchor; VOX_DUPLICATE_WORLD refuses a second); chunks are 16x16x16, edited chunks stored as canonical palette-compressed records (sorted palette + LSB-first bit-packed indices, encode->decode->encode byte-identical) with seedFingerprint + SHA-256 checksum; seed/version/coordinate mismatches and forged records are refused by name at load (VOX_SEED_MISMATCH, VOX_VERSION_UNSUPPORTED, VOX_CHECKSUM_MISMATCH, VOX_COORDINATE_OUT_OF_RANGE), and seed/generator changes with edited chunks reject VOX_WORLD_ACTIVE unless explicitly reset. 5 voxel.* M0 commands (voxel.setWorld scene.admin; voxel.setBlock/setBlocks/clearChunkEdits/sessionStep scene.edit), idempotent by commandId; rejected commands leave the state hash unchanged; sessionStep receipts each editId exactly once in the appliedEdits ledger. Runtime VoxelSession simulates in fixed 1/60 steps: streaming plan (radius + hysteresis, nearest-first), budget-sliced meshing, fly movement (no observer block collision), DDA raycast mine/place intents (reach 8 blocks, water pass-through), core rejections recorded never swallowed; snapshot/restore re-derives resident chunks from seed + edited records and reproduces the same worldHash. @aether/voxel: objective tracker (mine/place/reach, exactly-once settlement, deep-validated against the appliedEdits ledger), HUD view model (buildVoxelHudView), integrity-hashed save slice (SHA-256 + deep validation, named VOXEL_SAVE_* refusals), deterministic objective autoBot (runVoxelObjectiveBot). Player voxel HUD renders only the HUD view (position, streaming readout, palette hotbar, objectives, target panel, latched settlement); settings.autoBot=voxel drives the bot. Editor VoxelPanel authors the world database and numeric block edits through M0 only (core rejections verbatim). Maturity: single-player voxel streaming runtime VERIFIED (VOX-01..15 software path); local autoBot VERIFIED (deterministic bot settles both samples via the player intent path, cross-runtime worldHash byte-identical); editor authoring VERIFIED (M0 revision evidence); player HUD + exported-player playthrough VERIFIED under SwiftShader; networked/competitive voxel play NOT VERIFIED (G13-Core + G13-Detection delivered, but no voxel competitive integration sample exists yet); GPU/real-device performance baseline is SwiftShader software rendering (docs/evidence/g6/) and streaming timing samples on this VM are CONTAMINATED-labelled (see streamingBaseline). Cross-runtime worldHash equality was measured byte-identical between Node and browser SwiftShader runs of both samples; that measurement does not extend to a claim of byte-identical determinism on other CPUs/engines (not established). Unsupported/not implemented: fluid simulation, light propagation, redstone-like logic, block physics/gravity, entities/mobs/combat, inventory/crafting, observer block collision, texture repeat on merged quads (UV stretch), 3D brush editing, same-screen multiplayer. Sample art is procedural, not 3A assets."
+  },
+  "anticheat": {
+    "package": "@aether/anticheat (packages/anticheat); integrated into @aether/multiplayer M34 server + Core Host IPC (mpAnticheat/mpAnticheatEvidence/mpAnticheatExport/mpAnticheatConfirmBan/mpAnticheatOverturn, scene.admin) + backend routes under /multiplayer/anticheat",
+    "defaultRuleSetVersion": "g13-rules-1.0.0",
+    "errorCodes": [
+      "AC_ACCEL",
+      "AC_BANNED",
+      "AC_BAN_CONFIRMED",
+      "AC_BORDERLINE_SPEED",
+      "AC_DAMAGE_CLAIM",
+      "AC_DEGRADED",
+      "AC_DETERMINISTIC_BAN",
+      "AC_DETERMINISTIC_KICK",
+      "AC_EVIDENCE_HASH_MISMATCH",
+      "AC_EVIDENCE_ORDER_BROKEN",
+      "AC_EXPIRED",
+      "AC_FIRE_RATE",
+      "AC_FORGED_HIT",
+      "AC_HIT_MISS",
+      "AC_HONEYPOT_AUX",
+      "AC_INTEGRITY_RATE_LIMIT",
+      "AC_NO_PENDING_BAN",
+      "AC_OBSERVE",
+      "AC_OVERTURNED",
+      "AC_RATE_LIMITED",
+      "AC_REPLAY",
+      "AC_REWIND",
+      "AC_RISK_BAN_REVIEW",
+      "AC_RISK_KICK",
+      "AC_RISK_WARN",
+      "AC_RULESET_HASH_MISMATCH",
+      "AC_RULESET_MISSING",
+      "AC_SEQ_GAP",
+      "AC_SPEED",
+      "AC_TELEPORT",
+      "AC_UNAUTHORIZED",
+      "AC_UNKNOWN_WEAPON",
+      "AC_WARN",
+      "AC_ILLEGAL_ACTION",
+      "AC_INPUT_RANGE",
+      "AC_FORGED_CHECKPOINT"
+    ],
+    "dispositionLadder": [
+      "observe",
+      "warn",
+      "rate-limit",
+      "kick",
+      "ban-pending-review",
+      "ban"
+    ],
+    "healthStates": [
+      "HEALTHY",
+      "DEGRADED",
+      "DISABLED"
+    ],
+    "authority": "M34 Core Host remains the sole authority (M0 scene writes + authoritative simulation); anti-cheat gates intents pre-simulation and audits outcomes post-simulation, never a second authority. Movement validated against authoritative baseline (speed/accel/teleport, borderline flagged); shots recomputed with bounded rewind (fire.maxRewindMs), fire-rate gate, geometric hit test, server-table damage only, server-derived spread. Disposition binds to player identity (name:<name> on LAN host), surviving reconnects and restarts (evidence + bans persisted beside the scene).",
+    "detection": "deterministic/integrity counters, borderline-move ratio, aim snap (angle jump + hit window), aim angular-velocity p95, hit-rate z-test vs configured baseline; weighted multi-class risk (deterministic 40, aim 25, integrity 20, hitrate 15, movement 10, honeypot 5); statistical risk caps at kick; ban only via deterministic count >= deterministicBanAt or admin confirmBan of pending-review (risk >= riskBanReviewAt across >=2 classes); honeypot auxiliary only, never beyond warn alone",
+    "evidence": "append-only SHA-256 hash chain; records bind ruleSetVersion+ruleSetHash, inputSeqRange, authoritativeStateHash, metrics, verdict, optional replay payload; replayEvidencePackage verifies per-record self-hashes + id monotonicity and recomputes movement/shot verdicts independently (appeal path); tamper breaks self-hash (AC_EVIDENCE_HASH_MISMATCH)",
+    "culling": "per-viewer pre-send culling of frames/snapshots (hidden omitted, partial field-whitelisted), distance culling via anticheatViewRadius + game-registered entityVisibilityOf, scene-delta filtering for hidden entities; scanForLeaks deep-scans outbound payloads for forbidden ids/fields/values",
+    "competitiveSeed": "generateCompetitiveSeed() from crypto.getRandomValues (uint32), fails closed without a cryptographic source; seeds/RNG state never sent to clients",
+    "perfBaseline": "AC-T23 (shared VM, accepted path, load uncontrolled, order-of-magnitude only): 10k intent checks ~106ms, 10k movement checks ~12ms, cull 100x500 entities ~80ms; reject paths cost more (evidence append + disposition); GPU/real-device NOT VERIFIED",
+    "detectionMetrics": "AC-T14/T15 synthetic samples: aimbot flagged 20/20; pro-player false-ban 0/20, false-kick 0/20 (sample metrics, not a claim about arbitrary real cheats)",
+    "notes": "Server-side anti-cheat for M34-hosted games; NOT kernel-level, no client-machine inspection. G13-Core VERIFIED (recomputation, integrity, culling+leak scans, evidence+appeal replay, fail-closed health; AC-T01..T13/T17..T24 + M34 integration + browser AC-T27 software path). G13-Detection VERIFIED within stated synthetic metrics. Editor AnticheatPanel (health/rules/dispositions/evidence, confirm-ban/overturn/export, zh/en parity) exercised in browser E2E AC-T27; player notices generic (no detection details). LAN-host integration evidence: G4 cards AC-T25 (full Ember Duel under gate, forged/replayed intents zero-change rejected, 58 projection leak scans clean), G5 racing AC-T26 (full Harbor Loop under gate, forged finish/replay/amplified input rejected, server-derived standings). Public-internet deployment (TLS/NAT/matchmaking/cross-server bans/account identity), ML detection, spectator delay NOT VERIFIED (TD-047). Claims of eliminating aim assistance entirely are not made."
   },
   "agentIntegration": {
     "protocol": "Model Context Protocol (MCP), stdio transport",
@@ -9234,6 +9377,7 @@
         "@aether/providers"
       ],
       "@aether/multiplayer": [
+        "@aether/anticheat",
         "@aether/engine-core"
       ],
       "@aether/perf-lab": [
@@ -9460,10 +9604,40 @@
         "limits": "SwiftShader software rendering only (baseline avg 74.92ms / p95 131.4ms frame, 132 draws — a baseline, not a performance pass). Cross-runtime hash equality measured Node<->browser SwiftShader; not a claim of byte-identical determinism on other CPUs/engines."
       },
       {
-        "area": "racing networked/competitive (multiplayer races, ranked/competitive maturity)",
+        "area": "racing LAN-host competitive integration under G13 gate (AC-T26)",
+        "status": "VERIFIED",
+        "evidence": "tests/e2e-g13-anticheat.mts AC-T26: full Harbor Loop race under the anticheat gate (1736 steps), forged finish claim + replayed input batch + amplified input rejected, standings server-derived; docs/evidence/g13/",
+        "limits": "LAN-host scope only (M34 Core Host). Public-internet competitive racing remains NOT VERIFIED (next area). Movement audit in the harness used the on-foot default ruleset; racing deployments raise maxSpeed in their rule set."
+      },
+      {
+        "area": "racing public-internet competitive (ranked maturity, public deployment)",
         "status": "NOT VERIFIED",
-        "evidence": "No networked racing implementation exists; RACE-16 asserts this explicit NOT VERIFIED registration and the absence of any positive competitive claim",
-        "limits": "Pending G13-Core + G13-Detection + specialized attack tests; competitive maturity must not exceed G13 integration maturity. M34 cooperative multiplayer regression passing does not upgrade this registration."
+        "evidence": "RACE-16 asserts this explicit NOT VERIFIED registration and the absence of any unscoped competitive claim",
+        "limits": "Public deployment (TLS/NAT/matchmaking/account identity/cross-server bans) not implemented or verified (TD-047). Competitive maturity must not exceed G13 integration maturity."
+      },
+      {
+        "area": "cards LAN-host competitive integration under G13 gate (AC-T25)",
+        "status": "VERIFIED",
+        "evidence": "tests/e2e-g13-anticheat.mts AC-T25: full Ember Duel match under the anticheat gate with server-entropy seed (58 actions), forged opponent-card play + replayed intent rejected with zero state change, 58 projection leak scans clean; docs/evidence/g13/",
+        "limits": "LAN-host scope only. Collusion and timing side channels not separately modelled; public-internet competitive play NOT VERIFIED (TD-047)."
+      },
+      {
+        "area": "anticheat core (server recomputation, input integrity, culling, evidence chain, fail-closed health)",
+        "status": "VERIFIED",
+        "evidence": "packages/anticheat/test/ (28); packages/multiplayer/test/anticheat.test.ts (7 integration); tests/e2e-g13-anticheat.mts AC-T01..T13/T17..T24 ALL PASS; tests/e2e-g13-browser.mts AC-T27 PASS; docs/evidence/g13/",
+        "limits": "Software path on LAN host scope. Kernel-level protection not provided. Public deployment NOT VERIFIED (TD-047)."
+      },
+      {
+        "area": "anticheat detection (anomaly scoring, graded disposition, appeal replay)",
+        "status": "VERIFIED",
+        "evidence": "AC-T14 aimbot sample flagged 20/20; AC-T15 pro-player false-ban 0/20, false-kick 0/20; AC-T17 ladder evidence-bound; AC-T18 appeal replay reproduces verdicts",
+        "limits": "Synthetic sample metrics only — not a claim about arbitrary real cheat tools (TD-047(2)). Statistical risk caps at kick; soft-lock handled statistically, never claimed eradicated."
+      },
+      {
+        "area": "anticheat public-internet deployment (TLS/NAT/matchmaking/account identity/cross-server bans)",
+        "status": "NOT VERIFIED",
+        "evidence": "No public deployment exists; TD-047 registers the gap",
+        "limits": "LAN-host identity binding (name:<name>) only. High-concurrency and real-device performance NOT VERIFIED."
       },
       {
         "area": "racing GPU/real-device performance and runs",
@@ -9499,7 +9673,7 @@
         "area": "rts networked/competitive (multiplayer matches, ranked/competitive maturity)",
         "status": "NOT VERIFIED",
         "evidence": "No networked RTS implementation exists; RTS-17 asserts this explicit NOT VERIFIED registration and the absence of any positive competitive claim",
-        "limits": "Pending G13-Core + G13-Detection + specialized attack tests; competitive maturity must not exceed G13 integration maturity. M34 cooperative multiplayer regression passing does not upgrade this registration."
+        "limits": "G13-Core + G13-Detection delivered (2026-12-08) but no RTS competitive integration sample exists yet; G4/G5 integration evidence must not be borrowed. M34 cooperative multiplayer regression passing does not upgrade this registration."
       },
       {
         "area": "rts GPU/real-device performance and runs",
@@ -9535,7 +9709,7 @@
         "area": "voxel networked/competitive (multiplayer worlds, ranked/competitive maturity)",
         "status": "NOT VERIFIED",
         "evidence": "No networked voxel implementation exists; VOX-15 asserts this explicit NOT VERIFIED registration and the absence of any positive competitive claim",
-        "limits": "Pending G13-Core + G13-Detection + specialized attack tests; competitive maturity must not exceed G13 integration maturity. M34 cooperative multiplayer regression passing does not upgrade this registration."
+        "limits": "G13-Core + G13-Detection delivered (2026-12-08) but no voxel competitive integration sample exists yet. M34 cooperative multiplayer regression passing does not upgrade this registration."
       },
       {
         "area": "voxel GPU/real-device performance and runs",
@@ -9596,7 +9770,7 @@
     "commands": 111,
     "components": 34,
     "scriptNodes": 64,
-    "backendRoutes": 117,
+    "backendRoutes": 122,
     "generators": 7
   }
 }

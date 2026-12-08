@@ -54,6 +54,8 @@ export class MultiplayerClient {
   private avatarBuffers = new Map<string, AvatarSample[]>();
   private predicted: { pos: Vec3; input: { dirX: number; dirZ: number; sprint?: boolean }; atMs: number } | null = null;
   private eventCbs: ((e: SessionEvent) => void)[] = [];
+  private errorCbs: ((e: { code: string; message: string }) => void)[] = [];
+  private kickedCbs: ((reason: string) => void)[] = [];
   private frameCbs: ((f: FrameMessage) => void)[] = [];
   private closeCbs: (() => void)[] = [];
   private closed = false;
@@ -139,6 +141,12 @@ export class MultiplayerClient {
   get win(): boolean { return this.session?.win ?? false; }
 
   onEvent(cb: (e: SessionEvent) => void): void { this.eventCbs.push(cb); }
+
+  /** Server error notices (incl. anti-cheat AC_* codes). Messages are
+   *  deliberately generic — detection details never reach clients. */
+  onError(cb: (e: { code: string; message: string }) => void): void { this.errorCbs.push(cb); }
+
+  onKicked(cb: (reason: string) => void): void { this.kickedCbs.push(cb); }
   onFrame(cb: (f: FrameMessage) => void): void { this.frameCbs.push(cb); }
   onClose(cb: () => void): void { this.closeCbs.push(cb); }
 
@@ -170,7 +178,7 @@ export class MultiplayerClient {
     const seq = ++this.seq;
     return new Promise((resolve, reject) => {
       this.pending.set(idemKey, { resolve, reject });
-      this.transmit(seq, idemKey, JSON.stringify({ type: 'intent', seq, idemKey, kind, payload }));
+      this.transmit(seq, idemKey, JSON.stringify({ type: 'intent', seq, idemKey, kind, payload, clientTimeMs: this.now() }));
       setTimeout(() => {
         if (this.pending.delete(idemKey)) reject(new Error(`intent ${kind} timeout`));
       }, 15000);
@@ -190,7 +198,7 @@ export class MultiplayerClient {
     const idemKey = this.nextIdem();
     const seq = ++this.seq;
     this.transmit(seq, idemKey, JSON.stringify({
-      type: 'intent', seq, idemKey, kind: 'move',
+      type: 'intent', seq, idemKey, kind: 'move', clientTimeMs: this.now(),
       payload: { dirX: nx, dirZ: nz, ...(sprint ? { sprint } : {}), ...(yaw !== undefined ? { yaw } : {}) },
     }));
     // Local prediction: integrate own avatar immediately; reconciled on frames.
@@ -329,12 +337,14 @@ export class MultiplayerClient {
         return;
       case 'error': {
         this.lastError = `${msg.code}: ${msg.message}`;
+        for (const cb of this.errorCbs) cb({ code: msg.code, message: msg.message });
         const rejecter = this.joinRejecter;
         if (rejecter) { this.joinRejecter = null; this.welcomeWaiter = null; rejecter(new Error(this.lastError)); }
         return;
       }
       case 'kicked':
         this.kickedReason = msg.reason;
+        for (const cb of this.kickedCbs) cb(msg.reason);
         return;
     }
   }

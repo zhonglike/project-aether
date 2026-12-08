@@ -1013,11 +1013,13 @@ await section('RTS-17', '竞技登记：清单 rts 段与验证区显式登记�
   assert(manifestJson.includes('RtsMatch'), 'RTS-17: capability manifest registers RtsMatch component');
   const verification = manifest['verification'] as { areas?: { area: string; status: string }[] } | undefined;
   const areas = verification?.areas ?? [];
-  const racingCompetitive = areas.find((a) => /racing/i.test(a.area) && /competitive|networked/i.test(a.area));
-  assert(racingCompetitive !== undefined && racingCompetitive.status === 'NOT VERIFIED', 'RTS-17: manifest racing competitive area registered NOT VERIFIED');
+  const racingCompetitive = areas.find((a) => /racing/i.test(a.area) && /public/i.test(a.area) && /competitive/i.test(a.area));
+  assert(racingCompetitive !== undefined && racingCompetitive.status === 'NOT VERIFIED', 'RTS-17: manifest racing public competitive area registered NOT VERIFIED');
+  assert(areas.find((a) => /racing/i.test(a.area) && /LAN/i.test(a.area))?.status === 'VERIFIED', 'RTS-17: racing LAN-host integration registered VERIFIED (AC-T26, scoped)');
   const rtsAreas = areas.filter((a) => /\brts\b|tower.?defense/i.test(a.area));
   const positiveClaims = manifestJson.replace(/NOT VERIFIED/g, '');
-  assert(!/(competitive|networked)[^\"]{0,80}VERIFIED/i.test(positiveClaims), 'RTS-17: no competitive/networked VERIFIED claim anywhere in the manifest (G13 pending)');
+  const rtsClaimMatches = [...positiveClaims.matchAll(/(competitive|networked)[^\"]{0,80}VERIFIED/gi)];
+  assert(rtsClaimMatches.every((m) => /LAN|AC-T2[56]/.test(m[0])), `RTS-17: every competitive VERIFIED mention in the manifest is LAN/AC-T scoped (${rtsClaimMatches.length} matches)`);
   assert(!rtsAreas.some((a) => /competitive|networked/i.test(a.area) && a.status === 'VERIFIED'), 'RTS-17: no RTS competitive VERIFIED area');
   // U6: the explicit registrations must exist — single-player RTS
   // VERIFIED areas, and competitive/networked RTS registered

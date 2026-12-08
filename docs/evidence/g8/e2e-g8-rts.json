@@ -130,7 +130,7 @@
       "logEntries": 20,
       "totalCalls": 3226,
       "events": 654,
-      "wallMs": 106201,
+      "wallMs": 59886,
       "pass": true
     },
     "RTS-11": {
@@ -173,7 +173,7 @@
         "towersBuilt": 8,
         "upgradesApplied": 7,
         "matchHash": "5c206e6b7069438a6794f29fa25dcc966ea2265ed0d17216e3766b133888f9bb",
-        "wallMs": 106201
+        "wallMs": 59886
       },
       "frost": {
         "outcome": "won",
@@ -185,7 +185,7 @@
         "towersBuilt": 7,
         "upgradesApplied": 6,
         "matchHash": "e033eae0817438fd5984907cba93b37d6908e3f7bcea006a273de43b1e8a3d0d",
-        "wallMs": 98445
+        "wallMs": 44633
       },
       "sharedIds": 0,
       "pass": true
@@ -222,10 +222,10 @@
     },
     "RTS-15": {
       "tier100": {
-        "cpuMedianMs": 14.646,
-        "cpuMaxMs": 24.511,
-        "wallMedianMs": 72.723,
-        "wallMaxMs": 303.147,
+        "cpuMedianMs": 14.207,
+        "cpuMaxMs": 36.473,
+        "wallMedianMs": 16.664,
+        "wallMaxMs": 101.667,
         "maxAlive": 100,
         "samples": 82,
         "steps": 160,
@@ -233,10 +233,10 @@
         "dualRunHashEqual": true
       },
       "tier300": {
-        "cpuMedianMs": 58.847,
-        "cpuMaxMs": 85.899,
-        "wallMedianMs": 198.124,
-        "wallMaxMs": 597.473,
+        "cpuMedianMs": 60.942,
+        "cpuMaxMs": 91.243,
+        "wallMedianMs": 163.518,
+        "wallMaxMs": 285.82,
         "maxAlive": 300,
         "samples": 92,
         "steps": 340,
@@ -261,7 +261,7 @@
       "pass": true
     },
     "RTS-17": {
-      "manifestCommands": 106,
+      "manifestCommands": 111,
       "hasRtsSection": true,
       "rtsVerificationAreas": [
         {
@@ -292,7 +292,7 @@
           "area": "rts networked/competitive (multiplayer matches, ranked/competitive maturity)",
           "status": "NOT VERIFIED",
           "evidence": "No networked RTS implementation exists; RTS-17 asserts this explicit NOT VERIFIED registration and the absence of any positive competitive claim",
-          "limits": "Pending G13-Core + G13-Detection + specialized attack tests; competitive maturity must not exceed G13 integration maturity. M34 cooperative multiplayer regression passing does not upgrade this registration."
+          "limits": "G13-Core + G13-Detection delivered (2026-12-08) but no RTS competitive integration sample exists yet; G4/G5 integration evidence must not be borrowed. M34 cooperative multiplayer regression passing does not upgrade this registration."
         },
         {
           "area": "rts GPU/real-device performance and runs",

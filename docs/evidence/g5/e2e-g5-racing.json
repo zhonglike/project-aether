@@ -38,8 +38,8 @@
     "perf": {
       "scene": "Harbor Loop, 4 cars, laps=2 (session.step = physics + core commands; AI driver compute excluded)",
       "steps": 2946,
-      "meanMsPerStep": 6.477,
-      "p95MsPerStep": 6.568,
+      "meanMsPerStep": 1.909,
+      "p95MsPerStep": 1.644,
       "environment": "VM ~1.5 shared cores, pure simulation cost (no rendering)"
     },
     "RACE-02": {
@@ -224,14 +224,14 @@
       }
     },
     "RACE-16": {
-      "manifestCommands": 94,
+      "manifestCommands": 111,
       "hasRacingSection": true,
       "racingVerificationAreas": [
         {
           "area": "racing single-player runtime (raycast vehicle + tuning bounds, ordered checkpoints, laps, pause/respawn/settle, deterministic replay, M0 authority, M18/M28 exact restore, save integrity)",
           "status": "VERIFIED",
-          "evidence": "packages/engine-core/test/racing.test.ts (61 tests); packages/physics/test/ vehicle suite (9); packages/racing/test/ (16); packages/runtime/test/ racing session suite (11); tests/e2e-g5-racing.mts RACE-01..16 ALL PASS; docs/evidence/g5/",
-          "limits": "Software path only. Snapshot restore vs uninterrupted run may diverge at float level (Rapier contact caches not restored; twin restores agree exactly). Aerodynamic drag is a model constant, not a tuning field. Race event log capped at 512 (pruned count kept; WAL is the audit record)."
+          "evidence": "packages/engine-core/test/racing.test.ts (61 tests); packages/physics/test/ vehicle suite (11, incl. world-snapshot bit-exact restore); packages/racing/test/ (18); packages/runtime/test/ racing session suite (12, incl. restore continuity vs uninterrupted run); tests/e2e-g5-racing.mts RACE-01..16 ALL PASS; tests/e2e-g5-continuity.mts 8/8 verbatim, zero float deviation; docs/evidence/g5/",
+          "limits": "Software path only. Snapshot restore is bit-exact vs uninterrupted runs on the same Rapier build (world-snapshot restore; TD-044(4) continuity verification 8/8 verbatim, zero float deviation); legacy snapshots without physics bytes restore via legacy-rebuild without a continuity guarantee. Aerodynamic drag is a model constant, not a tuning field. Race event log capped at 512 (pruned count kept; WAL is the audit record)."
         },
         {
           "area": "racing AI opponents (AiView isolation, legal finishes)",
@@ -252,10 +252,16 @@
           "limits": "SwiftShader software rendering only (baseline avg 74.92ms / p95 131.4ms frame, 132 draws — a baseline, not a performance pass). Cross-runtime hash equality measured Node<->browser SwiftShader; not a claim of byte-identical determinism on other CPUs/engines."
         },
         {
-          "area": "racing networked/competitive (multiplayer races, ranked/competitive maturity)",
+          "area": "racing LAN-host competitive integration under G13 gate (AC-T26)",
+          "status": "VERIFIED",
+          "evidence": "tests/e2e-g13-anticheat.mts AC-T26: full Harbor Loop race under the anticheat gate (1736 steps), forged finish claim + replayed input batch + amplified input rejected, standings server-derived; docs/evidence/g13/",
+          "limits": "LAN-host scope only (M34 Core Host). Public-internet competitive racing remains NOT VERIFIED (next area). Movement audit in the harness used the on-foot default ruleset; racing deployments raise maxSpeed in their rule set."
+        },
+        {
+          "area": "racing public-internet competitive (ranked maturity, public deployment)",
           "status": "NOT VERIFIED",
-          "evidence": "No networked racing implementation exists; RACE-16 asserts this explicit NOT VERIFIED registration and the absence of any positive competitive claim",
-          "limits": "Pending G13-Core + G13-Detection + specialized attack tests; competitive maturity must not exceed G13 integration maturity. M34 cooperative multiplayer regression passing does not upgrade this registration."
+          "evidence": "RACE-16 asserts this explicit NOT VERIFIED registration and the absence of any unscoped competitive claim",
+          "limits": "Public deployment (TLS/NAT/matchmaking/account identity/cross-server bans) not implemented or verified (TD-047). Competitive maturity must not exceed G13 integration maturity."
         },
         {
           "area": "racing GPU/real-device performance and runs",

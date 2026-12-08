@@ -67,6 +67,8 @@ export interface IntentMessage {
   idemKey: string;
   kind: IntentKind;
   payload: IntentPayload;
+  /** Client clock at send time (G13 expiry check; server clock stays authoritative). */
+  clientTimeMs?: number;
 }
 
 export interface PingMessage { type: 'ping'; t: number }
@@ -208,6 +210,7 @@ export function parseClientMessage(raw: string): ParseResult<ClientMessage> {
     case 'intent': {
       if (!Number.isInteger(v['seq']) || (v['seq'] as number) < 1) return { ok: false, code: MP_ERR.MALFORMED, message: 'intent.seq must be a positive integer' };
       if (!isBoundedString(v['idemKey'], 128)) return { ok: false, code: MP_ERR.MALFORMED, message: 'intent.idemKey must be a 1..128 char string' };
+      if (v['clientTimeMs'] !== undefined && !isFiniteNum(v['clientTimeMs'])) return { ok: false, code: MP_ERR.MALFORMED, message: 'intent.clientTimeMs must be a finite number' };
       const kind = v['kind'];
       if (!['move', 'interact', 'edit', 'rpc'].includes(kind as string)) return { ok: false, code: MP_ERR.MALFORMED, message: 'intent.kind invalid' };
       const p = v['payload'];

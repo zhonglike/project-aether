@@ -64,6 +64,21 @@ export class PlayerMultiplayer {
       else if (e.kind === 'win') this.toast('合作通关！');
       else if (e.kind === 'door') this.toast('门的状态变化了');
     });
+    client.onError((e) => {
+      // Anti-cheat disposition notices: deliberately generic wording.
+      // The server never sends detection details; the player only
+      // learns the disposition level and that evidence is recorded.
+      if (e.code === 'AC_WARN') this.toast('服务器提示：检测到异常操作，已记录；继续违规将升级处置');
+      else if (e.code === 'AC_BANNED') {
+        this.intentionalClose = true;
+        this.toast('该身份已被服务器封禁，无法加入');
+      } else if (e.code === 'AC_DEGRADED') this.toast('服务器反作弊系统降级中，竞技模式暂时关闭');
+      else if (e.code.startsWith('AC_')) this.toast('服务器拒绝了该操作（反作弊校验）');
+    });
+    client.onKicked(() => {
+      this.intentionalClose = true;
+      this.toast('你已被服务器移出对局（处置记录已保存，可向服主申诉）');
+    });
     client.onClose(() => {
       if (!this.intentionalClose) void this.reconnect();
     });
