@@ -1284,6 +1284,7 @@ async function main(): Promise<void> {
           anticheat: {
             competitive: params['anticheatCompetitive'] === true,
             viewRadius: typeof params['anticheatViewRadius'] === 'number' ? params['anticheatViewRadius'] : 0,
+            ...(params['anticheatRules'] !== undefined ? { rules: params['anticheatRules'] } : {}),
           },
         });
         audits.push({ event: 'multiplayer.start-ipc', actor });

@@ -1,0 +1,21 @@
+{
+  "evidenceClass": "local-real (SwiftShader headless Chrome; GPU NOT VERIFIED)",
+  "checks": [
+    "scene built via public API",
+    "competitive host up, anticheat HEALTHY (rules g13-rules-1.0.0)",
+    "honest client joined",
+    "cheat client joined (first session)",
+    "cheat received generic AC_WARN before kick (no detection details)",
+    "cheat kicked after 3 deterministic violations",
+    "rejoin refused with AC_BANNED after cumulative violations (disposition survived reconnects)",
+    "ban persisted with intact evidence chain (12 records)",
+    "honest client unaffected by cheat dispositions",
+    "exported evidence package replays independently (12 conclusions)",
+    "browser player under banned name refused with AC_BANNED",
+    "AnticheatPanel shows health, disposition and evidence",
+    "appeal overturn lifted the ban (server state)",
+    "player rejoined after appeal overturn"
+  ],
+  "replayConclusions": 12,
+  "failures": []
+}

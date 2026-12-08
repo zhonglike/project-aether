@@ -233,10 +233,22 @@ export class AntiCheatEngine {
     return cullEntities(entities, viewerId, visibilityOf, partialFields);
   }
 
+  private decisionWatermarks = new Map<string, string>();
+
   private maybeDispose(sessionId: string, playerId: string): void {
     // No findings => no evidence spam: only decide when something was detected.
     const { score, findings } = this.detection.riskScore(playerId);
-    if (score === 0 && findings.length === 0 && this.detection.deterministicCount(playerId) === 0) return;
+    const det = this.detection.deterministicCount(playerId);
+    if (score === 0 && findings.length === 0 && det === 0) return;
+    // Decide only when the detection signature changed since the last
+    // decision. Without this, the periodic sweep re-decides (and
+    // re-executes) the same disposition every tick: warn-level players
+    // get warning/evidence spam, and a kicked identity rejoining is
+    // re-kicked by the sweep before it can commit a new violation, so
+    // cumulative escalation to the ban threshold could never happen.
+    const signature = `${det}|${score}|${findings.map((f) => `${f.metric}=${f.value}`).join(';')}`;
+    if (this.decisionWatermarks.get(playerId) === signature) return;
+    this.decisionWatermarks.set(playerId, signature);
     const decision = this.disposition.decide(sessionId, playerId, this.detection);
     if (decision.action !== 'observe') this.pendingActions.push(decision);
   }

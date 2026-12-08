@@ -222,10 +222,28 @@ export class MultiplayerServer {
       evidenceRecords: this.ac.evidence.all().length,
       evidenceChainOk: this.ac.evidence.verify().ok,
       bannedNames: [...this.bannedNames],
-      dispositions: this.sessions.all().map((s) => {
-        const st = this.ac!.disposition.stateOf(this.acId(s));
-        return { playerId: s.playerId, acId: this.acId(s), name: s.name, level: st.level, banned: st.banned, pendingReview: st.pendingReview };
-      }),
+      dispositions: (() => {
+        // Every identity with evidence or a ban, not only live
+        // sessions — offline banned players must stay administrable
+        // (appeal/overturn) from the panel.
+        const byAcId = new Map<string, { playerId: string | null; acId: string; name: string; level: string; banned: boolean; pendingReview: boolean; online: boolean }>();
+        for (const s of this.sessions.all()) {
+          const st = this.ac!.disposition.stateOf(this.acId(s));
+          byAcId.set(this.acId(s), { playerId: s.playerId, acId: this.acId(s), name: s.name, level: st.level, banned: st.banned, pendingReview: st.pendingReview, online: true });
+        }
+        for (const r of this.ac.evidence.all()) {
+          if (byAcId.has(r.playerId)) continue;
+          const st = this.ac!.disposition.stateOf(r.playerId);
+          byAcId.set(r.playerId, { playerId: null, acId: r.playerId, name: r.playerId.replace(/^name:/, ''), level: st.level, banned: st.banned, pendingReview: st.pendingReview, online: false });
+        }
+        for (const name of this.bannedNames) {
+          const acId = `name:${name}`;
+          if (byAcId.has(acId)) continue;
+          const st = this.ac!.disposition.stateOf(acId);
+          byAcId.set(acId, { playerId: null, acId, name, level: st.level, banned: true, pendingReview: st.pendingReview, online: false });
+        }
+        return [...byAcId.values()];
+      })(),
     };
   }
 
@@ -250,7 +268,9 @@ export class MultiplayerServer {
     if (!this.ac) return null;
     const decision = this.ac.overturn('admin', playerId, adminActor, note);
     const s = this.sessionByAcId(playerId);
-    if (s && this.bannedNames.delete(s.name)) this.persistBans();
+    // Identity-bound: clear the ban even when the identity is offline.
+    const name = playerId.startsWith('name:') ? playerId.slice(5) : s?.name;
+    if (name && this.bannedNames.delete(name)) this.persistBans();
     this.logAudit('anticheat.overturn', `${playerId} by ${adminActor}: ${note}`, 'ok', s);
     return decision;
   }
@@ -280,7 +300,7 @@ export class MultiplayerServer {
       if (action.action === 'warn' || action.action === 'rate-limit') {
         for (const cs of this.conns.values()) {
           if (cs.session?.sessionId === s.sessionId) {
-            this.send(cs, { type: 'error', code: 'AC_WARN', message: `anti-cheat warning (${action.reasonCode}); continued violations escalate` });
+            this.send(cs, { type: 'error', code: 'AC_WARN', message: 'anti-cheat warning: abnormal behavior recorded; continued violations escalate' });
           }
         }
       } else if (action.action === 'kick' || action.action === 'ban-pending-review') {
@@ -494,10 +514,16 @@ export class MultiplayerServer {
     // A kicked/removed session must not apply further intents during the close grace period.
     if (this.sessions.get(session.sessionId) !== session) return;
     if (this.ac) {
-      const pre = this.ac.preCheckIntent(session.sessionId, this.acId(session), {
-        kind: msg.kind, role: session.role, seq: msg.seq,
-        ...(msg.clientTimeMs !== undefined ? { clientTimeMs: msg.clientTimeMs } : {}),
-      });
+      // M34 revocation precedence: a revoked (demoted-to-spectator)
+      // session's non-move intents must surface MP_PERMISSION_REVOKED
+      // from applyIntent, not AC_UNAUTHORIZED from the gate. Skip
+      // the gate for that case; applyIntent rejects + audits.
+      const pre = session.revoked && msg.kind !== 'move'
+        ? { ok: true as const }
+        : this.ac.preCheckIntent(session.sessionId, this.acId(session), {
+          kind: msg.kind, role: session.role, seq: msg.seq,
+          ...(msg.clientTimeMs !== undefined ? { clientTimeMs: msg.clientTimeMs } : {}),
+        });
       if (!pre.ok) {
         this.logAudit('anticheat.intent-rejected', `${pre.code} ${pre.detail}`, 'rejected', session);
         this.send(cs, { type: 'intentResult', seq: msg.seq, idemKey: msg.idemKey, status: 'rejected', code: pre.code, message: pre.detail });

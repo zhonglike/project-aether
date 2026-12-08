@@ -241,7 +241,50 @@ export const apiClient = {
     api<{ ok: boolean }>(`/api/scenes/${sceneId}/multiplayer/revoke`, { method: 'POST', body: JSON.stringify({ sessionId }) }),
   mpLog: (sceneId: string, limit = 100) =>
     api<{ ok: boolean; entries: MpAuditEntry[] }>(`/api/scenes/${sceneId}/multiplayer/log?limit=${limit}`),
+  mpAnticheat: (sceneId: string) =>
+    api<{ ok: boolean; anticheat: AnticheatStatus }>(`/api/scenes/${sceneId}/multiplayer/anticheat`),
+  mpAnticheatEvidence: (sceneId: string, limit = 100) =>
+    api<{ ok: boolean; entries: AnticheatEvidenceEntry[] }>(`/api/scenes/${sceneId}/multiplayer/anticheat/evidence?limit=${limit}`),
+  mpAnticheatExport: (sceneId: string, playerId: string) =>
+    api<{ ok: boolean; package: unknown }>(`/api/scenes/${sceneId}/multiplayer/anticheat/export`, { method: 'POST', body: JSON.stringify({ playerId }) }),
+  mpAnticheatConfirmBan: (sceneId: string, playerId: string) =>
+    api<{ ok: boolean }>(`/api/scenes/${sceneId}/multiplayer/anticheat/confirm-ban`, { method: 'POST', body: JSON.stringify({ playerId }) }),
+  mpAnticheatOverturn: (sceneId: string, playerId: string, note?: string) =>
+    api<{ ok: boolean }>(`/api/scenes/${sceneId}/multiplayer/anticheat/overturn`, { method: 'POST', body: JSON.stringify({ playerId, ...(note ? { note } : {}) }) }),
 };
+
+export interface AnticheatDisposition {
+  playerId: string | null;
+  acId: string;
+  name: string;
+  level: string;
+  banned: boolean;
+  pendingReview: boolean;
+  online: boolean;
+}
+
+export interface AnticheatStatus {
+  enabled: boolean;
+  health?: string;
+  competitiveAllowed?: boolean;
+  competitive?: boolean;
+  ruleSetVersion?: string | null;
+  errors?: string[];
+  evidenceRecords?: number;
+  evidenceChainOk?: boolean;
+  bannedNames?: string[];
+  dispositions?: AnticheatDisposition[];
+}
+
+export interface AnticheatEvidenceEntry {
+  id: string;
+  atMs: number;
+  playerId: string;
+  kind: string;
+  verdict: string;
+  ruleSetVersion: string;
+  metrics?: Record<string, unknown>;
+}
 
 export interface MpStartBody {
   tcpPort?: number;
@@ -250,6 +293,9 @@ export interface MpStartBody {
   maxPlayers?: number;
   hostPlayerName?: string;
   transports?: string[];
+  anticheatCompetitive?: boolean;
+  anticheatViewRadius?: number;
+  anticheatRules?: Record<string, unknown>;
 }
 
 export interface MpPlayerInfo {

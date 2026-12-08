@@ -124,6 +124,16 @@ describe('G13 M34 integration', () => {
     expect(server.auditLog().some((a) => a.kind === 'anticheat.disposition')).toBe(true);
   });
 
+  it('M34 revocation precedence: revoked edit surfaces MP_PERMISSION_REVOKED, not AC_UNAUTHORIZED', async () => {
+    const { server } = await startAcServer();
+    const c = await RawClient.join(server, 'Revokee');
+    const sessionId = (server.status().players as { sessionId: string; name: string }[]).find((p) => p.name === 'Revokee')!.sessionId;
+    await server.revoke(sessionId);
+    c.intent('edit', { commandType: 'component.set', params: {} });
+    await waitFor(() => c.results().length > 0, 8000, 'edit result');
+    expect(c.results().at(-1)!['code']).toBe('MP_PERMISSION_REVOKED');
+  });
+
   it('AC-T05: replayed seq with forged idemKey records AC_REPLAY', async () => {
     const { server } = await startAcServer();
     const c = await RawClient.join(server, 'Replayer');

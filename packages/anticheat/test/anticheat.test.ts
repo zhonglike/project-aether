@@ -314,3 +314,24 @@ describe('engine facade', () => {
     expect(engine.healthStatus().state).toBe('HEALTHY');
   });
 });
+
+describe('G13 disposition watermark (sweep re-decision guard)', () => {
+  it('sweep does not re-decide an unchanged signature; escalation accumulates across rejoins', () => {
+    let now = 100_000;
+    const ac = new AntiCheatEngine({ now: () => now });
+    const S = 's'; const P = 'repeat';
+    ac.checkMovement(S, P, { x: 0, y: 0, z: 0 }, 1);
+    for (let i = 0; i < 3; i++) { now += 100; ac.checkMovement(S, P, { x: 900 + i, y: 0, z: 0 }, i + 2); }
+    expect(ac.disposition.stateOf(P).level).toBe('kick');
+    const recordsAfterKick = ac.evidence.all().length;
+    const actionsAfterKick = ac.drainActions().length;
+    // Rejoin + sweeps with no new violations: no re-decision, no spam.
+    for (let i = 0; i < 5; i++) { now += 50; ac.sweep(S, [P]); }
+    expect(ac.evidence.all().length).toBe(recordsAfterKick);
+    expect(ac.drainActions().length).toBe(0);
+    expect(actionsAfterKick).toBeGreaterThan(0);
+    // New violations accumulate to the ban threshold.
+    for (let i = 0; i < 3; i++) { now += 100; ac.checkMovement(S, P, { x: 2000 + i, y: 0, z: 0 }, i + 10); }
+    expect(ac.disposition.isBanned(P)).toBe(true);
+  });
+});
