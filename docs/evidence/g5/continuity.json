@@ -4,7 +4,7 @@
     "preFixResult": "docs/evidence/g5/continuity-prefix.json — pre-fix run 2026-12-08: INCONSISTENT (8/8 restore paths diverged; maxPosDev 168.18 m; Dune Sprint S2 open-loop winner flipped). Preserved verbatim; not overwritten by this file.",
     "fix": "Rapier world-snapshot restore (PhysicsWorld.takePhysicsSnapshot/restorePhysicsSnapshot) + RaycastVehicle.rebind + session edge-detection state in the snapshot; legacy snapshots restore via the named legacy-rebuild mode. TD-044(4) in TECHNICAL_DEBT.md."
   },
-  "date": "2026-12-07T17:04:40.867Z",
+  "date": "2026-12-07T17:51:42.342Z",
   "method": "Path A: AI-driven uninterrupted race with verbatim input recording. Path B open-loop: recorded inputs replayed verbatim, snapshot+restore at chosen steps, same inputs continued. Path B closed-loop (supplementary): same restore points; AI drivers advanced in lockstep during the feed phase so driver state is exact at the snapshot step, then drive the remainder. Authoritative comparison zero-tolerance (checkpoint events id+step, lap counts/times, positions, winner, raceHash).",
   "tolerance": {
     "positionM": 0.1,

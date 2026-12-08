@@ -21,12 +21,16 @@ TD-045-01…08 OPEN (300-enemy scale PARTIAL); archive
 a805dbe; TD-046-01…10 OPEN; **TD-007 stays OPEN** (gap narrowed
 to valid timing evidence; one VALID tier closes it under the four
 #44 requirements; closing ≠ performance target met); archive
-`docs/reviews/G6_REVIEW_BRIDGE_044.md`. **G13 Anti-Cheat
-IMPLEMENTED+TESTED on branch g13-anticheat, pending bridge #45**
-(report docs/G13_REPORT.md; G13-Core VERIFIED software path,
-G13-Detection VERIFIED within synthetic metrics 20/20 vs 0/20;
-G4/G5 competitive integration-verified at LAN-host scope;
-public deployment TD-047 OPEN; G8/G6 competitive NOT VERIFIED).
+`docs/reviews/G6_REVIEW_BRIDGE_044.md`. **G13 Anti-Cheat PASS
+WITH ACTIONS (bridge #45)**, merged; G13-Core VERIFIED (software
+path), **G13-Detection PARTIAL** (synthetic metrics 20/20 vs 0/20
+not extrapolable to real players); G4/G5 competitive LAN-host
+integration verified, public NOT VERIFIED; G8/G6 competitive NOT
+VERIFIED; TD-047-01…08 OPEN incl. #45 A–D (identity binding
+`name:<name>` audit, real-player false-positive evidence, evidence
+capacity governance, public/perf boundary); archive
+`docs/reviews/G13_REVIEW_BRIDGE_045.md`. **G10 Rhythm is NEXT**,
+then G15-A (design first), then the 2.3.0 release gate.
 Bridge window (8) exhausted 2026-12-08; current continuation
 (9) https://chatgpt.com/c/6b17934a-7088-83ee-96e3-892f35fd8eb4.
 Owner authorized the full pipeline end-to-end (adjudication →
