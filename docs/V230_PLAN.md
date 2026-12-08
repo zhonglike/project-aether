@@ -33,7 +33,7 @@ capacity governance, public/perf boundary); archive
 IMPLEMENTED+TESTED (2026-12-08, branch `g10-rhythm`,
 `docs/G10_REPORT.md`, RHY-01…18 + RHY-17 browser ALL PASS,
 cross-runtime judgement hashes verbatim, TD-048 OPEN) —
-awaiting bridge #46**; on PASS, G15-A (design first), then
+bridge #46 PASS WITH ACTIONS merged** (archive `docs/reviews/G10_REVIEW_BRIDGE_046.md`); G15-A design-first approved and started, then
 the 2.3.0 release gate.
 Bridge window (8) exhausted 2026-12-08; current continuation
 (9) https://chatgpt.com/c/6b17934a-7088-83ee-96e3-892f35fd8eb4.
