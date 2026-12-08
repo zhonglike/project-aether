@@ -21,7 +21,8 @@
     "@aether/rts": "workspace:*",
     "@aether/scripting": "workspace:*",
     "@aether/two-d": "workspace:*",
-    "@aether/voxel": "workspace:*"
+    "@aether/voxel": "workspace:*",
+    "@aether/rhythm": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^24.0.0"

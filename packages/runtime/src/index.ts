@@ -15,4 +15,5 @@ export * from './racing-session.js';
 export * from './rts-session.js';
 export * from './voxel-mesh.js';
 export * from './voxel-session.js';
+export * from './rhythm-session.js';
 export * from './scripting.js';

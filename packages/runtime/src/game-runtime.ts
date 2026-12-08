@@ -50,6 +50,14 @@ import {
   type VoxelHudView, type VoxelObjectiveBotResult, type VoxelObjectiveDef,
   type VoxelObjectiveState,
 } from '@aether/voxel';
+import {
+  RhythmSession, isRhythmScene, runRhythmBot,
+  type RhythmBotResult,
+} from './rhythm-session.js';
+import {
+  buildRhythmView, botInputs, decodeRhythmSaveSlice, encodeRhythmSaveSlice,
+  type RhythmHudView,
+} from '@aether/rhythm';
 
 export const CAMERA2D_ENTITY_ID = '__camera2d';
 
@@ -245,6 +253,14 @@ export class GameRuntime {
   private voxelTracker: VoxelObjectiveTracker | null = null;
   private voxelObjectiveDefs: VoxelObjectiveDef[] = [];
   private voxelObjectiveBotResult: VoxelObjectiveBotResult | null = null;
+  // G10 rhythm: session when the scene carries settings.rhythm
+  // with a database. The session owns the logical song clock
+  // (fixed 5000us ticks through M0 sessionStep batches);
+  // settings.autoBot='rhythm' runs the deterministic bot clear.
+  rhythm: RhythmSession | null = null;
+  private rhythmStepPromise: Promise<void> | null = null;
+  private rhythmBotPromise: Promise<RhythmBotResult> | null = null;
+  private rhythmBotResult: RhythmBotResult | null = null;
   private animationClipMap = new Map<string, AnimClipInfo[]>();
   /** Explicit animation setup failures (never silent). */
   readonly animationErrors: { entityId: string; message: string }[] = [];
@@ -467,6 +483,64 @@ export class GameRuntime {
   /** G6 U3: objective state snapshot (null without objectives). */
   voxelObjectives(): VoxelObjectiveState | null {
     return this.voxelTracker ? this.voxelTracker.state() : null;
+  }
+
+  /** G10: public rhythm session state (null for non-rhythm scenes). */
+  rhythmState(): (ReturnType<RhythmSession['state']> & {
+    bot: RhythmBotResult | null;
+    botRunning: boolean;
+  }) | null {
+    if (!this.rhythm) return null;
+    return {
+      ...this.rhythm.state(),
+      bot: this.rhythmBotResult ? structuredClone(this.rhythmBotResult) : null,
+      botRunning: this.rhythmBotPromise !== null && this.rhythmBotResult === null,
+    };
+  }
+
+  /** G10: player HUD view model (buildRhythmView). */
+  rhythmHudView(): RhythmHudView | null {
+    if (!this.rhythm) return null;
+    const session = this.rhythm;
+    const play = session.play();
+    const chartId = play?.chartId ?? session.database.charts[0]?.id;
+    const chart = session.database.charts.find((c) => c.id === chartId);
+    if (!chart) return null;
+    return buildRhythmView(chart, play, session.currentTimeUs, session.database.rules.health.max);
+  }
+
+  /** G10: await in-flight rhythm work (tests/UI await this). */
+  async rhythmPump(): Promise<void> {
+    if (this.rhythmStepPromise) await this.rhythmStepPromise;
+    if (this.rhythmBotPromise) await this.rhythmBotPromise;
+  }
+
+  /** G10: HUD start path (rhythm.startPlay M0). */
+  async rhythmStart(chartId: string, calibrationUs = 0): Promise<string | null> {
+    if (!this.rhythm) return 'no rhythm session';
+    await this.rhythmPump();
+    return this.rhythm.startPlay(chartId, calibrationUs);
+  }
+
+  /** G10: HUD key input (logical timestamp = session clock). */
+  rhythmInput(lane: number, kind: 'down' | 'up'): void {
+    this.rhythm?.input(lane, kind);
+  }
+
+  private ensureRhythmBot(): void {
+    if (this.rhythmBotPromise || !this.rhythm) return;
+    const session = this.rhythm;
+    const chartId = (this.sourceScene?.settings?.['rhythmChart'] as string | undefined)
+      ?? session.database.charts[0]?.id;
+    if (!chartId) return;
+    const chart = session.database.charts.find((c) => c.id === chartId);
+    if (!chart) return;
+    this.rhythmBotPromise = runRhythmBot(session, chartId, botInputs(chart, { seed: 7, jitterUs: 20000 }))
+      .then((result) => {
+        this.rhythmBotResult = result;
+        this.syncRenderScene();
+        return result;
+      });
   }
 
   /** G6: await the in-flight voxel fixed step (tests/UI await this). */
@@ -701,6 +775,10 @@ export class GameRuntime {
     this.voxelTracker = null;
     this.voxelObjectiveDefs = [];
     this.voxelObjectiveBotResult = null;
+    this.rhythm = null;
+    this.rhythmStepPromise = null;
+    this.rhythmBotPromise = null;
+    this.rhythmBotResult = null;
     if (isRtsScene(scene)) {
       this.renderScene = structuredClone(scene);
       this.renderScene.entities[CAMERA_ENTITY_ID] = {
@@ -748,6 +826,27 @@ export class GameRuntime {
         this.voxelObjectiveDefs = structuredClone(sampleSettings.objectives) as VoxelObjectiveDef[];
         this.voxelTracker = new VoxelObjectiveTracker(this.voxelObjectiveDefs, session.database);
       }
+      this.phase = 'running';
+      this.syncRenderScene();
+      this.loadCount++;
+      this.dispatchScriptEvent({ eventId: `start:${this.sceneId}:${this.loadCount}`, type: 'start', payload: {} });
+      return;
+    }
+
+    // G10 rhythm: rhythm scene (settings.rhythm with a
+    // database). The session owns the logical song clock and
+    // writes every play change through M0 commands; the HUD
+    // renders from buildRhythmView.
+    if (isRhythmScene(scene)) {
+      this.renderScene = structuredClone(scene);
+      this.renderScene.entities[CAMERA_ENTITY_ID] = {
+        id: CAMERA_ENTITY_ID, name: 'Game Camera', parentId: null, tags: [],
+        components: {
+          Transform: { position: { x: 0, y: 2, z: 6 }, rotation: { x: 0, y: 0, z: 0 }, scale: { x: 1, y: 1, z: 1 } },
+          Camera: { fov: 55, near: 0.1, far: 100 },
+        },
+      };
+      this.rhythm = new RhythmSession(scene);
       this.phase = 'running';
       this.syncRenderScene();
       this.loadCount++;
@@ -1635,6 +1734,29 @@ export class GameRuntime {
 
   /** Advance the simulation by frame dt (fixed-step internally). */
   step(frameDt: number, input: InputFrame): void {
+    if (this.rhythm) {
+      if (this.phase !== 'running') return;
+      if (input.pressed.has('pause')) {
+        this.phase = 'paused';
+        return;
+      }
+      this.state.playTimeSec += Math.min(frameDt, 0.25);
+      this.lastInput = input;
+      this.stepCount++;
+      if (this.sourceScene?.settings?.['autoBot'] === 'rhythm') {
+        this.ensureRhythmBot();
+        return;
+      }
+      if (this.rhythmStepPromise) return;
+      const session = this.rhythm;
+      const targetUs = session.currentTimeUs + Math.round(Math.min(frameDt, 0.25) * 1000000);
+      const run = session.advanceTo(targetUs).then(() => this.syncRenderScene());
+      this.rhythmStepPromise = run;
+      void run.finally(() => {
+        if (this.rhythmStepPromise === run) this.rhythmStepPromise = null;
+      });
+      return;
+    }
     if (this.voxel) {
       if (this.phase !== 'running') return;
       if (input.pressed.has('pause')) {
@@ -2291,7 +2413,7 @@ export class GameRuntime {
   // ---- Save / load ---------------------------------------------------------
 
   save(storage: SaveStorage, slot = 'slot1'): SaveData {
-    if (!this.player && !this.twoD && !this.rpg && !this.cards && !this.racing && !this.voxel) throw new Error('runtime not loaded');
+    if (!this.player && !this.twoD && !this.rpg && !this.cards && !this.racing && !this.voxel && !this.rhythm) throw new Error('runtime not loaded');
     const data = this.state.serialize(this.sceneId, this.rpg
       ? {
         position: { x: this.rpg.position.x, y: this.rpg.position.y, z: 0 },
@@ -2343,6 +2465,11 @@ export class GameRuntime {
         this.voxel.snapshot(),
         this.voxelTracker ? this.voxelTracker.state() : freshVoxelObjectiveState([]),
       );
+    }
+    // G10: the rhythm slice carries the authoritative world +
+    // session counters + input log, integrity-hashed.
+    if (this.rhythm) {
+      data.rhythm = encodeRhythmSaveSlice(this.rhythm.snapshot());
     }
     if (this.scriptInstances.size > 0 || this.scriptOverrides.size > 0 || this.scriptPersistentFields.size > 0) {
       data.scriptState = this.collectScriptState();
@@ -2449,6 +2576,19 @@ export class GameRuntime {
       this.syncRenderScene();
     } else if (data.voxel) {
       throw new Error('save carries a voxel slice but the loaded scene is not a voxel scene (incompatible save)');
+    }
+    // G10: rhythm slice install is all-or-nothing — decode
+    // (integrity + world deep-validation + database
+    // fingerprint) runs before the session swap.
+    if (this.rhythm) {
+      if (!data.rhythm) throw new Error('save has no rhythm slice but the loaded scene is a rhythm scene (incompatible save)');
+      const decoded = decodeRhythmSaveSlice(data.rhythm, this.rhythm.database);
+      if (!decoded.ok) throw new Error(`rhythm save load refused: ${decoded.error}`);
+      const restoreError = this.rhythm.restore(decoded.slice.snapshot);
+      if (restoreError) throw new Error(`rhythm save load refused: ${restoreError}`);
+      this.syncRenderScene();
+    } else if (data.rhythm) {
+      throw new Error('save carries a rhythm slice but the loaded scene is not a rhythm scene (incompatible save)');
     }
     // FID-02: restore persisted objective; older saves without the
     // field keep the scene's initial objective (set by start scripts).
