@@ -1,5 +1,7 @@
 # NEXT_ACTIONS.md
 
+更新：2026-12-08（**G15-A A1 已完成待裁决**：docs/G15A_A1_REPORT.md 送桥接 #48（分支 g15-native-design，未推送，待主聊送桥）；#48 PASS 后按 #47 逐级准入启动 **A2 权威与协议对等**（NAT-L1-01…14+20…31、租约 fencing、checkpoint 双向兼容硬条件）。A1 边界：工具链 1.100.1 锁定+15 crate 地基+软件冒烟 VERIFIED 口径仅 Linux 构建/测试/冒烟实测；Windows/Android/窗口/GPU NOT VERIFIED；字节级可复现未达成 TD-049(4)；权威行为测试占位未启用；A1 不含完整权威内核）
+
 更新：2026-12-08（**G15-A 设计包已落盘待桥接 #47 设计评审**：docs/G15A_DESIGN.md + docs/g15a/ 五件附属规格（分支 g15-native-design，基线 ee2e5aa）；#47 须裁定未决问题 Q-01…Q-10（workspace 位置/命令移植子集/IPC 衔接/Windows fencing/音频文本选型/Rhai 启用/性能阈值量级/A5 未达标发版处置/容差定版/checkpoint 兼容）；设计评审 PASS 后才启动 A1 主实现（工具链尖峰是否先行随 Q-01 裁定）；其后 A1→A5 逐级出口门，A5 后进 2.3.0 发版门。Rust 工具链未建立（R-01）、VM 无 GPU（R-02）如实登记；G15-A 实现 NOT_STARTED）
 
 更新：2026-12-08（**G10 音乐节奏 PASS WITH ACTIONS 已合并（桥接 #46，存档 docs/reviews/G10_REVIEW_BRIDGE_046.md）**；TD-048 残留（6 项全 OPEN）；单机运行时/autoBot/编辑器/HUD VERIFIED（软件路径）、联网竞技节奏 NOT VERIFIED 待 G13 集成样本、GPU 真机 NOT VERIFIED；跨运行时判定哈希逐字相等（Ember 0be21933bf8a…、Frost 2257f37f2c4f…）；未推送。G15-A 原生内核设计先行已批准启动（#42/#46：先交技术设计+实施计划送审，通过后才进主体实现），其后 2.3.0 发版门；合并已同步修正 G13-Detection 主线登记为 PARTIAL（#45 口径））

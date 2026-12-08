@@ -1,5 +1,14 @@
 # DEVELOPMENT_LOG.md — 开发日志（时间序）
 
+## 2026-12-08 G15-A A1
+
+- 设计基线：#47 裁定落 G15A_DESIGN §16/§14（R-11…R-14）+ GOLDEN/M0/PLATFORM 同步，提交 01cc29b。
+- 工具链：rustup 官方源安装锁定 1.100.1（rustfmt/clippy），bootstrap 幂等复跑 OK；vendor 423MB 离线干净重建两次 OK。
+- Workspace：native/ 15 crate + 依赖方向自动检查 PASS + 权威边界骨架（1 passed/3 ignored）+ SwiftShader 软件冒烟（device/queue+清屏，GPU NOT VERIFIED）+ cargo audit 0.23.0（1 allowed warning）。
+- 失败保留：构建打断续跑、clippy 两修复、wgpu 0.20 API 修正、cargo-audit 源码安装超时、apt ICD 不可用、rlib 字节不可复现（TD-049(4)）。
+- TS 零改动，manifest --check + engine-core 530/530。报告 docs/G15A_A1_REPORT.md，待桥接 #48。
+
+
 ## 2026-12-08 — G10 音乐节奏（2.3.0 模块 11，桥接 #45 批准启动）
 
 - U1：engine-core 节奏核心——整数微秒逻辑时间轴、BigInt 有理拍→µs 半上舍入（Node↔浏览器逐字相等）、BPM 段/停顿段、tap/hold 头尾判定、包含式判定窗+早晚 delta、纯函数 judgeChart（音频时钟分离）、calibrationUs 校准、伪造深校验具名拒绝。rhythm 24/24。失败记录：双样本初版同轨重叠（生成器修复）。

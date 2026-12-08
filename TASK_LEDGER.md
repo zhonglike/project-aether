@@ -1,5 +1,19 @@
 # TASK_LEDGER.md — 模块与任务台账
 
+## G15-A A1（2026-12-08）
+
+- [x] #47 裁定落设计基线（01cc29b）
+- [x] 工具链锁定 1.100.1 + bootstrap + 离线 vendor 干净重建
+- [x] native/ 15 crate + 依赖方向自动检查
+- [x] fmt/clippy/test/audit CI 等效 PASS
+- [x] 软件渲染冒烟（SwiftShader，GPU NOT VERIFIED）
+- [x] 权威边界测试骨架（占位登记）
+- [x] 平台矩阵登记（Win/Android NOT VERIFIED）
+- [x] TS 冒烟（manifest + engine-core 530/530）
+- [x] 音频/文本候选尖峰登记（未定版）
+- [ ] 桥接 #48 验收（主聊送桥）→ A2 准入
+
+
 状态词：NOT STARTED / IN PROGRESS / BLOCKED / IMPLEMENTED / VERIFIED / PARTIALLY VERIFIED。每完成一个 M 更新本表并附证据链接。
 
 ## P 检查点

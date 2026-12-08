@@ -1,5 +1,15 @@
 # TEST_RESULTS.md — 测试证据记录
 
+## G15-A A1（2026-12-08）
+
+- `cargo build --workspace` exit 0（首次被运行时重启打断，续跑完成）；干净离线重建 `rm -rf target && cargo build --workspace --offline` 两次 exit 0（3m39s 等，docs/evidence/g15a/a1-clean-offline-build*.log）。
+- `cargo fmt --all -- --check` exit 0；`cargo clippy --workspace --all-targets -- -D warnings` exit 0（修复 manual_noop_waker/needless_borrow 后）；`cargo test --workspace` exit 0（31 组 ok；authority 骨架 1 passed/3 ignored）。
+- `python3 native/tools/check-deps.py` PASS；`cargo audit`（0.23.0 预编译）exit 0，137 依赖，1 allowed warning（paste RUSTSEC-2024-0436）；源码安装 cargo-audit 900s 超时 exit 124（失败保留）。
+- 软件冒烟：无 ICD 时 adapter none；SwiftShader ICD 时 device/queue OK+清屏一帧 OK（device_type=Cpu，GPU NOT VERIFIED）。
+- 可复现：两次干净构建 rlib 哈希 DIFF（默认与 remap+debuginfo=0 两组），登记 TD-049(4)；ci.sh 增量稳定性 PASS。
+- TS：manifest --check OK（117/34/64/122）；engine-core 530/530 PASS。CI 等效 `bash native/tools/ci.sh` exit 0。
+
+
 只记真实执行过的测试。格式：日期 / 阶段 / 命令 / 结果 / 证据路径。
 
 ## 2026-12-08 — G10 音乐节奏（U1–U6）
