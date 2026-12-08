@@ -220,7 +220,7 @@ bot and in the exported player (RHY-09/RHY-10/RHY-17).
   VERIFIED with #45 downgrade limits; the mainline manifest
   still said VERIFIED before this regen). MCP tool catalog
   regenerated for 117 commands (manifest sha256
-  `6c019a3962c1…`); mcp-server 23/23.
+  `245356b576c9…`); mcp-server 23/23.
 - Typechecks clean: engine-core, rhythm, runtime, editor,
   player.
 - Regression (2026-12-08, shared VM under load): engine-core

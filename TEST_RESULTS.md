@@ -12,7 +12,7 @@
 | G10-4 | tsx tests/e2e-g10-rhythm.mts（RHY-01…18） | ALL PASS exit 0（RHY-18 首跑 3 项 needle 措辞失败对齐后全过） | docs/evidence/g10/e2e-g10-rhythm.json |
 | G10-5 | tsx tests/e2e-g10-browser.mts（RHY-17） | ALL PASS exit 0；跨运行时哈希逐字相等；手动键盘 8 命中（6 Perfect/1 Great/1 Good）；编辑器 revision 1→2 | docs/evidence/g10/e2e-g10-browser.json、g10-01…06.png |
 | G10-6 | generate-capability-manifest --check + verify-agent-guide | 117 命令/34 组件/64 节点/122 路由 --check 干净；guide OK 28 文件 | docs/ai-authoring/ |
-| G10-7 | generate-mcp-tools + vitest mcp-server | 目录重生 117 命令（sha256 6c019a3962c1…）；23/23 | packages/mcp-server/ |
+| G10-7 | generate-mcp-tools + vitest mcp-server | 目录重生 117 命令（sha256 245356b576c9…）；23/23 | packages/mcp-server/ |
 | G10-8 | 回归：engine-core 全套 / runtime 全套 | 530/530；143/143（exit 1 RPC 类） | .tmp/regression-*.log（本地） |
 | G10-9 | 回归 E2E g1/g2/g3/g4/g5/g8/g13/g14/m34/vn | 全 exit 0（vn 首跑 spawn chromium ENOENT 缺 CHROME 环境，重跑过） | .tmp/reg-*.log（本地） |
 | G10-10 | 回归 E2E g6-voxel | 三次全尝试运行于 VOX-14 基线尝试超时（900s/2400s，零检查失败，~700 检查/跑）；G6_VOX14_ATTEMPTS=1 复跑 ALL G6 E2E CHECKS PASSED exit 0 | .tmp/reg-e2e-g6-voxel.log（本地） |
