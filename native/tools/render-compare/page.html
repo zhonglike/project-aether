@@ -1,0 +1,288 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Aether A4 render compare (TS side)</title>
+<style>html,body{margin:0;padding:0;background:#101318}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"/packages/renderer/node_modules/three/build/three.module.js"}}</script>
+</head>
+<body>
+<script type="module">
+import * as THREE from 'three';
+
+// A4 对照 harness（证据工具，非产品代码）：复刻 three-backend
+// 子集语义（图元/材质预设/光照换算/ACES/背景色），构图相机与
+// Rust 侧逐字同式（PREREGISTRATION.md）。地形用高度场+ground
+// 材质近似（TS 产品 splat 材质为登记偏差源）。
+
+const params = new URLSearchParams(location.search);
+const W = 640, H = 360;
+
+const renderer = new THREE.WebGLRenderer({ antialias: false });
+renderer.setSize(W, H);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#101318');
+scene.add(new THREE.HemisphereLight('#cfe4ff', '#2a2118', 0.55));
+
+const PRESETS = {
+  default: { color: '#b8b8b8', metalness: 0.0, roughness: 0.85 },
+  metal: { color: '#d8d8dc', metalness: 1.0, roughness: 0.25 },
+  gold: { color: '#e8b64c', metalness: 1.0, roughness: 0.3 },
+  plastic: { color: '#4a90d9', metalness: 0.0, roughness: 0.4 },
+  wood: { color: '#8a5a33', metalness: 0.0, roughness: 0.9 },
+  stone: { color: '#7a7a7a', metalness: 0.0, roughness: 0.95 },
+  emissive: { color: '#222222', metalness: 0.0, roughness: 0.6, emissive: '#ff7722', emissiveIntensity: 2.0 },
+  glass: { color: '#cfe8ff', metalness: 0.0, roughness: 0.05 },
+};
+
+function resolveMaterial(settings, name) {
+  const p = PRESETS[name];
+  const d = {
+    baseColor: p?.color ?? '#b8b8b8',
+    metalness: p?.metalness ?? 0,
+    roughness: p?.roughness ?? 0.85,
+    emissive: p?.emissive ?? '#000000',
+    emissiveIntensity: p?.emissiveIntensity ?? 0,
+    opacity: name === 'glass' ? 0.35 : 1,
+  };
+  const raw = settings?.materials?.[name];
+  if (!raw) return d;
+  return { ...d, ...raw, baseColor: raw.baseColor ?? raw.color ?? d.baseColor };
+}
+
+function buildMaterial(settings, name) {
+  const def = resolveMaterial(settings, name);
+  const m = new THREE.MeshStandardMaterial({
+    color: new THREE.Color(def.baseColor),
+    metalness: def.metalness,
+    roughness: def.roughness,
+    emissive: new THREE.Color(def.emissive),
+    emissiveIntensity: def.emissiveIntensity,
+  });
+  if (def.opacity < 1) { m.transparent = true; m.opacity = def.opacity; }
+  return m;
+}
+
+function buildPrimitive(kind, material) {
+  switch (kind) {
+    case 'sphere': return new THREE.Mesh(new THREE.SphereGeometry(0.5, 20, 14), material);
+    case 'cone': return new THREE.Mesh(new THREE.ConeGeometry(0.5, 1, 16), material);
+    case 'cylinder': return new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 1, 16), material);
+    case 'plane': return new THREE.Mesh(new THREE.PlaneGeometry(1, 1), material);
+    case 'rock': {
+      const geo = new THREE.IcosahedronGeometry(0.6, 1);
+      const pos = geo.getAttribute('position');
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+        const n = 1 + 0.22 * Math.sin(x * 12.9 + y * 7.7 + z * 5.3);
+        pos.setXYZ(i, x * n, y * n * 0.8, z * n);
+      }
+      geo.computeVertexNormals();
+      return new THREE.Mesh(geo, material);
+    }
+    case 'tree': {
+      const g = new THREE.Group();
+      const trunkMat = new THREE.MeshStandardMaterial({ color: '#5a4030', roughness: 0.95 });
+      const leafMat = new THREE.MeshStandardMaterial({ color: '#2f6b2f', roughness: 0.9 });
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.14, 1.1, 8), trunkMat);
+      trunk.position.y = 0.55;
+      const cone1 = new THREE.Mesh(new THREE.ConeGeometry(0.85, 1.7, 10), leafMat);
+      cone1.position.y = 1.7;
+      const cone2 = new THREE.Mesh(new THREE.ConeGeometry(0.6, 1.3, 10), leafMat);
+      cone2.position.y = 2.6;
+      g.add(trunk, cone1, cone2);
+      g.userData['keepMaterial'] = true;
+      return g;
+    }
+    case 'bush': {
+      const g = new THREE.Group();
+      const leafMat = new THREE.MeshStandardMaterial({ color: '#3d7a35', roughness: 0.9 });
+      const s1 = new THREE.Mesh(new THREE.SphereGeometry(0.45, 12, 9), leafMat);
+      s1.position.y = 0.35;
+      const s2 = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 9), leafMat);
+      s2.position.set(0.3, 0.5, 0.15);
+      g.add(s1, s2);
+      g.userData['keepMaterial'] = true;
+      return g;
+    }
+    case 'capsule': {
+      const g = new THREE.Group();
+      const bodyMat = new THREE.MeshStandardMaterial({ color: '#2e5f8a', roughness: 0.75 });
+      const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 0.85, 6, 14), bodyMat);
+      body.position.y = 0.05;
+      const headMat = new THREE.MeshStandardMaterial({ color: '#e8c39e', roughness: 0.7 });
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.21, 16, 12), headMat);
+      head.position.y = 0.82;
+      g.add(body, head);
+      g.userData['keepMaterial'] = true;
+      return g;
+    }
+    case 'crystal': {
+      const geo = new THREE.OctahedronGeometry(0.4, 0);
+      geo.scale(0.7, 1.5, 0.7);
+      const mat = new THREE.MeshStandardMaterial({
+        color: '#7fd4ff', roughness: 0.15, metalness: 0.1,
+        emissive: '#1c5f86', emissiveIntensity: 0.7, transparent: true, opacity: 0.92,
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.userData['keepMaterial'] = true;
+      return mesh;
+    }
+    default: return new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), material);
+  }
+}
+
+function buildTerrain(sceneData) {
+  const grid = sceneData.terrain?.grid;
+  if (!grid) return null;
+  const { width, depth, cellSize, originX, originZ, tileSize, tiles } = grid;
+  const heights = new Float32Array(width * depth);
+  for (const [key, tile] of Object.entries(tiles)) {
+    const [tx, tz] = key.split(',').map(Number);
+    const tw = Math.min(tileSize, width - tx * tileSize);
+    const td = Math.min(tileSize, depth - tz * tileSize);
+    if (tile.length !== tw * td) continue;
+    for (let j = 0; j < td; j++)
+      for (let i = 0; i < tw; i++)
+        heights[(tz * tileSize + j) * width + (tx * tileSize + i)] = tile[j * tw + i];
+  }
+  const geo = new THREE.BufferGeometry();
+  const pos = [], idx = [];
+  for (let j = 0; j < depth; j++)
+    for (let i = 0; i < width; i++)
+      pos.push(originX + i * cellSize, heights[j * width + i], originZ + j * cellSize);
+  for (let j = 0; j < depth - 1; j++)
+    for (let i = 0; i < width - 1; i++) {
+      const a = j * width + i, b = a + width;
+      idx.push(a, b, a + 1, b, b + 1, a + 1);
+    }
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  const mat = buildMaterial(sceneData.settings ?? {}, 'ground');
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+function framingCamera(bounds) {
+  const center = bounds.getCenter(new THREE.Vector3());
+  const size = bounds.getSize(new THREE.Vector3());
+  const radius = Math.max(size.length() / 2, 0.5);
+  const az = 35 * Math.PI / 180, el = 25 * Math.PI / 180;
+  const dir = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
+  const dist = radius / Math.tan(30 * Math.PI / 180) * 1.15;
+  const cam = new THREE.PerspectiveCamera(60, W / H, Math.max(dist / 100, 0.01), dist * 10 + 100);
+  cam.position.copy(center).add(dir.multiplyScalar(dist));
+  cam.lookAt(center);
+  return cam;
+}
+
+async function buildSceneFromJson(url) {
+  const data = await (await fetch(url)).json();
+  const terrain = buildTerrain(data);
+  if (terrain) scene.add(terrain);
+  const groups = new Map();
+  const entities = Object.entries(data.entities ?? {}).sort(([a], [b]) => a < b ? -1 : 1);
+  for (const [id, e] of entities) {
+    const g = new THREE.Group();
+    const t = e.components?.Transform;
+    if (t) {
+      g.position.set(t.position?.x ?? 0, t.position?.y ?? 0, t.position?.z ?? 0);
+      g.rotation.set(
+        (t.rotation?.x ?? 0) * Math.PI / 180,
+        (t.rotation?.y ?? 0) * Math.PI / 180,
+        (t.rotation?.z ?? 0) * Math.PI / 180);
+      g.scale.set(t.scale?.x ?? 1, t.scale?.y ?? 1, t.scale?.z ?? 1);
+    }
+    g.visible = e.visible !== false;
+    groups.set(id, g);
+  }
+  for (const [id, e] of entities) {
+    const g = groups.get(id);
+    const parent = e.parentId ? groups.get(e.parentId) : null;
+    (parent ?? scene).add(g);
+    const mr = e.components?.MeshRenderer;
+    if (mr) {
+      const mat = buildMaterial(data.settings ?? {}, mr.material ?? 'default');
+      const obj = buildPrimitive(mr.primitive || undefined, mat);
+      obj.traverse((o) => {
+        if (o instanceof THREE.Mesh) {
+          o.castShadow = mr.castShadow !== false;
+          o.receiveShadow = mr.receiveShadow !== false;
+        }
+      });
+      g.add(obj);
+    }
+    const light = e.components?.Light;
+    if (light) {
+      const kind = light.kind ?? 'point';
+      const color = light.color ?? '#ffffff';
+      const intensity = light.intensity ?? 1;
+      let l;
+      if (kind === 'directional') {
+        const d = new THREE.DirectionalLight(color, intensity * 2.2);
+        d.castShadow = true;
+        d.shadow.mapSize.set(2048, 2048);
+        d.shadow.camera.left = -20; d.shadow.camera.right = 20;
+        d.shadow.camera.top = 20; d.shadow.camera.bottom = -20;
+        d.shadow.camera.far = 80;
+        d.shadow.bias = -0.0004;
+        l = d;
+      } else if (kind === 'spot') {
+        const s = new THREE.SpotLight(color, intensity * 30, 40, Math.PI / 5, 0.4);
+        s.castShadow = true;
+        l = s;
+      } else {
+        l = new THREE.PointLight(color, intensity * 20, 30, 1.6);
+      }
+      g.add(l);
+    }
+  }
+  scene.updateMatrixWorld(true);
+  const bounds = new THREE.Box3().setFromObject(scene);
+  return framingCamera(bounds);
+}
+
+async function buildVn() {
+  const loader = new THREE.TextureLoader();
+  const bgTex = await loader.loadAsync('/samples/vn-art/bg-lighthouse-interior.webp');
+  bgTex.colorSpace = THREE.SRGBColorSpace;
+  const bg = new THREE.Mesh(
+    new THREE.PlaneGeometry(16, 9),
+    new THREE.MeshBasicMaterial({ map: bgTex, toneMapped: false }));
+  scene.add(bg);
+  const spriteTex = await loader.loadAsync('/samples/vn-art/linxi-sprite.webp');
+  spriteTex.colorSpace = THREE.SRGBColorSpace;
+  const spriteH = 5.6;
+  const spriteW = spriteH * spriteTex.image.width / spriteTex.image.height;
+  const sprite = new THREE.Mesh(
+    new THREE.PlaneGeometry(spriteW, spriteH),
+    new THREE.MeshBasicMaterial({ map: spriteTex, transparent: true, toneMapped: false }));
+  sprite.position.set(0, -1.4, 0.1);
+  scene.add(sprite);
+  const panel = new THREE.Mesh(
+    new THREE.PlaneGeometry(16, 1.9),
+    new THREE.MeshBasicMaterial({ color: '#0a0d14', transparent: true, opacity: 0.78, toneMapped: false }));
+  panel.position.set(0, -3.55, 0.2);
+  scene.add(panel);
+  const cam = new THREE.PerspectiveCamera(60, W / H, 0.1, 100);
+  cam.position.set(0, 0, 10);
+  cam.lookAt(0, 0, 0);
+  return cam;
+}
+
+const camera = params.get('vn') === '1'
+  ? await buildVn()
+  : await buildSceneFromJson(params.get('scene'));
+renderer.render(scene, camera);
+renderer.render(scene, camera);
+window.__done = true;
+</script>
+</body>
+</html>

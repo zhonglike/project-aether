@@ -1,0 +1,47 @@
+== cpal backend on this host ==
+enumerate_output_devices: Ok(1 devices)
+  device id=alsa:null name=Discard all samples (playback) or generate zero samples (capture) default=false channels=2 sample_rates=[1, 4294967295]
+ALSA lib confmisc.c:855:(parse_card) cannot find card '0'
+ALSA lib conf.c:5208:(_snd_config_evaluate) function snd_func_card_inum returned error: No such file or directory
+ALSA lib confmisc.c:422:(snd_func_concat) error evaluating strings
+ALSA lib conf.c:5208:(_snd_config_evaluate) function snd_func_concat returned error: No such file or directory
+ALSA lib confmisc.c:1342:(snd_func_refer) error evaluating name
+ALSA lib conf.c:5208:(_snd_config_evaluate) function snd_func_refer returned error: No such file or directory
+ALSA lib conf.c:5731:(snd_config_expand) Evaluate error: No such file or directory
+ALSA lib pcm.c:2721:(snd_pcm_open_noupdate) Unknown PCM default
+ALSA lib confmisc.c:855:(parse_card) cannot find card '0'
+ALSA lib conf.c:5208:(_snd_config_evaluate) function snd_func_card_inum returned error: No such file or directory
+ALSA lib confmisc.c:422:(snd_func_concat) error evaluating strings
+ALSA lib conf.c:5208:(_snd_config_evaluate) function snd_func_concat returned error: No such file or directory
+ALSA lib confmisc.c:1342:(snd_func_refer) error evaluating name
+ALSA lib conf.c:5208:(_snd_config_evaluate) function snd_func_refer returned error: No such file or directory
+ALSA lib conf.c:5731:(snd_config_expand) Evaluate error: No such file or directory
+ALSA lib pcm.c:2721:(snd_pcm_open_noupdate) Unknown PCM default
+default_output_device: Ok(alsa:default / Default Audio Device)
+ALSA lib confmisc.c:855:(parse_card) cannot find card '0'
+ALSA lib conf.c:5208:(_snd_config_evaluate) function snd_func_card_inum returned error: No such file or directory
+ALSA lib confmisc.c:422:(snd_func_concat) error evaluating strings
+ALSA lib conf.c:5208:(_snd_config_evaluate) function snd_func_concat returned error: No such file or directory
+ALSA lib confmisc.c:1342:(snd_func_refer) error evaluating name
+ALSA lib conf.c:5208:(_snd_config_evaluate) function snd_func_refer returned error: No such file or directory
+ALSA lib conf.c:5731:(snd_config_expand) Evaluate error: No such file or directory
+ALSA lib pcm.c:2721:(snd_pcm_open_noupdate) Unknown PCM default
+open_output(default): Err(AUDIO_NO_DEVICE: build output stream: The requested audio device is not available. It may have been disconnected.)
+open_output(bogus): Err(AUDIO_NO_DEVICE: cpal: device aether-nonexistent-device not found)
+real audio device: NOT VERIFIED (host has no /dev/snd)
+
+== virtual device fault-injection trace ==
+story_hash_before: afaf3a4b1312e1008091747f36e1e8427909298ea8ec808a7a8cab97f6e2cdb0
+audio_snapshot_hash_start: 84106473d61dbb0f76b332c27ffabb29afe37a499d5026c47455ed1835314e17
+t=100 render 8 quanta: advanced=4096 state=Streaming frames=4096
+t=120 underrun injected: events=[Underrun { frames: 1024 }] underruns=1/1024 frames=4096
+t=200 device absent: state=Reconnecting { attempt: 1, retry_at_ms: 300 } events=[DeviceLost { message: "virtual device removed" }, ReconnectScheduled { attempt: 1, retry_at_ms: 300 }]
+t=300 device absent: state=Reconnecting { attempt: 2, retry_at_ms: 500 } events=[ReconnectFailed { attempt: 1, code: "AUDIO_NO_DEVICE" }, ReconnectScheduled { attempt: 2, retry_at_ms: 500 }]
+t=500 device absent: state=Reconnecting { attempt: 3, retry_at_ms: 900 } events=[ReconnectFailed { attempt: 2, code: "AUDIO_NO_DEVICE" }, ReconnectScheduled { attempt: 3, retry_at_ms: 900 }]
+t=900 device absent: state=NoDevice events=[ReconnectFailed { attempt: 3, code: "AUDIO_NO_DEVICE" }, GaveUp { code: "AUDIO_DEVICE_LOST" }]
+scene switch vn-room->harbor: released voices=1 bytes=123456
+audio_snapshot_hash_after: f412877b85c1b214b9ed437a3835e20ad8702eedfc8bf90d1c8880a9c151cfed
+story_hash_after: afaf3a4b1312e1008091747f36e1e8427909298ea8ec808a7a8cab97f6e2cdb0
+story_hash_unchanged: true
+audio_snapshot_changed: true
+clock: frames=4096 position_s=0.085333 drift@1000ms=-43904 reconnects=0

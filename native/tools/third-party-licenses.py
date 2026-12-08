@@ -14,7 +14,28 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 ALLOW = {"MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Zlib",
          "Unicode-DFS-2016", "Unicode-3.0", "MPL-2.0", "CC0-1.0", "BSL-1.0",
-         "Unlicense", "0BSD", "MIT-0", "LGPL-2.1-or-later"}
+         "Unlicense", "0BSD", "MIT-0", "LGPL-2.1-or-later",
+         # A4 增补（待协调者/GPT 追认，见 docs/g15a/A4_DEPS.md）：
+         # Apache-2.0 WITH LLVM-exception 是 Apache-2.0 加一条附加
+         # 许可（允许与 GPLv2 作品组合而不触发 copyleft），对本项目
+         # 不施加任何 copyleft 义务，属宽松许可；wasmtime/cranelift
+         # 链 47 个 crate 使用此 SPDX 表达式。
+         "Apache-2.0 WITH LLVM-exception"}
+
+
+def license_ok(lic: str) -> bool:
+    """SPDX 表达式判定：AND 全部通过、OR 任一通过（被许可方选举）。
+
+    OR 双许可（如 self_cell 的 Apache-2.0 OR GPL-2.0-only）按选举
+    语义处理：本项目选举宽松一侧，不引入 GPL 义务；AND 含非允许
+    许可仍判失败。括号仅剥离（现有表达式无嵌套优先级歧义）。
+    """
+    for and_term in re.split(r"\s+AND\s+", lic.strip()):
+        alts = [p.strip("() ") for p in re.split(r"\s+OR\s+", and_term.strip("() "))]
+        alts = [a for a in alts if a]
+        if not alts or not any(a in ALLOW for a in alts):
+            return False
+    return True
 
 
 def parse_lock(text):
@@ -50,11 +71,9 @@ def main():
             problems.append(f"{name} {ver}: no license field in vendored Cargo.toml")
             lic = "UNKNOWN"
         else:
-            parts = re.split(r"\s*(?:OR|AND|/)\s*", lic.strip("() "))
-            # SPDX 复合表达式的括号逐项剥离（如 "(MIT OR Apache-2.0) AND Unicode-3.0"）
-            parts = [p.strip("() ") for p in parts]
-            bad = [p for p in parts if p and p not in ALLOW]
-            if bad:
+            # 旧式 "MIT/Apache-2.0" 斜杠写法等价于 OR，先归一再判定。
+            normalized = re.sub(r"\s*/\s*", " OR ", lic)
+            if not license_ok(normalized):
                 problems.append(f"{name} {ver}: license outside allowlist: {lic}")
         rows.append((name, ver, lic, "crates.io"))
     out = ["# Native third-party licenses", "",

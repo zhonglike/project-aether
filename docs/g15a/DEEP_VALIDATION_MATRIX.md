@@ -100,31 +100,44 @@ TS 加载路径（deserializeScene → validateSceneData）在结构校验与
 6. **Rhythm**：settings.rhythm 存在时 validateRhythmWorld
    （判定与结算由输入日志重算）。
 
-Rust 加载路径（aether-scene validate_scene_typed）：
+Rust 加载路径（aether-scene validate_scene_typed，A4 LOAD GAP
+工作包按路径 (a) 逐域移植后）：
 
 - 结构校验 + 迁移链与 TS 逐字对齐（迁移金标 VERIFIED：
   v0/v1/v2 canonical+hash 一致、>2 MIGRATION_FAILED、实体
   id/name/parentId/tags/components 结构项、未知字段保留）。
-- Racing 浅层守卫（validate_racing_shallow）：world 为对象、
-  enabled 布尔、database 为对象、race 存在须有 database、
-  raceSeq 非负整数、RacingEntry 为对象。**不做**数据库全量校验、
-  比赛状态重算、vehicle 引用检查。
-- RPG/Cards/RTS/Voxel/Rhythm 五域：**无任何加载校验**。
+- 六域深校验全量移植（`crates/aether-scene/src/deep/`）：
+  RPG（数据库/实例注册表/Actor 派生重算/Battle/Npc/Enemy）、
+  Cards（数据库/对局区域与注册表一致性/Seat）、Racing
+  （authority 实现下沉 scene 单一事实源）、RTS（数据库含
+  A* 可达性/账本守恒/终局不可逆/spawn 计划重算）、Voxel
+  （chunk codec 规范性/seedFingerprint/checksum 重算/session
+  账本）、Rhythm（judgeChart 全量重算/结算哈希绑定）。
+  编排顺序、错误累积顺序、拒绝码与消息与 TS 逐字对齐
+  （域内码嵌消息前缀，场景级 VALIDATION_ERROR /
+  MIGRATION_FAILED）。
+- validate-then-swap：`load_scene_into` 全量校验通过才换入
+  活场景，拒绝零部分加载、活场景逐字节不变。
+- 机器可读矩阵 `native/validation-matrix.json`（676 项：
+  structure 13 / rpg 212 / cards 74 / racing 105 / rts 164 /
+  voxel 57 / rhythm 51，0 缺失；2 项 voxel decodeChunk 守卫
+  登记 load-unreachable 及理由）；漂移检查
+  `check-validation-matrix.mts` 入 CI（TS 新增校验项未更新
+  矩阵/未移植即失败）。
+- 负向金标 `native/golden/load-gap/`（37 例：接受 8 +
+  伪造 5 / 截断 4 / 越界 4 / 非法引用 4 / 错误版本 4 /
+  循环引用 2 / 跨域不一致 6）：TS 基线与 Rust 判定逐字
+  一致（接受比 stateHash、拒绝比 code+message），28 例
+  值域拒绝逐例证明零污染（1 例截断文本在解析层拒绝）。
 
-结论（LOAD GAP，未验证）：Rust 加载接受 TS 加载拒绝的场景
-（伪造的 RPG 所有权、Cards 区域不一致、RTS 金币余额、Voxel
-区块校验和、Rhythm 结算、Racing 圈速算术等）。后果分级：
-
-- Rust 仅读不写时：分叉限于「Rust 认为场景合法、TS 认为不合法」
-  的判定差异。
-- Rust 写 checkpoint 后 TS 读取：TS 加载 fail-closed 拒绝，
-  不产生静默数据损坏，但构成跨运行时不可用。
-- Rust 取得独立租约后：Rust 可能在伪造状态上继续提交命令，
-  与 TS 权威语义分叉——**A3 租约前必须关闭**。关闭路径二选一
-  并登记：(a) 逐域移植加载深校验（racing 可先行：authority
-  racing.rs 已有 validate_racing_world 全量实现，须下沉至
-  aether-scene 或调整依赖方向）；(b) 加载时对携带未移植深校验
-  域的场景具名拒绝（fail-closed，先保等价再逐项放行）。
+结论（LOAD GAP 已关闭，加载层 VERIFIED）：Rust 加载不再
+接受 TS 加载拒绝的六域伪造场景，关闭口径为金标覆盖范围
+（37 例 + 676 项矩阵逐项有 Rust 对应实现）。已知边界：
+TS 对个别畸形形状抛裸 TypeError（非 AetherError）的输入，
+Rust 一律 fail-closed 具名拒绝（严于 TS、双侧均拒绝，
+不纳入逐字金标，登记于证据目录）；命令层深校验
+（entity.create 的 Rpg 四组件等）仍 NOT PORTED（§1），
+TD-050(3) 命令层部分维持推进中。
 
 ## 4. Value 域与协议边界（TD-050(1)/(4) 结论）
 
@@ -149,9 +162,14 @@ Rust 加载路径（aether-scene validate_scene_typed）：
    Rust/JS 双侧正确舍入实现的一致性（IEEE 最近偶数），非逐值验证。
 2. **TD-050(2) 关闭**：注入语义定版（协议 §2.2）+ td050 金标
    （缺省/显式/重复/非 string/幂等/事务/重放/崩溃恢复全覆盖）。
-3. **TD-050(3) 推进中**：本矩阵即其交付物；8 类组件深校验 +
-   rpg/cards 整包校验仍 NOT PORTED（具名拒绝），加载层五域
-   LOAD GAP 待 A3 关闭（§3）。
+3. **TD-050(3) 推进中**：本矩阵即其交付物；加载层 LOAD GAP
+   已关闭（A4，路径 (a) 全移植 + 676 项矩阵 + 37 例负向
+   金标，§3）；命令层 8 类组件深校验 + rpg/cards 整包校验
+   仍 NOT PORTED（具名拒绝），随对应命令移植逐项解除。
+   TD-050(2) 熵残余：Rust 侧 fail-closed 注入测试已补齐
+   （单命令/事务/非 string ID 三路径）；TS `Math.random`
+   fallback 改 fail-closed 为提案未实施
+   （`docs/g15a/ENTROPY_FAILCLOSED_PROPOSAL.md`）。
 4. **TD-050(4) 定版为永久 fail-closed**（Value 域）：文本路径
    等价保真；Value/WAL 路径具名拒绝。关闭条件原为「JVal 域哈希
    复算落地或登记为永久 fail-closed」——取后者：权威 Value 域
@@ -169,10 +187,17 @@ Rust 加载路径（aether-scene validate_scene_typed）：
 
 - 金标：`native/golden/a2-parity/`（96 步 + 38 canonical 向量）、
   `native/golden/td050/`（14 步 + 62 浮点向量 + 16 拒绝向量 +
-  23 位级向量 + 10 孤代理向量 + WAL 孤代理帧向量）。
+  23 位级向量 + 10 孤代理向量 + WAL 孤代理帧向量）、
+  `native/golden/load-gap/`（37 例加载双侧判定 + 零污染）。
 - 生成器：`native/tools/golden/generate.mts`、
-  `native/tools/golden/generate-td050.mts`（双跑自检，--check 入 CI）。
-- 比较器：`aether-golden` run_parity_suite / run_td050_suite。
+  `native/tools/golden/generate-td050.mts`（双跑自检，--check 入 CI）、
+  `native/tools/golden/generate-load-gap.mts`（--check 入 CI）。
+- 比较器：`aether-golden` run_parity_suite / run_td050_suite /
+  run_load_gap_suite。
+- 校验矩阵：`native/validation-matrix.json` +
+  `native/tools/gen-validation-matrix.mts` /
+  `check-validation-matrix.mts`（漂移入 CI）。
+- LOAD GAP 证据：`docs/evidence/g15a-a4/load-gap/`。
 - 单元/边界测试：aether-core-types（td050_* 三组）、
   aether-authority executor（td050_* 七组）、boundary_skeleton
   td050_default_id_crash_recovery（真 SIGKILL）。

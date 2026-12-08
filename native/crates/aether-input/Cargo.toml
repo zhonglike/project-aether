@@ -7,6 +7,16 @@ description = "winit 输入归一化、输入边沿状态、输入日志录制/�
 
 [dependencies]
 aether-core-types = { path = "../aether-core-types" }
+# A4 Input 工作包：winit 0.30 事件归一化适配（winit_adapter）与
+# 真实设备冒烟（bin/input-smoke）（Apache-2.0）；输入核心
+# （事件/映射/焦点/快照/意图/日志）不依赖 winit 类型。
+winit = "0.30"
+
+[dev-dependencies]
+# A4: 意图→A2 命令路径集成验证（tests/replay_authority.rs、
+# examples/replay_evidence.rs）。仅测试/示例：库代码不依赖
+# aether-authority、无权威直写（API 审查测试拦截）。
+aether-authority = { path = "../aether-authority" }
 
 [lints]
 workspace = true

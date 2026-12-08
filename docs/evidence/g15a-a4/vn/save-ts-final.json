@@ -1,0 +1,533 @@
+{
+  "formatVersion": 1,
+  "storyId": "letters-of-the-tide",
+  "storyVersion": "1.0.0",
+  "sceneId": "end_good",
+  "lineIndex": 7,
+  "flags": {
+    "opened_early": true,
+    "read_together": true,
+    "told_chenyu": true,
+    "trust": 2,
+    "truth_told": true
+  },
+  "backlog": [
+    {
+      "sceneId": "ch1_open",
+      "lineIndex": 0,
+      "speaker": null,
+      "textKey": "vn.tide.ch1_open.0"
+    },
+    {
+      "sceneId": "ch1_open",
+      "lineIndex": 1,
+      "speaker": null,
+      "textKey": "vn.tide.ch1_open.1"
+    },
+    {
+      "sceneId": "ch1_open",
+      "lineIndex": 2,
+      "speaker": "linxi",
+      "textKey": "vn.tide.ch1_open.2"
+    },
+    {
+      "sceneId": "ch1_open",
+      "lineIndex": 3,
+      "speaker": null,
+      "textKey": "vn.tide.ch1_open.3"
+    },
+    {
+      "sceneId": "ch1_open",
+      "lineIndex": 4,
+      "speaker": "linxi",
+      "textKey": "vn.tide.ch1_open.4"
+    },
+    {
+      "sceneId": "ch1_open",
+      "lineIndex": 5,
+      "speaker": null,
+      "textKey": "vn.tide.ch1_open.5"
+    },
+    {
+      "sceneId": "ch1_open",
+      "lineIndex": 6,
+      "speaker": "linxi",
+      "textKey": "vn.tide.ch1_open.6"
+    },
+    {
+      "sceneId": "ch1_open",
+      "lineIndex": 7,
+      "speaker": null,
+      "textKey": "vn.tide.ch1_open.7"
+    },
+    {
+      "sceneId": "ch1_open",
+      "lineIndex": 7,
+      "speaker": null,
+      "textKey": "vn.tide.c.open_now",
+      "kind": "choice"
+    },
+    {
+      "sceneId": "ch1_open_now",
+      "lineIndex": 0,
+      "speaker": null,
+      "textKey": "vn.tide.ch1_open_now.0"
+    },
+    {
+      "sceneId": "ch1_open_now",
+      "lineIndex": 1,
+      "speaker": "linxi",
+      "textKey": "vn.tide.ch1_open_now.1"
+    },
+    {
+      "sceneId": "ch1_open_now",
+      "lineIndex": 2,
+      "speaker": "linxi",
+      "textKey": "vn.tide.ch1_open_now.2"
+    },
+    {
+      "sceneId": "ch1_open_now",
+      "lineIndex": 3,
+      "speaker": null,
+      "textKey": "vn.tide.ch1_open_now.3"
+    },
+    {
+      "sceneId": "ch1_open_now",
+      "lineIndex": 4,
+      "speaker": "linxi",
+      "textKey": "vn.tide.ch1_open_now.4"
+    },
+    {
+      "sceneId": "ch1_letter",
+      "lineIndex": 0,
+      "speaker": "linxi",
+      "textKey": "vn.tide.ch1_letter.0"
+    },
+    {
+      "sceneId": "ch1_letter",
+      "lineIndex": 1,
+      "speaker": null,
+      "textKey": "vn.tide.ch1_letter.1"
+    },
+    {
+      "sceneId": "ch1_letter",
+      "lineIndex": 2,
+      "speaker": "linxi",
+      "textKey": "vn.tide.ch1_letter.2"
+    },
+    {
+      "sceneId": "ch1_letter",
+      "lineIndex": 3,
+      "speaker": null,
+      "textKey": "vn.tide.ch1_letter.3"
+    },
+    {
+      "sceneId": "ch1_letter",
+      "lineIndex": 3,
+      "speaker": null,
+      "textKey": "vn.tide.c.tell",
+      "kind": "choice"
+    },
+    {
+      "sceneId": "ch2_told",
+      "lineIndex": 0,
+      "speaker": null,
+      "textKey": "vn.tide.ch2_told.0"
+    },
+    {
+      "sceneId": "ch2_told",
+      "lineIndex": 1,
+      "speaker": "chenyu",
+      "textKey": "vn.tide.ch2_told.1"
+    },
+    {
+      "sceneId": "ch2_told",
+      "lineIndex": 2,
+      "speaker": "linxi",
+      "textKey": "vn.tide.ch2_told.2"
+    },
+    {
+      "sceneId": "ch2_told",
+      "lineIndex": 3,
+      "speaker": "chenyu",
+      "textKey": "vn.tide.ch2_told.3"
+    },
+    {
+      "sceneId": "ch2_told",
+      "lineIndex": 4,
+      "speaker": null,
+      "textKey": "vn.tide.ch2_told.4"
+    },
+    {
+      "sceneId": "ch2_told",
+      "lineIndex": 5,
+      "speaker": "chenyu",
+      "textKey": "vn.tide.ch2_told.5"
+    },
+    {
+      "sceneId": "ch2_told",
+      "lineIndex": 6,
+      "speaker": "linxi",
+      "textKey": "vn.tide.ch2_told.6"
+    },
+    {
+      "sceneId": "ch2_told",
+      "lineIndex": 7,
+      "speaker": "chenyu",
+      "textKey": "vn.tide.ch2_told.7"
+    },
+    {
+      "sceneId": "ch2_told",
+      "lineIndex": 8,
+      "speaker": "linxi",
+      "textKey": "vn.tide.ch2_told.8"
+    },
+    {
+      "sceneId": "ch2_told",
+      "lineIndex": 9,
+      "speaker": "chenyu",
+      "textKey": "vn.tide.ch2_told.9"
+    },
+    {
+      "sceneId": "ch2_pier_told",
+      "lineIndex": 0,
+      "speaker": null,
+      "textKey": "vn.tide.ch2_pier_told.0"
+    },
+    {
+      "sceneId": "ch2_pier_told",
+      "lineIndex": 1,
+      "speaker": "chenyu",
+      "textKey": "vn.tide.ch2_pier_told.1"
+    },
+    {
+      "sceneId": "ch2_pier_told",
+      "lineIndex": 2,
+      "speaker": null,
+      "textKey": "vn.tide.ch2_pier_told.2"
+    },
+    {
+      "sceneId": "ch2_pier_told",
+      "lineIndex": 3,
+      "speaker": "chenyu",
+      "textKey": "vn.tide.ch2_pier_told.3"
+    },
+    {
+      "sceneId": "ch2_pier_told",
+      "lineIndex": 4,
+      "speaker": "linxi",
+      "textKey": "vn.tide.ch2_pier_told.4"
+    },
+    {
+      "sceneId": "ch2_pier_told",
+      "lineIndex": 5,
+      "speaker": "chenyu",
+      "textKey": "vn.tide.ch2_pier_told.5"
+    },
+    {
+      "sceneId": "ch2_pier_told",
+      "lineIndex": 6,
+      "speaker": "chenyu",
+      "textKey": "vn.tide.ch2_pier_told.6"
+    },
+    {
+      "sceneId": "ch2_pier_told",
+      "lineIndex": 7,
+      "speaker": null,
+      "textKey": "vn.tide.ch2_pier_told.7"
+    },
+    {
+      "sceneId": "ch2_pier_told",
+      "lineIndex": 8,
+      "speaker": null,
+      "textKey": "vn.tide.ch2_pier_told.8"
+    },
+    {
+      "sceneId": "ch2_evening",
+      "lineIndex": 0,
+      "speaker": null,
+      "textKey": "vn.tide.ch2_evening.0"
+    },
+    {
+      "sceneId": "ch2_evening",
+      "lineIndex": 7,
+      "speaker": "linxi",
+      "textKey": "vn.tide.ch2_evening.7"
+    },
+    {
+      "sceneId": "ch2_evening",
+      "lineIndex": 8,
+      "speaker": null,
+      "textKey": "vn.tide.ch2_evening.8"
+    },
+    {
+      "sceneId": "ch2_evening",
+      "lineIndex": 10,
+      "speaker": null,
+      "textKey": "vn.tide.ch2_evening.lognote"
+    },
+    {
+      "sceneId": "ch2_evening",
+      "lineIndex": 11,
+      "speaker": null,
+      "textKey": "vn.tide.macro.tide"
+    },
+    {
+      "sceneId": "ch3_letter2",
+      "lineIndex": 0,
+      "speaker": null,
+      "textKey": "vn.tide.ch3_letter2.0"
+    },
+    {
+      "sceneId": "ch3_letter2",
+      "lineIndex": 1,
+      "speaker": "linxi",
+      "textKey": "vn.tide.ch3_letter2.1"
+    },
+    {
+      "sceneId": "ch3_letter2",
+      "lineIndex": 2,
+      "speaker": "linxi",
+      "textKey": "vn.tide.ch3_letter2.2"
+    },
+    {
+      "sceneId": "ch3_letter2",
+      "lineIndex": 3,
+      "speaker": "linxi",
+      "textKey": "vn.tide.ch3_letter2.3"
+    },
+    {
+      "sceneId": "ch3_letter2",
+      "lineIndex": 4,
+      "speaker": null,
+      "textKey": "vn.tide.ch3_letter2.4"
+    },
+    {
+      "sceneId": "ch3_letter2",
+      "lineIndex": 5,
+      "speaker": "linxi",
+      "textKey": "vn.tide.ch3_letter2.5"
+    },
+    {
+      "sceneId": "ch3_letter2",
+      "lineIndex": 6,
+      "speaker": null,
+      "textKey": "vn.tide.ch3_letter2.6"
+    },
+    {
+      "sceneId": "ch3_letter2",
+      "lineIndex": 6,
+      "speaker": null,
+      "textKey": "vn.tide.c.together",
+      "kind": "choice"
+    },
+    {
+      "sceneId": "ch3_truth",
+      "lineIndex": 0,
+      "speaker": "chenyu",
+      "textKey": "vn.tide.ch3_truth.0"
+    },
+    {
+      "sceneId": "ch3_truth",
+      "lineIndex": 1,
+      "speaker": "linxi",
+      "textKey": "vn.tide.ch3_truth.1"
+    },
+    {
+      "sceneId": "ch3_truth",
+      "lineIndex": 2,
+      "speaker": "chenyu",
+      "textKey": "vn.tide.ch3_truth.2"
+    },
+    {
+      "sceneId": "ch3_truth",
+      "lineIndex": 3,
+      "speaker": "linxi",
+      "textKey": "vn.tide.ch3_truth.3"
+    },
+    {
+      "sceneId": "ch3_truth",
+      "lineIndex": 4,
+      "speaker": "chenyu",
+      "textKey": "vn.tide.ch3_truth.4"
+    },
+    {
+      "sceneId": "ch3_truth",
+      "lineIndex": 5,
+      "speaker": "chenyu",
+      "textKey": "vn.tide.ch3_truth.5"
+    },
+    {
+      "sceneId": "ch3_truth",
+      "lineIndex": 6,
+      "speaker": null,
+      "textKey": "vn.tide.ch3_truth.6"
+    },
+    {
+      "sceneId": "ch3_truth",
+      "lineIndex": 7,
+      "speaker": null,
+      "textKey": "vn.tide.ch3_truth.7"
+    },
+    {
+      "sceneId": "ch3_truth",
+      "lineIndex": 8,
+      "speaker": "chenyu",
+      "textKey": "vn.tide.ch3_truth.8"
+    },
+    {
+      "sceneId": "ch3_truth",
+      "lineIndex": 9,
+      "speaker": null,
+      "textKey": "vn.tide.ch3_truth.9"
+    },
+    {
+      "sceneId": "ch3_truth",
+      "lineIndex": 10,
+      "speaker": null,
+      "textKey": "vn.tide.ch3_truth.10"
+    },
+    {
+      "sceneId": "ch3_truth",
+      "lineIndex": 11,
+      "speaker": "linxi",
+      "textKey": "vn.tide.ch3_truth.11"
+    },
+    {
+      "sceneId": "ch3_truth",
+      "lineIndex": 12,
+      "speaker": "chenyu",
+      "textKey": "vn.tide.ch3_truth.12"
+    },
+    {
+      "sceneId": "end_good",
+      "lineIndex": 0,
+      "speaker": null,
+      "textKey": "vn.tide.end_good.0"
+    },
+    {
+      "sceneId": "end_good",
+      "lineIndex": 1,
+      "speaker": "chenyu",
+      "textKey": "vn.tide.end_good.1"
+    },
+    {
+      "sceneId": "end_good",
+      "lineIndex": 2,
+      "speaker": "linxi",
+      "textKey": "vn.tide.end_good.2"
+    },
+    {
+      "sceneId": "end_good",
+      "lineIndex": 3,
+      "speaker": "chenyu",
+      "textKey": "vn.tide.end_good.3"
+    },
+    {
+      "sceneId": "end_good",
+      "lineIndex": 4,
+      "speaker": "linxi",
+      "textKey": "vn.tide.end_good.4"
+    },
+    {
+      "sceneId": "end_good",
+      "lineIndex": 5,
+      "speaker": "chenyu",
+      "textKey": "vn.tide.end_good.5"
+    },
+    {
+      "sceneId": "end_good",
+      "lineIndex": 6,
+      "speaker": null,
+      "textKey": "vn.tide.end_good.6"
+    },
+    {
+      "sceneId": "end_good",
+      "lineIndex": 7,
+      "speaker": null,
+      "textKey": "vn.tide.end_good.7"
+    }
+  ],
+  "readLines": [
+    "ch1_letter:0",
+    "ch1_letter:1",
+    "ch1_letter:2",
+    "ch1_letter:3",
+    "ch1_open:0",
+    "ch1_open:1",
+    "ch1_open:2",
+    "ch1_open:3",
+    "ch1_open:4",
+    "ch1_open:5",
+    "ch1_open:6",
+    "ch1_open:7",
+    "ch1_open_now:0",
+    "ch1_open_now:1",
+    "ch1_open_now:2",
+    "ch1_open_now:3",
+    "ch1_open_now:4",
+    "ch2_evening:0",
+    "ch2_evening:10",
+    "ch2_evening:11",
+    "ch2_evening:7",
+    "ch2_evening:8",
+    "ch2_pier_told:0",
+    "ch2_pier_told:1",
+    "ch2_pier_told:2",
+    "ch2_pier_told:3",
+    "ch2_pier_told:4",
+    "ch2_pier_told:5",
+    "ch2_pier_told:6",
+    "ch2_pier_told:7",
+    "ch2_pier_told:8",
+    "ch2_told:0",
+    "ch2_told:1",
+    "ch2_told:2",
+    "ch2_told:3",
+    "ch2_told:4",
+    "ch2_told:5",
+    "ch2_told:6",
+    "ch2_told:7",
+    "ch2_told:8",
+    "ch2_told:9",
+    "ch3_letter2:0",
+    "ch3_letter2:1",
+    "ch3_letter2:2",
+    "ch3_letter2:3",
+    "ch3_letter2:4",
+    "ch3_letter2:5",
+    "ch3_letter2:6",
+    "ch3_truth:0",
+    "ch3_truth:1",
+    "ch3_truth:10",
+    "ch3_truth:11",
+    "ch3_truth:12",
+    "ch3_truth:2",
+    "ch3_truth:3",
+    "ch3_truth:4",
+    "ch3_truth:5",
+    "ch3_truth:6",
+    "ch3_truth:7",
+    "ch3_truth:8",
+    "ch3_truth:9",
+    "end_good:0",
+    "end_good:1",
+    "end_good:2",
+    "end_good:3",
+    "end_good:4",
+    "end_good:5",
+    "end_good:6",
+    "end_good:7"
+  ],
+  "unlockedCgs": [
+    "cg_lamp"
+  ],
+  "visitedEndings": [
+    "good"
+  ],
+  "choicesPending": false,
+  "callStack": [],
+  "moviePending": false,
+  "savedAt": "2026-12-09T00:00:00.000Z",
+  "integrity": "71948aa56d4ca765148c4a504fdc4518560d1ad33d4a28ae44c2e52f894affb3"
+}

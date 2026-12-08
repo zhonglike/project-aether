@@ -2237,6 +2237,86 @@ mod tests {
         assert!(e.state()["entities"].get(TD050_UUID).is_some());
     }
 
+    /// TD-050(2) 残余：事务路径熵失败同样 fail-closed——整事务具名
+    /// 拒绝、零 WAL、revision/hash 不变、非 write-block，熵源恢复后
+    /// 同 transactionId 重试可提交（失败未入账本）。
+    #[test]
+    fn td050_transaction_entropy_failure_fail_closed() {
+        let mut e = ex();
+        e.set_uuid_generator(|| {
+            Err(AetherError::new(
+                err::PERSISTENCE_FAULT,
+                "OS random source unavailable (injected)",
+            ))
+        });
+        let hash_before = e.state_hash();
+        let tx = json!({
+            "transactionId": "tx-entropy", "actor": "owner", "baseRevision": 0,
+            "commands": [
+                {"commandId": "t1", "type": "entity.create", "params": {"name": "Tx Entropy"}},
+                {"commandId": "t2", "type": "scene.setSetting", "params": {"key": "tx.entropy", "value": 1}}
+            ]
+        });
+        let r = e.submit_transaction(&tx);
+        assert_eq!(code(&r), err::PERSISTENCE_FAULT, "{r}");
+        assert_eq!(e.revision(), 0);
+        assert_eq!(e.state_hash(), hash_before);
+        assert!(e.wal().records.is_empty(), "entropy failure writes no WAL");
+        assert!(
+            !e.write_blocked,
+            "entropy failure is transient, not write-block"
+        );
+        let (gen, _) = td050_gen(vec![TD050_UUID]);
+        e.set_uuid_generator(gen);
+        let r2 = e.submit_transaction(&tx);
+        assert_eq!(status(&r2), "committed", "{r2}");
+        assert!(e.state()["entities"].get(TD050_UUID).is_some());
+    }
+
+    /// TD-050(2) 残余：非 string entityId 与非对象 params 两条注入
+    /// 路径的熵失败同样具名拒绝（PERSISTENCE_FAULT），不降级为
+    /// 低质量随机、不产生部分状态。
+    #[test]
+    fn td050_nonstring_id_entropy_failure_fail_closed() {
+        let mut e = ex();
+        e.set_uuid_generator(|| {
+            Err(AetherError::new(
+                err::PERSISTENCE_FAULT,
+                "OS random source unavailable (injected)",
+            ))
+        });
+        let hash_before = e.state_hash();
+        // entityId 为数字 → 注入路径
+        let r = e.submit(&env(
+            "c-num-id",
+            0,
+            "entity.create",
+            json!({"name": "Num", "entityId": 123}),
+        ));
+        assert_eq!(code(&r), err::PERSISTENCE_FAULT, "{r}");
+        // params 非对象 → 注入路径（TS {...params} 展开等价分支）
+        let r2 = e.submit(&env("c-scalar", 0, "entity.create", json!(42)));
+        assert_eq!(code(&r2), err::PERSISTENCE_FAULT, "{r2}");
+        assert_eq!(e.revision(), 0);
+        assert_eq!(e.state_hash(), hash_before);
+        assert!(e.wal().records.is_empty());
+        assert!(!e.write_blocked);
+        // 熵源恢复后：数字 entityId 路径注入成功并提交；
+        // 非对象 params 路径注入后走具名 VALIDATION_ERROR（name 缺失），
+        // 证明失败点在熵而非校验顺序被掩盖。
+        let (gen, _) = td050_gen(vec![TD050_UUID, "22222222-2222-4222-8222-222222222222"]);
+        e.set_uuid_generator(gen);
+        let r3 = e.submit(&env(
+            "c-num-id",
+            0,
+            "entity.create",
+            json!({"name": "Num", "entityId": 123}),
+        ));
+        assert_eq!(status(&r3), "committed", "{r3}");
+        let r4 = e.submit(&env("c-scalar", 1, "entity.create", json!(42)));
+        assert_eq!(code(&r4), err::VALIDATION, "{r4}");
+    }
+
     #[test]
     fn td050_transaction_default_id() {
         let mut e = ex();

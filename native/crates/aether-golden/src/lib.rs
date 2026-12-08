@@ -955,6 +955,122 @@ pub fn run_td050_suite(dir: &Path) -> Value {
 }
 
 /// 写比对报告到指定路径（证据落盘）。
+/// A4 LOAD GAP 金标包：同一输入集在 TS（生成基线）与 Rust
+/// （deserialize_scene 等价路径）双侧判定逐字一致——接受比
+/// stateHash，拒绝比 (code, message)；并逐例验证
+/// validate-then-swap 拒绝零污染（load_scene_into 拒绝后活场景
+/// canonical 逐字节不变）。
+pub fn run_load_gap_suite(dir: &Path) -> Value {
+    let mut diffs: Vec<Value> = Vec::new();
+    let mut total = 0usize;
+    let mut passed = 0usize;
+    let mut zero_pollution = 0usize;
+    let doc = match read_json(&dir.join("cases.json")) {
+        Ok(v) => v,
+        Err(e) => {
+            return json!({
+                "suite": "load-gap", "pass": false,
+                "diffs": [json!({"case": "(load)", "detail": e})],
+                "total": 0, "passed": 0, "zeroPollution": 0,
+            });
+        }
+    };
+    let cases = doc["cases"].as_array().cloned().unwrap_or_default();
+    // Live scene for zero-pollution checks: a known-valid scene.
+    let mut live = aether_scene::empty_scene("load-gap-live", "Live");
+    let live_before = canonical_stringify(&live);
+    for case in &cases {
+        total += 1;
+        let id = case["id"].as_str().unwrap_or("?").to_string();
+        let text = case["sceneText"].as_str().unwrap_or("");
+        let expected = &case["expected"];
+        let decision = expected["decision"].as_str().unwrap_or("");
+        let mut case_ok = true;
+        let mut detail = String::new();
+        match aether_core_types::parse_json(text) {
+            Err(_) => {
+                // Unparseable text: TS deserializeScene rejects by name.
+                if decision != "reject"
+                    || expected["code"].as_str() != Some("VALIDATION_ERROR")
+                    || expected["message"].as_str() != Some("scene JSON is not parseable")
+                {
+                    case_ok = false;
+                    detail = "rust: unparseable text; ts expectation differs".to_string();
+                }
+            }
+            Ok(raw) => match aether_scene::validate_scene_typed(&raw) {
+                Ok(validated) => {
+                    if decision != "accept" {
+                        case_ok = false;
+                        detail = format!(
+                            "rust accepts, ts rejects {}: {}",
+                            expected["code"].as_str().unwrap_or(""),
+                            expected["message"].as_str().unwrap_or("")
+                        );
+                    } else {
+                        let hash = state_hash(&validated);
+                        if Some(hash.as_str()) != expected["stateHash"].as_str() {
+                            case_ok = false;
+                            detail = format!(
+                                "stateHash rust {hash} != ts {}",
+                                expected["stateHash"].as_str().unwrap_or("")
+                            );
+                        }
+                    }
+                    // Accept must swap cleanly into the live scene.
+                    let mut live2 = live.clone();
+                    if aether_scene::load_scene_into(&mut live2, &raw).is_err() {
+                        case_ok = false;
+                        detail = "load_scene_into rejected a validated scene".to_string();
+                    }
+                }
+                Err(e) => {
+                    if decision != "reject" {
+                        case_ok = false;
+                        detail = format!("rust rejects {}: {}; ts accepts", e.code, e.message);
+                    } else if Some(e.code) != expected["code"].as_str()
+                        || Some(e.message.as_str()) != expected["message"].as_str()
+                    {
+                        case_ok = false;
+                        detail = format!(
+                            "rust {}: {} != ts {}: {}",
+                            e.code,
+                            e.message,
+                            expected["code"].as_str().unwrap_or(""),
+                            expected["message"].as_str().unwrap_or("")
+                        );
+                    }
+                    // Zero pollution: rejected load leaves live untouched.
+                    let before = canonical_stringify(&live);
+                    let _ = aether_scene::load_scene_into(&mut live, &raw);
+                    if canonical_stringify(&live) == before {
+                        zero_pollution += 1;
+                    } else {
+                        case_ok = false;
+                        detail = "rejected load polluted the live scene".to_string();
+                    }
+                }
+            },
+        }
+        if case_ok {
+            passed += 1;
+        } else {
+            diffs.push(json!({"case": id, "detail": detail}));
+        }
+    }
+    if canonical_stringify(&live) != live_before {
+        diffs.push(json!({"case": "(live)", "detail": "live scene changed across rejected loads"}));
+    }
+    json!({
+        "suite": "load-gap",
+        "pass": diffs.is_empty() && passed == total,
+        "total": total,
+        "passed": passed,
+        "zeroPollution": zero_pollution,
+        "diffs": diffs,
+    })
+}
+
 pub fn write_report(dir: &Path, out: &Path) -> Result<Value, String> {
     let report = run_parity_suite(dir);
     let text = serde_json::to_string_pretty(&report).map_err(|e| e.to_string())?;
@@ -1000,6 +1116,24 @@ mod tests {
         assert_eq!(report["walSurrogateFailClosed"], json!(true));
         assert_eq!(report["replayNoReinject"], json!(true));
         assert_eq!(report["crashRecovery"], json!(true));
+    }
+
+    #[test]
+    fn nat_a4_load_gap_suite() {
+        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../golden/load-gap");
+        let report = run_load_gap_suite(&dir);
+        if report["pass"] != json!(true) {
+            let diffs = report["diffs"].as_array().cloned().unwrap_or_default();
+            for d in diffs.iter().take(30) {
+                eprintln!("DIFF {}", serde_json::to_string(d).unwrap_or_default());
+            }
+            panic!("load-gap suite failed with {} diffs", diffs.len());
+        }
+        assert_eq!(report["passed"], report["total"]);
+        // 29 reject cases: 28 reach load_scene_into and prove zero
+        // pollution; truncated-json-text rejects at the parse layer
+        // (no Value exists to swap), live untouched by construction.
+        assert_eq!(report["zeroPollution"], json!(28));
     }
 
     #[test]

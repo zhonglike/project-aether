@@ -1,5 +1,23 @@
 # TASK_LEDGER.md — 模块与任务台账
 
+## G15-A A4（2026-12-09）
+
+| 任务 | 状态 | 证据 |
+|---|---|---|
+| TD-050(3) LOAD GAP 加载层关闭 | VERIFIED（金标锁定） | native/validation-matrix.json（676 项）、load-gap 金标 37/37、docs/evidence/g15a-a4/load-gap/ |
+| 命令层深校验 | NOT PORTED | docs/g15a/DEEP_VALIDATION_MATRIX.md |
+| TD-050(2) 熵失败残余 | OPEN（提案成文） | docs/g15a/ENTROPY_FAILCLOSED_PROPOSAL.md |
+| wgpu 离屏渲染+TS 对照 | IMPLEMENTED+TESTED（软件路径） | docs/evidence/g15a-a4/render/、docs/g15a/RENDER_EVIDENCE_LAYERS.md |
+| 设备丢失恢复 | IMPLEMENTED+TESTED（模拟） | render device_loss 测试 |
+| 输入分层+重放确定性 | IMPLEMENTED+TESTED（注入源） | docs/evidence/g15a-a4/input/replay.json |
+| cpal 音频后端+虚拟设备 | IMPLEMENTED+TESTED（虚拟） | docs/evidence/g15a-a4/audio/、docs/g15a/A4_AUDIO_PLATFORM.md |
+| cosmic-text 中文 shaping | IMPLEMENTED+TESTED（系统字体） | docs/evidence/g15a-a4/text/ |
+| WASM Component 隔离+五项配额 | VERIFIED（隔离可证） | docs/evidence/g15a-a4/wasm/、docs/g15a/A4_WASM_ISOLATION.md |
+| VN 原生运行时双结局 | IMPLEMENTED+TESTED | docs/evidence/g15a-a4/vn/ |
+| 三切片集成 | IMPLEMENTED+TESTED 3/3 | aether-player/tests/a4_integration.rs |
+| GPU/窗口/Windows/Android/真实设备 | NOT VERIFIED | docs/evidence/g15a-a4/CAPABILITY_STATUS.md |
+| Rust 独立租约 | NOT APPROVED | #50 口径不变 |
+
 ## G15-A A3（2026-12-09）
 
 | 任务 | 状态 | 证据 |

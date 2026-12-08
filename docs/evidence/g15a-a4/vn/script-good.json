@@ -1,0 +1,1 @@
+{"choices":[0,0,1],"note":"good ending: open_now -> tell(trust+1) -> together(trust>=1 gated); region jump in ch2_evening; save/restore mid-run","now":"2026-12-09T00:00:00.000Z","saveRestoreAtStep":14,"useRegionOnce":true}

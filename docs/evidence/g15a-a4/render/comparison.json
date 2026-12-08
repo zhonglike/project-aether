@@ -1,0 +1,48 @@
+{
+  "evidenceClass": "L1 software rendering comparison (SwiftShader both sides); GPU NOT VERIFIED",
+  "preregisteredBand": {
+    "maxMeanAbs": 25.0,
+    "minPctWithin16": 60.0,
+    "maxCornerDiff": 8,
+    "minNonBackgroundRatio": 0.01
+  },
+  "preregistration": "docs/evidence/g15a-a4/render/PREREGISTRATION.md",
+  "slices": {
+    "slice-a-adventure": {
+      "meanAbs": 4.213,
+      "maxAbs": 189,
+      "pctWithin16": 88.644,
+      "cornerMaxDiff": 0,
+      "rustNonBackground": 0.1136,
+      "tsNonBackground": 0.1136,
+      "withinPreregisteredBand": true,
+      "bandFailures": [],
+      "rustPng": "slice-a-adventure.png",
+      "tsPng": "ts-slice-a-adventure.png"
+    },
+    "slice-b-harbor-loop": {
+      "meanAbs": 5.158,
+      "maxAbs": 190,
+      "pctWithin16": 88.954,
+      "cornerMaxDiff": 0,
+      "rustNonBackground": 0.1106,
+      "tsNonBackground": 0.1108,
+      "withinPreregisteredBand": true,
+      "bandFailures": [],
+      "rustPng": "slice-b-harbor-loop.png",
+      "tsPng": "ts-slice-b-harbor-loop.png"
+    },
+    "slice-c-vn-background": {
+      "meanAbs": 3.894,
+      "maxAbs": 172,
+      "pctWithin16": 92.103,
+      "cornerMaxDiff": 0,
+      "rustNonBackground": 0.4996,
+      "tsNonBackground": 0.4857,
+      "withinPreregisteredBand": true,
+      "bandFailures": [],
+      "rustPng": "slice-c-vn-background.png",
+      "tsPng": "ts-slice-c-vn-background.png"
+    }
+  }
+}

@@ -8,6 +8,16 @@ description = "WASM Component 宿主（默认零能力+显式 WASI allowlist+五
 [dependencies]
 aether-core-types = { path = "../aether-core-types" }
 aether-authority = { path = "../aether-authority" }
+# A4 WASM Component 宿主：wasmtime 51.0.1 + wasmtime-wasi 51.0.1
+# （Apache-2.0 WITH LLVM-exception，crates.io 核查 2026-12-09；Q-06
+# 唯一批准脚本方向）。特性最小化：std+runtime+component-model+
+# cranelift（JIT 后端，fuel/epoch 配额依赖）+wat（测试夹具以 WAT
+# 文本构造组件）；不启用 gc/async（wasi p2 内部需要 async 由
+# wasmtime-wasi 的 p2 特性传递开启，宿主 API 保持同步面）、
+# 不启用 cache/pooling-allocator/profiling（体积与攻击面最小化）。
+# wasmtime-wasi 仅 p2（不启用 p1 旧 preview1 与 p3）。
+wasmtime = { version = "51", default-features = false, features = ["std", "runtime", "component-model", "cranelift", "wat"] }
+wasmtime-wasi = { version = "51", default-features = false, features = ["p2"] }
 
 [lints]
 workspace = true

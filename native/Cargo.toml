@@ -28,3 +28,39 @@ all = "warn"
 [profile.dev]
 incremental = false
 codegen-units = 1
+
+# A4 构建可行性（Audio+Text+WASM 工作包）：wasmtime/cranelift 链
+# 巨型 crate 若按 workspace 的 codegen-units=1 编译，单 rustc 进程
+# 内存与时长在 1.5 核/6GB VM 上不可行。仅对第三方重型依赖放宽
+# codegen-units 并升 opt-level=1；workspace 自有 crate 的可复现
+# 配置（TD-049(4)）不变，CI 可复现检查只覆盖自有 crate。
+[profile.dev.package.cranelift-codegen]
+codegen-units = 16
+opt-level = 1
+[profile.dev.package.cranelift-frontend]
+codegen-units = 16
+opt-level = 1
+[profile.dev.package.wasmtime-internal-cranelift]
+codegen-units = 16
+opt-level = 1
+[profile.dev.package.wasmtime]
+codegen-units = 16
+opt-level = 1
+[profile.dev.package.wasmtime-environ]
+codegen-units = 16
+opt-level = 1
+[profile.dev.package.regalloc2]
+codegen-units = 16
+opt-level = 1
+[profile.dev.package.wasmparser]
+codegen-units = 16
+opt-level = 1
+[profile.dev.package.cosmic-text]
+codegen-units = 8
+opt-level = 1
+[profile.dev.package.harfrust]
+codegen-units = 8
+opt-level = 1
+[profile.dev.package.skrifa]
+codegen-units = 8
+opt-level = 1

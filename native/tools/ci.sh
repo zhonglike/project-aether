@@ -24,13 +24,21 @@ if grep -rn "serde_json::from_str\|serde_json::from_slice\|serde_json::from_read
 else
   echo "serde_json text-parse ban: PASS (no serde_json::from_str/from_slice/from_reader in crates/)"
 fi
-if command -v cargo-audit >/dev/null 2>&1; then run cargo audit; else echo "cargo-audit: NOT INSTALLED (see A1 report; alternative: cargo tree + lockfile review)"; fi
+# --no-fetch: 使用本地 advisory-db 与索引缓存，避免 461 依赖的 yanked
+# 联网核查超时把 CI 变成网络竞态（A4 实测：联网核查全超时 exit 非零，
+# 本地缓存核查 exit 0，12 条 allowed warnings）。advisory-db 由
+# bootstrap/首次 audit 拉取，CI 只做确定性核查。
+if command -v cargo-audit >/dev/null 2>&1; then run cargo audit --no-fetch; else echo "cargo-audit: NOT INSTALLED (see A1 report; alternative: cargo tree + lockfile review)"; fi
 # R-11 协议漂移防护：TS 协议表面 vs Rust（拒绝码/命令类型/哈希常量/矩阵/金标）。
 if [ -x ../node_modules/.bin/tsx ]; then
   run ../node_modules/.bin/tsx tools/drift-check.mts
   run ../node_modules/.bin/tsx tools/command-matrix.mts --check
   run ../node_modules/.bin/tsx tools/golden/generate.mts --check
   run ../node_modules/.bin/tsx tools/golden/generate-td050.mts --check
+  # A4 LOAD GAP: 六域加载深校验矩阵漂移（TS 新增校验项未更新矩阵/未移植即失败）
+  # + 负向金标 TS 基线自检（Rust 双侧对照在 cargo test aether-golden）。
+  run ../node_modules/.bin/tsx tools/check-validation-matrix.mts
+  run ../node_modules/.bin/tsx tools/golden/generate-load-gap.mts --check
 else
   echo "tsx: NOT INSTALLED (drift checks skipped; install workspace deps to enable)"
   fail=1

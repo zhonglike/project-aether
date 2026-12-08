@@ -1,0 +1,6 @@
+   Compiling aether-render v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-render)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 13.27s
+     Running `/home/hatch/workspace/aether-g15/.tmp/target-a4/debug/window-smoke`
+window-smoke: EventLoop::new failed: os error at /home/hatch/workspace/aether-g15/native/vendor/winit/src/platform_impl/linux/mod.rs:765: neither WAYLAND_DISPLAY nor WAYLAND_SOCKET nor DISPLAY is set.
+window: NOT VERIFIED (headless environment, no display)
+GPU: NOT VERIFIED

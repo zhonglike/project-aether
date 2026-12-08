@@ -5,16 +5,18 @@
 //! - `packages/engine-core/src/serialize.ts`（validateSceneData 结构校验、
 //!   SCENE_MIGRATIONS 0→1 / 1→2、migrateToCurrent、deserializeScene）
 //!
-//! 范围（A2 口径）：本 crate 只做结构校验 + 迁移链 + 未知字段保留；
-//! rpg/cards/rts/voxel/rhythm 的深校验由 authority 在命令层做（TS 在
-//! 加载时深校验，Rust 侧深校验随对应命令子集移植，见各模块登记）。
-//! 例外：`settings.racing` 做浅层结构守卫（结构明显损坏即拒绝），
-//! 因为 racing 命令子集已在 A2 三切片内、加载损坏的竞速状态必须
-//! fail-closed；其深校验（数据库/比赛状态重算）在 authority racing 模块。
+//! 范围：结构校验 + 迁移链 + 未知字段保留 + 六域加载深校验
+//! （RPG/Cards/Racing/RTS/Voxel/Rhythm，`deep` 模块，A4 LOAD GAP
+//! 关闭 TD-050(3) 加载层）：与 TS `validateSceneData` 六个深校验段
+//! 逐字等价，任一域失败整场景拒绝（VALIDATION_ERROR），拒绝时
+//! 输入不被修改、零部分加载（validate-then-swap 见
+//! [`load_scene_into`]）。
 //!
 //! 依赖边界由 `native/tools/check-deps.py` 自动检查：仅依赖 aether-core-types。
 
 use aether_core_types::{canonical_stringify, js_number_to_string, parse_json, Map, Number, Value};
+
+pub mod deep;
 
 /// 本 crate 的名称：供 workspace 冒烟与依赖图核对。
 pub fn crate_name() -> &'static str {
@@ -41,7 +43,7 @@ pub struct SceneError {
 }
 
 impl SceneError {
-    fn validation(message: impl Into<String>) -> Self {
+    pub(crate) fn validation(message: impl Into<String>) -> Self {
         SceneError {
             code: ERR_VALIDATION,
             message: message.into(),
@@ -279,90 +281,10 @@ pub fn migrate_to_current(data: &Value) -> Result<Value, SceneError> {
 // 结构校验（serialize.ts validateSceneData 结构部分）
 // ===========================================================================
 
-/// JS 真值（truthiness）：null/false/0/-0/NaN/"" 为假，其余为真。
-fn js_truthy(v: &Value) -> bool {
-    match v {
-        Value::Null => false,
-        Value::Bool(b) => *b,
-        Value::Number(n) => n.as_f64().map(|f| f != 0.0 && !f.is_nan()).unwrap_or(false),
-        Value::String(s) => !s.is_empty(),
-        Value::Array(_) | Value::Object(_) => true,
-    }
-}
-
-/// racing 浅层结构守卫（A2 口径）：结构明显损坏即拒绝；深校验
-/// （数据库/比赛状态逐项重算）由 authority racing 模块在命令层做。
-/// 守卫项逐字取自 TS `validateRacingWorld` 的一阶检查与
-/// `validateSceneData` 的 racing 段消息格式。
-fn validate_racing_shallow(
-    settings: &Map<String, Value>,
-    entities: &Map<String, Value>,
-) -> Result<(), SceneError> {
-    let racing = settings.get("racing");
-    let has_racing_entry = entities.values().any(|e| {
-        e.get("components")
-            .and_then(|c| c.get("RacingEntry"))
-            .map(js_truthy)
-            .unwrap_or(false)
-    });
-    if racing.is_none() && !has_racing_entry {
-        return Ok(());
-    }
-    let mut errors: Vec<String> = Vec::new();
-    if let Some(world) = racing {
-        if !world.is_null() {
-            match world.as_object() {
-                None => errors.push("racing world must be an object".to_string()),
-                Some(w) => {
-                    if !matches!(w.get("enabled"), Some(Value::Bool(_))) {
-                        errors.push("enabled must be boolean".to_string());
-                    }
-                    if let Some(db) = w.get("database") {
-                        if js_truthy(db) && !db.is_object() {
-                            errors.push("racing database must be an object".to_string());
-                        }
-                    }
-                    if let Some(race) = w.get("race") {
-                        if js_truthy(race) {
-                            if !race.is_object() {
-                                errors.push("race state must be an object".to_string());
-                            } else if !w.get("database").map(js_truthy).unwrap_or(false) {
-                                errors.push("race present without database".to_string());
-                            }
-                        }
-                    }
-                    let race_seq_ok = w
-                        .get("raceSeq")
-                        .and_then(|v| v.as_f64())
-                        .map(|f| f.fract() == 0.0 && f >= 0.0)
-                        .unwrap_or(false);
-                    if !race_seq_ok {
-                        errors.push("raceSeq invalid".to_string());
-                    }
-                }
-            }
-        }
-    }
-    for (id, e) in entities {
-        if let Some(entry) = e.get("components").and_then(|c| c.get("RacingEntry")) {
-            if js_truthy(entry) && !entry.is_object() {
-                errors.push(format!("entity {id}: RacingEntry must be an object"));
-            }
-        }
-    }
-    if errors.is_empty() {
-        Ok(())
-    } else {
-        Err(SceneError::validation(format!(
-            "invalid racing state: {}",
-            errors[..errors.len().min(6)].join("; ")
-        )))
-    }
-}
-
-/// 结构校验 + 迁移（TS `validateSceneData` 结构部分）：返回迁移后场景，
-/// 未知字段全部保留。错误码：结构问题 VALIDATION_ERROR、
-/// 版本过新/无迁移步 MIGRATION_FAILED。
+/// 结构校验 + 迁移 + 六域深校验（TS `validateSceneData` 全量）：
+/// 返回迁移后场景，未知字段全部保留。错误码：结构/深校验问题
+/// VALIDATION_ERROR、版本过新/无迁移步 MIGRATION_FAILED。
+/// 纯函数：输入 `raw` 不被修改，拒绝时无任何部分结果产生。
 pub fn validate_scene_typed(raw: &Value) -> Result<Value, SceneError> {
     let Some(obj) = raw.as_object() else {
         return Err(SceneError::validation("scene must be an object"));
@@ -444,7 +366,7 @@ pub fn validate_scene_typed(raw: &Value) -> Result<Value, SceneError> {
         .as_object()
         .expect("entities object")
         .clone();
-    validate_racing_shallow(&settings, &entities)?;
+    deep::validate_deep_domains(&settings, &entities)?;
     Ok(Value::Object(scene))
 }
 
@@ -460,6 +382,15 @@ pub fn deserialize_scene(json: &str) -> Result<Value, String> {
     let raw = parse_json(json)
         .map_err(|_| SceneError::validation("scene JSON is not parseable").to_string())?;
     validate_scene(&raw)
+}
+
+/// validate-then-swap 加载：先对候选场景做全量校验（结构 + 迁移 +
+/// 六域深校验），全部通过才把校验结果换入活场景；任一拒绝时活场景
+/// 保持逐字节不变（零部分加载、零污染）。返回校验后场景的引用。
+pub fn load_scene_into<'a>(live: &'a mut Value, raw: &Value) -> Result<&'a Value, SceneError> {
+    let validated = validate_scene_typed(raw)?;
+    *live = validated;
+    Ok(live)
 }
 
 /// 场景序列化（TS `serializeScene`）：canonical 形。
@@ -769,10 +700,10 @@ mod tests {
         assert!(validate_scene_typed(&with_entity).is_ok());
     }
 
-    // ---- racing 浅层守卫 ----
+    // ---- 六域深校验（A4 LOAD GAP）----
 
     #[test]
-    fn racing_shallow_guard_rejects_broken() {
+    fn racing_deep_guard_rejects_broken() {
         let base = |racing: &str| {
             format!(
                 r#"{{"formatVersion":2,"sceneId":"s","name":"S","settings":{{"racing":{racing}}},"entities":{{}},"terrain":{{"heights":{{}}}}}}"#
@@ -781,7 +712,7 @@ mod tests {
         // racing 非对象
         assert_eq!(err_code(&base("5")), ERR_VALIDATION);
         assert_eq!(err_code(&base(r#""x""#)), ERR_VALIDATION);
-        // race 非对象（明显损坏）
+        // race 非对象（深校验：race state must be an object）
         assert_eq!(
             err_code(&base(
                 r#"{"enabled":true,"database":{},"race":5,"raceSeq":0}"#
@@ -812,30 +743,37 @@ mod tests {
             err_code(&base(r#"{"enabled":true,"database":null,"race":null}"#)),
             ERR_VALIDATION
         );
-        // RacingEntry 非对象（真值）
+        // RacingEntry 非对象（真值）→ 深校验三项字段错误
         assert_eq!(
             err_code(
                 r#"{"formatVersion":2,"sceneId":"s","name":"S","settings":{},"entities":{"e1":{"id":"e1","name":"E","parentId":null,"tags":[],"components":{"RacingEntry":7}}},"terrain":{"heights":{}}}"#
             ),
             ERR_VALIDATION
         );
+        // RacingEntry 缺字段（浅守卫时代曾放行，深校验拒绝）
+        assert_eq!(
+            err_code(
+                r#"{"formatVersion":2,"sceneId":"s","name":"S","settings":{},"entities":{"e1":{"id":"e1","name":"E","parentId":null,"tags":[],"components":{"RacingEntry":{"vehicleId":"v1"}}}},"terrain":{"heights":{}}}"#
+            ),
+            ERR_VALIDATION
+        );
     }
 
     #[test]
-    fn racing_shallow_guard_accepts_sound() {
+    fn racing_deep_guard_accepts_sound() {
         // racing null（TS: world 为 null 时不跑世界校验）
         let s = v(
             r#"{"formatVersion":2,"sceneId":"s","name":"S","settings":{"racing":null},"entities":{},"terrain":{"heights":{}}}"#,
         );
         assert!(validate_scene_typed(&s).is_ok());
-        // 结构完好的 racing 世界（深校验归 authority，浅层放行）
+        // 结构完好的 racing 世界（无数据库/无比赛）
         let s = v(
             r#"{"formatVersion":2,"sceneId":"s","name":"S","settings":{"racing":{"enabled":true,"database":null,"race":null,"raceSeq":0}},"entities":{},"terrain":{"heights":{}}}"#,
         );
         assert!(validate_scene_typed(&s).is_ok());
-        // RacingEntry 为对象（深校验归 authority）
+        // RacingEntry 字段完好且无数据库引用检查对象
         let s = v(
-            r#"{"formatVersion":2,"sceneId":"s","name":"S","settings":{},"entities":{"e1":{"id":"e1","name":"E","parentId":null,"tags":[],"components":{"RacingEntry":{"vehicleId":"v1"}}}},"terrain":{"heights":{}}}"#,
+            r#"{"formatVersion":2,"sceneId":"s","name":"S","settings":{},"entities":{"e1":{"id":"e1","name":"E","parentId":null,"tags":[],"components":{"RacingEntry":{"racerId":"r1","vehicleId":"v1","isAi":false}}}},"terrain":{"heights":{}}}"#,
         );
         assert!(validate_scene_typed(&s).is_ok());
         // RacingEntry 为 null（TS 假值跳过）
@@ -843,5 +781,40 @@ mod tests {
             r#"{"formatVersion":2,"sceneId":"s","name":"S","settings":{},"entities":{"e1":{"id":"e1","name":"E","parentId":null,"tags":[],"components":{"RacingEntry":null}}},"terrain":{"heights":{}}}"#,
         );
         assert!(validate_scene_typed(&s).is_ok());
+    }
+
+    #[test]
+    fn deep_domains_reject_forged_and_load_into_zero_pollution() {
+        // 伪造 RTS 双锚点：TS 与 Rust 均拒绝（RTS_DUPLICATE_MATCH 入消息）
+        let forged = v(
+            r#"{"formatVersion":2,"sceneId":"s","name":"S","settings":{},"entities":{"a":{"id":"a","name":"A","parentId":null,"tags":[],"components":{"RtsMatch":{"database":null,"match":null}}},"b":{"id":"b","name":"B","parentId":null,"tags":[],"components":{"RtsMatch":{"database":null,"match":null}}}},"terrain":{"heights":{}}}"#,
+        );
+        let err = validate_scene_typed(&forged).expect_err("duplicate anchor rejects");
+        assert_eq!(err.code, ERR_VALIDATION);
+        assert!(
+            err.message.contains("RTS_DUPLICATE_MATCH"),
+            "{}",
+            err.message
+        );
+        // validate-then-swap：拒绝时活场景逐字节不变
+        let mut live = empty_scene("live", "Live");
+        let before = canonical_stringify(&live);
+        let hash_before = state_hash(&live);
+        assert!(load_scene_into(&mut live, &forged).is_err());
+        assert_eq!(canonical_stringify(&live), before);
+        assert_eq!(state_hash(&live), hash_before);
+        // 合法场景换入成功
+        let good = v(
+            r#"{"formatVersion":2,"sceneId":"s2","name":"S2","settings":{},"entities":{},"terrain":{"heights":{}}}"#,
+        );
+        assert!(load_scene_into(&mut live, &good).is_ok());
+        assert_eq!(live["sceneId"], v(r#""s2""#));
+        // 伪造 Rhythm 结算（数据库缺失但 playSeq 非法）拒绝且零污染
+        let forged_rhythm = v(
+            r#"{"formatVersion":2,"sceneId":"s","name":"S","settings":{"rhythm":{"enabled":true,"database":null,"playSeq":-1,"play":null,"settlements":[]}},"entities":{},"terrain":{"heights":{}}}"#,
+        );
+        let before2 = canonical_stringify(&live);
+        assert!(load_scene_into(&mut live, &forged_rhythm).is_err());
+        assert_eq!(canonical_stringify(&live), before2);
     }
 }

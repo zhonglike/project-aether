@@ -7,6 +7,12 @@ description = "原生音频后端封装、音频时钟（与逻辑时钟分离�
 
 [dependencies]
 aether-core-types = { path = "../aether-core-types" }
+# A4 音频后端：cpal 0.18.2（Apache-2.0，crates.io 核查 2026-12-09）。
+# 特性最小化：default 本为空；不启用 jack/pipewire/pulseaudio/realtime/
+# asio 可选后端（平台后端由 cfg 决定：Linux ALSA / Windows WASAPI /
+# macOS CoreAudio）。登记见 native/tools/check-deps.py 与
+# docs/g15a/A4_AUDIO_PLATFORM.md。
+cpal = { version = "0.18", default-features = false }
 
 [lints]
 workspace = true

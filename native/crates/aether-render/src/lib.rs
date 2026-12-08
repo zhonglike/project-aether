@@ -1,7 +1,29 @@
 //! wgpu 渲染：PBR、GPU 骨骼蒙皮、2D 批渲染、文本/HUD、后处理基础。呈现层，永不回写权威。A1 含软件适配器冒烟（永不作 GPU 证据，HF-16）。
 //!
-//! A1 骨架：仅职责声明与边界占位，不含完整功能实现。
+//! A4 增补文本层（[`text`]）：cosmic-text shaping/回退 + 有界字形
+//! 缓存，供 VN/HUD 呈现消费。文本落呈现层而非 aether-vn：VN 只
+//! 产出字符串与剧情状态，shaping 结果经 player 组合进入呈现，
+//! 依赖方向不变（check-deps.py）。
 //! 依赖边界由 `native/tools/check-deps.py` 自动检查。
+
+pub mod text;
+
+// A4 Rendering 工作包：wgpu 场景管线（呈现层，永不回写权威）。
+// 结构：math（渲染数学）→ material（TS PBR 基础面）→ mesh
+// （图元/资产网格）→ scene（ECS 镜像→渲染场景，A3 generation
+// 句柄衔接）→ gpu（上传/离屏读回/设备丢失恢复）→ compare
+// （预登记容差对照）。四层证据分界见
+// docs/g15a/RENDER_EVIDENCE_LAYERS.md。
+pub mod compare;
+pub mod gpu;
+pub mod material;
+pub mod math;
+pub mod mesh;
+pub mod scene;
+pub mod texture;
+
+pub use gpu::{AdapterInfo, Frame, RecoveryReport, RenderError, Renderer, UploadReport};
+pub use scene::{framing_camera, BuildReport, CameraDef, RenderScene};
 
 /// 本 crate 的 A1 骨架标记：返回 crate 名，供 workspace 冒烟与依赖图核对。
 pub fn crate_name() -> &'static str {

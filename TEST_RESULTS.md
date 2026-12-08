@@ -1,5 +1,12 @@
 ## G15-A A3（2026-12-09）
 
+## G15-A A4（2026-12-09）
+
+- 命令：`native/tools/ci.sh`（fmt/clippy -D warnings/cargo test/check-deps/serde 禁令/audit --no-fetch/drift/matrix/金标/validation-matrix/load-gap/双 clean build 可复现）→ **CI RESULT: PASS**；cargo test 251 passed / 0 failed；双 clean build 哈希 9c0e293e… 相等；audit 12 allowed warnings（heapless 0.8.0 unsound×11 + paste，登记跟踪）。
+- 三切片集成：`cargo test -p aether-player --test a4_integration` 3/3（冒险/ Harbor/潮汐信）。
+- TS 回归：engine-core 530/530、visual-novel 42/42、capability manifest --check OK（117/34/64/122）；TS 产品代码零 diff。
+- 证据：docs/evidence/g15a-a4/（load-gap 37 例、render 三切片帧+对照、input replay.json、audio virtual-device.log、text shaping/cache、wasm isolation-cases.json、vn 双结局金标）。
+
 - `native/tools/ci.sh` exit 0（docs/evidence/g15a-a3/ci-run.log）：fmt/clippy -D warnings 0 警告、cargo test 161 passed/0 failed（38 组）、cargo audit、check-deps、TD-050 serde grep 守卫、drift、matrix --check（117/21/21）、golden --check（96 步）、td050 golden --check（14 步/62 浮点向量）、双 clean build 可复现 PASS（88cc6d28…）。
 - 尖峰：5 场景×3 跑×双侧，同侧逐字一致；L0/L1 全过（S1 7.1e-4m、S2 0m、S2b 4.6e-4m、S3 8.9e-4m、S4 2.05e-4m 恒定）；证据 docs/evidence/g15a-a3/spike-comparison.md+traces/；失败 F1 保留 spike-failures.md。
 - TS 回归：engine-core 530/530、manifest --check OK（117/34/64/122）。

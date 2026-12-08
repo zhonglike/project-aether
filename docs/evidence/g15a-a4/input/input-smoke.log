@@ -1,0 +1,17 @@
+   Compiling ttf-parser v0.25.1
+   Compiling bytemuck v1.25.2
+   Compiling tiny-skia-path v0.11.4
+   Compiling arrayvec v0.7.9
+   Compiling indexmap v2.14.2
+   Compiling owned_ttf_parser v0.25.1
+   Compiling ab_glyph v0.2.32
+   Compiling tiny-skia v0.11.4
+   Compiling serde_json v1.0.157
+   Compiling sctk-adwaita v0.10.1
+   Compiling winit v0.30.13
+   Compiling aether-core-types v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-core-types)
+   Compiling aether-input v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-input)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1m 11s
+     Running `/home/hatch/workspace/aether-g15/.tmp/target-a4/debug/input-smoke`
+input-smoke: EventLoop::new failed: os error at /home/hatch/workspace/aether-g15/native/vendor/winit/src/platform_impl/linux/mod.rs:765: neither WAYLAND_DISPLAY nor WAYLAND_SOCKET nor DISPLAY is set.
+input device: NOT VERIFIED (headless environment, no display)

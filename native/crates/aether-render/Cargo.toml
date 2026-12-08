@@ -10,6 +10,21 @@ aether-core-types = { path = "../aether-core-types" }
 aether-ecs = { path = "../aether-ecs" }
 aether-assets = { path = "../aether-assets" }
 wgpu = "0.20"
+# A4 Rendering 工作包：winit 0.30 窗口冒烟（bin/window-smoke）与
+# surface 呈现（Apache-2.0）；离屏渲染核心不依赖 winit 类型。
+winit = "0.30"
+# A4 集成期修正：cosmic-text 0.19 的 Fallback::script_fallback
+# 参数类型为 unicode_script::Script 且根不重导出，文本层需直连
+# （版本与 cosmic-text 锁定一致，MIT/Apache-2.0）。
+unicode-script = "0.5"
+# A4 文本层：cosmic-text 0.19.0（MIT OR Apache-2.0，crates.io 核查
+# 2026-12-09）。文本 shaping 属呈现层，故落 render 侧（VN 只产出
+# 字符串，经 player 组合消费 shaping 结果；依赖方向见 check-deps.py）。
+# 特性：std（fontdb memmap/系统字体扫描）+ swash（字形光栅化供
+# 字形缓存）+ shape-run-cache（shaping 运行缓存）；不启用 fontconfig
+# （避免系统 libfontconfig 依赖，字体经显式文件与目录扫描加载）、
+# 不启用 vi（编辑器语法高亮，与运行时文本无关）。
+cosmic-text = { version = "0.19", default-features = false, features = ["std", "swash", "shape-run-cache"] }
 
 [lints]
 workspace = true

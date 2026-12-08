@@ -1,0 +1,30 @@
+== tampered-flags ==
+{"ok":false,"code":"SAVE_INTEGRITY","message":"save integrity hash mismatch — save is corrupt or tampered"}
+rust exit=2
+{"ok":false,"code":"SAVE_INTEGRITY","message":"save integrity hash mismatch — save is corrupt or tampered"}
+ts exit=2
+== format-v2 ==
+{"ok":false,"code":"SAVE_FORMAT","message":"unsupported save format"}
+rust exit=2
+{"ok":false,"code":"SAVE_FORMAT","message":"unsupported save format"}
+ts exit=2
+== story-mismatch ==
+{"ok":false,"code":"SAVE_STORY_MISMATCH","message":"save is for story \"other-story\", not \"letters-of-the-tide\""}
+rust exit=2
+{"ok":false,"code":"SAVE_STORY_MISMATCH","message":"save is for story \"other-story\", not \"letters-of-the-tide\""}
+ts exit=2
+== bad-scene ==
+{"ok":false,"code":"SAVE_SCENE","message":"save scene \"ghost_scene\" not in story"}
+rust exit=2
+{"ok":false,"code":"SAVE_SCENE","message":"save scene \"ghost_scene\" not in story"}
+ts exit=2
+== bad-line ==
+{"ok":false,"code":"SAVE_LINE","message":"save line index 99 out of range for scene \"ch1_open\""}
+rust exit=2
+{"ok":false,"code":"SAVE_LINE","message":"save line index 99 out of range for scene \"ch1_open\""}
+ts exit=2
+== neg-line ==
+{"ok":false,"code":"SAVE_LINE","message":"save line index -2 out of range for scene \"ch1_open\""}
+rust exit=2
+{"ok":false,"code":"SAVE_LINE","message":"save line index -2 out of range for scene \"ch1_open\""}
+ts exit=2

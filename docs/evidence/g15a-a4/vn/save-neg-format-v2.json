@@ -1,0 +1,75 @@
+{
+  "formatVersion": 2,
+  "storyId": "letters-of-the-tide",
+  "storyVersion": "1.0.0",
+  "sceneId": "ch1_open",
+  "lineIndex": 7,
+  "flags": {},
+  "backlog": [
+    {
+      "sceneId": "ch1_open",
+      "lineIndex": 0,
+      "speaker": null,
+      "textKey": "vn.tide.ch1_open.0"
+    },
+    {
+      "sceneId": "ch1_open",
+      "lineIndex": 1,
+      "speaker": null,
+      "textKey": "vn.tide.ch1_open.1"
+    },
+    {
+      "sceneId": "ch1_open",
+      "lineIndex": 2,
+      "speaker": "linxi",
+      "textKey": "vn.tide.ch1_open.2"
+    },
+    {
+      "sceneId": "ch1_open",
+      "lineIndex": 3,
+      "speaker": null,
+      "textKey": "vn.tide.ch1_open.3"
+    },
+    {
+      "sceneId": "ch1_open",
+      "lineIndex": 4,
+      "speaker": "linxi",
+      "textKey": "vn.tide.ch1_open.4"
+    },
+    {
+      "sceneId": "ch1_open",
+      "lineIndex": 5,
+      "speaker": null,
+      "textKey": "vn.tide.ch1_open.5"
+    },
+    {
+      "sceneId": "ch1_open",
+      "lineIndex": 6,
+      "speaker": "linxi",
+      "textKey": "vn.tide.ch1_open.6"
+    },
+    {
+      "sceneId": "ch1_open",
+      "lineIndex": 7,
+      "speaker": null,
+      "textKey": "vn.tide.ch1_open.7"
+    }
+  ],
+  "readLines": [
+    "ch1_open:0",
+    "ch1_open:1",
+    "ch1_open:2",
+    "ch1_open:3",
+    "ch1_open:4",
+    "ch1_open:5",
+    "ch1_open:6",
+    "ch1_open:7"
+  ],
+  "unlockedCgs": [],
+  "visitedEndings": [],
+  "choicesPending": true,
+  "callStack": [],
+  "moviePending": false,
+  "savedAt": "2026-12-09T00:00:00.000Z",
+  "integrity": "5d23c46045d9df4acb2489d52bf0cb7bdce85643e9b49db128bb0cd605b35d38"
+}

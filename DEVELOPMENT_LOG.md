@@ -678,3 +678,9 @@
 - 环境实测：cargo/rustc 均 command not found（Rust 工具链未建立，登记 R-01 + 可复现建立方案，未假装验证）；VM 无 GPU/WebGPU 不可用（R-02，软件渲染不作 GPU 证据）。
 - 交付：docs/G15A_DESIGN.md + docs/g15a/{M0_WAL_PROTOCOL,PREVIEW_IPC,GOLDEN_TESTS,HF11_24_TEST_MAP,PLATFORM_MATRIX}.md；状态文件同步（PROJECT_STATE/NEXT_ACTIONS/TASK_LEDGER/DEVELOPMENT_LOG）。关键设计决定：原生后端定位为执行后端非第二内核；N1 独立/N2 预览双形态共用代码基、租约互斥；Rust 侧 checkpoint 逐字兼容列为 A2 出口条件（Q-10）；预览 IPC 独立 Named Pipe/UDS 通道（Q-03）；G15-A 脚本仅 WASM（Q-06）；A5 未达标建议 EXPERIMENTAL 登记发版（Q-08）。
 - 未决问题 Q-01…Q-10 逐条列入主文档 §16 待 #47 裁定；风险 R-01…R-10 登记于 §14。失败/不确定如实登记：工具链未验证、选型为拟、阈值为建议值。本阶段无实现、无测试运行（设计阶段）；未推送、未发布、未自批。桥接 #47 由主聊发送。
+
+## G15-A A4（2026-12-09）
+
+- A4 四工作包并行完成并集成：LOAD GAP 加载层关闭（676 项矩阵/37 例双侧一致/零污染）、Rendering+Input（离屏三切片对照带内/设备丢失恢复/输入重放哈希一致）、Audio+Text+WASM（cpal 虚拟设备故障不污染剧情/cosmic-text 中文 shaping/wasmtime 隔离可证五项配额具名终止）、Native VN（《潮汐信》双结局 75/70 步金标逐字一致、存档双向）。
+- 集成修复：跨包 clippy 10 项逐项修复（ops trait/PassTarget/derive Default/enumerate）、cargo audit 联网 yanked 超时改 --no-fetch 确定性核查、check-deps 登记 aether-player serde_json dev-dep；三切片集成测试 aether-player/tests/a4_integration.rs 3/3。
+- 验证：ci.sh 全 PASS（cargo test 251/0、双 clean build 可复现 9c0e293e…）；TS 回归 engine-core 530/530、visual-novel 42/42、manifest OK；TS 产品代码零改动。报告 docs/G15A_A4_REPORT.md，证据 docs/evidence/g15a-a4/。待桥接 #51 裁决；Rust 独立租约未批准（Windows 真机证据未到）。

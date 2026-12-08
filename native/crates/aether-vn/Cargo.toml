@@ -3,11 +3,12 @@ name = "aether-vn"
 version = "0.1.0"
 edition = "2021"
 license = "Apache-2.0"
-description = "VN 运行时 Rust 镜像（事件机、存档校验、双结局路径）。A1 仅骨架。"
+description = "VN 运行时 Rust 镜像（事件机、存档校验、双结局路径）。A4 原生 VN 运行时。"
 
 [dependencies]
 aether-core-types = { path = "../aether-core-types" }
 aether-scene = { path = "../aether-scene" }
+serde_json = { version = "1", features = ["preserve_order"] }
 
 [lints]
 workspace = true
