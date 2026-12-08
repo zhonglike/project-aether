@@ -1,0 +1,13 @@
+{
+  "generation": 4,
+  "snapshotId": "snap-11-822e3d6b.json",
+  "revision": 11,
+  "walSegmentId": 1,
+  "segmentOffset": 29636,
+  "logSeq": 11,
+  "stateHash": "822e3d6bcc4e5b1818484819974a77cb5a7b7c24214d481176cdd891070a0557",
+  "hashChainAnchor": "2176ffa3abcf45b10756263551f40a7f2d4d4f70bf7686492d7b34c148289d62",
+  "authorityEpoch": 0,
+  "permissionEpoch": 0,
+  "createdAt": "unix:1796744878"
+}

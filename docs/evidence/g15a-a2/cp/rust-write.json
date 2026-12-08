@@ -1,0 +1,11 @@
+{
+  "mode": "rust-write",
+  "dir": "docs/evidence/g15a-a2/cp/rust-write",
+  "fields": {
+    "slice": "adventure",
+    "stateHash": "d6d83cd9ec8b52abaedd74a385bacd4fd01bc86286511d302d068b2446e8698b",
+    "revision": 51,
+    "permissionEpoch": 2,
+    "logSeq": 92
+  }
+}

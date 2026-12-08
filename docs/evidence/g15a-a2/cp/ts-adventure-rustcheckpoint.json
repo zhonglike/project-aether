@@ -1,0 +1,14 @@
+{
+  "mode": "rust-read",
+  "dir": "docs/evidence/g15a-a2/cp/ts-adventure",
+  "fields": {
+    "slice": "adventure",
+    "stateHash": "3617b457b800bce8f29cc5ca8dea17c2bb2a1d0ea65a34e8f8dfe8382ee90798",
+    "revision": 8,
+    "permissionEpoch": 1,
+    "logSeq": 9
+  },
+  "terminalRetry": "committed",
+  "converged": true,
+  "checkpointPublished": true
+}

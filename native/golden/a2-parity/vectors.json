@@ -1,0 +1,3758 @@
+{
+  "actors": {
+    "alice": [
+      "scene.edit"
+    ],
+    "bob": [
+      "scene.edit"
+    ],
+    "mallory": [],
+    "owner": [
+      "scene.edit",
+      "scene.force-undo",
+      "scene.admin"
+    ]
+  },
+  "canonicalVectors": [
+    {
+      "canonical": "0",
+      "executable": true,
+      "inputBits": "0x0000000000000000",
+      "name": "float.posZero"
+    },
+    {
+      "canonical": "0",
+      "executable": true,
+      "inputBits": "0x8000000000000000",
+      "name": "float.negZero"
+    },
+    {
+      "canonical": "1",
+      "executable": true,
+      "inputBits": "0x3ff0000000000000",
+      "name": "float.one"
+    },
+    {
+      "canonical": "0.1",
+      "executable": true,
+      "inputBits": "0x3fb999999999999a",
+      "name": "float.tenth"
+    },
+    {
+      "canonical": "0.3333333333333333",
+      "executable": true,
+      "inputBits": "0x3fd5555555555555",
+      "name": "float.third"
+    },
+    {
+      "canonical": "0.30000000000000004",
+      "executable": true,
+      "inputBits": "0x3fd3333333333334",
+      "name": "float.sum"
+    },
+    {
+      "canonical": "3.141592653589793",
+      "executable": true,
+      "inputBits": "0x400921fb54442d18",
+      "name": "float.pi"
+    },
+    {
+      "canonical": "1e+21",
+      "executable": true,
+      "inputBits": "0x444b1ae4d6e2ef50",
+      "name": "float.big1e21"
+    },
+    {
+      "canonical": "999999999999999900000",
+      "executable": true,
+      "inputBits": "0x444b1ae4d6e2ef4f",
+      "name": "float.below1e21"
+    },
+    {
+      "canonical": "0.000001",
+      "executable": true,
+      "inputBits": "0x3eb0c6f7a0b5ed8d",
+      "name": "float.small1e-6"
+    },
+    {
+      "canonical": "1e-7",
+      "executable": true,
+      "inputBits": "0x3e7ad7f29abcaf48",
+      "name": "float.small1e-7"
+    },
+    {
+      "canonical": "9007199254740991",
+      "executable": true,
+      "inputBits": "0x433fffffffffffff",
+      "name": "float.maxSafe"
+    },
+    {
+      "canonical": "5e-324",
+      "executable": true,
+      "inputBits": "0x0000000000000001",
+      "name": "float.minSubnormal"
+    },
+    {
+      "canonical": "2.2250738585072014e-308",
+      "executable": true,
+      "inputBits": "0x0010000000000000",
+      "name": "float.minNormal"
+    },
+    {
+      "canonical": "1.7976931348623157e+308",
+      "executable": true,
+      "inputBits": "0x7fefffffffffffff",
+      "name": "float.maxFinite"
+    },
+    {
+      "canonical": "null",
+      "executable": true,
+      "inputBits": "0x7ff8000000000000",
+      "name": "float.nan"
+    },
+    {
+      "canonical": "null",
+      "executable": true,
+      "inputBits": "0x7ff0000000000001",
+      "name": "float.nanPayload"
+    },
+    {
+      "canonical": "null",
+      "executable": true,
+      "inputBits": "0x7ff0000000000000",
+      "name": "float.posInf"
+    },
+    {
+      "canonical": "null",
+      "executable": true,
+      "inputBits": "0xfff0000000000000",
+      "name": "float.negInf"
+    },
+    {
+      "canonical": "9007199254740992",
+      "executable": true,
+      "inputJson": "9007199254740993",
+      "name": "float.beyondSafeText"
+    },
+    {
+      "canonical": "1e-320",
+      "executable": true,
+      "inputJson": "1e-320",
+      "name": "float.subnormalText"
+    },
+    {
+      "canonical": "null",
+      "executable": true,
+      "inputJson": "1e999",
+      "name": "float.overflowText"
+    },
+    {
+      "canonical": "null",
+      "executable": true,
+      "inputJson": "-1e999",
+      "name": "float.negOverflowText"
+    },
+    {
+      "canonical": "0",
+      "executable": true,
+      "inputJson": "1e-999",
+      "name": "float.underflowText"
+    },
+    {
+      "canonical": "0",
+      "executable": true,
+      "inputJson": "-1e-999",
+      "name": "float.negUnderflowText"
+    },
+    {
+      "canonical": "1.5e+300",
+      "executable": true,
+      "inputJson": "1.5e300",
+      "name": "float.expText"
+    },
+    {
+      "canonical": "123456789012345680000",
+      "executable": true,
+      "inputJson": "123456789012345680000",
+      "name": "float.intText"
+    },
+    {
+      "canonical": "{\"a\":{\"c\":3,\"d\":4},\"b\":1}",
+      "executable": true,
+      "inputJson": "{\"b\":1,\"a\":{\"d\":4,\"c\":3}}",
+      "name": "struct.keyOrder"
+    },
+    {
+      "canonical": "{\"😀\":1,\"�\":2}",
+      "executable": true,
+      "inputJson": "{\"\\ufffd\":2,\"\\ud83d\\ude00\":1}",
+      "name": "struct.utf16KeyOrder"
+    },
+    {
+      "canonical": "[3,1,2]",
+      "executable": true,
+      "inputJson": "[3,1,2]",
+      "name": "struct.arrayOrder"
+    },
+    {
+      "canonical": "[0.1,1e+21,0]",
+      "executable": true,
+      "inputJson": "[0.1,1e21,-0]",
+      "name": "struct.numberInArray"
+    },
+    {
+      "canonical": "{\"s\":\"a\\\"b\\\\c\\nd\\u0001e\"}",
+      "executable": true,
+      "inputJson": "{\"s\":\"a\\\"b\\\\c\\nd\\u0001e\"}",
+      "name": "struct.stringEscapes"
+    },
+    {
+      "canonical": "{\"s\":\"中文😀\"}",
+      "executable": true,
+      "inputJson": "{\"s\":\"中文😀\"}",
+      "name": "struct.unicodeRaw"
+    },
+    {
+      "canonical": "{\"s\":\"\\ud800\"}",
+      "executable": true,
+      "inputJson": "{\"s\":\"\\ud800\"}",
+      "name": "struct.loneSurrogate"
+    },
+    {
+      "canonical": "{}",
+      "executable": true,
+      "inputJson": "{}",
+      "name": "struct.emptyObj"
+    },
+    {
+      "canonical": "[]",
+      "executable": true,
+      "inputJson": "[]",
+      "name": "struct.emptyArr"
+    },
+    {
+      "canonical": "{\"a\":null,\"b\":[null,true,false]}",
+      "executable": true,
+      "inputJson": "{\"a\":null,\"b\":[null,true,false]}",
+      "name": "struct.nestedNull"
+    },
+    {
+      "canonical": "{\"b\":1}",
+      "executable": false,
+      "name": "struct.undefinedSkip",
+      "note": "TS in-memory only: object values that are undefined are skipped (WAL records with absent fields hash identically after JSON round-trip). JSON input can never produce undefined; Rust must apply the same rule to absent record fields."
+    }
+  ],
+  "hashVectors": [
+    {
+      "input": "",
+      "name": "sha256.empty",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "input": "abc",
+      "name": "sha256.abc",
+      "sha256": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    },
+    {
+      "crc32": 3421780262,
+      "input": "123456789",
+      "name": "crc32.123456789"
+    },
+    {
+      "name": "stateHash.initialScene",
+      "stateHash": "43cfa8c4e8aed58c4f17089e894bd7c86e8de4633fcfe67a6bb3da5e039aa7c6"
+    },
+    {
+      "name": "wal.genesisHash",
+      "value": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "name": "wal.segmentName.1",
+      "value": "wal-000001.log"
+    },
+    {
+      "name": "wal.segmentName.42",
+      "value": "wal-000042.log"
+    },
+    {
+      "logSeq": 1,
+      "name": "wal.computeRecordHash.legacy",
+      "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "record": {
+        "actor": "owner",
+        "baseRevision": 0,
+        "code": "VALIDATION_ERROR",
+        "commandId": "g15a-hash-1",
+        "fingerprint": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "kind": "decision",
+        "message": "hash vector",
+        "permissionEpoch": 0,
+        "status": "rejected",
+        "type": "scene.setSetting"
+      },
+      "recordHash": "a526d6ad1a41a5fe6fd7d622b564284479476c4dff8d15dbd6d5a058bfccb442"
+    },
+    {
+      "epoch": 0,
+      "logSeq": 1,
+      "name": "wal.computeRecordHash.epoch0",
+      "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "record": {
+        "actor": "owner",
+        "baseRevision": 0,
+        "code": "VALIDATION_ERROR",
+        "commandId": "g15a-hash-1",
+        "fingerprint": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "kind": "decision",
+        "message": "hash vector",
+        "permissionEpoch": 0,
+        "status": "rejected",
+        "type": "scene.setSetting"
+      },
+      "recordHash": "cb4c3bfa461e4fe50752d50c0f7355973831382c3d902081df26b48019c85ac6"
+    }
+  ],
+  "migrationVectors": [
+    {
+      "expected": {
+        "canonical": "{\"entities\":{\"e1\":{\"components\":{\"Transform\":{\"position\":{\"x\":1,\"y\":2,\"z\":3},\"rotation\":{\"x\":0,\"y\":0,\"z\":0},\"scale\":{\"x\":1,\"y\":1,\"z\":1}}},\"id\":\"e1\",\"name\":\"E1\",\"parentId\":null,\"tags\":[]}},\"formatVersion\":2,\"name\":\"Mig V0\",\"sceneId\":\"mig-v0\",\"settings\":{},\"terrain\":{\"heights\":{}}}",
+        "stateHash": "2b450c554abee3edfa2bb39600f109fa2081e684c03529eb1b9c6388afb6dc0d",
+        "status": "ok"
+      },
+      "input": {
+        "entities": [
+          {
+            "components": {
+              "Transform": {
+                "position": {
+                  "x": 1,
+                  "y": 2,
+                  "z": 3
+                },
+                "rotation": {
+                  "x": 0,
+                  "y": 0,
+                  "z": 0
+                },
+                "scale": {
+                  "x": 1,
+                  "y": 1,
+                  "z": 1
+                }
+              }
+            },
+            "id": "e1",
+            "name": "E1",
+            "parentId": null,
+            "tags": []
+          }
+        ],
+        "formatVersion": 0,
+        "name": "Mig V0",
+        "sceneId": "mig-v0"
+      },
+      "name": "migration.v0-array-entities"
+    },
+    {
+      "expected": {
+        "canonical": "{\"entities\":{\"e1\":{\"components\":{\"Transform\":{\"position\":{\"x\":1,\"y\":2,\"z\":3},\"rotation\":{\"x\":0,\"y\":0,\"z\":0},\"scale\":{\"x\":1,\"y\":1,\"z\":1}}},\"id\":\"e1\",\"name\":\"E1\",\"parentId\":null,\"tags\":[\"t\"]}},\"formatVersion\":2,\"name\":\"Mig V1\",\"sceneId\":\"mig-v1\",\"settings\":{\"k\":1},\"terrain\":{\"grid\":{\"cellSize\":1,\"depth\":3,\"originX\":0,\"originZ\":0,\"tileSize\":32,\"tiles\":{\"0,0\":[5,6,0,7,0,0,0,0,9]},\"width\":3},\"heights\":{}}}",
+        "stateHash": "0c4cdd60e582079df4bd5165ef58b5b32900161b2b87aee03dc4bdb1340d8333",
+        "status": "ok"
+      },
+      "input": {
+        "entities": {
+          "e1": {
+            "components": {
+              "Transform": {
+                "position": {
+                  "x": 1,
+                  "y": 2,
+                  "z": 3
+                },
+                "rotation": {
+                  "x": 0,
+                  "y": 0,
+                  "z": 0
+                },
+                "scale": {
+                  "x": 1,
+                  "y": 1,
+                  "z": 1
+                }
+              }
+            },
+            "id": "e1",
+            "name": "E1",
+            "parentId": null,
+            "tags": [
+              "t"
+            ]
+          }
+        },
+        "formatVersion": 1,
+        "name": "Mig V1",
+        "sceneId": "mig-v1",
+        "settings": {
+          "k": 1
+        },
+        "terrain": {
+          "heights": {
+            "0,0": 5,
+            "0,1": 7,
+            "1,0": 6,
+            "2,2": 9
+          }
+        }
+      },
+      "name": "migration.v1-sparse-terrain"
+    },
+    {
+      "expected": {
+        "canonical": "{\"customUnknown\":{\"nested\":[1,2]},\"entities\":{\"e1\":{\"components\":{},\"extraKey\":\"keep-me\",\"id\":\"e1\",\"name\":\"E1\",\"parentId\":null,\"tags\":[]}},\"formatVersion\":2,\"name\":\"Mig V2\",\"sceneId\":\"mig-v2\",\"settings\":{},\"terrain\":{\"heights\":{}}}",
+        "stateHash": "3565662ec9aae7889ed676c4a4175fbdb6886be4c5f1297d96ee9bab4335ce2a",
+        "status": "ok"
+      },
+      "input": {
+        "customUnknown": {
+          "nested": [
+            1,
+            2
+          ]
+        },
+        "entities": {
+          "e1": {
+            "components": {},
+            "extraKey": "keep-me",
+            "id": "e1",
+            "name": "E1",
+            "parentId": null,
+            "tags": []
+          }
+        },
+        "formatVersion": 2,
+        "name": "Mig V2",
+        "sceneId": "mig-v2",
+        "settings": {},
+        "terrain": {
+          "heights": {}
+        }
+      },
+      "name": "migration.v2-unknown-keys-preserved"
+    },
+    {
+      "expected": {
+        "code": "MIGRATION_FAILED",
+        "status": "error"
+      },
+      "input": {
+        "entities": {},
+        "formatVersion": 99,
+        "name": "Future",
+        "sceneId": "mig-future"
+      },
+      "name": "migration.future-version"
+    },
+    {
+      "expected": {
+        "code": "VALIDATION_ERROR",
+        "status": "error"
+      },
+      "input": {
+        "entities": {
+          "e1": {
+            "components": {},
+            "id": "e2",
+            "name": "E2",
+            "parentId": null,
+            "tags": []
+          }
+        },
+        "formatVersion": 2,
+        "name": "Bad",
+        "sceneId": "mig-bad",
+        "settings": {},
+        "terrain": {
+          "heights": {}
+        }
+      },
+      "name": "migration.entity-id-mismatch"
+    }
+  ],
+  "protocolVersion": 1,
+  "steps": [
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 0,
+        "commandId": "g15a-001",
+        "params": {
+          "components": {
+            "Transform": {
+              "position": {
+                "x": 3,
+                "y": 0,
+                "z": 3
+              }
+            }
+          },
+          "entityId": "new-entity",
+          "name": "New Entity",
+          "tags": [
+            "quest"
+          ]
+        },
+        "type": "entity.create"
+      },
+      "id": "s001",
+      "index": 0,
+      "kind": "command",
+      "note": "entity.create accept",
+      "permissionEpoch": 0,
+      "result": {
+        "code": null,
+        "rebased": false,
+        "revision": 1,
+        "status": "committed"
+      },
+      "resultingStateHash": "c2acde07bf8e91b56d63d4cca33bdeff0557c6d7537bf9b0d3e68bf6bdbd7944",
+      "revisionAfter": 1,
+      "rustExpected": {
+        "code": null,
+        "rebased": false,
+        "revision": 1,
+        "status": "committed"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 1,
+        "commandId": "g15a-002",
+        "params": {
+          "entityId": "hero",
+          "name": "Hero Renamed"
+        },
+        "type": "entity.rename"
+      },
+      "id": "s002",
+      "index": 1,
+      "kind": "command",
+      "note": "entity.rename accept",
+      "permissionEpoch": 0,
+      "result": {
+        "code": null,
+        "rebased": false,
+        "revision": 2,
+        "status": "committed"
+      },
+      "resultingStateHash": "c89cca43103c22cd82818740aee803fd2172de11cdf14215d12e13a940786e16",
+      "revisionAfter": 2,
+      "rustExpected": {
+        "code": null,
+        "rebased": false,
+        "revision": 2,
+        "status": "committed"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 2,
+        "commandId": "g15a-003",
+        "params": {
+          "entityId": "hero",
+          "tags": [
+            "player",
+            "hero"
+          ]
+        },
+        "type": "entity.setTags"
+      },
+      "id": "s003",
+      "index": 2,
+      "kind": "command",
+      "note": "entity.setTags accept",
+      "permissionEpoch": 0,
+      "result": {
+        "code": null,
+        "rebased": false,
+        "revision": 3,
+        "status": "committed"
+      },
+      "resultingStateHash": "0e035499e25920f1013cbfa15f6d72a4af7b274e4d1abdf0b1dec66dc96165a6",
+      "revisionAfter": 3,
+      "rustExpected": {
+        "code": null,
+        "rebased": false,
+        "revision": 3,
+        "status": "committed"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 3,
+        "commandId": "g15a-004",
+        "params": {
+          "entityId": "companion",
+          "layer": "Gameplay",
+          "visible": false
+        },
+        "type": "entity.setFlags"
+      },
+      "id": "s004",
+      "index": 3,
+      "kind": "command",
+      "note": "entity.setFlags accept",
+      "permissionEpoch": 0,
+      "result": {
+        "code": null,
+        "rebased": false,
+        "revision": 4,
+        "status": "committed"
+      },
+      "resultingStateHash": "d8a4f01ab3aeb6721b8e51b949d31f8f2a841c51d33c1f8d2e01dc2c3ce524bb",
+      "revisionAfter": 4,
+      "rustExpected": {
+        "code": null,
+        "rebased": false,
+        "revision": 4,
+        "status": "committed"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 4,
+        "commandId": "g15a-005",
+        "params": {
+          "entityId": "companion",
+          "parentId": "parent-anchor"
+        },
+        "type": "entity.setParent"
+      },
+      "id": "s005",
+      "index": 4,
+      "kind": "command",
+      "note": "entity.setParent accept",
+      "permissionEpoch": 0,
+      "result": {
+        "code": null,
+        "rebased": false,
+        "revision": 5,
+        "status": "committed"
+      },
+      "resultingStateHash": "cc3e386ec51fc24adba88e261e92defa97c639176d5ed3f8441bb886d4c8f4c8",
+      "revisionAfter": 5,
+      "rustExpected": {
+        "code": null,
+        "rebased": false,
+        "revision": 5,
+        "status": "committed"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 5,
+        "commandId": "g15a-006",
+        "params": {
+          "componentType": "Transform",
+          "entityId": "hero",
+          "fields": {
+            "position": {
+              "x": 5,
+              "y": 0,
+              "z": 5
+            }
+          }
+        },
+        "type": "component.set"
+      },
+      "id": "s006",
+      "index": 5,
+      "kind": "command",
+      "note": "component.set accept (Transform.position)",
+      "permissionEpoch": 0,
+      "result": {
+        "code": null,
+        "rebased": false,
+        "revision": 6,
+        "status": "committed"
+      },
+      "resultingStateHash": "8d151f68a8c2611f2db7cdfc910367e083b76fe93118a1b97c518caa70d8b1fe",
+      "revisionAfter": 6,
+      "rustExpected": {
+        "code": null,
+        "rebased": false,
+        "revision": 6,
+        "status": "committed"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 6,
+        "commandId": "g15a-007",
+        "params": {
+          "componentType": "MeshRenderer",
+          "entityId": "companion",
+          "fields": {
+            "material": "default",
+            "primitive": "box"
+          }
+        },
+        "type": "component.set"
+      },
+      "id": "s007",
+      "index": 6,
+      "kind": "command",
+      "note": "component.set accept (new MeshRenderer)",
+      "permissionEpoch": 0,
+      "result": {
+        "code": null,
+        "rebased": false,
+        "revision": 7,
+        "status": "committed"
+      },
+      "resultingStateHash": "81a9d831da01f79a39bfcd19b2828b791664827fa75801d841e924bc07a4e43c",
+      "revisionAfter": 7,
+      "rustExpected": {
+        "code": null,
+        "rebased": false,
+        "revision": 7,
+        "status": "committed"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 7,
+        "commandId": "g15a-008",
+        "params": {
+          "componentType": "MeshRenderer",
+          "entityId": "companion"
+        },
+        "type": "component.remove"
+      },
+      "id": "s008",
+      "index": 7,
+      "kind": "command",
+      "note": "component.remove accept",
+      "permissionEpoch": 0,
+      "result": {
+        "code": null,
+        "rebased": false,
+        "revision": 8,
+        "status": "committed"
+      },
+      "resultingStateHash": "8d151f68a8c2611f2db7cdfc910367e083b76fe93118a1b97c518caa70d8b1fe",
+      "revisionAfter": 8,
+      "rustExpected": {
+        "code": null,
+        "rebased": false,
+        "revision": 8,
+        "status": "committed"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 8,
+        "commandId": "g15a-009",
+        "params": {
+          "componentType": "NoSuchComponent",
+          "entityId": "hero"
+        },
+        "type": "component.remove"
+      },
+      "id": "s009",
+      "index": 8,
+      "kind": "command",
+      "note": "component.remove absent component is a committed no-op",
+      "permissionEpoch": 0,
+      "result": {
+        "code": null,
+        "rebased": false,
+        "revision": 9,
+        "status": "committed"
+      },
+      "resultingStateHash": "8d151f68a8c2611f2db7cdfc910367e083b76fe93118a1b97c518caa70d8b1fe",
+      "revisionAfter": 9,
+      "rustExpected": {
+        "code": null,
+        "rebased": false,
+        "revision": 9,
+        "status": "committed"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 9,
+        "commandId": "g15a-010",
+        "params": {
+          "key": "a2.mode",
+          "value": "parity"
+        },
+        "type": "scene.setSetting"
+      },
+      "id": "s010",
+      "index": 9,
+      "kind": "command",
+      "note": "scene.setSetting accept",
+      "permissionEpoch": 0,
+      "result": {
+        "code": null,
+        "rebased": false,
+        "revision": 10,
+        "status": "committed"
+      },
+      "resultingStateHash": "fc27561d0ec4f640768cf4da72bc7398d1f166eb908532c33165c88547c3a277",
+      "revisionAfter": 10,
+      "rustExpected": {
+        "code": null,
+        "rebased": false,
+        "revision": 10,
+        "status": "committed"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 10,
+        "commandId": "g15a-011",
+        "params": {
+          "by": 2,
+          "key": "a2.counter"
+        },
+        "type": "scene.incrementCounter"
+      },
+      "id": "s011",
+      "index": 10,
+      "kind": "command",
+      "note": "scene.incrementCounter accept (by=2)",
+      "permissionEpoch": 0,
+      "result": {
+        "code": null,
+        "rebased": false,
+        "revision": 11,
+        "status": "committed"
+      },
+      "resultingStateHash": "0814c4c990cf7754ffc88db981e798b7c8f63ee5d29e8a67c568e61cf78e30c2",
+      "revisionAfter": 11,
+      "rustExpected": {
+        "code": null,
+        "rebased": false,
+        "revision": 11,
+        "status": "committed"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 11,
+        "commandId": "g15a-012",
+        "params": {
+          "key": "a2.counter"
+        },
+        "type": "scene.incrementCounter"
+      },
+      "id": "s012",
+      "index": 11,
+      "kind": "command",
+      "note": "scene.incrementCounter accept (default by=1)",
+      "permissionEpoch": 0,
+      "result": {
+        "code": null,
+        "rebased": false,
+        "revision": 12,
+        "status": "committed"
+      },
+      "resultingStateHash": "c4efb951ab9028798dcc271c29a97878d4d1224ea8551113b7faa25fe6cf8897",
+      "revisionAfter": 12,
+      "rustExpected": {
+        "code": null,
+        "rebased": false,
+        "revision": 12,
+        "status": "committed"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 12,
+        "commandId": "g15a-013",
+        "params": {
+          "height": 3,
+          "x0": 0,
+          "x1": 1,
+          "z0": 0,
+          "z1": 1
+        },
+        "type": "terrain.setHeight"
+      },
+      "id": "s013",
+      "index": 12,
+      "kind": "command",
+      "note": "terrain.setHeight accept",
+      "permissionEpoch": 0,
+      "result": {
+        "code": null,
+        "rebased": false,
+        "revision": 13,
+        "status": "committed"
+      },
+      "resultingStateHash": "6ecabe8dc9b365b4f13f64f668b5f4381726d3722b9a70b0968e87ed505a598a",
+      "revisionAfter": 13,
+      "rustExpected": {
+        "code": null,
+        "rebased": false,
+        "revision": 13,
+        "status": "committed"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 13,
+        "commandId": "g15a-014",
+        "params": {
+          "entityId": "hero",
+          "state": "run"
+        },
+        "type": "animation.setState"
+      },
+      "id": "s014",
+      "index": 13,
+      "kind": "command",
+      "note": "animation.setState accept",
+      "permissionEpoch": 0,
+      "result": {
+        "code": null,
+        "rebased": false,
+        "revision": 14,
+        "status": "committed"
+      },
+      "resultingStateHash": "f416cfef949da18cbcdd701cb20d41fc5ba8028b3a45ce5cf78eb4bd0ba77668",
+      "revisionAfter": 14,
+      "rustExpected": {
+        "code": null,
+        "rebased": false,
+        "revision": 14,
+        "status": "committed"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 14,
+        "commandId": "g15a-015",
+        "params": {
+          "entityId": "hero",
+          "name": "speed",
+          "value": 2.5
+        },
+        "type": "animation.setParameter"
+      },
+      "id": "s015",
+      "index": 14,
+      "kind": "command",
+      "note": "animation.setParameter accept (float)",
+      "permissionEpoch": 0,
+      "result": {
+        "code": null,
+        "rebased": false,
+        "revision": 15,
+        "status": "committed"
+      },
+      "resultingStateHash": "54b8aac7613c066b21c68af2c32a42c8ec4caf078f7c1af945ef1b99f63786d0",
+      "revisionAfter": 15,
+      "rustExpected": {
+        "code": null,
+        "rebased": false,
+        "revision": 15,
+        "status": "committed"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 15,
+        "commandId": "g15a-016",
+        "params": {
+          "entityId": "hero",
+          "name": "grounded",
+          "value": false
+        },
+        "type": "animation.setParameter"
+      },
+      "id": "s016",
+      "index": 15,
+      "kind": "command",
+      "note": "animation.setParameter accept (bool)",
+      "permissionEpoch": 0,
+      "result": {
+        "code": null,
+        "rebased": false,
+        "revision": 16,
+        "status": "committed"
+      },
+      "resultingStateHash": "02967d2a5ee5559cd29c210762061437cb0b78d9ca49a62267f2cb1eccda6454",
+      "revisionAfter": 16,
+      "rustExpected": {
+        "code": null,
+        "rebased": false,
+        "revision": 16,
+        "status": "committed"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 16,
+        "commandId": "g15a-017",
+        "params": {
+          "entityId": "hero",
+          "playing": false,
+          "speed": 0.5
+        },
+        "type": "animation.setPlayback"
+      },
+      "id": "s017",
+      "index": 16,
+      "kind": "command",
+      "note": "animation.setPlayback accept",
+      "permissionEpoch": 0,
+      "result": {
+        "code": null,
+        "rebased": false,
+        "revision": 17,
+        "status": "committed"
+      },
+      "resultingStateHash": "6a3b438c913da772e8723b2eb5adca7c433ece0c41b06bbc43a48665d73b2d84",
+      "revisionAfter": 17,
+      "rustExpected": {
+        "code": null,
+        "rebased": false,
+        "revision": 17,
+        "status": "committed"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 17,
+        "commandId": "g15a-018",
+        "params": {
+          "entityId": "hero",
+          "name": "Duplicate Hero"
+        },
+        "type": "entity.create"
+      },
+      "id": "s018",
+      "index": 17,
+      "kind": "command",
+      "note": "entity.create duplicate id",
+      "permissionEpoch": 0,
+      "result": {
+        "code": "ENTITY_EXISTS",
+        "rebased": false,
+        "revision": 17,
+        "status": "rejected"
+      },
+      "resultingStateHash": "6a3b438c913da772e8723b2eb5adca7c433ece0c41b06bbc43a48665d73b2d84",
+      "revisionAfter": 17,
+      "rustExpected": {
+        "code": "ENTITY_EXISTS",
+        "rebased": false,
+        "revision": 17,
+        "status": "rejected"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 17,
+        "commandId": "g15a-019",
+        "params": {
+          "entityId": "orphan-x",
+          "name": "Orphan X",
+          "parentId": "missing-parent"
+        },
+        "type": "entity.create"
+      },
+      "id": "s019",
+      "index": 18,
+      "kind": "command",
+      "note": "entity.create with missing parent",
+      "permissionEpoch": 0,
+      "result": {
+        "code": "UNKNOWN_ENTITY",
+        "rebased": false,
+        "revision": 17,
+        "status": "rejected"
+      },
+      "resultingStateHash": "6a3b438c913da772e8723b2eb5adca7c433ece0c41b06bbc43a48665d73b2d84",
+      "revisionAfter": 17,
+      "rustExpected": {
+        "code": "UNKNOWN_ENTITY",
+        "rebased": false,
+        "revision": 17,
+        "status": "rejected"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 17,
+        "commandId": "g15a-020",
+        "params": {
+          "entityId": "missing-entity",
+          "name": "Ghost"
+        },
+        "type": "entity.rename"
+      },
+      "id": "s020",
+      "index": 19,
+      "kind": "command",
+      "note": "entity.rename missing entity",
+      "permissionEpoch": 0,
+      "result": {
+        "code": "UNKNOWN_ENTITY",
+        "rebased": false,
+        "revision": 17,
+        "status": "rejected"
+      },
+      "resultingStateHash": "6a3b438c913da772e8723b2eb5adca7c433ece0c41b06bbc43a48665d73b2d84",
+      "revisionAfter": 17,
+      "rustExpected": {
+        "code": "UNKNOWN_ENTITY",
+        "rebased": false,
+        "revision": 17,
+        "status": "rejected"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 17,
+        "commandId": "g15a-021",
+        "params": {
+          "entityId": "hero",
+          "name": 42
+        },
+        "type": "entity.rename"
+      },
+      "id": "s021",
+      "index": 20,
+      "kind": "command",
+      "note": "entity.rename non-string name",
+      "permissionEpoch": 0,
+      "result": {
+        "code": "VALIDATION_ERROR",
+        "rebased": false,
+        "revision": 17,
+        "status": "rejected"
+      },
+      "resultingStateHash": "6a3b438c913da772e8723b2eb5adca7c433ece0c41b06bbc43a48665d73b2d84",
+      "revisionAfter": 17,
+      "rustExpected": {
+        "code": "VALIDATION_ERROR",
+        "rebased": false,
+        "revision": 17,
+        "status": "rejected"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 17,
+        "commandId": "g15a-022",
+        "params": {
+          "entityId": "hero",
+          "parentId": "hero"
+        },
+        "type": "entity.setParent"
+      },
+      "id": "s022",
+      "index": 21,
+      "kind": "command",
+      "note": "entity.setParent self-cycle",
+      "permissionEpoch": 0,
+      "result": {
+        "code": "VALIDATION_ERROR",
+        "rebased": false,
+        "revision": 17,
+        "status": "rejected"
+      },
+      "resultingStateHash": "6a3b438c913da772e8723b2eb5adca7c433ece0c41b06bbc43a48665d73b2d84",
+      "revisionAfter": 17,
+      "rustExpected": {
+        "code": "VALIDATION_ERROR",
+        "rebased": false,
+        "revision": 17,
+        "status": "rejected"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 17,
+        "commandId": "g15a-023",
+        "params": {
+          "entityId": "hero",
+          "tags": "player"
+        },
+        "type": "entity.setTags"
+      },
+      "id": "s023",
+      "index": 22,
+      "kind": "command",
+      "note": "entity.setTags non-array tags",
+      "permissionEpoch": 0,
+      "result": {
+        "code": "VALIDATION_ERROR",
+        "rebased": false,
+        "revision": 17,
+        "status": "rejected"
+      },
+      "resultingStateHash": "6a3b438c913da772e8723b2eb5adca7c433ece0c41b06bbc43a48665d73b2d84",
+      "revisionAfter": 17,
+      "rustExpected": {
+        "code": "VALIDATION_ERROR",
+        "rebased": false,
+        "revision": 17,
+        "status": "rejected"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 17,
+        "commandId": "g15a-024",
+        "params": {
+          "entityId": "hero"
+        },
+        "type": "entity.setFlags"
+      },
+      "id": "s024",
+      "index": 23,
+      "kind": "command",
+      "note": "entity.setFlags with no flags",
+      "permissionEpoch": 0,
+      "result": {
+        "code": "VALIDATION_ERROR",
+        "rebased": false,
+        "revision": 17,
+        "status": "rejected"
+      },
+      "resultingStateHash": "6a3b438c913da772e8723b2eb5adca7c433ece0c41b06bbc43a48665d73b2d84",
+      "revisionAfter": 17,
+      "rustExpected": {
+        "code": "VALIDATION_ERROR",
+        "rebased": false,
+        "revision": 17,
+        "status": "rejected"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 17,
+        "commandId": "g15a-025",
+        "params": {
+          "componentType": "Transform",
+          "entityId": "hero",
+          "fields": {
+            "position": {
+              "x": "bad",
+              "y": 0,
+              "z": 0
+            }
+          }
+        },
+        "type": "component.set"
+      },
+      "id": "s025",
+      "index": 24,
+      "kind": "command",
+      "note": "component.set invalid vec3 field",
+      "permissionEpoch": 0,
+      "result": {
+        "code": "VALIDATION_ERROR",
+        "rebased": false,
+        "revision": 17,
+        "status": "rejected"
+      },
+      "resultingStateHash": "6a3b438c913da772e8723b2eb5adca7c433ece0c41b06bbc43a48665d73b2d84",
+      "revisionAfter": 17,
+      "rustExpected": {
+        "code": "VALIDATION_ERROR",
+        "rebased": false,
+        "revision": 17,
+        "status": "rejected"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 17,
+        "commandId": "g15a-026",
+        "params": {
+          "componentType": "Transform",
+          "entityId": "missing-entity",
+          "fields": {
+            "position": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            }
+          }
+        },
+        "type": "component.set"
+      },
+      "id": "s026",
+      "index": 25,
+      "kind": "command",
+      "note": "component.set missing entity",
+      "permissionEpoch": 0,
+      "result": {
+        "code": "UNKNOWN_ENTITY",
+        "rebased": false,
+        "revision": 17,
+        "status": "rejected"
+      },
+      "resultingStateHash": "6a3b438c913da772e8723b2eb5adca7c433ece0c41b06bbc43a48665d73b2d84",
+      "revisionAfter": 17,
+      "rustExpected": {
+        "code": "UNKNOWN_ENTITY",
+        "rebased": false,
+        "revision": 17,
+        "status": "rejected"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 17,
+        "commandId": "g15a-027",
+        "params": {
+          "componentType": "Transform",
+          "entityId": "missing-entity"
+        },
+        "type": "component.remove"
+      },
+      "id": "s027",
+      "index": 26,
+      "kind": "command",
+      "note": "component.remove missing entity",
+      "permissionEpoch": 0,
+      "result": {
+        "code": "UNKNOWN_ENTITY",
+        "rebased": false,
+        "revision": 17,
+        "status": "rejected"
+      },
+      "resultingStateHash": "6a3b438c913da772e8723b2eb5adca7c433ece0c41b06bbc43a48665d73b2d84",
+      "revisionAfter": 17,
+      "rustExpected": {
+        "code": "UNKNOWN_ENTITY",
+        "rebased": false,
+        "revision": 17,
+        "status": "rejected"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 17,
+        "commandId": "g15a-028",
+        "params": {
+          "entityId": "missing-entity"
+        },
+        "type": "entity.delete"
+      },
+      "id": "s028",
+      "index": 27,
+      "kind": "command",
+      "note": "entity.delete missing entity",
+      "permissionEpoch": 0,
+      "result": {
+        "code": "UNKNOWN_ENTITY",
+        "rebased": false,
+        "revision": 17,
+        "status": "rejected"
+      },
+      "resultingStateHash": "6a3b438c913da772e8723b2eb5adca7c433ece0c41b06bbc43a48665d73b2d84",
+      "revisionAfter": 17,
+      "rustExpected": {
+        "code": "UNKNOWN_ENTITY",
+        "rebased": false,
+        "revision": 17,
+        "status": "rejected"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 17,
+        "commandId": "g15a-029",
+        "params": {
+          "key": "a2.mode"
+        },
+        "type": "scene.incrementCounter"
+      },
+      "id": "s029",
+      "index": 28,
+      "kind": "command",
+      "note": "scene.incrementCounter on non-number setting",
+      "permissionEpoch": 0,
+      "result": {
+        "code": "VALIDATION_ERROR",
+        "rebased": false,
+        "revision": 17,
+        "status": "rejected"
+      },
+      "resultingStateHash": "6a3b438c913da772e8723b2eb5adca7c433ece0c41b06bbc43a48665d73b2d84",
+      "revisionAfter": 17,
+      "rustExpected": {
+        "code": "VALIDATION_ERROR",
+        "rebased": false,
+        "revision": 17,
+        "status": "rejected"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 17,
+        "commandId": "g15a-030",
+        "params": {
+          "height": "high",
+          "x0": 0,
+          "x1": 0,
+          "z0": 0,
+          "z1": 0
+        },
+        "type": "terrain.setHeight"
+      },
+      "id": "s030",
+      "index": 29,
+      "kind": "command",
+      "note": "terrain.setHeight non-number height",
+      "permissionEpoch": 0,
+      "result": {
+        "code": "VALIDATION_ERROR",
+        "rebased": false,
+        "revision": 17,
+        "status": "rejected"
+      },
+      "resultingStateHash": "6a3b438c913da772e8723b2eb5adca7c433ece0c41b06bbc43a48665d73b2d84",
+      "revisionAfter": 17,
+      "rustExpected": {
+        "code": "VALIDATION_ERROR",
+        "rebased": false,
+        "revision": 17,
+        "status": "rejected"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 17,
+        "commandId": "g15a-031",
+        "params": {
+          "entityId": "hero",
+          "state": "fly"
+        },
+        "type": "animation.setState"
+      },
+      "id": "s031",
+      "index": 30,
+      "kind": "command",
+      "note": "animation.setState undefined state",
+      "permissionEpoch": 0,
+      "result": {
+        "code": "VALIDATION_ERROR",
+        "rebased": false,
+        "revision": 17,
+        "status": "rejected"
+      },
+      "resultingStateHash": "6a3b438c913da772e8723b2eb5adca7c433ece0c41b06bbc43a48665d73b2d84",
+      "revisionAfter": 17,
+      "rustExpected": {
+        "code": "VALIDATION_ERROR",
+        "rebased": false,
+        "revision": 17,
+        "status": "rejected"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 17,
+        "commandId": "g15a-032",
+        "params": {
+          "entityId": "hero",
+          "name": "mana",
+          "value": 1
+        },
+        "type": "animation.setParameter"
+      },
+      "id": "s032",
+      "index": 31,
+      "kind": "command",
+      "note": "animation.setParameter undefined parameter",
+      "permissionEpoch": 0,
+      "result": {
+        "code": "VALIDATION_ERROR",
+        "rebased": false,
+        "revision": 17,
+        "status": "rejected"
+      },
+      "resultingStateHash": "6a3b438c913da772e8723b2eb5adca7c433ece0c41b06bbc43a48665d73b2d84",
+      "revisionAfter": 17,
+      "rustExpected": {
+        "code": "VALIDATION_ERROR",
+        "rebased": false,
+        "revision": 17,
+        "status": "rejected"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 17,
+        "commandId": "g15a-033",
+        "params": {
+          "entityId": "hero",
+          "name": "speed",
+          "value": true
+        },
+        "type": "animation.setParameter"
+      },
+      "id": "s033",
+      "index": 32,
+      "kind": "command",
+      "note": "animation.setParameter float given boolean",
+      "permissionEpoch": 0,
+      "result": {
+        "code": "VALIDATION_ERROR",
+        "rebased": false,
+        "revision": 17,
+        "status": "rejected"
+      },
+      "resultingStateHash": "6a3b438c913da772e8723b2eb5adca7c433ece0c41b06bbc43a48665d73b2d84",
+      "revisionAfter": 17,
+      "rustExpected": {
+        "code": "VALIDATION_ERROR",
+        "rebased": false,
+        "revision": 17,
+        "status": "rejected"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 17,
+        "commandId": "g15a-034",
+        "params": {
+          "entityId": "companion",
+          "playing": true
+        },
+        "type": "animation.setPlayback"
+      },
+      "id": "s034",
+      "index": 33,
+      "kind": "command",
+      "note": "animation.setPlayback without Animator",
+      "permissionEpoch": 0,
+      "result": {
+        "code": "VALIDATION_ERROR",
+        "rebased": false,
+        "revision": 17,
+        "status": "rejected"
+      },
+      "resultingStateHash": "6a3b438c913da772e8723b2eb5adca7c433ece0c41b06bbc43a48665d73b2d84",
+      "revisionAfter": 17,
+      "rustExpected": {
+        "code": "VALIDATION_ERROR",
+        "rebased": false,
+        "revision": 17,
+        "status": "rejected"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 9999,
+        "commandId": "g15a-035",
+        "params": {
+          "key": "a2.future",
+          "value": 1
+        },
+        "type": "scene.setSetting"
+      },
+      "id": "s035",
+      "index": 34,
+      "kind": "command",
+      "note": "future baseRevision",
+      "permissionEpoch": 0,
+      "result": {
+        "code": "INVALID_REVISION",
+        "rebased": false,
+        "revision": 17,
+        "status": "rejected"
+      },
+      "resultingStateHash": "6a3b438c913da772e8723b2eb5adca7c433ece0c41b06bbc43a48665d73b2d84",
+      "revisionAfter": 17,
+      "rustExpected": {
+        "code": "INVALID_REVISION",
+        "rebased": false,
+        "revision": 17,
+        "status": "rejected"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "mallory",
+        "baseRevision": 17,
+        "commandId": "g15a-036",
+        "params": {
+          "key": "a2.denied",
+          "value": 1
+        },
+        "type": "scene.setSetting"
+      },
+      "id": "s036",
+      "index": 35,
+      "kind": "command",
+      "note": "actor without scene.edit",
+      "permissionEpoch": 0,
+      "result": {
+        "code": "PERMISSION_DENIED",
+        "rebased": false,
+        "revision": 17,
+        "status": "rejected"
+      },
+      "resultingStateHash": "6a3b438c913da772e8723b2eb5adca7c433ece0c41b06bbc43a48665d73b2d84",
+      "revisionAfter": 17,
+      "rustExpected": {
+        "code": "PERMISSION_DENIED",
+        "rebased": false,
+        "revision": 17,
+        "status": "rejected"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 17,
+        "commandId": "g15a-037",
+        "params": {
+          "entityId": "hero",
+          "name": "Nope"
+        },
+        "preconditions": [
+          {
+            "componentType": "@entity",
+            "entityId": "hero",
+            "field": "name",
+            "kind": "fieldEquals",
+            "value": "Wrong"
+          }
+        ],
+        "type": "entity.rename"
+      },
+      "id": "s037",
+      "index": 36,
+      "kind": "command",
+      "note": "precondition failure",
+      "permissionEpoch": 0,
+      "result": {
+        "code": "PRECONDITION_FAILED",
+        "rebased": false,
+        "revision": 17,
+        "status": "rejected"
+      },
+      "resultingStateHash": "6a3b438c913da772e8723b2eb5adca7c433ece0c41b06bbc43a48665d73b2d84",
+      "revisionAfter": 17,
+      "rustExpected": {
+        "code": "PRECONDITION_FAILED",
+        "rebased": false,
+        "revision": 17,
+        "status": "rejected"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 17,
+        "commandId": "g15a-038",
+        "declaredWriteSet": [],
+        "params": {
+          "entityId": "hero",
+          "name": "Nope"
+        },
+        "type": "entity.rename"
+      },
+      "id": "s038",
+      "index": 37,
+      "kind": "command",
+      "note": "under-declared write footprint",
+      "permissionEpoch": 0,
+      "result": {
+        "code": "FOOTPRINT_INCOMPLETE",
+        "rebased": false,
+        "revision": 17,
+        "status": "rejected"
+      },
+      "resultingStateHash": "6a3b438c913da772e8723b2eb5adca7c433ece0c41b06bbc43a48665d73b2d84",
+      "revisionAfter": 17,
+      "rustExpected": {
+        "code": "FOOTPRINT_INCOMPLETE",
+        "rebased": false,
+        "revision": 17,
+        "status": "rejected"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 17,
+        "commandId": "g15a-idem-1",
+        "params": {
+          "key": "a2.idem",
+          "value": 1
+        },
+        "type": "scene.setSetting"
+      },
+      "id": "s039",
+      "index": 38,
+      "kind": "command",
+      "note": "idempotency: first submission",
+      "permissionEpoch": 0,
+      "result": {
+        "code": null,
+        "rebased": false,
+        "revision": 18,
+        "status": "committed"
+      },
+      "resultingStateHash": "974c20f9451bd7be968d02817db4efce0ab79db613da4bf7b6fe93afebcc42aa",
+      "revisionAfter": 18,
+      "rustExpected": {
+        "code": null,
+        "rebased": false,
+        "revision": 18,
+        "status": "committed"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 17,
+        "commandId": "g15a-idem-1",
+        "params": {
+          "key": "a2.idem",
+          "value": 1
+        },
+        "type": "scene.setSetting"
+      },
+      "id": "s040",
+      "index": 39,
+      "kind": "command",
+      "note": "idempotency: exact replay returns original result",
+      "permissionEpoch": 0,
+      "result": {
+        "code": null,
+        "rebased": false,
+        "revision": 18,
+        "status": "committed"
+      },
+      "resultingStateHash": "974c20f9451bd7be968d02817db4efce0ab79db613da4bf7b6fe93afebcc42aa",
+      "revisionAfter": 18,
+      "rustExpected": {
+        "code": null,
+        "rebased": false,
+        "revision": 18,
+        "status": "committed"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 17,
+        "commandId": "g15a-idem-1",
+        "params": {
+          "key": "a2.idem",
+          "value": 2
+        },
+        "type": "scene.setSetting"
+      },
+      "id": "s041",
+      "index": 40,
+      "kind": "command",
+      "note": "idempotency: same commandId, different payload",
+      "permissionEpoch": 0,
+      "result": {
+        "code": "IDEMPOTENCY_KEY_REUSE",
+        "rebased": false,
+        "revision": 18,
+        "status": "rejected"
+      },
+      "resultingStateHash": "974c20f9451bd7be968d02817db4efce0ab79db613da4bf7b6fe93afebcc42aa",
+      "revisionAfter": 18,
+      "rustExpected": {
+        "code": "IDEMPOTENCY_KEY_REUSE",
+        "rebased": false,
+        "revision": 18,
+        "status": "rejected"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 17,
+        "commandId": "g15a-018",
+        "params": {
+          "entityId": "hero",
+          "name": "Duplicate Hero"
+        },
+        "type": "entity.create"
+      },
+      "id": "s042",
+      "index": 41,
+      "kind": "command",
+      "note": "idempotency: rejected decision is terminal",
+      "permissionEpoch": 0,
+      "result": {
+        "code": "ENTITY_EXISTS",
+        "rebased": false,
+        "revision": 18,
+        "status": "rejected"
+      },
+      "resultingStateHash": "974c20f9451bd7be968d02817db4efce0ab79db613da4bf7b6fe93afebcc42aa",
+      "revisionAfter": 18,
+      "rustExpected": {
+        "code": "ENTITY_EXISTS",
+        "rebased": false,
+        "revision": 18,
+        "status": "rejected"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "alice",
+        "baseRevision": 18,
+        "commandId": "g15a-039",
+        "params": {
+          "entityId": "hero",
+          "name": "AliceHero"
+        },
+        "type": "entity.rename"
+      },
+      "id": "s043",
+      "index": 42,
+      "kind": "command",
+      "note": "rebase setup: alice renames hero",
+      "permissionEpoch": 0,
+      "result": {
+        "code": null,
+        "rebased": false,
+        "revision": 19,
+        "status": "committed"
+      },
+      "resultingStateHash": "1cb9cb0f30d1d9e516d38a5bf2320658555e8116e4af4fc95df776bccf99c16b",
+      "revisionAfter": 19,
+      "rustExpected": {
+        "code": null,
+        "rebased": false,
+        "revision": 19,
+        "status": "committed"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "bob",
+        "baseRevision": 18,
+        "commandId": "g15a-040",
+        "params": {
+          "entityId": "companion",
+          "name": "BobCompanion"
+        },
+        "type": "entity.rename"
+      },
+      "id": "s044",
+      "index": 43,
+      "kind": "command",
+      "note": "rebase: disjoint stale write rebases",
+      "permissionEpoch": 0,
+      "result": {
+        "code": null,
+        "rebased": true,
+        "revision": 20,
+        "status": "committed"
+      },
+      "resultingStateHash": "e1177bfc01c2e998133a904db977e9e7633a4c1bc8373623f57d49cb1f51a73c",
+      "revisionAfter": 20,
+      "rustExpected": {
+        "code": null,
+        "rebased": true,
+        "revision": 20,
+        "status": "committed"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "bob",
+        "baseRevision": 18,
+        "commandId": "g15a-041",
+        "params": {
+          "entityId": "hero",
+          "name": "BobHero"
+        },
+        "type": "entity.rename"
+      },
+      "id": "s045",
+      "index": 44,
+      "kind": "command",
+      "note": "conflict: stale write to same field",
+      "permissionEpoch": 0,
+      "result": {
+        "code": "CONFLICT",
+        "rebased": false,
+        "revision": 20,
+        "status": "rejected"
+      },
+      "resultingStateHash": "e1177bfc01c2e998133a904db977e9e7633a4c1bc8373623f57d49cb1f51a73c",
+      "revisionAfter": 20,
+      "rustExpected": {
+        "code": "CONFLICT",
+        "rebased": false,
+        "revision": 20,
+        "status": "rejected"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 20,
+        "commandId": "g15a-042",
+        "params": {
+          "key": "a2.counter2",
+          "value": 0
+        },
+        "type": "scene.setSetting"
+      },
+      "id": "s046",
+      "index": 45,
+      "kind": "command",
+      "note": "stale counter setup",
+      "permissionEpoch": 0,
+      "result": {
+        "code": null,
+        "rebased": false,
+        "revision": 21,
+        "status": "committed"
+      },
+      "resultingStateHash": "26a42d5d4537cdd64163bcb0125daeb3cff7bf14dd6f2e058762b3f6d7bcba2f",
+      "revisionAfter": 21,
+      "rustExpected": {
+        "code": null,
+        "rebased": false,
+        "revision": 21,
+        "status": "committed"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "alice",
+        "baseRevision": 21,
+        "commandId": "g15a-043",
+        "params": {
+          "key": "a2.counter2"
+        },
+        "type": "scene.incrementCounter"
+      },
+      "id": "s047",
+      "index": 46,
+      "kind": "command",
+      "note": "stale counter: alice increments",
+      "permissionEpoch": 0,
+      "result": {
+        "code": null,
+        "rebased": false,
+        "revision": 22,
+        "status": "committed"
+      },
+      "resultingStateHash": "e0afdf57feb842caf6ffc502a9bd4f1acce9bf73b083a1b4c89c0910bdca2b83",
+      "revisionAfter": 22,
+      "rustExpected": {
+        "code": null,
+        "rebased": false,
+        "revision": 22,
+        "status": "committed"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "bob",
+        "baseRevision": 21,
+        "commandId": "g15a-044",
+        "params": {
+          "key": "a2.counter2"
+        },
+        "type": "scene.incrementCounter"
+      },
+      "id": "s048",
+      "index": 47,
+      "kind": "command",
+      "note": "stale counter: bob increments from stale base (TS: CONFLICT, write-set overlap)",
+      "permissionEpoch": 0,
+      "result": {
+        "code": "CONFLICT",
+        "rebased": false,
+        "revision": 22,
+        "status": "rejected"
+      },
+      "resultingStateHash": "e0afdf57feb842caf6ffc502a9bd4f1acce9bf73b083a1b4c89c0910bdca2b83",
+      "revisionAfter": 22,
+      "rustExpected": {
+        "code": "CONFLICT",
+        "rebased": false,
+        "revision": 22,
+        "status": "rejected"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 22,
+        "commands": [
+          {
+            "commandId": "g15a-tx-1-a",
+            "params": {
+              "entityId": "tx-entity",
+              "name": "Tx Entity"
+            },
+            "type": "entity.create"
+          },
+          {
+            "commandId": "g15a-tx-1-b",
+            "params": {
+              "entityId": "tx-entity",
+              "name": "Tx Entity Renamed"
+            },
+            "type": "entity.rename"
+          },
+          {
+            "commandId": "g15a-tx-1-c",
+            "params": {
+              "key": "tx.key",
+              "value": 7
+            },
+            "type": "scene.setSetting"
+          }
+        ],
+        "transactionId": "g15a-tx-1"
+      },
+      "id": "s049",
+      "index": 48,
+      "kind": "transaction",
+      "note": "transaction: multi-command commit as one revision",
+      "permissionEpoch": 0,
+      "result": {
+        "code": null,
+        "rebased": false,
+        "revision": 23,
+        "status": "committed"
+      },
+      "resultingStateHash": "9b1a4723ce3d9ec04b28fc3f2340362f9bc086b2358927ff93f4e5d3a3706548",
+      "revisionAfter": 23,
+      "rustExpected": {
+        "code": null,
+        "rebased": false,
+        "revision": 23,
+        "status": "committed"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 23,
+        "commands": [
+          {
+            "commandId": "g15a-tx-2-a",
+            "params": {
+              "entityId": "tx-entity-2",
+              "name": "Tx Entity 2"
+            },
+            "type": "entity.create"
+          },
+          {
+            "commandId": "g15a-tx-2-b",
+            "params": {
+              "entityId": "missing-entity",
+              "name": "Ghost"
+            },
+            "type": "entity.rename"
+          }
+        ],
+        "transactionId": "g15a-tx-2"
+      },
+      "id": "s050",
+      "index": 49,
+      "kind": "transaction",
+      "note": "transaction: second command fails, whole batch rejected",
+      "permissionEpoch": 0,
+      "result": {
+        "code": "UNKNOWN_ENTITY",
+        "rebased": false,
+        "revision": 23,
+        "status": "rejected"
+      },
+      "resultingStateHash": "9b1a4723ce3d9ec04b28fc3f2340362f9bc086b2358927ff93f4e5d3a3706548",
+      "revisionAfter": 23,
+      "rustExpected": {
+        "code": "UNKNOWN_ENTITY",
+        "rebased": false,
+        "revision": 23,
+        "status": "rejected"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 22,
+        "commands": [
+          {
+            "commandId": "g15a-tx-1-a",
+            "params": {
+              "entityId": "tx-entity",
+              "name": "Tx Entity"
+            },
+            "type": "entity.create"
+          },
+          {
+            "commandId": "g15a-tx-1-b",
+            "params": {
+              "entityId": "tx-entity",
+              "name": "Tx Entity Renamed"
+            },
+            "type": "entity.rename"
+          },
+          {
+            "commandId": "g15a-tx-1-c",
+            "params": {
+              "key": "tx.key",
+              "value": 7
+            },
+            "type": "scene.setSetting"
+          }
+        ],
+        "transactionId": "g15a-tx-1"
+      },
+      "id": "s051",
+      "index": 50,
+      "kind": "transaction",
+      "note": "transaction: exact replay",
+      "permissionEpoch": 0,
+      "result": {
+        "code": null,
+        "rebased": false,
+        "revision": 23,
+        "status": "committed"
+      },
+      "resultingStateHash": "9b1a4723ce3d9ec04b28fc3f2340362f9bc086b2358927ff93f4e5d3a3706548",
+      "revisionAfter": 23,
+      "rustExpected": {
+        "code": null,
+        "rebased": false,
+        "revision": 23,
+        "status": "committed"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 23,
+        "commands": [
+          {
+            "commandId": "g15a-tx-1-z",
+            "params": {
+              "key": "tx.key",
+              "value": 8
+            },
+            "type": "scene.setSetting"
+          }
+        ],
+        "transactionId": "g15a-tx-1"
+      },
+      "id": "s052",
+      "index": 51,
+      "kind": "transaction",
+      "note": "transaction: transactionId reuse with different payload",
+      "permissionEpoch": 0,
+      "result": {
+        "code": "IDEMPOTENCY_KEY_REUSE",
+        "rebased": false,
+        "revision": 23,
+        "status": "rejected"
+      },
+      "resultingStateHash": "9b1a4723ce3d9ec04b28fc3f2340362f9bc086b2358927ff93f4e5d3a3706548",
+      "revisionAfter": 23,
+      "rustExpected": {
+        "code": "IDEMPOTENCY_KEY_REUSE",
+        "rebased": false,
+        "revision": 23,
+        "status": "rejected"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "alice",
+        "baseRevision": 23,
+        "commandId": "g15a-045",
+        "params": {
+          "entityId": "companion",
+          "name": "AliceAgain"
+        },
+        "type": "entity.rename"
+      },
+      "id": "s053",
+      "index": 52,
+      "kind": "command",
+      "note": "permission: alice commits before revoke",
+      "permissionEpoch": 0,
+      "result": {
+        "code": null,
+        "rebased": false,
+        "revision": 24,
+        "status": "committed"
+      },
+      "resultingStateHash": "0036a2b3cfa7637363edd7e7621db0e93b5781b7711ca9ffcac2bd1218ddea81",
+      "revisionAfter": 24,
+      "rustExpected": {
+        "code": null,
+        "rebased": false,
+        "revision": 24,
+        "status": "committed"
+      }
+    },
+    {
+      "envelope": {
+        "action": "revoke",
+        "actor": "alice",
+        "capability": "scene.edit",
+        "kind": "permission"
+      },
+      "id": "s054",
+      "index": 53,
+      "kind": "permission",
+      "note": "permission: revoke alice scene.edit",
+      "permissionEpoch": 1,
+      "result": {
+        "code": null,
+        "rebased": false,
+        "revision": 24,
+        "status": "committed"
+      },
+      "resultingStateHash": "0036a2b3cfa7637363edd7e7621db0e93b5781b7711ca9ffcac2bd1218ddea81",
+      "revisionAfter": 24,
+      "rustExpected": {
+        "code": null,
+        "rebased": false,
+        "revision": 24,
+        "status": "committed"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "alice",
+        "baseRevision": 24,
+        "commandId": "g15a-046",
+        "params": {
+          "entityId": "companion",
+          "name": "AliceBlocked"
+        },
+        "type": "entity.rename"
+      },
+      "id": "s055",
+      "index": 54,
+      "kind": "command",
+      "note": "permission: alice rejected after revoke",
+      "permissionEpoch": 1,
+      "result": {
+        "code": "PERMISSION_REVOKED",
+        "rebased": false,
+        "revision": 24,
+        "status": "rejected"
+      },
+      "resultingStateHash": "0036a2b3cfa7637363edd7e7621db0e93b5781b7711ca9ffcac2bd1218ddea81",
+      "revisionAfter": 24,
+      "rustExpected": {
+        "code": "PERMISSION_REVOKED",
+        "rebased": false,
+        "revision": 24,
+        "status": "rejected"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "bob",
+        "baseRevision": 24,
+        "commandId": "g15a-047",
+        "params": {
+          "entityId": "companion",
+          "name": "BobAgain"
+        },
+        "type": "entity.rename"
+      },
+      "id": "s056",
+      "index": 55,
+      "kind": "command",
+      "note": "permission: bob unaffected by alice revoke",
+      "permissionEpoch": 1,
+      "result": {
+        "code": null,
+        "rebased": false,
+        "revision": 25,
+        "status": "committed"
+      },
+      "resultingStateHash": "1ef025cbdbb24baff011fc6f37cfde6c491a660436d8144c145ce4646a4d39de",
+      "revisionAfter": 25,
+      "rustExpected": {
+        "code": null,
+        "rebased": false,
+        "revision": 25,
+        "status": "committed"
+      }
+    },
+    {
+      "envelope": {
+        "action": "grant",
+        "actor": "alice",
+        "capability": "scene.edit",
+        "kind": "permission"
+      },
+      "id": "s057",
+      "index": 56,
+      "kind": "permission",
+      "note": "permission: grant alice scene.edit back",
+      "permissionEpoch": 2,
+      "result": {
+        "code": null,
+        "rebased": false,
+        "revision": 25,
+        "status": "committed"
+      },
+      "resultingStateHash": "1ef025cbdbb24baff011fc6f37cfde6c491a660436d8144c145ce4646a4d39de",
+      "revisionAfter": 25,
+      "rustExpected": {
+        "code": null,
+        "rebased": false,
+        "revision": 25,
+        "status": "committed"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "alice",
+        "baseRevision": 25,
+        "commandId": "g15a-048",
+        "params": {
+          "entityId": "companion",
+          "name": "AliceBack"
+        },
+        "type": "entity.rename"
+      },
+      "id": "s058",
+      "index": 57,
+      "kind": "command",
+      "note": "permission: alice commits after re-grant",
+      "permissionEpoch": 2,
+      "result": {
+        "code": null,
+        "rebased": false,
+        "revision": 26,
+        "status": "committed"
+      },
+      "resultingStateHash": "bbd3ada29377cc0316b629a9e0774c3354c1f254f2949ed9f87405805eb208c9",
+      "revisionAfter": 26,
+      "rustExpected": {
+        "code": null,
+        "rebased": false,
+        "revision": 26,
+        "status": "committed"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 26,
+        "commandId": "g15a-049",
+        "params": {
+          "amount": 10,
+          "entityId": "hero"
+        },
+        "type": "rpg.gainXp"
+      },
+      "id": "s059",
+      "index": 58,
+      "kind": "command",
+      "note": "unported: rpg.gainXp (TS rejects VALIDATION; Rust: UNKNOWN_COMMAND)",
+      "permissionEpoch": 2,
+      "result": {
+        "code": "VALIDATION_ERROR",
+        "rebased": false,
+        "revision": 26,
+        "status": "rejected"
+      },
+      "resultingStateHash": "bbd3ada29377cc0316b629a9e0774c3354c1f254f2949ed9f87405805eb208c9",
+      "revisionAfter": 26,
+      "rustExpected": {
+        "code": "UNKNOWN_COMMAND",
+        "rebased": false,
+        "revision": 26,
+        "status": "rejected"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 26,
+        "commandId": "g15a-050",
+        "params": {
+          "block": 1,
+          "entityId": "hero",
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "type": "voxel.setBlock"
+      },
+      "id": "s060",
+      "index": 59,
+      "kind": "command",
+      "note": "unported: voxel.setBlock (TS rejects; Rust: UNKNOWN_COMMAND)",
+      "permissionEpoch": 2,
+      "result": {
+        "code": "VALIDATION_ERROR",
+        "rebased": false,
+        "revision": 26,
+        "status": "rejected"
+      },
+      "resultingStateHash": "bbd3ada29377cc0316b629a9e0774c3354c1f254f2949ed9f87405805eb208c9",
+      "revisionAfter": 26,
+      "rustExpected": {
+        "code": "UNKNOWN_COMMAND",
+        "rebased": false,
+        "revision": 26,
+        "status": "rejected"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 26,
+        "commandId": "g15a-051",
+        "params": {},
+        "type": "nope.nope"
+      },
+      "id": "s061",
+      "index": 60,
+      "kind": "command",
+      "note": "unknown command type on both sides",
+      "permissionEpoch": 2,
+      "result": {
+        "code": "UNKNOWN_COMMAND",
+        "rebased": false,
+        "revision": 26,
+        "status": "rejected"
+      },
+      "resultingStateHash": "bbd3ada29377cc0316b629a9e0774c3354c1f254f2949ed9f87405805eb208c9",
+      "revisionAfter": 26,
+      "rustExpected": {
+        "code": "UNKNOWN_COMMAND",
+        "rebased": false,
+        "revision": 26,
+        "status": "rejected"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 26,
+        "commandId": "g15a-052",
+        "params": {
+          "trackId": "a2-oval"
+        },
+        "type": "racing.startRace"
+      },
+      "id": "s062",
+      "index": 61,
+      "kind": "command",
+      "note": "racing.startRace before setDatabase",
+      "permissionEpoch": 2,
+      "result": {
+        "code": "VALIDATION_ERROR",
+        "rebased": false,
+        "revision": 26,
+        "status": "rejected"
+      },
+      "resultingStateHash": "bbd3ada29377cc0316b629a9e0774c3354c1f254f2949ed9f87405805eb208c9",
+      "revisionAfter": 26,
+      "rustExpected": {
+        "code": "VALIDATION_ERROR",
+        "rebased": false,
+        "revision": 26,
+        "status": "rejected"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 26,
+        "commandId": "g15a-053",
+        "params": {
+          "atStep": 0
+        },
+        "type": "racing.settle"
+      },
+      "id": "s063",
+      "index": 62,
+      "kind": "command",
+      "note": "racing.settle before setDatabase",
+      "permissionEpoch": 2,
+      "result": {
+        "code": "VALIDATION_ERROR",
+        "rebased": false,
+        "revision": 26,
+        "status": "rejected"
+      },
+      "resultingStateHash": "bbd3ada29377cc0316b629a9e0774c3354c1f254f2949ed9f87405805eb208c9",
+      "revisionAfter": 26,
+      "rustExpected": {
+        "code": "VALIDATION_ERROR",
+        "rebased": false,
+        "revision": 26,
+        "status": "rejected"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 26,
+        "commandId": "g15a-054",
+        "params": {
+          "database": {
+            "rules": {
+              "countdownSteps": 0,
+              "defaultLaps": 1,
+              "maxRacers": 4
+            },
+            "tracks": [
+              {
+                "checkpoints": [
+                  {
+                    "id": "cp0",
+                    "name": "Start",
+                    "position": {
+                      "x": 0,
+                      "y": 0,
+                      "z": 0
+                    },
+                    "radius": 6
+                  },
+                  {
+                    "id": "cp1",
+                    "position": {
+                      "x": 100,
+                      "y": 0,
+                      "z": 0
+                    },
+                    "radius": 8
+                  },
+                  {
+                    "id": "cp2",
+                    "position": {
+                      "x": 100,
+                      "y": 0,
+                      "z": 100
+                    },
+                    "radius": 8
+                  }
+                ],
+                "defaultLaps": 1,
+                "id": "a2-oval",
+                "name": "A2 Oval"
+              }
+            ],
+            "vehicles": [
+              {
+                "id": "car-a",
+                "name": "Car A",
+                "tuning": {
+                  "brakeForce": 6000,
+                  "centerOfMassY": -0.2,
+                  "engineForce": 8000,
+                  "frictionSlip": 1.4,
+                  "mass": 10,
+                  "maxSteerAngleDeg": 35,
+                  "reverseForce": 3000,
+                  "suspensionDampingCompression": 4.4,
+                  "suspensionDampingRelaxation": 2.3,
+                  "suspensionRestLength": 0.3,
+                  "suspensionStiffness": 30,
+                  "trackWidth": 1.6,
+                  "wheelBase": 2.7,
+                  "wheelRadius": 0.35
+                }
+              },
+              {
+                "id": "car-b",
+                "name": "Car B",
+                "tuning": {
+                  "brakeForce": 6000,
+                  "centerOfMassY": -0.2,
+                  "engineForce": 10000,
+                  "frictionSlip": 1.4,
+                  "mass": 900,
+                  "maxSteerAngleDeg": 35,
+                  "reverseForce": 3000,
+                  "suspensionDampingCompression": 4.4,
+                  "suspensionDampingRelaxation": 2.3,
+                  "suspensionRestLength": 0.3,
+                  "suspensionStiffness": 30,
+                  "trackWidth": 1.6,
+                  "wheelBase": 2.7,
+                  "wheelRadius": 0.35
+                }
+              }
+            ]
+          }
+        },
+        "type": "racing.setDatabase"
+      },
+      "id": "s064",
+      "index": 63,
+      "kind": "command",
+      "note": "racing.setDatabase invalid tuning",
+      "permissionEpoch": 2,
+      "result": {
+        "code": "VALIDATION_ERROR",
+        "rebased": false,
+        "revision": 26,
+        "status": "rejected"
+      },
+      "resultingStateHash": "bbd3ada29377cc0316b629a9e0774c3354c1f254f2949ed9f87405805eb208c9",
+      "revisionAfter": 26,
+      "rustExpected": {
+        "code": "VALIDATION_ERROR",
+        "rebased": false,
+        "revision": 26,
+        "status": "rejected"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 26,
+        "commandId": "g15a-055",
+        "params": {
+          "database": {
+            "rules": {
+              "countdownSteps": 0,
+              "defaultLaps": 1,
+              "maxRacers": 4
+            },
+            "tracks": [
+              {
+                "checkpoints": [
+                  {
+                    "id": "cp0",
+                    "name": "Start",
+                    "position": {
+                      "x": 0,
+                      "y": 0,
+                      "z": 0
+                    },
+                    "radius": 6
+                  },
+                  {
+                    "id": "cp1",
+                    "position": {
+                      "x": 100,
+                      "y": 0,
+                      "z": 0
+                    },
+                    "radius": 8
+                  },
+                  {
+                    "id": "cp2",
+                    "position": {
+                      "x": 100,
+                      "y": 0,
+                      "z": 100
+                    },
+                    "radius": 8
+                  }
+                ],
+                "defaultLaps": 1,
+                "id": "a2-oval",
+                "name": "A2 Oval"
+              }
+            ],
+            "vehicles": [
+              {
+                "id": "car-a",
+                "name": "Car A",
+                "tuning": {
+                  "brakeForce": 6000,
+                  "centerOfMassY": -0.2,
+                  "engineForce": 8000,
+                  "frictionSlip": 1.4,
+                  "mass": 1200,
+                  "maxSteerAngleDeg": 35,
+                  "reverseForce": 3000,
+                  "suspensionDampingCompression": 4.4,
+                  "suspensionDampingRelaxation": 2.3,
+                  "suspensionRestLength": 0.3,
+                  "suspensionStiffness": 30,
+                  "trackWidth": 1.6,
+                  "wheelBase": 2.7,
+                  "wheelRadius": 0.35
+                }
+              },
+              {
+                "id": "car-b",
+                "name": "Car B",
+                "tuning": {
+                  "brakeForce": 6000,
+                  "centerOfMassY": -0.2,
+                  "engineForce": 10000,
+                  "frictionSlip": 1.4,
+                  "mass": 900,
+                  "maxSteerAngleDeg": 35,
+                  "reverseForce": 3000,
+                  "suspensionDampingCompression": 4.4,
+                  "suspensionDampingRelaxation": 2.3,
+                  "suspensionRestLength": 0.3,
+                  "suspensionStiffness": 30,
+                  "trackWidth": 1.6,
+                  "wheelBase": 2.7,
+                  "wheelRadius": 0.35
+                }
+              }
+            ]
+          }
+        },
+        "type": "racing.setDatabase"
+      },
+      "id": "s065",
+      "index": 64,
+      "kind": "command",
+      "note": "racing.setDatabase accept",
+      "permissionEpoch": 2,
+      "result": {
+        "code": null,
+        "rebased": false,
+        "revision": 27,
+        "status": "committed"
+      },
+      "resultingStateHash": "601b776111d3eb12ab81360a1c76547efaff545464411854a58d325f3439beac",
+      "revisionAfter": 27,
+      "rustExpected": {
+        "code": null,
+        "rebased": false,
+        "revision": 27,
+        "status": "committed"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 27,
+        "commandId": "g15a-056",
+        "params": {
+          "trackId": "missing-track"
+        },
+        "type": "racing.startRace"
+      },
+      "id": "s066",
+      "index": 65,
+      "kind": "command",
+      "note": "racing.startRace unknown track",
+      "permissionEpoch": 2,
+      "result": {
+        "code": "VALIDATION_ERROR",
+        "rebased": false,
+        "revision": 27,
+        "status": "rejected"
+      },
+      "resultingStateHash": "601b776111d3eb12ab81360a1c76547efaff545464411854a58d325f3439beac",
+      "revisionAfter": 27,
+      "rustExpected": {
+        "code": "VALIDATION_ERROR",
+        "rebased": false,
+        "revision": 27,
+        "status": "rejected"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 27,
+        "commandId": "g15a-057",
+        "params": {
+          "laps": 1,
+          "trackId": "a2-oval"
+        },
+        "type": "racing.startRace"
+      },
+      "id": "s067",
+      "index": 66,
+      "kind": "command",
+      "note": "racing.startRace accept (1 lap, countdown 0)",
+      "permissionEpoch": 2,
+      "result": {
+        "code": null,
+        "rebased": false,
+        "revision": 28,
+        "status": "committed"
+      },
+      "resultingStateHash": "c33140d6c1b003211f457d10d5b8b60ef650573b4d92f89bebde20bdbd940d9f",
+      "revisionAfter": 28,
+      "rustExpected": {
+        "code": null,
+        "rebased": false,
+        "revision": 28,
+        "status": "committed"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 28,
+        "commandId": "g15a-058",
+        "params": {
+          "atStep": 0
+        },
+        "type": "racing.resume"
+      },
+      "id": "s068",
+      "index": 67,
+      "kind": "command",
+      "note": "racing.resume while running",
+      "permissionEpoch": 2,
+      "result": {
+        "code": "VALIDATION_ERROR",
+        "rebased": false,
+        "revision": 28,
+        "status": "rejected"
+      },
+      "resultingStateHash": "c33140d6c1b003211f457d10d5b8b60ef650573b4d92f89bebde20bdbd940d9f",
+      "revisionAfter": 28,
+      "rustExpected": {
+        "code": "VALIDATION_ERROR",
+        "rebased": false,
+        "revision": 28,
+        "status": "rejected"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 28,
+        "commandId": "g15a-059",
+        "params": {
+          "atStep": 10,
+          "checkpointId": "cp2",
+          "racerId": "r1"
+        },
+        "type": "racing.checkpointPass"
+      },
+      "id": "s069",
+      "index": 68,
+      "kind": "command",
+      "note": "racing.checkpointPass out of order",
+      "permissionEpoch": 2,
+      "result": {
+        "code": "VALIDATION_ERROR",
+        "rebased": false,
+        "revision": 28,
+        "status": "rejected"
+      },
+      "resultingStateHash": "c33140d6c1b003211f457d10d5b8b60ef650573b4d92f89bebde20bdbd940d9f",
+      "revisionAfter": 28,
+      "rustExpected": {
+        "code": "VALIDATION_ERROR",
+        "rebased": false,
+        "revision": 28,
+        "status": "rejected"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 28,
+        "commandId": "g15a-060",
+        "params": {
+          "atStep": 10,
+          "checkpointId": "cp1",
+          "racerId": "r1"
+        },
+        "type": "racing.checkpointPass"
+      },
+      "id": "s070",
+      "index": 69,
+      "kind": "command",
+      "note": "racing.checkpointPass r1 cp1 @10",
+      "permissionEpoch": 2,
+      "result": {
+        "code": null,
+        "rebased": false,
+        "revision": 29,
+        "status": "committed"
+      },
+      "resultingStateHash": "ff8a8e75d9591e597680970ab8bd7b02b989a9591d0c78466008f287c96f66b2",
+      "revisionAfter": 29,
+      "rustExpected": {
+        "code": null,
+        "rebased": false,
+        "revision": 29,
+        "status": "committed"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 29,
+        "commandId": "g15a-061",
+        "params": {
+          "entityId": "trackside-prop",
+          "name": "Trackside Prop"
+        },
+        "type": "entity.create"
+      },
+      "id": "s071",
+      "index": 70,
+      "kind": "command",
+      "note": "stale-read setup: intervening entity.create",
+      "permissionEpoch": 2,
+      "result": {
+        "code": null,
+        "rebased": false,
+        "revision": 30,
+        "status": "committed"
+      },
+      "resultingStateHash": "d3302836cb194335219a86f999bff7a563908cd81e88371263c0346e780fcb54",
+      "revisionAfter": 30,
+      "rustExpected": {
+        "code": null,
+        "rebased": false,
+        "revision": 30,
+        "status": "committed"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "bob",
+        "baseRevision": 29,
+        "commandId": "g15a-062",
+        "params": {
+          "atStep": 12,
+          "checkpointId": "cp1",
+          "racerId": "r2"
+        },
+        "type": "racing.checkpointPass"
+      },
+      "id": "s072",
+      "index": 71,
+      "kind": "command",
+      "note": "stale read: racing.checkpointPass from stale base",
+      "permissionEpoch": 2,
+      "result": {
+        "code": "STALE_READ",
+        "rebased": false,
+        "revision": 30,
+        "status": "rejected"
+      },
+      "resultingStateHash": "d3302836cb194335219a86f999bff7a563908cd81e88371263c0346e780fcb54",
+      "revisionAfter": 30,
+      "rustExpected": {
+        "code": "STALE_READ",
+        "rebased": false,
+        "revision": 30,
+        "status": "rejected"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 30,
+        "commandId": "g15a-063",
+        "params": {
+          "atStep": 12,
+          "checkpointId": "cp1",
+          "racerId": "r2"
+        },
+        "type": "racing.checkpointPass"
+      },
+      "id": "s073",
+      "index": 72,
+      "kind": "command",
+      "note": "racing.checkpointPass r2 cp1 @12",
+      "permissionEpoch": 2,
+      "result": {
+        "code": null,
+        "rebased": false,
+        "revision": 31,
+        "status": "committed"
+      },
+      "resultingStateHash": "27d33bec3cba025a5ca4f7f0c85528951a3c6f01c93428173d7383a4ff69f89d",
+      "revisionAfter": 31,
+      "rustExpected": {
+        "code": null,
+        "rebased": false,
+        "revision": 31,
+        "status": "committed"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 31,
+        "commandId": "g15a-064",
+        "params": {
+          "atStep": 13,
+          "checkpointId": "cp1",
+          "racerId": "r1"
+        },
+        "type": "racing.checkpointPass"
+      },
+      "id": "s074",
+      "index": 73,
+      "kind": "command",
+      "note": "racing.checkpointPass duplicate trigger r1 cp1 @13",
+      "permissionEpoch": 2,
+      "result": {
+        "code": null,
+        "rebased": false,
+        "revision": 32,
+        "status": "committed"
+      },
+      "resultingStateHash": "741dd6eb9c1a38dcfdf7d596dbdac1f9b9cc77c8ead6f5d050cddaafa6995a0c",
+      "revisionAfter": 32,
+      "rustExpected": {
+        "code": null,
+        "rebased": false,
+        "revision": 32,
+        "status": "committed"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 32,
+        "commandId": "g15a-065",
+        "params": {
+          "racerId": "ghost"
+        },
+        "type": "racing.respawn"
+      },
+      "id": "s075",
+      "index": 74,
+      "kind": "command",
+      "note": "racing.respawn unknown racer",
+      "permissionEpoch": 2,
+      "result": {
+        "code": "VALIDATION_ERROR",
+        "rebased": false,
+        "revision": 32,
+        "status": "rejected"
+      },
+      "resultingStateHash": "741dd6eb9c1a38dcfdf7d596dbdac1f9b9cc77c8ead6f5d050cddaafa6995a0c",
+      "revisionAfter": 32,
+      "rustExpected": {
+        "code": "VALIDATION_ERROR",
+        "rebased": false,
+        "revision": 32,
+        "status": "rejected"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 32,
+        "commandId": "g15a-066",
+        "params": {
+          "racerId": "r1"
+        },
+        "type": "racing.respawn"
+      },
+      "id": "s076",
+      "index": 75,
+      "kind": "command",
+      "note": "racing.respawn r1",
+      "permissionEpoch": 2,
+      "result": {
+        "code": null,
+        "rebased": false,
+        "revision": 33,
+        "status": "committed"
+      },
+      "resultingStateHash": "7085b8c6342a4b1feee4e27021080a5598b10ebad50d58783a6521bcdb05da15",
+      "revisionAfter": 33,
+      "rustExpected": {
+        "code": null,
+        "rebased": false,
+        "revision": 33,
+        "status": "committed"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 33,
+        "commandId": "g15a-067",
+        "params": {
+          "atStep": 20
+        },
+        "type": "racing.pause"
+      },
+      "id": "s077",
+      "index": 76,
+      "kind": "command",
+      "note": "racing.pause @20",
+      "permissionEpoch": 2,
+      "result": {
+        "code": null,
+        "rebased": false,
+        "revision": 34,
+        "status": "committed"
+      },
+      "resultingStateHash": "a9972c3ff247c51b0a56de700ff69a3e6a46b2dc008c4fc31a389aa36cb870e3",
+      "revisionAfter": 34,
+      "rustExpected": {
+        "code": null,
+        "rebased": false,
+        "revision": 34,
+        "status": "committed"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 34,
+        "commandId": "g15a-068",
+        "params": {
+          "atStep": 20
+        },
+        "type": "racing.pause"
+      },
+      "id": "s078",
+      "index": 77,
+      "kind": "command",
+      "note": "racing.pause while paused",
+      "permissionEpoch": 2,
+      "result": {
+        "code": "VALIDATION_ERROR",
+        "rebased": false,
+        "revision": 34,
+        "status": "rejected"
+      },
+      "resultingStateHash": "a9972c3ff247c51b0a56de700ff69a3e6a46b2dc008c4fc31a389aa36cb870e3",
+      "revisionAfter": 34,
+      "rustExpected": {
+        "code": "VALIDATION_ERROR",
+        "rebased": false,
+        "revision": 34,
+        "status": "rejected"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 34,
+        "commandId": "g15a-069",
+        "params": {
+          "atStep": 20,
+          "checkpointId": "cp2",
+          "racerId": "r1"
+        },
+        "type": "racing.checkpointPass"
+      },
+      "id": "s079",
+      "index": 78,
+      "kind": "command",
+      "note": "racing.checkpointPass while paused",
+      "permissionEpoch": 2,
+      "result": {
+        "code": "VALIDATION_ERROR",
+        "rebased": false,
+        "revision": 34,
+        "status": "rejected"
+      },
+      "resultingStateHash": "a9972c3ff247c51b0a56de700ff69a3e6a46b2dc008c4fc31a389aa36cb870e3",
+      "revisionAfter": 34,
+      "rustExpected": {
+        "code": "VALIDATION_ERROR",
+        "rebased": false,
+        "revision": 34,
+        "status": "rejected"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 34,
+        "commandId": "g15a-070",
+        "params": {
+          "atStep": 20
+        },
+        "type": "racing.resume"
+      },
+      "id": "s080",
+      "index": 79,
+      "kind": "command",
+      "note": "racing.resume @20",
+      "permissionEpoch": 2,
+      "result": {
+        "code": null,
+        "rebased": false,
+        "revision": 35,
+        "status": "committed"
+      },
+      "resultingStateHash": "8b5d06df6b17114cc699c5e607ee69751452e5f7845f07b5a02ff91de71bdd6f",
+      "revisionAfter": 35,
+      "rustExpected": {
+        "code": null,
+        "rebased": false,
+        "revision": 35,
+        "status": "committed"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 35,
+        "commandId": "g15a-071",
+        "params": {
+          "atStep": 30,
+          "checkpointId": "cp2",
+          "racerId": "r1"
+        },
+        "type": "racing.checkpointPass"
+      },
+      "id": "s081",
+      "index": 80,
+      "kind": "command",
+      "note": "racing.checkpointPass r1 cp2 @30",
+      "permissionEpoch": 2,
+      "result": {
+        "code": null,
+        "rebased": false,
+        "revision": 36,
+        "status": "committed"
+      },
+      "resultingStateHash": "38f4c22450786733122c5f5e76b4c9da67697b75b984545e7fb868d4943d5f64",
+      "revisionAfter": 36,
+      "rustExpected": {
+        "code": null,
+        "rebased": false,
+        "revision": 36,
+        "status": "committed"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 36,
+        "commandId": "g15a-072",
+        "params": {
+          "atStep": 40,
+          "checkpointId": "cp0",
+          "racerId": "r1"
+        },
+        "type": "racing.checkpointPass"
+      },
+      "id": "s082",
+      "index": 81,
+      "kind": "command",
+      "note": "racing.checkpointPass r1 cp0 @40 (finish, lap 40)",
+      "permissionEpoch": 2,
+      "result": {
+        "code": null,
+        "rebased": false,
+        "revision": 37,
+        "status": "committed"
+      },
+      "resultingStateHash": "71e4d5e52ed21a2c5824b3e6c268196180ad207d13be313b2a6c79cf04560490",
+      "revisionAfter": 37,
+      "rustExpected": {
+        "code": null,
+        "rebased": false,
+        "revision": 37,
+        "status": "committed"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 37,
+        "commandId": "g15a-073",
+        "params": {
+          "atStep": 45,
+          "checkpointId": "cp2",
+          "racerId": "r2"
+        },
+        "type": "racing.checkpointPass"
+      },
+      "id": "s083",
+      "index": 82,
+      "kind": "command",
+      "note": "racing.checkpointPass r2 cp2 @45",
+      "permissionEpoch": 2,
+      "result": {
+        "code": null,
+        "rebased": false,
+        "revision": 38,
+        "status": "committed"
+      },
+      "resultingStateHash": "5af0925ae1a6f01eebb89a9ae3d55d6aca0a99442623dcee12d6e61ad24da1d3",
+      "revisionAfter": 38,
+      "rustExpected": {
+        "code": null,
+        "rebased": false,
+        "revision": 38,
+        "status": "committed"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 38,
+        "commandId": "g15a-074",
+        "params": {
+          "atStep": 50,
+          "checkpointId": "cp0",
+          "racerId": "r2"
+        },
+        "type": "racing.checkpointPass"
+      },
+      "id": "s084",
+      "index": 83,
+      "kind": "command",
+      "note": "racing.checkpointPass r2 cp0 @50 (finish, lap 50)",
+      "permissionEpoch": 2,
+      "result": {
+        "code": null,
+        "rebased": false,
+        "revision": 39,
+        "status": "committed"
+      },
+      "resultingStateHash": "649af707d754e8e5fec424098a32f1d29c79661ea1ee5a0e5ecd5406108f0965",
+      "revisionAfter": 39,
+      "rustExpected": {
+        "code": null,
+        "rebased": false,
+        "revision": 39,
+        "status": "committed"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 39,
+        "commandId": "g15a-075",
+        "params": {
+          "atStep": 50
+        },
+        "type": "racing.settle"
+      },
+      "id": "s085",
+      "index": 84,
+      "kind": "command",
+      "note": "racing.settle @50",
+      "permissionEpoch": 2,
+      "result": {
+        "code": null,
+        "rebased": false,
+        "revision": 40,
+        "status": "committed"
+      },
+      "resultingStateHash": "157e6b5d84cbf6a8cbd8da6273a45bfe607d64252b2df2bde82996bfd92a11a0",
+      "revisionAfter": 40,
+      "rustExpected": {
+        "code": null,
+        "rebased": false,
+        "revision": 40,
+        "status": "committed"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 40,
+        "commandId": "g15a-076",
+        "params": {
+          "atStep": 50
+        },
+        "type": "racing.settle"
+      },
+      "id": "s086",
+      "index": 85,
+      "kind": "command",
+      "note": "racing.settle again @50 (idempotent settlement)",
+      "permissionEpoch": 2,
+      "result": {
+        "code": null,
+        "rebased": false,
+        "revision": 41,
+        "status": "committed"
+      },
+      "resultingStateHash": "157e6b5d84cbf6a8cbd8da6273a45bfe607d64252b2df2bde82996bfd92a11a0",
+      "revisionAfter": 41,
+      "rustExpected": {
+        "code": null,
+        "rebased": false,
+        "revision": 41,
+        "status": "committed"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 41,
+        "commandId": "g15a-077",
+        "params": {
+          "key": "float.negZero",
+          "value": 0
+        },
+        "type": "scene.setSetting"
+      },
+      "id": "s087",
+      "index": 86,
+      "kind": "command",
+      "note": "float boundary float.negZero",
+      "permissionEpoch": 2,
+      "result": {
+        "code": null,
+        "rebased": false,
+        "revision": 42,
+        "status": "committed"
+      },
+      "resultingStateHash": "4f069e7702ca1ba2662473c579c5529238a9b0c38fe6157eff0edb8bd52103cc",
+      "revisionAfter": 42,
+      "rustExpected": {
+        "code": null,
+        "rebased": false,
+        "revision": 42,
+        "status": "committed"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 42,
+        "commandId": "g15a-078",
+        "params": {
+          "key": "float.tenth",
+          "value": 0.1
+        },
+        "type": "scene.setSetting"
+      },
+      "id": "s088",
+      "index": 87,
+      "kind": "command",
+      "note": "float boundary float.tenth",
+      "permissionEpoch": 2,
+      "result": {
+        "code": null,
+        "rebased": false,
+        "revision": 43,
+        "status": "committed"
+      },
+      "resultingStateHash": "1dab1b6c162e246e3d093201af0e14fff6541e4384d58bdd5e904e9ada7ae8dc",
+      "revisionAfter": 43,
+      "rustExpected": {
+        "code": null,
+        "rebased": false,
+        "revision": 43,
+        "status": "committed"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 43,
+        "commandId": "g15a-079",
+        "params": {
+          "key": "float.big1e21",
+          "value": 1e+21
+        },
+        "type": "scene.setSetting"
+      },
+      "id": "s089",
+      "index": 88,
+      "kind": "command",
+      "note": "float boundary float.big1e21",
+      "permissionEpoch": 2,
+      "result": {
+        "code": null,
+        "rebased": false,
+        "revision": 44,
+        "status": "committed"
+      },
+      "resultingStateHash": "c2d283f955991951c12de4b66ce676c90101573e9b15e65c683fe20993554cd5",
+      "revisionAfter": 44,
+      "rustExpected": {
+        "code": null,
+        "rebased": false,
+        "revision": 44,
+        "status": "committed"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 44,
+        "commandId": "g15a-080",
+        "params": {
+          "key": "float.small1e-7",
+          "value": 1e-7
+        },
+        "type": "scene.setSetting"
+      },
+      "id": "s090",
+      "index": 89,
+      "kind": "command",
+      "note": "float boundary float.small1e-7",
+      "permissionEpoch": 2,
+      "result": {
+        "code": null,
+        "rebased": false,
+        "revision": 45,
+        "status": "committed"
+      },
+      "resultingStateHash": "c9899f9a65701caff5ae999d1e7e4ddd71eae77a32898820efdf116380e2c856",
+      "revisionAfter": 45,
+      "rustExpected": {
+        "code": null,
+        "rebased": false,
+        "revision": 45,
+        "status": "committed"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 45,
+        "commandId": "g15a-081",
+        "params": {
+          "key": "float.beyondSafe",
+          "value": 9007199254740992
+        },
+        "type": "scene.setSetting"
+      },
+      "id": "s091",
+      "index": 90,
+      "kind": "command",
+      "note": "float boundary float.beyondSafe",
+      "permissionEpoch": 2,
+      "result": {
+        "code": null,
+        "rebased": false,
+        "revision": 46,
+        "status": "committed"
+      },
+      "resultingStateHash": "cc0f455c6a4fd59522d84a928c0a8d17335d97382703ca68e8e804b3f3bd6159",
+      "revisionAfter": 46,
+      "rustExpected": {
+        "code": null,
+        "rebased": false,
+        "revision": 46,
+        "status": "committed"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 46,
+        "commandId": "g15a-082",
+        "params": {
+          "key": "float.minSubnormal",
+          "value": 5e-324
+        },
+        "type": "scene.setSetting"
+      },
+      "id": "s092",
+      "index": 91,
+      "kind": "command",
+      "note": "float boundary float.minSubnormal",
+      "permissionEpoch": 2,
+      "result": {
+        "code": null,
+        "rebased": false,
+        "revision": 47,
+        "status": "committed"
+      },
+      "resultingStateHash": "1885e91d93bfd4226f4c6696b38ec6fba158fea37a5107c41645dcd57dda1f58",
+      "revisionAfter": 47,
+      "rustExpected": {
+        "code": null,
+        "rebased": false,
+        "revision": 47,
+        "status": "committed"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 47,
+        "commandId": "g15a-083",
+        "params": {
+          "key": "float.maxFinite",
+          "value": 1.7976931348623157e+308
+        },
+        "type": "scene.setSetting"
+      },
+      "id": "s093",
+      "index": 92,
+      "kind": "command",
+      "note": "float boundary float.maxFinite",
+      "permissionEpoch": 2,
+      "result": {
+        "code": null,
+        "rebased": false,
+        "revision": 48,
+        "status": "committed"
+      },
+      "resultingStateHash": "9a997eab5d46a21b3dbe74dfaef722c07d9c1c07055b4d9a1437fec0c80d685d",
+      "revisionAfter": 48,
+      "rustExpected": {
+        "code": null,
+        "rebased": false,
+        "revision": 48,
+        "status": "committed"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 48,
+        "commandId": "g15a-084",
+        "params": {
+          "key": "float.boundaries",
+          "value": {
+            "below1e21": 999999999999999900000,
+            "beyondSafe": 9007199254740992,
+            "big1e21": 1e+21,
+            "exp300": 1.5e+300,
+            "maxFinite": 1.7976931348623157e+308,
+            "maxSafe": 9007199254740991,
+            "minNormal": 2.2250738585072014e-308,
+            "minSubnormal": 5e-324,
+            "negExp300": 1.5e-300,
+            "negOne": -1,
+            "negPi": -3.141592653589793,
+            "negZero": 0,
+            "one": 1,
+            "pi": 3.141592653589793,
+            "small1eMinus6": 0.000001,
+            "small1eMinus7": 1e-7,
+            "sum": 0.30000000000000004,
+            "tenth": 0.1,
+            "third": 0.3333333333333333,
+            "zero": 0
+          }
+        },
+        "type": "scene.setSetting"
+      },
+      "id": "s094",
+      "index": 93,
+      "kind": "command",
+      "note": "float boundary set (single object)",
+      "permissionEpoch": 2,
+      "result": {
+        "code": null,
+        "rebased": false,
+        "revision": 49,
+        "status": "committed"
+      },
+      "resultingStateHash": "7b9418d6a8aab2dbf2d70df2f1805ee1456046fcf6dedc0664f7220bd254df19",
+      "revisionAfter": 49,
+      "rustExpected": {
+        "code": null,
+        "rebased": false,
+        "revision": 49,
+        "status": "committed"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 49,
+        "commandId": "g15a-085",
+        "params": {
+          "entityId": "temp-parent"
+        },
+        "type": "entity.delete"
+      },
+      "id": "s095",
+      "index": 94,
+      "kind": "command",
+      "note": "entity.delete accept (child reparented to null)",
+      "permissionEpoch": 2,
+      "result": {
+        "code": null,
+        "rebased": false,
+        "revision": 50,
+        "status": "committed"
+      },
+      "resultingStateHash": "3223b0d6eb2abb41de40555e05a1ac85846be75256d7cd12997740433f1c49bc",
+      "revisionAfter": 50,
+      "rustExpected": {
+        "code": null,
+        "rebased": false,
+        "revision": 50,
+        "status": "committed"
+      }
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 50,
+        "commandId": "g15a-086",
+        "params": {
+          "key": "a2.done",
+          "value": true
+        },
+        "type": "scene.setSetting"
+      },
+      "id": "s096",
+      "index": 95,
+      "kind": "command",
+      "note": "final marker",
+      "permissionEpoch": 2,
+      "result": {
+        "code": null,
+        "rebased": false,
+        "revision": 51,
+        "status": "committed"
+      },
+      "resultingStateHash": "d6d83cd9ec8b52abaedd74a385bacd4fd01bc86286511d302d068b2446e8698b",
+      "revisionAfter": 51,
+      "rustExpected": {
+        "code": null,
+        "rebased": false,
+        "revision": 51,
+        "status": "committed"
+      }
+    }
+  ],
+  "suite": "a2-parity"
+}

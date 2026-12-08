@@ -1,0 +1,20 @@
+{
+  "slice": "adventure",
+  "terminalEnvelope": {
+    "actor": "owner",
+    "baseRevision": 50.0,
+    "commandId": "g15a-086",
+    "params": {
+      "key": "a2.done",
+      "value": true
+    },
+    "type": "scene.setSetting"
+  },
+  "expected": {
+    "slice": "adventure",
+    "stateHash": "d6d83cd9ec8b52abaedd74a385bacd4fd01bc86286511d302d068b2446e8698b",
+    "revision": 51,
+    "permissionEpoch": 2,
+    "logSeq": 92
+  }
+}

@@ -3,11 +3,11 @@ name = "aether-ipc"
 version = "0.1.0"
 edition = "2021"
 license = "Apache-2.0"
-description = "Preview IPC 服务端/客户端、会话与防重放、审计。A1 仅骨架。"
+description = "Preview IPC 服务端/客户端、会话与防重放、审计。A2：UDS+SO_PEERCRED、HMAC 握手、scope/sequence/吊销/限流、资产句柄通道、资源包条目校验。不依赖 authority 写入内部：submit 经注入的 PreviewHandler 由上层转 M0。"
 
 [dependencies]
 aether-core-types = { path = "../aether-core-types" }
-aether-authority = { path = "../aether-authority" }
+libc = "0.2"
 
 [lints]
 workspace = true

@@ -1,0 +1,14 @@
+{
+  "mode": "rust-read",
+  "dir": "docs/evidence/g15a-a2/cp/ts-racing",
+  "fields": {
+    "slice": "racing",
+    "stateHash": "822e3d6bcc4e5b1818484819974a77cb5a7b7c24214d481176cdd891070a0557",
+    "revision": 11,
+    "permissionEpoch": 0,
+    "logSeq": 11
+  },
+  "terminalRetry": "committed",
+  "converged": true,
+  "checkpointPublished": true
+}

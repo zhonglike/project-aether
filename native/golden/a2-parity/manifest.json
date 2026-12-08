@@ -1,0 +1,48 @@
+{
+  "suite": "a2-parity",
+  "generator": "native/tools/golden/generate.mts",
+  "generatorVersion": "1.0.0",
+  "tsBaselineCommit": "f07b182d5f5dadb0fda0818ff0472c3517896855",
+  "generatedAt": "2026-12-08T15:17:54.309Z",
+  "seed": 0,
+  "ruleVersion": 1,
+  "protocolVersion": 1,
+  "sceneFormatVersion": 2,
+  "stepCount": 96,
+  "portedCommands": [
+    "entity.create",
+    "entity.delete",
+    "entity.rename",
+    "entity.setParent",
+    "entity.setTags",
+    "entity.setFlags",
+    "component.set",
+    "component.remove",
+    "scene.setSetting",
+    "scene.incrementCounter",
+    "terrain.setHeight",
+    "animation.setState",
+    "animation.setParameter",
+    "animation.setPlayback",
+    "racing.setDatabase",
+    "racing.startRace",
+    "racing.checkpointPass",
+    "racing.pause",
+    "racing.resume",
+    "racing.respawn",
+    "racing.settle"
+  ],
+  "initialStateHash": "43cfa8c4e8aed58c4f17089e894bd7c86e8de4633fcfe67a6bb3da5e039aa7c6",
+  "finalStateHash": "d6d83cd9ec8b52abaedd74a385bacd4fd01bc86286511d302d068b2446e8698b",
+  "vectorsSha256": "19823a4b9107826f85eb29c2ec52ac5e68c5fe15a399b37f79d73b8cf3db1202",
+  "files": [
+    "manifest.json",
+    "initial-scene.json",
+    "vectors.json",
+    "expected.json"
+  ],
+  "sampleSources": {
+    "racingDatabase": "packages/engine-core/test/racing.test.ts TEST_DB (vehicles, tuning, checkpoint positions cp0-cp2); track truncated to 3 checkpoints, laps=1, countdownSteps=0 per A2 spec",
+    "animatorStateMachine": "animation.ts AnimStateMachineDef, normalized via normalizeStateMachine()"
+  }
+}

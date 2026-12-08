@@ -11,6 +11,7 @@ aether-scene = { path = "../aether-scene" }
 aether-authority = { path = "../aether-authority" }
 aether-vn = { path = "../aether-vn" }
 aether-racing = { path = "../aether-racing" }
+serde_json = { version = "1", features = ["preserve_order"] }
 
 [lints]
 workspace = true

@@ -1,5 +1,14 @@
 # DEVELOPMENT_LOG.md — 开发日志（时间序）
 
+## 2026-12-09 G15-A A2
+
+- 协调结构：4 名并行工（core-types/scene、authority、ipc+租约+win-fixture、TS 对照 harness）+ 协调者集成（checkpoint 模块、金标比较器、双向工具、缺陷修复）。
+- 核心交付：21 命令执行器+WAL 四类损坏+租约 fencing+checkpoint 双向+Preview IPC+能力矩阵+漂移防护入金标 CI。
+- 关键缺陷：serde_json 浮点解析 1-ulp 致金标 s094 哈希分叉→全权威入口改 JS 语义 parse_json 修复，96/96 全过（TD-050(1)）。
+- TD-049(4) 根因定位（rlib 临时成员名随机）+profile 修复双构建相等；(8) 占位转真实测试关闭；vendor 策略成文；Q-05 尖峰续行。
+- 失败保留：/tmp 满假失败、SIGKILL 就绪竞态、比较器字段对齐、CI 首跑 fmt 差异、pnpm 丢失重装。
+- Windows 真机 NOT VERIFIED（win-fixture 待回传）。报告 docs/G15A_A2_REPORT.md，待桥接 #49。
+
 ## 2026-12-08 G15-A A1
 
 - 设计基线：#47 裁定落 G15A_DESIGN §16/§14（R-11…R-14）+ GOLDEN/M0/PLATFORM 同步，提交 01cc29b。

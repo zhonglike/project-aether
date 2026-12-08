@@ -1,0 +1,12 @@
+{
+  "mode": "ts-read",
+  "dir": "/home/hatch/workspace/aether-g15/docs/evidence/g15a-a2/cp/ts-vn",
+  "slice": "vn",
+  "stateHash": "98e4151010a4c5f2a88e840e14f4b59d35adcbec9cfa4153bfe698f6dd2dd6d6",
+  "revision": 7,
+  "permissionEpoch": 0,
+  "logSeq": 7,
+  "terminalRetry": "committed",
+  "converged": true
+}
+ts-read: PASS (fields match expected, terminal retry converged)

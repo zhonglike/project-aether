@@ -1,0 +1,303 @@
+{
+  "committedCount": 55,
+  "entityIds": [
+    "companion",
+    "hero",
+    "new-entity",
+    "parent-anchor",
+    "racer-a-ent",
+    "racer-b-ent",
+    "temp-child",
+    "trackside-prop",
+    "tx-entity"
+  ],
+  "finalRevision": 51,
+  "finalStateHash": "d6d83cd9ec8b52abaedd74a385bacd4fd01bc86286511d302d068b2446e8698b",
+  "initialStateHash": "43cfa8c4e8aed58c4f17089e894bd7c86e8de4633fcfe67a6bb3da5e039aa7c6",
+  "permissionEpoch": 2,
+  "racing": {
+    "phase": "finished",
+    "results": [
+      {
+        "bestLapSteps": 40,
+        "finished": true,
+        "lapTimesSteps": [
+          40
+        ],
+        "position": 1,
+        "racerId": "r1",
+        "respawnCount": 1,
+        "totalSteps": 40
+      },
+      {
+        "bestLapSteps": 50,
+        "finished": true,
+        "lapTimesSteps": [
+          50
+        ],
+        "position": 2,
+        "racerId": "r2",
+        "respawnCount": 0,
+        "totalSteps": 50
+      }
+    ]
+  },
+  "rejectedCount": 41,
+  "rejections": [
+    {
+      "code": "ENTITY_EXISTS",
+      "commandId": "g15a-018",
+      "step": "s018",
+      "type": "entity.create"
+    },
+    {
+      "code": "UNKNOWN_ENTITY",
+      "commandId": "g15a-019",
+      "step": "s019",
+      "type": "entity.create"
+    },
+    {
+      "code": "UNKNOWN_ENTITY",
+      "commandId": "g15a-020",
+      "step": "s020",
+      "type": "entity.rename"
+    },
+    {
+      "code": "VALIDATION_ERROR",
+      "commandId": "g15a-021",
+      "step": "s021",
+      "type": "entity.rename"
+    },
+    {
+      "code": "VALIDATION_ERROR",
+      "commandId": "g15a-022",
+      "step": "s022",
+      "type": "entity.setParent"
+    },
+    {
+      "code": "VALIDATION_ERROR",
+      "commandId": "g15a-023",
+      "step": "s023",
+      "type": "entity.setTags"
+    },
+    {
+      "code": "VALIDATION_ERROR",
+      "commandId": "g15a-024",
+      "step": "s024",
+      "type": "entity.setFlags"
+    },
+    {
+      "code": "VALIDATION_ERROR",
+      "commandId": "g15a-025",
+      "step": "s025",
+      "type": "component.set"
+    },
+    {
+      "code": "UNKNOWN_ENTITY",
+      "commandId": "g15a-026",
+      "step": "s026",
+      "type": "component.set"
+    },
+    {
+      "code": "UNKNOWN_ENTITY",
+      "commandId": "g15a-027",
+      "step": "s027",
+      "type": "component.remove"
+    },
+    {
+      "code": "UNKNOWN_ENTITY",
+      "commandId": "g15a-028",
+      "step": "s028",
+      "type": "entity.delete"
+    },
+    {
+      "code": "VALIDATION_ERROR",
+      "commandId": "g15a-029",
+      "step": "s029",
+      "type": "scene.incrementCounter"
+    },
+    {
+      "code": "VALIDATION_ERROR",
+      "commandId": "g15a-030",
+      "step": "s030",
+      "type": "terrain.setHeight"
+    },
+    {
+      "code": "VALIDATION_ERROR",
+      "commandId": "g15a-031",
+      "step": "s031",
+      "type": "animation.setState"
+    },
+    {
+      "code": "VALIDATION_ERROR",
+      "commandId": "g15a-032",
+      "step": "s032",
+      "type": "animation.setParameter"
+    },
+    {
+      "code": "VALIDATION_ERROR",
+      "commandId": "g15a-033",
+      "step": "s033",
+      "type": "animation.setParameter"
+    },
+    {
+      "code": "VALIDATION_ERROR",
+      "commandId": "g15a-034",
+      "step": "s034",
+      "type": "animation.setPlayback"
+    },
+    {
+      "code": "INVALID_REVISION",
+      "commandId": "g15a-035",
+      "step": "s035",
+      "type": "scene.setSetting"
+    },
+    {
+      "code": "PERMISSION_DENIED",
+      "commandId": "g15a-036",
+      "step": "s036",
+      "type": "scene.setSetting"
+    },
+    {
+      "code": "PRECONDITION_FAILED",
+      "commandId": "g15a-037",
+      "step": "s037",
+      "type": "entity.rename"
+    },
+    {
+      "code": "FOOTPRINT_INCOMPLETE",
+      "commandId": "g15a-038",
+      "step": "s038",
+      "type": "entity.rename"
+    },
+    {
+      "code": "IDEMPOTENCY_KEY_REUSE",
+      "commandId": "g15a-idem-1",
+      "step": "s041",
+      "type": "scene.setSetting"
+    },
+    {
+      "code": "ENTITY_EXISTS",
+      "commandId": "g15a-018",
+      "step": "s042",
+      "type": "entity.create"
+    },
+    {
+      "code": "CONFLICT",
+      "commandId": "g15a-041",
+      "step": "s045",
+      "type": "entity.rename"
+    },
+    {
+      "code": "CONFLICT",
+      "commandId": "g15a-044",
+      "step": "s048",
+      "type": "scene.incrementCounter"
+    },
+    {
+      "code": "UNKNOWN_ENTITY",
+      "commandId": "g15a-tx-2",
+      "step": "s050",
+      "type": "transaction"
+    },
+    {
+      "code": "IDEMPOTENCY_KEY_REUSE",
+      "commandId": "g15a-tx-1",
+      "step": "s052",
+      "type": "transaction"
+    },
+    {
+      "code": "PERMISSION_REVOKED",
+      "commandId": "g15a-046",
+      "step": "s055",
+      "type": "entity.rename"
+    },
+    {
+      "code": "VALIDATION_ERROR",
+      "commandId": "g15a-049",
+      "step": "s059",
+      "type": "rpg.gainXp"
+    },
+    {
+      "code": "VALIDATION_ERROR",
+      "commandId": "g15a-050",
+      "step": "s060",
+      "type": "voxel.setBlock"
+    },
+    {
+      "code": "UNKNOWN_COMMAND",
+      "commandId": "g15a-051",
+      "step": "s061",
+      "type": "nope.nope"
+    },
+    {
+      "code": "VALIDATION_ERROR",
+      "commandId": "g15a-052",
+      "step": "s062",
+      "type": "racing.startRace"
+    },
+    {
+      "code": "VALIDATION_ERROR",
+      "commandId": "g15a-053",
+      "step": "s063",
+      "type": "racing.settle"
+    },
+    {
+      "code": "VALIDATION_ERROR",
+      "commandId": "g15a-054",
+      "step": "s064",
+      "type": "racing.setDatabase"
+    },
+    {
+      "code": "VALIDATION_ERROR",
+      "commandId": "g15a-056",
+      "step": "s066",
+      "type": "racing.startRace"
+    },
+    {
+      "code": "VALIDATION_ERROR",
+      "commandId": "g15a-058",
+      "step": "s068",
+      "type": "racing.resume"
+    },
+    {
+      "code": "VALIDATION_ERROR",
+      "commandId": "g15a-059",
+      "step": "s069",
+      "type": "racing.checkpointPass"
+    },
+    {
+      "code": "STALE_READ",
+      "commandId": "g15a-062",
+      "step": "s072",
+      "type": "racing.checkpointPass"
+    },
+    {
+      "code": "VALIDATION_ERROR",
+      "commandId": "g15a-065",
+      "step": "s075",
+      "type": "racing.respawn"
+    },
+    {
+      "code": "VALIDATION_ERROR",
+      "commandId": "g15a-068",
+      "step": "s078",
+      "type": "racing.pause"
+    },
+    {
+      "code": "VALIDATION_ERROR",
+      "commandId": "g15a-069",
+      "step": "s079",
+      "type": "racing.checkpointPass"
+    }
+  ],
+  "settings": {
+    "a2.counter": 3,
+    "a2.counter2": 1,
+    "a2.done": true,
+    "a2.mode": "parity",
+    "tx.key": 7
+  },
+  "stepCount": 96,
+  "suite": "a2-parity"
+}

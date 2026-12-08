@@ -1,0 +1,877 @@
+{
+  "protocolVersion": 1,
+  "generatedFrom": {
+    "manifest": "docs/ai-authoring/capability-manifest.json",
+    "manifestVersion": 1,
+    "engineVersion": "2.2.0",
+    "commandCount": 117,
+    "portedCount": 21,
+    "unportedCount": 96,
+    "goldenSuite": "a2-parity",
+    "generator": "native/tools/command-matrix.mts"
+  },
+  "commands": [
+    {
+      "type": "ai.generatePlace",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "animation.setParameter",
+      "capability": "scene.edit",
+      "status": "ported",
+      "slices": [
+        "adventure"
+      ],
+      "goldenCovered": true
+    },
+    {
+      "type": "animation.setPlayback",
+      "capability": "scene.edit",
+      "status": "ported",
+      "slices": [
+        "adventure"
+      ],
+      "goldenCovered": true
+    },
+    {
+      "type": "animation.setState",
+      "capability": "scene.edit",
+      "status": "ported",
+      "slices": [
+        "adventure"
+      ],
+      "goldenCovered": true
+    },
+    {
+      "type": "animation.setStateMachine",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "asset.place",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "cards.attack",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "cards.concede",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "cards.endTurn",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "cards.mulligan",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "cards.playCard",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "cards.setDatabase",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "cards.startMatch",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "component.remove",
+      "capability": "scene.edit",
+      "status": "ported",
+      "slices": [
+        "adventure"
+      ],
+      "goldenCovered": true
+    },
+    {
+      "type": "component.set",
+      "capability": "scene.edit",
+      "status": "ported",
+      "slices": [
+        "adventure"
+      ],
+      "goldenCovered": true
+    },
+    {
+      "type": "entity.create",
+      "capability": "scene.edit",
+      "status": "ported",
+      "slices": [
+        "adventure"
+      ],
+      "goldenCovered": true
+    },
+    {
+      "type": "entity.delete",
+      "capability": "scene.edit",
+      "status": "ported",
+      "slices": [
+        "adventure"
+      ],
+      "goldenCovered": true
+    },
+    {
+      "type": "entity.placeOnTerrain",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "entity.rename",
+      "capability": "scene.edit",
+      "status": "ported",
+      "slices": [
+        "adventure"
+      ],
+      "goldenCovered": true
+    },
+    {
+      "type": "entity.setFlags",
+      "capability": "scene.edit",
+      "status": "ported",
+      "slices": [
+        "adventure"
+      ],
+      "goldenCovered": true
+    },
+    {
+      "type": "entity.setParent",
+      "capability": "scene.edit",
+      "status": "ported",
+      "slices": [
+        "adventure"
+      ],
+      "goldenCovered": true
+    },
+    {
+      "type": "entity.setTags",
+      "capability": "scene.edit",
+      "status": "ported",
+      "slices": [
+        "adventure"
+      ],
+      "goldenCovered": true
+    },
+    {
+      "type": "graph.delete",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "graph.save",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "mod.install",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "mod.instantiateTemplate",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "mod.setEnabled",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "mod.setSetting",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "mod.uninstall",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "prefab.define",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "prefab.delete",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "prefab.instantiate",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "prefab.revertOverride",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "prefab.setOverride",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "prefab.update",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "preset.apply",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "preset.delete",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "preset.save",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "racing.checkpointPass",
+      "capability": "scene.edit",
+      "status": "ported",
+      "slices": [
+        "harbor"
+      ],
+      "goldenCovered": true
+    },
+    {
+      "type": "racing.pause",
+      "capability": "scene.edit",
+      "status": "ported",
+      "slices": [
+        "harbor"
+      ],
+      "goldenCovered": true
+    },
+    {
+      "type": "racing.respawn",
+      "capability": "scene.edit",
+      "status": "ported",
+      "slices": [
+        "harbor"
+      ],
+      "goldenCovered": true
+    },
+    {
+      "type": "racing.resume",
+      "capability": "scene.edit",
+      "status": "ported",
+      "slices": [
+        "harbor"
+      ],
+      "goldenCovered": true
+    },
+    {
+      "type": "racing.setDatabase",
+      "capability": "scene.edit",
+      "status": "ported",
+      "slices": [
+        "harbor"
+      ],
+      "goldenCovered": true
+    },
+    {
+      "type": "racing.settle",
+      "capability": "scene.edit",
+      "status": "ported",
+      "slices": [
+        "harbor"
+      ],
+      "goldenCovered": true
+    },
+    {
+      "type": "racing.startRace",
+      "capability": "scene.edit",
+      "status": "ported",
+      "slices": [
+        "harbor"
+      ],
+      "goldenCovered": true
+    },
+    {
+      "type": "rhythm.abandonPlay",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "rhythm.deleteChart",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "rhythm.sessionStep",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "rhythm.setDatabase",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "rhythm.startPlay",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "rhythm.upsertChart",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "rpg.addItem",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "rpg.battleAction",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "rpg.battleSettle",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "rpg.battleStart",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "rpg.buy",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "rpg.dropItem",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "rpg.equip",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "rpg.gainXp",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": true
+    },
+    {
+      "type": "rpg.giveGold",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "rpg.learnSkill",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "rpg.pickupItem",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "rpg.questAccept",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "rpg.questProgress",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "rpg.questTurnIn",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "rpg.removeItem",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "rpg.rest",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "rpg.retrieveItem",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "rpg.sell",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "rpg.setActor",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "rpg.setDatabase",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "rpg.setFlag",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "rpg.splitItem",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "rpg.storeItem",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "rpg.unequip",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "rpg.useItem",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "rts.buildTower",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "rts.enemyKilled",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "rts.enemyLeaked",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "rts.pause",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "rts.resume",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "rts.sellTower",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "rts.sessionStep",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "rts.setDatabase",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "rts.settleMatch",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "rts.startWave",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "rts.upgradeTower",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "rts.waveCleared",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "scene.importConfig",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "scene.incrementCounter",
+      "capability": "scene.edit",
+      "status": "ported",
+      "slices": [
+        "adventure"
+      ],
+      "goldenCovered": true
+    },
+    {
+      "type": "scene.restoreVersion",
+      "capability": "scene.admin",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "scene.setSetting",
+      "capability": "scene.edit",
+      "status": "ported",
+      "slices": [
+        "vn",
+        "adventure"
+      ],
+      "goldenCovered": true
+    },
+    {
+      "type": "terrain.brush",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "terrain.carveChannel",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "terrain.flattenBasin",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "terrain.flattenPath",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "terrain.generate",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "terrain.generateFromDescription",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "terrain.import",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "terrain.paint",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "terrain.setHeight",
+      "capability": "scene.edit",
+      "status": "ported",
+      "slices": [
+        "adventure"
+      ],
+      "goldenCovered": true
+    },
+    {
+      "type": "terrain.setWaterLevel",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "twod.paintTiles",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "twod.setCamera",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "twod.setSprite",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "twod.setTilemap",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "voxel.clearChunkEdits",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "voxel.sessionStep",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "voxel.setBlock",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": true
+    },
+    {
+      "type": "voxel.setBlocks",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "voxel.setWorld",
+      "capability": "scene.admin",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "world.buildBridge",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "world.buildLake",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "world.buildRiver",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "world.buildRoad",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "world.generateTown",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    },
+    {
+      "type": "world.placeBuilding",
+      "capability": "scene.edit",
+      "status": "unported",
+      "slices": [],
+      "goldenCovered": false
+    }
+  ]
+}

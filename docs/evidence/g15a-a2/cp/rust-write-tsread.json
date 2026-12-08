@@ -1,0 +1,12 @@
+{
+  "mode": "ts-read",
+  "dir": "/home/hatch/workspace/aether-g15/docs/evidence/g15a-a2/cp/rust-write",
+  "slice": "adventure",
+  "stateHash": "d6d83cd9ec8b52abaedd74a385bacd4fd01bc86286511d302d068b2446e8698b",
+  "revision": 51,
+  "permissionEpoch": 2,
+  "logSeq": 92,
+  "terminalRetry": "committed",
+  "converged": true
+}
+ts-read: PASS (fields match expected, terminal retry converged)

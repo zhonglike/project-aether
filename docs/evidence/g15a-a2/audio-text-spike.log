@@ -1,0 +1,21 @@
+== text spike: offline font load + CJK coverage ==
+以 0x4ee5 True
+太 0x592a True
+引 0x5f15 True
+擎 0x64ce True
+潮 0x6f6e True
+汐 0x6c50 True
+信 0x4fe1 True
+中 0x4e2d True
+文 0x6587 True
+回 0x56de True
+退 0x9000 True
+测 0x6d4b True
+试 0x8bd5 True
+unitsPerEm 1000 glyphs 65535
+== fallback chain check: Latin-only font lacks CJK ==
+DejaVu has 以: False has A: True
+== audio spike: device enumeration environment ==
+/dev/snd exists: False
+/proc/asound/cards exists: False
+ALSA config: False

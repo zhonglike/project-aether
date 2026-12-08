@@ -1,5 +1,13 @@
 # TEST_RESULTS.md — 测试证据记录
 
+## G15-A A2（2026-12-09）
+
+- `bash native/tools/ci.sh` exit 0（CI RESULT: PASS，docs/evidence/g15a-a2/ci-run.log）：fmt --check、clippy -D warnings、cargo test --workspace --offline（authority 41+boundary 7+core-types 20+golden 2+ipc 18+scene 11）、check-deps PASS、cargo audit 145 依赖 1 allowed warning（paste）、drift-check PASS（49 码全齐）、command-matrix --check PASS（117=21/96）、golden --check PASS（96 步 rev51）、双 clean build 可复现 PASS（cfae2c69…）。
+- 金标对照 `nat_l2_a2_parity_suite`：96/96 步逐字一致（status/code/rebased/revisionAfter/resultingStateHash/permissionEpoch+终局哈希 d6d83cd9…）；篡改检出测试 PASS。失败保留：serde_json 浮点 1-ulp 致 s094 起 4 处差异（改 JS 语义解析修复）、/tmp 满 17 假失败（CI 固定工作区 TMPDIR）、SIGKILL 就绪竞态修复。
+- checkpoint 双向：三切片 TS 写→Rust 读→Rust checkpoint→TS 读字段全等+终局重试 converged；Rust 写金标全程→TS 读 rev51/epoch2/logSeq92/hash d6d83cd9…（docs/evidence/g15a-a2/cp/）。
+- TS 回归：manifest --check OK（117/34/64/122）；engine-core 530/530 PASS；pnpm 丢失重装 12.26.0 后复跑。
+- Windows：win-fixture 已交付未真机运行，NOT VERIFIED。
+
 ## G15-A A1（2026-12-08）
 
 - `cargo build --workspace` exit 0（首次被运行时重启打断，续跑完成）；干净离线重建 `rm -rf target && cargo build --workspace --offline` 两次 exit 0（3m39s 等，docs/evidence/g15a/a1-clean-offline-build*.log）。

@@ -1,0 +1,12 @@
+   Compiling aether-core-types v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-core-types)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 3.59s
+     Removed 16 files, 42.8KiB total
+   Compiling aether-core-types v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-core-types)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.88s
+af55b5fa51641597d42b7407d9c5ec619db916e2db5683f84db529a4336919db  /tmp/repro1.rlib
+2949a39f15a0d37aa4e09a362ada40f46e8d34b19275a45a5414e40319ae4729  /tmp/repro2.rlib
+DIFF aether_core_types-0305f37ccfc62935.e4oc2eieq5kqz0os82a1xw9hx.1kfmlj0.rcgu.o
+DIFF lib.rmeta-link
+aether_core_types-0305f37ccfc62935.e4oc2eieq5kqz0os82a1xw9hx.1kfmlj0.rcgu.o
+lib.rmeta
+lib.rmeta-link

@@ -3,12 +3,16 @@ name = "aether-authority"
 version = "0.1.0"
 edition = "2021"
 license = "Apache-2.0"
-description = "M0 命令语义执行器（Rust 侧）：足迹/校验/应用/重基、幂等账本、权限 epoch、WAL 读写与哈希链校验、租约 fencing。A1 仅骨架+契约占位，不实现完整权威内核。不得依赖 render/audio/player/script 内部实现。"
+description = "M0 命令语义执行器（Rust 侧）：足迹/校验/应用/重基、幂等账本、权限 epoch、WAL 读写与哈希链校验、租约 fencing。A2 权威执行器层：21 条命令子集 + WAL 四类损坏分类。不得依赖 render/audio/player/script 内部实现。"
 
 [dependencies]
 aether-core-types = { path = "../aether-core-types" }
 aether-scene = { path = "../aether-scene" }
 aether-ecs = { path = "../aether-ecs" }
+# preserve_order: JSON 对象键序与 JS Object 插入序对齐（scopeCovers 的
+# JSON.stringify 等值判定、WAL 帧载荷键序、precondition 消息格式依赖它）；
+# canonical 序列化仍由 aether-core-types 排序，哈希不受影响。
+serde_json = { version = "1", features = ["preserve_order"] }
 
 [lints]
 workspace = true

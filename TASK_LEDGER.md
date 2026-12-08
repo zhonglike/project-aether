@@ -1,5 +1,20 @@
 # TASK_LEDGER.md — 模块与任务台账
 
+## G15-A A2（2026-12-09）
+
+| 任务 | 状态 | 证据 |
+|---|---|---|
+| 能力矩阵 117 命令分类（21 ported/96 unported） | IMPLEMENTED+TESTED | native/command-matrix.json、command-matrix --check PASS |
+| M0/WAL Rust 协议（信封/事务/幂等/哈希链/四类损坏/canonical 浮点规范） | IMPLEMENTED+TESTED | NAT-L1-01…08/11/12/14 PASS、金标 96/96 |
+| ACK 前崩溃收敛（真 SIGKILL） | IMPLEMENTED+TESTED | NAT-L1-09 boundary 测试 |
+| Fencing（Linux flock/epoch/时钟无关/句柄残留） | IMPLEMENTED+TESTED（Linux） | NAT-L1-10/42/43 PASS |
+| Checkpoint 双向兼容（硬条件） | IMPLEMENTED+TESTED | NAT-L1-13、docs/evidence/g15a-a2/cp/ |
+| Preview IPC 攻击面 | IMPLEMENTED+TESTED（Linux UDS） | NAT-L1-20…31、ipc 18/18 |
+| Windows Named Pipe/LockFileEx 真机 | NOT VERIFIED（夹具就绪） | native/tools/win-fixture/ |
+| 漂移防护 R-11 入 CI | IMPLEMENTED+TESTED | drift-check PASS、ci.sh |
+| TD-049 推进 | (4) 收窄、(8) 关闭、策略成文 | docs/g15a/VENDOR_POLICY.md |
+| 音频/文本尖峰 Q-05 | 续行登记未定版 | docs/g15a/A2_AUDIO_TEXT_SPIKE.md |
+
 ## G15-A A1（2026-12-08）
 
 - [x] #47 裁定落设计基线（01cc29b）

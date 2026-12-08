@@ -6,6 +6,11 @@ license = "Apache-2.0"
 description = "场景/命令/信封 Rust 类型镜像 + canonical 序列化 + SHA-256/CRC32（与 TS hash.ts/serialize.ts 逐字等价实现目标）。无内部依赖；纯函数，金标向量主场。"
 
 [dependencies]
+# preserve_order: Map 迭代序与 JS Object 插入序对齐（diffStates 的
+# Set 插入序、WAL 帧载荷键序依赖它）；canonical 序列化仍由本 crate
+# 按 UTF-16 代码单元序排序，哈希不受影响。SHA-256/CRC32/JS 数字
+# 格式化均为手写，不引入 sha2/ryu 等依赖（vendor 最小化）。
+serde_json = { version = "1", features = ["preserve_order"] }
 
 
 [lints]

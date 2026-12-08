@@ -20,3 +20,11 @@ members = [
 
 [workspace.lints.clippy]
 all = "warn"
+
+# TD-049(4): byte-reproducible dev builds (A2 root-cause: incremental
+# codegen-unit temp naming randomness in rlib member names). Fixed
+# codegen-units + no incremental makes two clean builds byte-identical
+# (with --remap-path-prefix and debuginfo=0; see docs/g15a/VENDOR_POLICY.md §5).
+[profile.dev]
+incremental = false
+codegen-units = 1
