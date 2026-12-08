@@ -768,7 +768,10 @@ export function validateRhythmWorld(world: RhythmWorldState): string[] {
 }
 
 export function rhythmPlayHash(play: RhythmPlayState): string {
-  return sha256Hex(JSON.stringify({
+  // Canonical (sorted-key) serialization: the hash must survive
+  // JSON round-trips (scene serialize/deserialize, save slices)
+  // where nested key order is not preserved.
+  return sha256Hex(canonicalJson({
     chartId: play.chartId, playSeq: play.playSeq, calibrationUs: play.calibrationUs,
     inputs: play.inputs, judgements: play.judgements, score: play.score,
     combo: play.combo, maxCombo: play.maxCombo, health: play.health,

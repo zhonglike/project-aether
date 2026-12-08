@@ -1,0 +1,198 @@
+{
+  "failures": 0,
+  "notes": [
+    "RHY-16 perf baseline validity=CONTAMINATED (load1=4.60 cpus=4 availability=0.00); numbers are order-of-magnitude on a shared VM, not a production performance claim."
+  ],
+  "evidence": {
+    "RHY-01": {
+      "windowsUs": {
+        "perfect": 50000,
+        "great": 100000,
+        "good": 150000
+      },
+      "results": {
+        "0": "perfect",
+        "50000": "perfect",
+        "50001": "great",
+        "100000": "great",
+        "100001": "good",
+        "150000": "good",
+        "150001": "miss",
+        "-150001": "miss",
+        "-150000": "good",
+        "-100001": "good",
+        "-100000": "great",
+        "-50001": "great",
+        "-50000": "perfect"
+      },
+      "tieDeltaUs": -30000,
+      "pass": true
+    },
+    "RHY-02": {
+      "score": 900,
+      "maxCombo": 3,
+      "health": 94,
+      "deltas": [
+        -20000,
+        20000,
+        -75000,
+        null,
+        120000
+      ],
+      "pass": true
+    },
+    "RHY-03": {
+      "full": "perfect",
+      "early": "miss",
+      "window": "great",
+      "nohead": [
+        "miss",
+        "miss"
+      ],
+      "pass": true
+    },
+    "RHY-04": {
+      "streamPerfect": 32,
+      "bpmBeat20Us": 9000000,
+      "emberLiftBeatMilli": 32000,
+      "pass": true
+    },
+    "RHY-05": {
+      "stopBeatMilli": 24000,
+      "stopDurationUs": 1500000,
+      "shiftedPerfect": 3,
+      "pass": true
+    },
+    "RHY-06": {
+      "liveHash": "1b5359a6728c142694116149228cdd804b7d30ea96b9aff35197d0ca9b956ce1",
+      "replayHash": "1b5359a6728c142694116149228cdd804b7d30ea96b9aff35197d0ca9b956ce1",
+      "judgementHash": "c6348cc082c7c90d7f93b919cdf1bde22ca9461b9a2a1074c1ffe55fd2cc5d6a",
+      "judgements": 62,
+      "pass": true
+    },
+    "RHY-07": {
+      "settlementId": "5bfefbb875ace8a6fbae9ecaf167341a75dcf8787af5c52a8ec575f907f52ea2",
+      "settlements": 1,
+      "forgedRefused": true,
+      "forged2Refused": true,
+      "pass": true
+    },
+    "RHY-08": {
+      "charts": [
+        "ember-beat",
+        "frost-waltz",
+        "e2e-extra-chart"
+      ],
+      "pass": true
+    },
+    "RHY-09": {
+      "judgementHash": "4a9c4ab8375ad9193c4af917d138632c02fb5f4d5721908ef9eedc6ec7b10a80",
+      "calibrationUs": -60000,
+      "injectedDelayUs": 60000,
+      "pass": true
+    },
+    "RHY-10": {
+      "ember-beat": {
+        "grade": "S",
+        "score": 27300,
+        "maxCombo": 91,
+        "judgementHash": "d9b909d536b6b2c46b8fec39b136480350cee19236e5e52b1448e3ddc3af4ae3",
+        "notes": 87,
+        "musicPcmHash": "8828a66b6a67bed7bae8e48f807eba158f20bbaa4d8bb2989940a334639b3f51"
+      },
+      "frost-waltz": {
+        "grade": "S",
+        "score": 18600,
+        "maxCombo": 62,
+        "judgementHash": "25a01aa90ea6f16076721c9f5c3b813f95a3db809fea5154879fe2dfa9a72c93",
+        "notes": 54,
+        "musicPcmHash": "a86bab8a13cd866f3d3268762859bcfd9f076535e4eaf007c2ac8ad659158fcc"
+      },
+      "pass": true
+    },
+    "RHY-11": {
+      "judgements": 17,
+      "health": -2,
+      "settlementId": "aed9f358dc4f19a7e07889084763918d12bc3a294f674a0512958f3f913b680f",
+      "pass": true
+    },
+    "RHY-12": {
+      "m18": {
+        "hashAtSnapshot": "3135503dfbd05dbeb461c5a96ee0c9858a861f2a5ec46618efbc08edf7a8578b",
+        "playHashAtSnapshot": "ca0dd72386fc482354f0ed7e1730aa40b39e7df86e14ab6faff98cf59c431fb2",
+        "finalHashMovedOn": "ee33677031b84817c890f1dccf29961321f9f08feaa98931167be6181eabb675"
+      },
+      "m28": {
+        "cutHash": "625de6b13e966e593e4550b1d78ea48f331400078ead646ca44e2bfd2d69e7c4",
+        "cutPlayHash": "ca0dd72386fc482354f0ed7e1730aa40b39e7df86e14ab6faff98cf59c431fb2"
+      },
+      "pass": true
+    },
+    "RHY-13": {
+      "preKillPlayHash": "41e470d1a242bd75d657165cf53b80d2f1744be75a6f0d922daaa189f7a50ccc",
+      "judgements": 13,
+      "finalJudgementHash": "e92985b3f0f5ee42c7bbb03c849828f8789da683b56c4da996bb95ad529328dd",
+      "pass": true
+    },
+    "RHY-14": {
+      "playHash": "05f63bc0cf7b927dc60afd5342bbcc0d4ac5a6c00fd157fe8345f0c18e597bbf",
+      "refusals": [
+        "RHY_SAVE_INTEGRITY_MISMATCH",
+        "RHY_SAVE_DATABASE_MISMATCH",
+        "RHY_SAVE_BAD_JSON",
+        "RHY_SAVE_INCOHERENT"
+      ],
+      "pass": true
+    },
+    "RHY-15": {
+      "grade": "S",
+      "viewNotesAt3s": 13,
+      "pass": true
+    },
+    "RHY-16": {
+      "judgeRecomputeMs": {
+        "median": 0.08111200001440011,
+        "p95": 0.1227540000109002,
+        "samples": [
+          0.07864799999515526,
+          0.07969899999443442,
+          0.07985999999800697,
+          0.07986900000832975,
+          0.07998000000952743,
+          0.08001000000513159,
+          0.08038100000703707,
+          0.08042099999147467,
+          0.08074100001249462,
+          0.08108200001879595,
+          0.08111200001440011,
+          0.0813520000083372,
+          0.08164200000464916,
+          0.0825839999888558,
+          0.08264400000916794,
+          0.09155700000701472,
+          0.09597399999620393,
+          0.11113600002136081,
+          0.11718499998096377,
+          0.1227540000109002
+        ]
+      },
+      "sessionTickMs": {
+        "median": 0.8669499999959953,
+        "ticks": 5300
+      },
+      "env": {
+        "loadavg": [
+          4.6,
+          3.42,
+          3.02
+        ],
+        "cpus": 4,
+        "platform": "linux",
+        "node": "v24.22.1"
+      },
+      "validity": "CONTAMINATED",
+      "note": "Baseline only: full-song judgeChart recompute per M0 batch. No 60Hz/frame-rate claim; GPU NOT VERIFIED.",
+      "pass": true
+    }
+  }
+}
