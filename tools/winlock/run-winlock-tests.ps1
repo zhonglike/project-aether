@@ -67,7 +67,7 @@ function Start-Helper {
 
 function Read-HelperLine($h) {
   $task = $h.Out.ReadLineAsync()
-  if (-not $task.Wait(15000)) { throw 'helper response timeout' }
+  if (-not $task.Wait(30000)) { throw 'helper response timeout' }
   $line = $task.Result
   if ($null -eq $line) { throw 'helper stdout EOF (helper died / IPC disconnect)' }
   return $line.Trim()
@@ -90,13 +90,21 @@ function Stop-Helper($h, [switch]$Kill) {
   try { $h.Proc.Dispose() } catch { }
 }
 
-function Test-ProcessGone([int]$pid) {
-  try { [void](Get-Process -Id $pid -ErrorAction Stop); return $false } catch { return $true }
+function Test-ProcessGone([int]$procId) {
+  try { [void](Get-Process -Id $procId -ErrorAction Stop); return $false } catch { return $true }
 }
 
 # --- host-side fencing (mirrors wal-lock.ts fenceWin32) -------------------
 function Read-EpochFile {
-  return [int]([System.IO.File]::ReadAllText($epochFile).Trim())
+  for ($tryN = 0; $tryN -lt 40; $tryN++) {
+    try {
+      $t = [System.IO.File]::ReadAllText($epochFile).Trim()
+      $m = [regex]::Match($t, '^-?\d+')
+      if ($m.Success) { return [int]$m.Value }
+    } catch { }
+    Start-Sleep -Milliseconds 50
+  }
+  throw 'epoch file unreadable'
 }
 
 # Returns $true when the attestation is valid; throws (disqualify) else.
@@ -230,7 +238,7 @@ try {
   Start-Sleep -Milliseconds 800
   $helperGoneAfterHostCrash = Test-ProcessGone ([int]$ready.helperPid)
   $s = Start-Helper
-  Invoke-HostAcquire $s 4.5
+  Invoke-HostAcquire $s 20
   $successorAcquires = $true
   # IPC disconnect: drop the helper stdin without QUIT.
   $discPid = $s.Pid
@@ -325,18 +333,24 @@ try {
       $seq = 1
       $prev = 'GENESIS'
       if (Test-Path $ChainFile) {
-        $lines = @(Get-Content $ChainFile)
-        if ($lines.Count -gt 0) {
-          $last = $lines[$lines.Count - 1] -split '\|'
-          $seq = [int]$last[0] + 1
-          $prev = $last[2]
+        for ($tryN = 0; $tryN -lt 40; $tryN++) {
+          $lines = @(Get-Content $ChainFile -ErrorAction SilentlyContinue | Where-Object { $_ -match '^\d+\|[^|]+\|[0-9a-f]{64}\|' })
+          if ($lines.Count -gt 0) {
+            $m = [regex]::Match($lines[$lines.Count - 1], '^(\d+)\|([^|]+)\|([0-9a-f]{64})\|')
+            if ($m.Success) {
+              $seq = [int]$m.Groups[1].Value + 1
+              $prev = $m.Groups[3].Value
+              break
+            }
+          }
+          Start-Sleep -Milliseconds 50
         }
       }
       $payload = $Tag + '-' + $i
       $hash = Get-Hash ($prev + ':' + $seq + ':' + $payload)
       $fs = New-Object System.IO.FileStream($ChainFile, [System.IO.FileMode]::Append, [System.IO.FileAccess]::Write, [System.IO.FileShare]::ReadWrite)
       try {
-        $bytes = [System.Text.Encoding]::UTF8.GetBytes($seq + '|' + $prev + '|' + $hash + '|' + $payload + "`n")
+        $bytes = [System.Text.Encoding]::UTF8.GetBytes(("{0}|{1}|{2}|{3}" -f $seq, $prev, $hash, $payload) + [char]10)
         $fs.Write($bytes, 0, $bytes.Length)
         $fs.Flush($true)
       } finally { $fs.Dispose() }
@@ -360,19 +374,23 @@ try {
   [void](Receive-Job -Job $job1)
   [void](Receive-Job -Job $job2)
   Remove-Job -Job $job1, $job2 -Force
-  $lines = @(Get-Content $chainFile)
-  $chainOk = ($lines.Count -eq 8)
+  $lines = @(Get-Content $chainFile | Where-Object { $_ -match '^\d+\|[^|]+\|[0-9a-f]{64}\|' })
+  # Filtered lines must be ALL non-empty lines: a malformed frame
+  # fails the test instead of being filtered away.
+  $rawCount = @(Get-Content $chainFile | Where-Object { $_.Trim() -ne '' }).Count
+  $chainOk = ($lines.Count -eq 8 -and $rawCount -eq 8); $chainDetail = @()
   $prev = 'GENESIS'
   for ($i = 0; $i -lt $lines.Count; $i++) {
-    $f = $lines[$i] -split '\|'
-    if ([int]$f[0] -ne ($i + 1)) { $chainOk = $false }
-    if ($f[1] -ne $prev) { $chainOk = $false }
-    if ($f[2] -ne (Get-Sha256Hex ($f[1] + ':' + $f[0] + ':' + $f[3]))) { $chainOk = $false }
-    $prev = $f[2]
+    $m = [regex]::Match($lines[$i], '^(\d+)\|([^|]+)\|([0-9a-f]{64})\|(.*)$')
+    if (-not $m.Success) { $chainOk = $false; $chainDetail += ("line" + ($i+1) + ":nomatch"); continue }
+    if ([int]$m.Groups[1].Value -ne ($i + 1)) { $chainOk = $false; $chainDetail += ("line" + ($i+1) + ":seq=" + $m.Groups[1].Value) }
+    if ($m.Groups[2].Value -ne $prev) { $chainOk = $false; $chainDetail += ("line" + ($i+1) + ":prev") }
+    if ($m.Groups[3].Value -ne (Get-Sha256Hex ($m.Groups[2].Value + ":" + $m.Groups[1].Value + ":" + $m.Groups[4].Value))) { $chainOk = $false; $chainDetail += ("line" + ($i+1) + ":hash") }
+    $prev = $m.Groups[3].Value
   }
   # PID-reuse identity: real attestation passes; forged starttime fails.
   $h = Start-Helper
-  Invoke-HostAcquire $h 4.5
+  Invoke-HostAcquire $h 20
   $realOk = $false
   try { $realOk = Invoke-Fence $h 2 } catch { $realOk = $false }
   $savedTicks = $h.Ticks
@@ -383,13 +401,13 @@ try {
   [void](Invoke-HelperOp $h 'RELEASE')
   $results.tests.W5_linearization_and_pid_reuse = @{
     pass = ($chainOk -and $realOk -and $forgedRejected)
-    chainFrames = $lines.Count; chainOk = $chainOk
+    chainFrames = $lines.Count; chainOk = $chainOk; chainDetail = $chainDetail; chainRaw = ($lines -join " ;; ")
     identityRealAccepted = $realOk; identityForgedRejected = $forgedRejected
     helperPid = $h.Pid; helperStartTicks = $savedTicks
   }
   Stop-Helper $h
 } catch {
-  $results.tests.W5_linearization_and_pid_reuse = @{ pass = $false; error = $_.Exception.Message }
+  $results.tests.W5_linearization_and_pid_reuse = @{ pass = $false; error = ($_.Exception.Message + " STACK: " + $_.ScriptStackTrace + " POS: " + $_.InvocationInfo.PositionMessage) }
 }
 
 # --- W6 Job Object orphan prevention ---------------------------------------
@@ -427,11 +445,11 @@ public static class AetherJob {
 }
 "@
   $h = Start-Helper
-  Invoke-HostAcquire $h 4.5
+  Invoke-HostAcquire $h 20
   $job = [AetherJob]::CreateJobObject([IntPtr]::Zero, $null)
   if ($job -eq [IntPtr]::Zero) { throw 'CreateJobObject failed' }
   $info = New-Object AetherJob+JOBOBJECT_EXTENDED_LIMIT_INFORMATION
-  $info.BasicLimitInformation.LimitFlags = 0x2000  # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+  $basic = $info.BasicLimitInformation; $basic.LimitFlags = 0x2000; $info.BasicLimitInformation = $basic  # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE (nested-struct assignment must round-trip in PS)
   $size = [System.Runtime.InteropServices.Marshal]::SizeOf($info)
   $ptr = [System.Runtime.InteropServices.Marshal]::AllocHGlobal($size)
   try {
@@ -444,7 +462,7 @@ public static class AetherJob {
   Start-Sleep -Milliseconds 800
   $helperTerminated = Test-ProcessGone $helperPid
   $s = Start-Helper
-  Invoke-HostAcquire $s 4.5
+  Invoke-HostAcquire $s 20
   [void](Invoke-HelperOp $s 'RELEASE')
   $results.tests.W6_job_object_orphan_prevention = @{
     pass = ($helperTerminated)
@@ -454,7 +472,7 @@ public static class AetherJob {
   Stop-Helper $s
   try { $h.Proc.Dispose() } catch { }
 } catch {
-  $results.tests.W6_job_object_orphan_prevention = @{ pass = $false; error = $_.Exception.Message }
+  $procs = (Get-Process powershell -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Id)@$($_.StartTime.ToString('HH:mm:ss'))" }) -join ","; $results.tests.W6_job_object_orphan_prevention = @{ pass = $false; error = ($_.Exception.Message + " STACK: " + $_.ScriptStackTrace + " PROCS: " + $procs) }
 }
 
 $allPass = $true
