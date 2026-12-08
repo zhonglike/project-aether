@@ -20,6 +20,9 @@ import {
 import {
   validateVoxelWorldComponent, VOX_ERR,
 } from './voxel.js';
+import {
+  validateRhythmWorld, type RhythmWorldState,
+} from './rhythm.js';
 
 export function canonicalStringify(value: unknown): string {
   if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null';
@@ -203,6 +206,17 @@ export function validateSceneData(raw: unknown): SceneData {
     }
     if (errors.length > 0) {
       throw new AetherError(ERR.VALIDATION, `invalid voxel state: ${errors.slice(0, 6).join('; ')}`, { errors });
+    }
+  }
+  // G10: rhythm state gets the same deep validation on load —
+  // judgements and settlement are recomputed from the recorded
+  // input log end to end, so a forged score or settlement is
+  // refused by name and the load fails closed.
+  const rhythmSettings = (migrated['settings'] as Record<string, unknown>)['rhythm'];
+  if (rhythmSettings !== undefined) {
+    const errors = validateRhythmWorld(rhythmSettings as RhythmWorldState);
+    if (errors.length > 0) {
+      throw new AetherError(ERR.VALIDATION, `invalid rhythm state: ${errors.slice(0, 6).join('; ')}`, { errors });
     }
   }
   return migrated as unknown as SceneData;

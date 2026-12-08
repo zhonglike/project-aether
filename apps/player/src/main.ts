@@ -24,6 +24,7 @@ import { mountCardsUi, type CardsUi } from './cards-ui.js';
 import { mountRacingUi, type RacingUi } from './racing-ui.js';
 import { mountRtsUi, type RtsUi } from './rts-ui.js';
 import { mountVoxelUi, type VoxelUi } from './voxel-ui.js';
+import { mountRhythmUi, type RhythmUi } from './rhythm-ui.js';
 import { chooseCardsAction } from '@aether/cards';
 
 // ---------- M35 localization + settings ----------
@@ -532,6 +533,9 @@ async function main(): Promise<void> {
     // G6: voxel session + HUD view evidence for tests/diagnostics.
     voxel: runtime.voxelState(),
     voxelView: runtime.voxelHudView(),
+    // G10: rhythm session + HUD view evidence for tests/diagnostics.
+    rhythm: runtime.rhythmState(),
+    rhythmView: runtime.rhythmHudView(),
     renderStats: backend.stats(),
   });
 
@@ -569,6 +573,18 @@ async function main(): Promise<void> {
     if (runtime.voxel && !voxelUi) voxelUi = mountVoxelUi(runtime, (key, vars) => t(key, vars));
     if (!runtime.voxel && voxelUi) { voxelUi.dispose(); voxelUi = null; }
   };
+
+  // G10: rhythm HUD overlay (mounted lazily when a rhythm scene loads).
+  let rhythmUi: RhythmUi | null = null;
+  const ensureRhythmUi = () => {
+    if (runtime.rhythm && !rhythmUi) rhythmUi = mountRhythmUi(runtime, (key, vars) => t(key, vars));
+    if (!runtime.rhythm && rhythmUi) { rhythmUi.dispose(); rhythmUi = null; }
+  };
+  // G10: timer-driven rhythm advance. The song clock must keep
+  // real-time pace even when the rAF loop stalls (headless
+  // compositor, occluded window); rhythmTimerTick advances to
+  // the wall-anchored target and no-ops outside rhythm play.
+  setInterval(() => runtime.rhythmTimerTick(), 50);
 
   // G4: settings.autoBot='cards' — drives the human seat with the
   // same projection-only AI the opponent uses (demo/test bot).
@@ -1036,6 +1052,11 @@ async function main(): Promise<void> {
     if (voxelUi && runtime.voxel) {
       const view = runtime.voxelHudView();
       if (view) voxelUi.update(view);
+    }
+    ensureRhythmUi();
+    if (rhythmUi && runtime.rhythm) {
+      const view = runtime.rhythmHudView();
+      if (view) rhythmUi.update(view);
     }
     if (runtime.renderScene) {
       // Guard against overlapping syncs: scene sync is async (asset

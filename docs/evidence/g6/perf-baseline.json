@@ -9,9 +9,9 @@
     "arch": "x64",
     "cpuCount": 4,
     "loadAvg": [
-      8.04,
-      4.87,
-      4.13
+      10.9,
+      8.17,
+      6.6
     ],
     "totalMemoryMiB": 7998,
     "rendering": "none (Node simulation only); GPU/real-device performance NOT VERIFIED — SwiftShader browser evidence is U5 (VOX-16)"
@@ -1438,15 +1438,98 @@
             "samples": 29
           },
           "worldHash": "2350b2e96dbc133fdcdead103e994e97ffba1011df0f09b649eb67671b37e69b"
+        },
+        {
+          "attempt": 18,
+          "budgets": {
+            "loadRadius": 2,
+            "hysteresis": 1,
+            "maxResidentChunks": 4096,
+            "loadPerStep": 256,
+            "meshBudgetMsPerStep": 60000
+          },
+          "coldLoad": {
+            "steps": 1,
+            "wallMs": 699.6,
+            "loadMsSum": 21.6,
+            "meshMsSum": 677.2,
+            "residentChunks": 125,
+            "meshedChunks": 125,
+            "totalFaces": 3658,
+            "totalVertices": 14632
+          },
+          "meshGenerationMs": {
+            "n": 125,
+            "mean": 12.728,
+            "p50": 4.819,
+            "p95": 64.64,
+            "max": 83.566
+          },
+          "meshTimingMethod": "meshChunkBlocks over pre-decoded resident+face-neighbor blocks (decode excluded, counter-verified); 8-chunk warmup",
+          "steadyStep": {
+            "steps": 240,
+            "stepMs": {
+              "n": 240,
+              "mean": 7.452,
+              "p50": 0.16,
+              "p95": 2.345,
+              "max": 486.828
+            },
+            "loadMs": {
+              "n": 240,
+              "mean": 0.384,
+              "p50": 0.145,
+              "p95": 1.312,
+              "max": 17.324
+            },
+            "meshMs": {
+              "n": 240,
+              "mean": 7.059,
+              "p50": 0.004,
+              "p95": 0.023,
+              "max": 485.511
+            },
+            "residentMin": 125,
+            "residentMax": 175,
+            "pauseFramePct": 3.333,
+            "pauseThresholdMs": 5
+          },
+          "memory": {
+            "derivedBytesEstimate": 5212704,
+            "derivedMiB": 4.971,
+            "decodedCachedChunks": 422,
+            "meshArrayBytes": 1730080,
+            "atlasBytes": 25600,
+            "heapUsedDeltaBytes": -51484056,
+            "formula": "decodedCached*4096*2 (Uint16 blocks) + mesh arrays (positions+normals+uvs+indices)*8B + quads*48B + atlas RGBA bytes; JS object overhead excluded"
+          },
+          "classification": "CONTAMINATED",
+          "classificationReasons": [
+            "measured-window CPU availability 0.26 below 0.7 floor (process starved during measured frames)",
+            "worst measured-span CPU availability 0.26 below 0.6 floor",
+            "mean external CPU share 45.4% exceeds 40% ceiling",
+            "host pauses hit 3.33% of measured frames (worst scene), above 0.5% pause budget (environment throttled the run)"
+          ],
+          "load": {
+            "measuredAvailability": 0.2601,
+            "minMeasuredAvailability": 0.2601,
+            "meanExternalCpuRatio": 0.454,
+            "meanLoadAvgPerCore": 0.158,
+            "minFreeMemoryMiB": 833.3,
+            "parallelTaskState": "external-load-present",
+            "cpuCount": 4,
+            "samples": 33
+          },
+          "worldHash": "2350b2e96dbc133fdcdead103e994e97ffba1011df0f09b649eb67671b37e69b"
         }
       ],
-      "summaryAttempt": 17,
+      "summaryAttempt": 18,
       "summaryRule": "first VALID attempt, else last attempt (all attempts retained)",
       "coldLoad": {
         "steps": 1,
-        "wallMs": 391.8,
-        "loadMsSum": 16.5,
-        "meshMsSum": 374.8,
+        "wallMs": 699.6,
+        "loadMsSum": 21.6,
+        "meshMsSum": 677.2,
         "residentChunks": 125,
         "meshedChunks": 125,
         "totalFaces": 3658,
@@ -1454,37 +1537,37 @@
       },
       "meshGenerationMs": {
         "n": 125,
-        "mean": 2.382,
-        "p50": 1.624,
-        "p95": 3.894,
-        "max": 45.55
+        "mean": 12.728,
+        "p50": 4.819,
+        "p95": 64.64,
+        "max": 83.566
       },
       "steadyStep": {
         "steps": 240,
         "stepMs": {
           "n": 240,
-          "mean": 2.428,
-          "p50": 0.121,
-          "p95": 0.382,
-          "max": 114.033
+          "mean": 7.452,
+          "p50": 0.16,
+          "p95": 2.345,
+          "max": 486.828
         },
         "loadMs": {
           "n": 240,
-          "mean": 0.313,
-          "p50": 0.112,
-          "p95": 0.276,
-          "max": 34.566
+          "mean": 0.384,
+          "p50": 0.145,
+          "p95": 1.312,
+          "max": 17.324
         },
         "meshMs": {
           "n": 240,
-          "mean": 2.101,
-          "p50": 0.003,
-          "p95": 0.013,
-          "max": 111.925
+          "mean": 7.059,
+          "p50": 0.004,
+          "p95": 0.023,
+          "max": 485.511
         },
         "residentMin": 125,
         "residentMax": 175,
-        "pauseFramePct": 2.917,
+        "pauseFramePct": 3.333,
         "pauseThresholdMs": 5
       },
       "memory": {
@@ -1493,22 +1576,25 @@
         "decodedCachedChunks": 422,
         "meshArrayBytes": 1730080,
         "atlasBytes": 25600,
-        "heapUsedDeltaBytes": 9615344,
+        "heapUsedDeltaBytes": -51484056,
         "formula": "decodedCached*4096*2 (Uint16 blocks) + mesh arrays (positions+normals+uvs+indices)*8B + quads*48B + atlas RGBA bytes; JS object overhead excluded"
       },
       "classification": "CONTAMINATED",
       "classificationReasons": [
-        "host pauses hit 2.92% of measured frames (worst scene), above 0.5% pause budget (environment throttled the run)"
+        "measured-window CPU availability 0.26 below 0.7 floor (process starved during measured frames)",
+        "worst measured-span CPU availability 0.26 below 0.6 floor",
+        "mean external CPU share 45.4% exceeds 40% ceiling",
+        "host pauses hit 3.33% of measured frames (worst scene), above 0.5% pause budget (environment throttled the run)"
       ],
       "load": {
-        "measuredAvailability": 0.7269,
-        "minMeasuredAvailability": 0.7269,
-        "meanExternalCpuRatio": 0.231,
-        "meanLoadAvgPerCore": 0.695,
-        "minFreeMemoryMiB": 942.07,
+        "measuredAvailability": 0.2601,
+        "minMeasuredAvailability": 0.2601,
+        "meanExternalCpuRatio": 0.454,
+        "meanLoadAvgPerCore": 0.158,
+        "minFreeMemoryMiB": 833.3,
         "parallelTaskState": "external-load-present",
         "cpuCount": 4,
-        "samples": 29
+        "samples": 33
       },
       "worldHash": "2350b2e96dbc133fdcdead103e994e97ffba1011df0f09b649eb67671b37e69b"
     },
@@ -2934,15 +3020,98 @@
             "samples": 35
           },
           "worldHash": "2350b2e96dbc133fdcdead103e994e97ffba1011df0f09b649eb67671b37e69b"
+        },
+        {
+          "attempt": 18,
+          "budgets": {
+            "loadRadius": 4,
+            "hysteresis": 1,
+            "maxResidentChunks": 4096,
+            "loadPerStep": 256,
+            "meshBudgetMsPerStep": 60000
+          },
+          "coldLoad": {
+            "steps": 3,
+            "wallMs": 63828.3,
+            "loadMsSum": 483.2,
+            "meshMsSum": 63322.3,
+            "residentChunks": 729,
+            "meshedChunks": 729,
+            "totalFaces": 11554,
+            "totalVertices": 46216
+          },
+          "meshGenerationMs": {
+            "n": 729,
+            "mean": 6.544,
+            "p50": 2.157,
+            "p95": 59.429,
+            "max": 80.877
+          },
+          "meshTimingMethod": "meshChunkBlocks over pre-decoded resident+face-neighbor blocks (decode excluded, counter-verified); 8-chunk warmup",
+          "steadyStep": {
+            "steps": 240,
+            "stepMs": {
+              "n": 240,
+              "mean": 285.636,
+              "p50": 1.221,
+              "p95": 62.906,
+              "max": 12614.236
+            },
+            "loadMs": {
+              "n": 240,
+              "mean": 6.739,
+              "p50": 1.126,
+              "p95": 58.41,
+              "max": 128.39
+            },
+            "meshMs": {
+              "n": 240,
+              "mean": 278.617,
+              "p50": 0.021,
+              "p95": 0.095,
+              "max": 12485.838
+            },
+            "residentMin": 729,
+            "residentMax": 891,
+            "pauseFramePct": 10,
+            "pauseThresholdMs": 12.208
+          },
+          "memory": {
+            "derivedBytesEstimate": 9829440,
+            "derivedMiB": 9.374,
+            "decodedCachedChunks": 586,
+            "meshArrayBytes": 5003328,
+            "atlasBytes": 25600,
+            "heapUsedDeltaBytes": -9753696,
+            "formula": "decodedCached*4096*2 (Uint16 blocks) + mesh arrays (positions+normals+uvs+indices)*8B + quads*48B + atlas RGBA bytes; JS object overhead excluded"
+          },
+          "classification": "CONTAMINATED",
+          "classificationReasons": [
+            "measured-window CPU availability 0.27 below 0.7 floor (process starved during measured frames)",
+            "worst measured-span CPU availability 0.27 below 0.6 floor",
+            "mean external CPU share 53.7% exceeds 40% ceiling",
+            "host pauses hit 10.00% of measured frames (worst scene), above 0.5% pause budget (environment throttled the run)"
+          ],
+          "load": {
+            "measuredAvailability": 0.2687,
+            "minMeasuredAvailability": 0.2687,
+            "meanExternalCpuRatio": 0.5371,
+            "meanLoadAvgPerCore": 2.083,
+            "minFreeMemoryMiB": 441.72,
+            "parallelTaskState": "external-load-present",
+            "cpuCount": 4,
+            "samples": 36
+          },
+          "worldHash": "2350b2e96dbc133fdcdead103e994e97ffba1011df0f09b649eb67671b37e69b"
         }
       ],
-      "summaryAttempt": 17,
+      "summaryAttempt": 18,
       "summaryRule": "first VALID attempt, else last attempt (all attempts retained)",
       "coldLoad": {
         "steps": 3,
-        "wallMs": 22373.1,
-        "loadMsSum": 143.8,
-        "meshMsSum": 22224.4,
+        "wallMs": 63828.3,
+        "loadMsSum": 483.2,
+        "meshMsSum": 63322.3,
         "residentChunks": 729,
         "meshedChunks": 729,
         "totalFaces": 11554,
@@ -2950,38 +3119,38 @@
       },
       "meshGenerationMs": {
         "n": 729,
-        "mean": 2.502,
-        "p50": 1.892,
-        "p95": 3.563,
-        "max": 50.037
+        "mean": 6.544,
+        "p50": 2.157,
+        "p95": 59.429,
+        "max": 80.877
       },
       "steadyStep": {
         "steps": 240,
         "stepMs": {
           "n": 240,
-          "mean": 97.595,
-          "p50": 0.714,
-          "p95": 2.261,
-          "max": 4027.678
+          "mean": 285.636,
+          "p50": 1.221,
+          "p95": 62.906,
+          "max": 12614.236
         },
         "loadMs": {
           "n": 240,
-          "mean": 2.046,
-          "p50": 0.692,
-          "p95": 2.148,
-          "max": 64.543
+          "mean": 6.739,
+          "p50": 1.126,
+          "p95": 58.41,
+          "max": 128.39
         },
         "meshMs": {
           "n": 240,
-          "mean": 95.534,
-          "p50": 0.014,
-          "p95": 0.039,
-          "max": 4015.133
+          "mean": 278.617,
+          "p50": 0.021,
+          "p95": 0.095,
+          "max": 12485.838
         },
         "residentMin": 729,
         "residentMax": 891,
-        "pauseFramePct": 3.75,
-        "pauseThresholdMs": 7.142
+        "pauseFramePct": 10,
+        "pauseThresholdMs": 12.208
       },
       "memory": {
         "derivedBytesEstimate": 9829440,
@@ -2989,23 +3158,25 @@
         "decodedCachedChunks": 586,
         "meshArrayBytes": 5003328,
         "atlasBytes": 25600,
-        "heapUsedDeltaBytes": -2099336,
+        "heapUsedDeltaBytes": -9753696,
         "formula": "decodedCached*4096*2 (Uint16 blocks) + mesh arrays (positions+normals+uvs+indices)*8B + quads*48B + atlas RGBA bytes; JS object overhead excluded"
       },
       "classification": "CONTAMINATED",
       "classificationReasons": [
-        "measured-window CPU availability 0.69 below 0.7 floor (process starved during measured frames)",
-        "host pauses hit 3.75% of measured frames (worst scene), above 0.5% pause budget (environment throttled the run)"
+        "measured-window CPU availability 0.27 below 0.7 floor (process starved during measured frames)",
+        "worst measured-span CPU availability 0.27 below 0.6 floor",
+        "mean external CPU share 53.7% exceeds 40% ceiling",
+        "host pauses hit 10.00% of measured frames (worst scene), above 0.5% pause budget (environment throttled the run)"
       ],
       "load": {
-        "measuredAvailability": 0.6888,
-        "minMeasuredAvailability": 0.6888,
-        "meanExternalCpuRatio": 0.2688,
-        "meanLoadAvgPerCore": 0.7146,
-        "minFreeMemoryMiB": 755.69,
+        "measuredAvailability": 0.2687,
+        "minMeasuredAvailability": 0.2687,
+        "meanExternalCpuRatio": 0.5371,
+        "meanLoadAvgPerCore": 2.083,
+        "minFreeMemoryMiB": 441.72,
         "parallelTaskState": "external-load-present",
         "cpuCount": 4,
-        "samples": 35
+        "samples": 36
       },
       "worldHash": "2350b2e96dbc133fdcdead103e994e97ffba1011df0f09b649eb67671b37e69b"
     },
@@ -4353,15 +4524,98 @@
             "samples": 48
           },
           "worldHash": "2350b2e96dbc133fdcdead103e994e97ffba1011df0f09b649eb67671b37e69b"
+        },
+        {
+          "attempt": 17,
+          "budgets": {
+            "loadRadius": 6,
+            "hysteresis": 1,
+            "maxResidentChunks": 4096,
+            "loadPerStep": 256,
+            "meshBudgetMsPerStep": 60000
+          },
+          "coldLoad": {
+            "steps": 9,
+            "wallMs": 287123.5,
+            "loadMsSum": 3178.3,
+            "meshMsSum": 283587.3,
+            "residentChunks": 2197,
+            "meshedChunks": 2197,
+            "totalFaces": 22871,
+            "totalVertices": 91484
+          },
+          "meshGenerationMs": {
+            "n": 2197,
+            "mean": 7.263,
+            "p50": 2.321,
+            "p95": 55.991,
+            "max": 107.968
+          },
+          "meshTimingMethod": "meshChunkBlocks over pre-decoded resident+face-neighbor blocks (decode excluded, counter-verified); 8-chunk warmup",
+          "steadyStep": {
+            "steps": 240,
+            "stepMs": {
+              "n": 240,
+              "mean": 703.58,
+              "p50": 4.86,
+              "p95": 84.728,
+              "max": 30793.594
+            },
+            "loadMs": {
+              "n": 240,
+              "mean": 21.395,
+              "p50": 4.653,
+              "p95": 84.511,
+              "max": 701.949
+            },
+            "meshMs": {
+              "n": 240,
+              "mean": 682.081,
+              "p50": 0.115,
+              "p95": 0.718,
+              "max": 30693.479
+            },
+            "residentMin": 2197,
+            "residentMax": 2535,
+            "pauseFramePct": 16.667,
+            "pauseThresholdMs": 48.599
+          },
+          "memory": {
+            "derivedBytesEstimate": 22477760,
+            "derivedMiB": 21.436,
+            "decodedCachedChunks": 1520,
+            "meshArrayBytes": 10000320,
+            "atlasBytes": 25600,
+            "heapUsedDeltaBytes": -68742360,
+            "formula": "decodedCached*4096*2 (Uint16 blocks) + mesh arrays (positions+normals+uvs+indices)*8B + quads*48B + atlas RGBA bytes; JS object overhead excluded"
+          },
+          "classification": "CONTAMINATED",
+          "classificationReasons": [
+            "measured-window CPU availability 0.28 below 0.7 floor (process starved during measured frames)",
+            "worst measured-span CPU availability 0.28 below 0.6 floor",
+            "mean external CPU share 48.5% exceeds 40% ceiling",
+            "host pauses hit 16.67% of measured frames (worst scene), above 0.5% pause budget (environment throttled the run)"
+          ],
+          "load": {
+            "measuredAvailability": 0.2798,
+            "minMeasuredAvailability": 0.2798,
+            "meanExternalCpuRatio": 0.4854,
+            "meanLoadAvgPerCore": 2.3841,
+            "minFreeMemoryMiB": 472.73,
+            "parallelTaskState": "external-load-present",
+            "cpuCount": 4,
+            "samples": 46
+          },
+          "worldHash": "2350b2e96dbc133fdcdead103e994e97ffba1011df0f09b649eb67671b37e69b"
         }
       ],
-      "summaryAttempt": 16,
+      "summaryAttempt": 17,
       "summaryRule": "first VALID attempt, else last attempt (all attempts retained)",
       "coldLoad": {
         "steps": 9,
-        "wallMs": 297475.8,
-        "loadMsSum": 2483.3,
-        "meshMsSum": 294806.2,
+        "wallMs": 287123.5,
+        "loadMsSum": 3178.3,
+        "meshMsSum": 283587.3,
         "residentChunks": 2197,
         "meshedChunks": 2197,
         "totalFaces": 22871,
@@ -4369,38 +4623,38 @@
       },
       "meshGenerationMs": {
         "n": 2197,
-        "mean": 6.579,
-        "p50": 2.104,
-        "p95": 60.42,
-        "max": 103.861
+        "mean": 7.263,
+        "p50": 2.321,
+        "p95": 55.991,
+        "max": 107.968
       },
       "steadyStep": {
         "steps": 240,
         "stepMs": {
           "n": 240,
-          "mean": 790.394,
-          "p50": 4.304,
-          "p95": 89.119,
-          "max": 35783.849
+          "mean": 703.58,
+          "p50": 4.86,
+          "p95": 84.728,
+          "max": 30793.594
         },
         "loadMs": {
           "n": 240,
-          "mean": 19.535,
-          "p50": 4.212,
-          "p95": 85.349,
-          "max": 292.815
+          "mean": 21.395,
+          "p50": 4.653,
+          "p95": 84.511,
+          "max": 701.949
         },
         "meshMs": {
           "n": 240,
-          "mean": 770.764,
-          "p50": 0.065,
-          "p95": 0.597,
-          "max": 35594.809
+          "mean": 682.081,
+          "p50": 0.115,
+          "p95": 0.718,
+          "max": 30693.479
         },
         "residentMin": 2197,
         "residentMax": 2535,
-        "pauseFramePct": 17.917,
-        "pauseThresholdMs": 43.045
+        "pauseFramePct": 16.667,
+        "pauseThresholdMs": 48.599
       },
       "memory": {
         "derivedBytesEstimate": 22477760,
@@ -4408,25 +4662,25 @@
         "decodedCachedChunks": 1520,
         "meshArrayBytes": 10000320,
         "atlasBytes": 25600,
-        "heapUsedDeltaBytes": 62560032,
+        "heapUsedDeltaBytes": -68742360,
         "formula": "decodedCached*4096*2 (Uint16 blocks) + mesh arrays (positions+normals+uvs+indices)*8B + quads*48B + atlas RGBA bytes; JS object overhead excluded"
       },
       "classification": "CONTAMINATED",
       "classificationReasons": [
-        "measured-window CPU availability 0.24 below 0.7 floor (process starved during measured frames)",
-        "worst measured-span CPU availability 0.24 below 0.6 floor",
-        "mean external CPU share 40.9% exceeds 40% ceiling",
-        "host pauses hit 17.92% of measured frames (worst scene), above 0.5% pause budget (environment throttled the run)"
+        "measured-window CPU availability 0.28 below 0.7 floor (process starved during measured frames)",
+        "worst measured-span CPU availability 0.28 below 0.6 floor",
+        "mean external CPU share 48.5% exceeds 40% ceiling",
+        "host pauses hit 16.67% of measured frames (worst scene), above 0.5% pause budget (environment throttled the run)"
       ],
       "load": {
-        "measuredAvailability": 0.2413,
-        "minMeasuredAvailability": 0.2413,
-        "meanExternalCpuRatio": 0.409,
-        "meanLoadAvgPerCore": 0.5703,
-        "minFreeMemoryMiB": 420.1,
+        "measuredAvailability": 0.2798,
+        "minMeasuredAvailability": 0.2798,
+        "meanExternalCpuRatio": 0.4854,
+        "meanLoadAvgPerCore": 2.3841,
+        "minFreeMemoryMiB": 472.73,
         "parallelTaskState": "external-load-present",
         "cpuCount": 4,
-        "samples": 48
+        "samples": 46
       },
       "worldHash": "2350b2e96dbc133fdcdead103e994e97ffba1011df0f09b649eb67671b37e69b"
     }
@@ -4558,6 +4812,6 @@
       }
     }
   ],
-  "lastE2eRunAt": "2026-12-08T08:38:02.122Z",
-  "e2eRunAttemptsPerTier": 3
+  "lastE2eRunAt": "2026-12-08T13:36:51.029Z",
+  "e2eRunAttemptsPerTier": 1
 }

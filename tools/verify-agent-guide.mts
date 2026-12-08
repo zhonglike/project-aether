@@ -42,6 +42,9 @@ const screaming = new Set<string>([
   ...(manifest.racing?.errorCodes ?? []),
   ...(manifest.rts?.errorCodes ?? []),
   ...(manifest.voxel?.errorCodes ?? []),
+  ...(manifest.rhythm?.errorCodes ?? []),
+  ...(manifest.anticheat?.errorCodes ?? []),
+  'RHY_ERR', 'RHYTHM_SAVE_ERR', 'RHYTHM_SESSION_ERR', 'G10_REPORT', 'G10_PLAN', // real rhythm exports + docs file names
   ...(manifest.agentIntegration?.errorCodes ?? []),
   ...(manifest.agentIntegration?.envVars ?? []),
   'G14_REPORT', // real docs file name

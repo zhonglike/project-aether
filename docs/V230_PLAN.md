@@ -29,8 +29,12 @@ integration verified, public NOT VERIFIED; G8/G6 competitive NOT
 VERIFIED; TD-047-01…08 OPEN incl. #45 A–D (identity binding
 `name:<name>` audit, real-player false-positive evidence, evidence
 capacity governance, public/perf boundary); archive
-`docs/reviews/G13_REVIEW_BRIDGE_045.md`. **G10 Rhythm is NEXT**,
-then G15-A (design first), then the 2.3.0 release gate.
+`docs/reviews/G13_REVIEW_BRIDGE_045.md`. **G10 Rhythm
+IMPLEMENTED+TESTED (2026-12-08, branch `g10-rhythm`,
+`docs/G10_REPORT.md`, RHY-01…18 + RHY-17 browser ALL PASS,
+cross-runtime judgement hashes verbatim, TD-048 OPEN) —
+awaiting bridge #46**; on PASS, G15-A (design first), then
+the 2.3.0 release gate.
 Bridge window (8) exhausted 2026-12-08; current continuation
 (9) https://chatgpt.com/c/6b17934a-7088-83ee-96e3-892f35fd8eb4.
 Owner authorized the full pipeline end-to-end (adjudication →

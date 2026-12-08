@@ -3,7 +3,7 @@
 // Regenerate: ./node_modules/.bin/tsx tools/generate-mcp-tools.mts
 // Drift check: ./node_modules/.bin/tsx tools/generate-mcp-tools.mts --check
 
-export const MCP_CATALOG_MANIFEST_SHA256 = 'f1e2a887983b0313ffde6822063da351498e9349949059705f5f1ade018b24a0';
+export const MCP_CATALOG_MANIFEST_SHA256 = '245356b576c9e3add3b2108a46a45dd2afac442a90e288d6089f9dd9d0cbb899';
 export const MCP_CATALOG_ENGINE_VERSION = '2.2.0';
 
 export interface McpCommandCatalogEntry {
@@ -536,6 +536,68 @@ export const MCP_COMMAND_CATALOG: McpCommandCatalogEntry[] = [
     ],
     "optionalParams": [
       "laps"
+    ],
+    "undoable": true,
+    "hasAssetRefs": false
+  },
+  {
+    "type": "rhythm.abandonPlay",
+    "capability": "scene.edit",
+    "requiredParams": [],
+    "optionalParams": [],
+    "undoable": true,
+    "hasAssetRefs": false
+  },
+  {
+    "type": "rhythm.deleteChart",
+    "capability": "scene.edit",
+    "requiredParams": [
+      "chartId"
+    ],
+    "optionalParams": [],
+    "undoable": true,
+    "hasAssetRefs": false
+  },
+  {
+    "type": "rhythm.sessionStep",
+    "capability": "scene.edit",
+    "requiredParams": [],
+    "optionalParams": [
+      "horizonUs",
+      "step"
+    ],
+    "undoable": true,
+    "hasAssetRefs": false
+  },
+  {
+    "type": "rhythm.setDatabase",
+    "capability": "scene.edit",
+    "requiredParams": [],
+    "optionalParams": [
+      "database",
+      "enabled"
+    ],
+    "undoable": true,
+    "hasAssetRefs": false
+  },
+  {
+    "type": "rhythm.startPlay",
+    "capability": "scene.edit",
+    "requiredParams": [
+      "chartId"
+    ],
+    "optionalParams": [
+      "calibrationUs"
+    ],
+    "undoable": true,
+    "hasAssetRefs": false
+  },
+  {
+    "type": "rhythm.upsertChart",
+    "capability": "scene.edit",
+    "requiredParams": [],
+    "optionalParams": [
+      "chart"
     ],
     "undoable": true,
     "hasAssetRefs": false

@@ -240,6 +240,22 @@
     "voxel.settledTitle": "Alle Ziele abgeschlossen!",
     "voxel.settledStep": "Abgeschlossen bei Schritt {n}",
     "voxel.completedAt": "fertig @ {n}",
-    "voxel.beacon": "Leuchtfeuer {x}, {y}, {z}"
+    "voxel.beacon": "Leuchtfeuer {x}, {y}, {z}",
+    "rhythm.start": "Start",
+    "rhythm.keys": "Tasten: D F G H J K L ; oder Bahnen antippen",
+    "rhythm.score": "Punkte",
+    "rhythm.combo": "COMBO",
+    "rhythm.health": "Gesundheit",
+    "rhythm.synthMusic": "prozeduraler Synth",
+    "rhythm.early": "FRÜH",
+    "rhythm.late": "SPÄT",
+    "rhythm.grade.perfect": "PERFEKT",
+    "rhythm.grade.great": "GUT",
+    "rhythm.grade.good": "OK",
+    "rhythm.grade.miss": "VERFEHLT",
+    "rhythm.cleared": "Geschafft!",
+    "rhythm.failed": "Fehlgeschlagen",
+    "rhythm.maxCombo": "Max. Combo",
+    "rhythm.accuracy": "Genauigkeit"
   }
 }

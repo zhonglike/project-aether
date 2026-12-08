@@ -1,5 +1,14 @@
 # DEVELOPMENT_LOG.md — 开发日志（时间序）
 
+## 2026-12-08 — G10 音乐节奏（2.3.0 模块 11，桥接 #45 批准启动）
+
+- U1：engine-core 节奏核心——整数微秒逻辑时间轴、BigInt 有理拍→µs 半上舍入（Node↔浏览器逐字相等）、BPM 段/停顿段、tap/hold 头尾判定、包含式判定窗+早晚 delta、纯函数 judgeChart（音频时钟分离）、calibrationUs 校准、伪造深校验具名拒绝。rhythm 24/24。失败记录：双样本初版同轨重叠（生成器修复）。
+- U2：6 条 rhythm.* M0 命令+加载校验+结算恰好一次（内容绑定 settlementId、加载重算拒伪造）；结算重算比较改键序规范化。31/31。
+- U3（dbe10e4）：@aether/rhythm（双样本程序化合成音乐、种子 autoBot、HUD 视图、存档切片）+ runtime RhythmSession（有界节奏 M0 批量、snapshot 携带 pending、回放逐字一致）+ GameRuntime 接线。失败记录：逐 tick 提交 148s 改有界批量；快照恢复测试双喂输入修复（快照携带 pending，断言更强）；存档切片测试 horizon 忽略返回值修复。
+- U4（6b98a4e）：E2E RHY-01…16 ALL PASS（158 断言）+ rhythmPlayHash 键序规范化修复（RHY-12/14 发现）；RHY-16 基线 CONTAMINATED（判定重算中位 0.08ms、会话步中位 0.82ms）。
+- U5：玩家节奏 HUD+编辑器 RhythmPanel+双样本场景+RHY-17 浏览器 E2E。手动键盘段多轮诊断修复（失败记录全保留，见报告 #8）：帧量化打点→墙钟锚点打点；歌曲时钟 frameDt 滞后→墙钟追赶推进+自适应提交节奏；headless rAF 停滞→50ms 定时推进（rhythmTimerTick）；setup 延迟 miss 耗尽血量致 play 提前失败→手动 fixture 提高血量（输入路径测试，失败平衡由 RHY-02 覆盖）；CDP 按键自适应提前量最终 8 命中（6 Perfect）。跨运行时哈希逐字相等（Ember 0be21933bf8a…、Frost 2257f37f2c4f…）；截图缺陷（结算/判定重叠、shell HUD 杂项、编辑器面板折叠下方、结算面板半透明、血量负数显示）逐项修复复拍。
+- U6（本提交）：指南第 26 章+索引、能力清单 rhythm 段与验证区 6 条（117 命令，--check 干净；重生同时修正主线反作弊检测登记为 PARTIALLY VERIFIED #45 口径）、MCP 目录重生（117 命令，mcp-server 23/23）、verify OK（28 文件；校验器补 rhythm/anticheat 错误码段）、RHY-18 登记断言（首跑 3 项 needle 措辞失败对齐后全过）、TD-048 登记、G10_REPORT、状态文件同步。回归：engine-core 530/530、runtime 143/143（exit 1 为 vitest RPC 已知类）、E2E g1–g6/g8/g13/g14/m34/vn 全 PASS（G6 三次 VOX-14 尝试超时零失败后 G6_VOX14_ATTEMPTS=1 复跑全过；VN 首跑缺 CHROME 重跑过；一次回归环死于运行时重启后重跑）。成熟度分开登记：单机节奏运行时/autoBot/编辑器创作/玩家 HUD VERIFIED（软件路径）；联网竞技节奏 NOT VERIFIED 待 G13 集成样本；GPU 真机 NOT VERIFIED；录制音频谱面/长按中段判定/雷擦盘/段内渐变 UNSUPPORTED。待桥接 #46 裁决；未推送、未发布。
+
 ## 2026-12-08 — G6 体素流式（2.3.0 模块 10，#43 条件启动）
 
 - U1：engine-core 体素核心——16³ 区块无界网格、floorDiv 坐标（含负数精确往返）、整数噪声种子地形生成（Node↔浏览器逐字相等）、规范调色板压缩编解码（encode→decode→encode 逐字）、已编辑区块 seedFingerprint+SHA-256 校验和绑定、伪造记录加载拒绝、种子/版本/坐标具名拒绝零变化。失败记录：仓内无 U1 失败条目（套件绿灯交付）。

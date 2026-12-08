@@ -218,6 +218,9 @@ importers:
       '@aether/renderer':
         specifier: workspace:*
         version: link:../../packages/renderer
+      '@aether/rhythm':
+        specifier: workspace:*
+        version: link:../../packages/rhythm
       '@aether/rts':
         specifier: workspace:*
         version: link:../../packages/rts
@@ -279,6 +282,9 @@ importers:
       '@aether/renderer':
         specifier: workspace:*
         version: link:../../packages/renderer
+      '@aether/rhythm':
+        specifier: workspace:*
+        version: link:../../packages/rhythm
       '@aether/rts':
         specifier: workspace:*
         version: link:../../packages/rts
@@ -642,6 +648,19 @@ importers:
         specifier: ^0.187.0
         version: 0.187.0
 
+  packages/rhythm:
+    dependencies:
+      '@aether/engine-core':
+        specifier: workspace:*
+        version: link:../engine-core
+    devDependencies:
+      '@aether/runtime':
+        specifier: workspace:*
+        version: link:../runtime
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.19.4
+
   packages/rpg:
     dependencies:
       '@aether/engine-core':
@@ -685,6 +704,9 @@ importers:
       '@aether/renderer':
         specifier: workspace:*
         version: link:../renderer
+      '@aether/rhythm':
+        specifier: workspace:*
+        version: link:../rhythm
       '@aether/rpg':
         specifier: workspace:*
         version: link:../rpg

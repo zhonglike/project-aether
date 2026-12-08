@@ -53,6 +53,12 @@ import {
   type RtsSessionStepArgs,
 } from './rts.js';
 import {
+  emptyRhythmWorld, setRhythmDatabase, upsertRhythmChart, deleteRhythmChart,
+  startRhythmPlay, applyRhythmSessionStep, abandonRhythmPlay,
+  RHY_ERR, type RhythmWorldState, type RhythmDatabase, type RhythmChart,
+  type RhythmResult, type RhythmInput,
+} from './rhythm.js';
+import {
   validateVoxelDatabase, createVoxelWorld, setVoxelWorldDatabase,
   setBlockInWorld, applyBlockEdits, clearChunkEdits, applyVoxelSessionStep,
   voxelAnchorsOfScene, writeVoxelWorld,
@@ -414,6 +420,45 @@ function defaultMatchSeed(state: SceneData, matchSeq: number): number {
     h = Math.imul(h, 16777619);
   }
   return h >>> 0;
+}
+
+// ---- G10 rhythm command helpers ----------------------------------------------
+// Same discipline as cards.*: validate dry-runs the pure core op
+// on a clone; apply re-runs it on the draft. Judgement derives
+// only from the chart timeline + input log (logical us); audio
+// playback never feeds it (bridge #29 clock separation).
+
+function rhythmWorldOf(state: SceneData): RhythmWorldState {
+  const w = state.settings['rhythm'] as RhythmWorldState | undefined;
+  if (!w || typeof w !== 'object') {
+    throw new AetherError(ERR.VALIDATION, `${RHY_ERR.NOT_INITIALIZED}: rhythm is not initialized in this scene; run rhythm.setDatabase first`, { rhythmCode: RHY_ERR.NOT_INITIALIZED });
+  }
+  return w;
+}
+
+function throwRhythm<T>(r: RhythmResult<T>): T {
+  if (!r.ok) throw new AetherError(ERR.VALIDATION, `${r.code}: ${r.message}`, { rhythmCode: r.code });
+  return r.value;
+}
+
+function rhythmFootprint(): Footprint {
+  return {
+    read: [{ kind: 'sceneSetting', key: 'rhythm' }],
+    write: [{ kind: 'sceneSetting', key: 'rhythm' }],
+  };
+}
+
+function writeRhythmWorld(state: SceneData, world: RhythmWorldState): void {
+  state.settings['rhythm'] = structuredClone(world) as unknown as Record<string, unknown>;
+}
+
+function rhythmInputsParam(params: Record<string, unknown>): RhythmInput[] {
+  const raw = params['inputs'];
+  if (!Array.isArray(raw)) throw new AetherError(ERR.VALIDATION, 'inputs must be an array');
+  return raw.map((x) => {
+    const o = x as Record<string, unknown>;
+    return { tUs: o['tUs'] as number, lane: o['lane'] as number, kind: o['kind'] as 'down' | 'up' };
+  });
 }
 
 function playTargetParam(params: Record<string, unknown>): PlayTarget | undefined {
@@ -3877,6 +3922,113 @@ export const BUILTIN_COMMANDS: CommandDef[] = [
         step: voxelStepParam(params), edits: voxelSessionEditsParam(params),
       }));
       writeVoxelWorld(state, entityId, r.world);
+    },
+  },
+  // ---- G10 Rhythm framework (2.3.0) ------------------------------------------
+  // Authoritative rhythm state in settings.rhythm. Judgement is
+  // a pure function of chart timeline + input log (integer us);
+  // sessionStep batches carry logical timestamps, never audio
+  // clock readings. Settlement is exactly-once and recomputed
+  // on scene load. Competitive maturity is NOT VERIFIED (no
+  // G13 rhythm integration sample yet).
+  {
+    type: 'rhythm.setDatabase',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: () => rhythmFootprint(),
+    validate: (params, state) => {
+      const world = structuredClone(state.settings['rhythm'] as RhythmWorldState | undefined) ?? emptyRhythmWorld();
+      throwRhythm(setRhythmDatabase(world, params['database'] as RhythmDatabase, params['enabled'] !== false));
+    },
+    apply: (params, state) => {
+      const world = (state.settings['rhythm'] as RhythmWorldState | undefined) ?? emptyRhythmWorld();
+      throwRhythm(setRhythmDatabase(world, params['database'] as RhythmDatabase, params['enabled'] !== false));
+      writeRhythmWorld(state, world);
+    },
+  },
+  {
+    type: 'rhythm.upsertChart',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: () => rhythmFootprint(),
+    validate: (params, state) => {
+      throwRhythm(upsertRhythmChart(structuredClone(rhythmWorldOf(state)), params['chart'] as RhythmChart));
+    },
+    apply: (params, state) => {
+      const world = rhythmWorldOf(state);
+      throwRhythm(upsertRhythmChart(world, params['chart'] as RhythmChart));
+      writeRhythmWorld(state, world);
+    },
+  },
+  {
+    type: 'rhythm.deleteChart',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: () => rhythmFootprint(),
+    validate: (params, state) => {
+      throwRhythm(deleteRhythmChart(structuredClone(rhythmWorldOf(state)), str(params, 'chartId')));
+    },
+    apply: (params, state) => {
+      const world = rhythmWorldOf(state);
+      throwRhythm(deleteRhythmChart(world, str(params, 'chartId')));
+      writeRhythmWorld(state, world);
+    },
+  },
+  {
+    type: 'rhythm.startPlay',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: () => rhythmFootprint(),
+    validate: (params, state) => {
+      const cal = params['calibrationUs'];
+      throwRhythm(startRhythmPlay(structuredClone(rhythmWorldOf(state)), str(params, 'chartId'), typeof cal === 'number' ? cal : 0));
+    },
+    apply: (params, state) => {
+      const world = rhythmWorldOf(state);
+      const cal = params['calibrationUs'];
+      throwRhythm(startRhythmPlay(world, str(params, 'chartId'), typeof cal === 'number' ? cal : 0));
+      writeRhythmWorld(state, world);
+    },
+  },
+  {
+    // Session-internal per-step batch (player key inputs with
+    // logical timestamps). Still scene.edit gated and
+    // WAL-logged: play writes never bypass the pipeline.
+    type: 'rhythm.sessionStep',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: () => rhythmFootprint(),
+    validate: (params, state) => {
+      const step = params['step'];
+      const horizonUs = params['horizonUs'];
+      if (typeof step !== 'number' || typeof horizonUs !== 'number') {
+        throw new AetherError(ERR.VALIDATION, 'step and horizonUs must be numbers');
+      }
+      throwRhythm(applyRhythmSessionStep(structuredClone(rhythmWorldOf(state)), {
+        step, horizonUs, inputs: rhythmInputsParam(params),
+      }));
+    },
+    apply: (params, state) => {
+      const world = rhythmWorldOf(state);
+      throwRhythm(applyRhythmSessionStep(world, {
+        step: params['step'] as number, horizonUs: params['horizonUs'] as number,
+        inputs: rhythmInputsParam(params),
+      }));
+      writeRhythmWorld(state, world);
+    },
+  },
+  {
+    type: 'rhythm.abandonPlay',
+    capability: 'scene.edit',
+    determinism: 'DETERMINISTIC',
+    footprint: () => rhythmFootprint(),
+    validate: (_params, state) => {
+      throwRhythm(abandonRhythmPlay(structuredClone(rhythmWorldOf(state))));
+    },
+    apply: (_params, state) => {
+      const world = rhythmWorldOf(state);
+      throwRhythm(abandonRhythmPlay(world));
+      writeRhythmWorld(state, world);
     },
   },
 ];

@@ -1,0 +1,115 @@
+{
+  "evidenceClass": "local-real (SwiftShader headless Chrome; GPU NOT VERIFIED)",
+  "checks": [
+    "ember: rhythm HUD mounted in exported player",
+    "ember: chart select offers both sample charts (2)",
+    "ember: HUD last-judgement readout appeared during play",
+    "ember: bot cleared in exported player",
+    "ember: browser judgement hash == Node judgement hash (0be21933bf8a vs 0be21933bf8a)",
+    "ember: browser playHash == Node playHash",
+    "ember: settlement id identical across runtimes",
+    "ember: score/maxCombo identical (score 27300, maxCombo 91)",
+    "ember: judgement counts identical ({\"perfect\":91,\"great\":0,\"good\":0,\"miss\":0})",
+    "ember: grade identical (S)",
+    "ember: settlement screen shows grade S",
+    "ember: settlement latched exactly once (stable id + hash)",
+    "frost: rhythm HUD mounted in exported player",
+    "frost: chart select offers both sample charts (2)",
+    "frost: HUD last-judgement readout appeared during play",
+    "frost: bot cleared in exported player",
+    "frost: browser judgement hash == Node judgement hash (2257f37f2c4f vs 2257f37f2c4f)",
+    "frost: browser playHash == Node playHash",
+    "frost: settlement id identical across runtimes",
+    "frost: score/maxCombo identical (score 18600, maxCombo 62)",
+    "frost: judgement counts identical ({\"perfect\":62,\"great\":0,\"good\":0,\"miss\":0})",
+    "frost: grade identical (S)",
+    "frost: settlement screen shows grade S",
+    "frost: settlement latched exactly once (stable id + hash)",
+    "manual: Start button begins a play through M0",
+    "manual: falling notes rendered mid-play (5 note elements)",
+    "manual: HUD view carries approaching notes (6)",
+    "manual: HUD score readout live (分数 0)",
+    "manual: synthetic keydown reaches the rhythm session",
+    "manual: dispatched keyboard strikes (10)",
+    "manual: keyboard strikes landed inside the judgement window (hits 0 -> 8, counts {\"perfect\":6,\"great\":1,\"good\":1,\"miss\":19})",
+    "manual: judgement readout shows grade/direction (完美偏晚 12ms)",
+    "editor setup: rhythm.setDatabase committed via API (revision 1)",
+    "editor: RhythmPanel mounted",
+    "editor: chart select lists sample charts (6 options)",
+    "editor: draft with added note validates clean",
+    "editor: Save chart committed through M0 (revision 1 -> 2)",
+    "editor: API state shows the added note (87 -> 88)",
+    "editor: added note is at beat 0.5 lane 0",
+    "editor: non-increasing timing draft is marked invalid",
+    "editor: save blocked while draft invalid"
+  ],
+  "playShots": {
+    "emberSettlement": {
+      "judgementHash": "0be21933bf8a1c47254219a42146194a907c9f7614945c5d53fc23c07e9d068d",
+      "playHash": "cd3dae5086508b877c54e767c1e8d91f1eeef09265834fa99774a0b739636a17",
+      "grade": "S"
+    },
+    "frostSettlement": {
+      "judgementHash": "2257f37f2c4fc3fdf07e536d519b3756ca5b7661afb41cb7cf1066df95b0976f",
+      "playHash": "5941cbfc3194ccadc6a41676efb426e849e19bd0c5be3fca4e7dccc538fed7bc",
+      "grade": "S"
+    },
+    "manual": {
+      "bytes": 61490,
+      "noteEls": 5
+    }
+  },
+  "nodeReference": {
+    "ember": {
+      "chartId": "ember-beat",
+      "cleared": true,
+      "grade": "S",
+      "score": 27300,
+      "maxCombo": 91,
+      "judgementHash": "0be21933bf8a1c47254219a42146194a907c9f7614945c5d53fc23c07e9d068d",
+      "playHash": "cd3dae5086508b877c54e767c1e8d91f1eeef09265834fa99774a0b739636a17",
+      "counts": {
+        "perfect": 91,
+        "great": 0,
+        "good": 0,
+        "miss": 0
+      },
+      "settlementId": "ac093e28907004462249c24151acc4957077611e71473768efd396e6560a8b87"
+    },
+    "frost": {
+      "chartId": "frost-waltz",
+      "cleared": true,
+      "grade": "S",
+      "score": 18600,
+      "maxCombo": 62,
+      "judgementHash": "2257f37f2c4fc3fdf07e536d519b3756ca5b7661afb41cb7cf1066df95b0976f",
+      "playHash": "5941cbfc3194ccadc6a41676efb426e849e19bd0c5be3fca4e7dccc538fed7bc",
+      "counts": {
+        "perfect": 62,
+        "great": 0,
+        "good": 0,
+        "miss": 0
+      },
+      "settlementId": "4bc8eb527451616d0e880ffce770f158df02c9db97f8d53ff6b03ab8ee488468"
+    }
+  },
+  "manual": {
+    "struck": 10,
+    "counts": {
+      "perfect": 6,
+      "great": 1,
+      "good": 1,
+      "miss": 19
+    },
+    "judgementText": "完美偏晚 12ms"
+  },
+  "editor": {
+    "notesBefore": 87,
+    "notesAfter": 88,
+    "revisionBefore": 1,
+    "revisionAfter": 2,
+    "invalidShown": true,
+    "saveDisabled": true
+  },
+  "failures": []
+}
