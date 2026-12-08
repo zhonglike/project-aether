@@ -170,7 +170,7 @@ export class MultiplayerClient {
     const seq = ++this.seq;
     return new Promise((resolve, reject) => {
       this.pending.set(idemKey, { resolve, reject });
-      this.transmit(seq, idemKey, JSON.stringify({ type: 'intent', seq, idemKey, kind, payload }));
+      this.transmit(seq, idemKey, JSON.stringify({ type: 'intent', seq, idemKey, kind, payload, clientTimeMs: this.now() }));
       setTimeout(() => {
         if (this.pending.delete(idemKey)) reject(new Error(`intent ${kind} timeout`));
       }, 15000);
@@ -190,7 +190,7 @@ export class MultiplayerClient {
     const idemKey = this.nextIdem();
     const seq = ++this.seq;
     this.transmit(seq, idemKey, JSON.stringify({
-      type: 'intent', seq, idemKey, kind: 'move',
+      type: 'intent', seq, idemKey, kind: 'move', clientTimeMs: this.now(),
       payload: { dirX: nx, dirZ: nz, ...(sprint ? { sprint } : {}), ...(yaw !== undefined ? { yaw } : {}) },
     }));
     // Local prediction: integrate own avatar immediately; reconciled on frames.

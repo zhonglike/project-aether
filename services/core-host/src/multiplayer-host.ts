@@ -19,6 +19,8 @@ export interface MultiplayerStartOptions {
   maxPlayers?: number;
   hostPlayerName?: string;
   transports?: ('tcp' | 'ws')[];
+  /** G13 anti-cheat (enabled by default; competitive/viewRadius opt-in). */
+  anticheat?: { competitive?: boolean; viewRadius?: number; rules?: unknown };
 }
 
 interface MultiplayerConfig {
@@ -85,6 +87,11 @@ export class MultiplayerHost {
       persistDir: this.deps.sceneDir,
       ...(opts.hostPlayerName ? { hostPlayerName: opts.hostPlayerName } : {}),
       ...(opts.maxPlayers ? { maxPlayers: opts.maxPlayers } : {}),
+      anticheat: {
+        competitive: opts.anticheat?.competitive === true,
+        viewRadius: opts.anticheat?.viewRadius ?? 0,
+        ...(opts.anticheat?.rules !== undefined ? { rules: opts.anticheat.rules } : {}),
+      },
     });
     const listeners: TransportListener[] = [];
     const bound: MultiplayerHost['bound'] = {};
@@ -178,6 +185,30 @@ export class MultiplayerHost {
 
   log(limit = 100): unknown[] {
     return this.server ? this.server.auditLog(limit) : [];
+  }
+
+  anticheatStatus(): Record<string, unknown> {
+    return this.server ? this.server.anticheatStatus() : { enabled: false };
+  }
+
+  anticheatEvidence(limit = 100): unknown[] {
+    return this.server ? this.server.anticheatEvidence(limit) : [];
+  }
+
+  anticheatExportEvidence(playerId: string): unknown {
+    return this.server ? this.server.anticheatExportEvidence(playerId) : null;
+  }
+
+  anticheatConfirmBan(playerId: string, adminActor: string): unknown {
+    const r = this.server ? this.server.anticheatConfirmBan(playerId, adminActor) : null;
+    if (r) this.deps.audit({ event: 'anticheat.ban-confirmed', playerId, adminActor });
+    return r;
+  }
+
+  anticheatOverturn(playerId: string, adminActor: string, note: string): unknown {
+    const r = this.server ? this.server.anticheatOverturn(playerId, adminActor, note) : null;
+    if (r) this.deps.audit({ event: 'anticheat.overturn', playerId, adminActor, note });
+    return r;
   }
 
   /**

@@ -476,6 +476,9 @@ importers:
 
   packages/multiplayer:
     dependencies:
+      '@aether/anticheat':
+        specifier: workspace:*
+        version: link:../anticheat
       '@aether/engine-core':
         specifier: workspace:*
         version: link:../engine-core

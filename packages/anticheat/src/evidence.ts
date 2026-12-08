@@ -87,7 +87,7 @@ export class EvidenceChain {
   }
 
   /** Restore from persisted JSONL lines (server-side file). Throws on chain break. */
-  static fromLines(lines: readonly string[], opts: { now?: () => number } = {}): EvidenceChain {
+  static fromLines(lines: readonly string[], opts: { now?: () => number; persistLine?: (line: string) => void; ruleSets?: Record<string, RuleSet> } = {}): EvidenceChain {
     const chain = new EvidenceChain(opts);
     const parsed: EvidenceRecord[] = [];
     for (const line of lines) {
@@ -98,7 +98,12 @@ export class EvidenceChain {
     if (!v.ok) throw new Error(`AC_EVIDENCE_CHAIN_BROKEN:${v.brokenAt ?? 'unknown'}`);
     chain.records = parsed;
     chain.counter = parsed.length;
+    for (const rs of Object.values(opts.ruleSets ?? {})) chain.registerRuleSet(rs);
     return chain;
+  }
+
+  ruleSetsSnapshot(): Record<string, RuleSet> {
+    return Object.fromEntries(this.ruleSets);
   }
 
   exportPackage(playerId: string): EvidencePackage {

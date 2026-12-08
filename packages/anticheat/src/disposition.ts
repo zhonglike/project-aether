@@ -43,6 +43,8 @@ export class DispositionEngine {
 
   stateOf(playerId: string): PlayerDispositionState { return this.state(playerId); }
   isBanned(playerId: string): boolean { return this.state(playerId).banned; }
+  /** Rebind to a restored evidence chain (server restart). */
+  rebindEvidence(chain: EvidenceChain): void { this.evidence = chain; }
 
   /**
    * Decide from current detection state. Always appends an evidence

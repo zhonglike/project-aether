@@ -25,7 +25,7 @@ const DEFAULT_ALLOWED: Record<string, ReadonlySet<string>> = {
 };
 
 export class AntiCheatEngine {
-  readonly evidence: EvidenceChain;
+  evidence: EvidenceChain;
   readonly detection: DetectionTracker;
   readonly disposition: DispositionEngine;
   readonly health: AntiCheatHealth;
@@ -56,6 +56,13 @@ export class AntiCheatEngine {
   setRules(raw: unknown): void { this.health.setRules(raw); }
   tick(): void { this.health.heartbeat(); }
 
+  /** Replace the evidence chain with a restored one (server restart path). */
+  restoreEvidence(chain: EvidenceChain): void {
+    this.evidence = chain;
+    chain.registerRuleSet(this.rules);
+    this.disposition.rebindEvidence(chain);
+  }
+
   private tracker(playerId: string): InputIntegrityTracker {
     let t = this.trackers.get(playerId);
     if (t === undefined) {
@@ -63,6 +70,49 @@ export class AntiCheatEngine {
       this.trackers.set(playerId, t);
     }
     return t;
+  }
+
+  /**
+   * Pre-check used when the transport owns sequencing (M34): banned,
+   * authorization and expiry only — no seq consumption.
+   */
+  preCheckIntent(sessionId: string, playerId: string, input: { kind: string; role: string; clientTimeMs?: number; seq: number }): { ok: true } | { ok: false; code: string; detail: string } {
+    this.health.heartbeat();
+    if (this.disposition.isBanned(playerId)) return { ok: false, code: 'AC_BANNED', detail: 'player banned' };
+    const allowed = this.allowedKinds[input.role];
+    if (allowed === undefined || !allowed.has(input.kind)) {
+      this.recordIntegrityViolation(sessionId, playerId, 'AC_UNAUTHORIZED', input.seq, `role=${input.role} kind=${input.kind}`);
+      return { ok: false, code: 'AC_UNAUTHORIZED', detail: `role=${input.role} kind=${input.kind}` };
+    }
+    if (input.clientTimeMs !== undefined) {
+      const skew = Math.abs(this.now() - input.clientTimeMs);
+      if (skew > this.rules.input.maxClockSkewMs) {
+        this.recordIntegrityViolation(sessionId, playerId, 'AC_EXPIRED', input.seq, `skew=${skew}ms`);
+        return { ok: false, code: 'AC_EXPIRED', detail: `skew=${skew}ms` };
+      }
+    }
+    return { ok: true };
+  }
+
+  recordIntegrityViolation(sessionId: string, playerId: string, code: string, seq: number, detail: string): void {
+    this.detection.recordIntegrity(playerId);
+    this.evidence.append({
+      sessionId, playerId, actor: 'anticheat', kind: 'integrity', ruleSet: this.rules,
+      inputSeqRange: [seq, seq], authoritativeStateHash: 'n/a',
+      metrics: { code, detail }, verdict: code,
+    });
+    this.maybeDispose(sessionId, playerId);
+  }
+
+  recordDeterministicViolation(sessionId: string, playerId: string, code: string, seq: number, detail: string, replay?: Record<string, unknown>): void {
+    this.detection.recordDeterministic(playerId);
+    this.evidence.append({
+      sessionId, playerId, actor: 'anticheat', kind: 'movement', ruleSet: this.rules,
+      inputSeqRange: [seq, seq], authoritativeStateHash: 'n/a',
+      metrics: { code, detail }, verdict: code,
+      ...(replay !== undefined ? { replay } : {}),
+    });
+    this.maybeDispose(sessionId, playerId);
   }
 
   /** Input integrity gate. Rejections are evidence-bound. */
@@ -86,7 +136,7 @@ export class AntiCheatEngine {
   }
 
   /** Movement authority gate; returns the server-applied position. */
-  checkMovement(sessionId: string, playerId: string, claimPos: Vec3, seq: number): { accepted: boolean; applied: Vec3 | null; code?: string } {
+  checkMovement(sessionId: string, playerId: string, claimPos: Vec3, seq: number, fixedDtMs?: number): { accepted: boolean; applied: Vec3 | null; code?: string } {
     this.health.heartbeat();
     const nowMs = this.now();
     const prev = this.lastPositions.get(playerId);
@@ -94,7 +144,7 @@ export class AntiCheatEngine {
       this.lastPositions.set(playerId, { pos: claimPos, speed: 0, atMs: nowMs });
       return { accepted: true, applied: claimPos };
     }
-    const dtMs = Math.max(1, nowMs - prev.atMs);
+    const dtMs = fixedDtMs !== undefined ? Math.max(1, fixedDtMs) : Math.max(1, nowMs - prev.atMs);
     const v = validateMovement(prev.pos, prev.speed, claimPos, dtMs, this.rules);
     if (v.verdict === 'reject') {
       this.detection.recordDeterministic(playerId);
@@ -184,6 +234,9 @@ export class AntiCheatEngine {
   }
 
   private maybeDispose(sessionId: string, playerId: string): void {
+    // No findings => no evidence spam: only decide when something was detected.
+    const { score, findings } = this.detection.riskScore(playerId);
+    if (score === 0 && findings.length === 0 && this.detection.deterministicCount(playerId) === 0) return;
     const decision = this.disposition.decide(sessionId, playerId, this.detection);
     if (decision.action !== 'observe') this.pendingActions.push(decision);
   }

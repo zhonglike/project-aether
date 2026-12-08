@@ -398,7 +398,7 @@ async function main(): Promise<void> {
       throw new AetherError(ERR.IPC_ACTOR, `actor ${req.actor} does not match session-bound actor ${boundActor}`);
     }
     const actor = boundActor;
-    const isWrite = ['submit', 'submitTransaction', 'undo', 'redo', 'grant', 'revoke', 'checkpoint', 'shutdown', 'stageAsset', 'publishAsset', 'importAsset', 'libraryImport', 'librarySetLicense', 'libraryRecoverStaging', 'libraryDownload', 'generationCreate', 'generationCancel', 'generationRetry', 'toolsDiscover', 'toolsRegister', 'toolsProbe', 'toolsSetEnabled', 'toolTaskCreate', 'toolTaskCancel', 'toolTaskRetry', 'toolTaskApproveSuggestion', 'toolScriptRegister', 'toolScriptAuthorize', 'worldBlueprintSave', 'worldBlueprintRollback', 'worldGenerate', 'worldRepair', 'worldAgentRequirement', 'perfSetPreset', 'exportBuild', 'exportConvertForgeax', 'mpStart', 'mpStop', 'mpKick', 'mpSetRole', 'mpRevoke', 'pluginsInstall', 'pluginsUpgrade', 'pluginsRollback', 'pluginsUninstall', 'pluginsActivate', 'pluginsDeactivate', 'pluginsUnload', 'pluginsGrant', 'pluginsRevoke', 'pluginsInvoke'].includes(method);
+    const isWrite = ['submit', 'submitTransaction', 'undo', 'redo', 'grant', 'revoke', 'checkpoint', 'shutdown', 'stageAsset', 'publishAsset', 'importAsset', 'libraryImport', 'librarySetLicense', 'libraryRecoverStaging', 'libraryDownload', 'generationCreate', 'generationCancel', 'generationRetry', 'toolsDiscover', 'toolsRegister', 'toolsProbe', 'toolsSetEnabled', 'toolTaskCreate', 'toolTaskCancel', 'toolTaskRetry', 'toolTaskApproveSuggestion', 'toolScriptRegister', 'toolScriptAuthorize', 'worldBlueprintSave', 'worldBlueprintRollback', 'worldGenerate', 'worldRepair', 'worldAgentRequirement', 'perfSetPreset', 'exportBuild', 'exportConvertForgeax', 'mpStart', 'mpStop', 'mpKick', 'mpSetRole', 'mpRevoke', 'mpAnticheatConfirmBan', 'mpAnticheatOverturn', 'pluginsInstall', 'pluginsUpgrade', 'pluginsRollback', 'pluginsUninstall', 'pluginsActivate', 'pluginsDeactivate', 'pluginsUnload', 'pluginsGrant', 'pluginsRevoke', 'pluginsInvoke'].includes(method);
     if (isWrite) lock.assertOwned();
     const requireCap = (capability: string): void => {
       if (!executor.permissions.has(actor, capability)) {
@@ -1281,6 +1281,10 @@ async function main(): Promise<void> {
           ...(typeof params['maxPlayers'] === 'number' ? { maxPlayers: params['maxPlayers'] } : {}),
           ...(typeof params['hostPlayerName'] === 'string' ? { hostPlayerName: params['hostPlayerName'] } : {}),
           ...(transports?.length ? { transports } : {}),
+          anticheat: {
+            competitive: params['anticheatCompetitive'] === true,
+            viewRadius: typeof params['anticheatViewRadius'] === 'number' ? params['anticheatViewRadius'] : 0,
+          },
         });
         audits.push({ event: 'multiplayer.start-ipc', actor });
         return { ok: true, status };
@@ -1319,6 +1323,33 @@ async function main(): Promise<void> {
         requireCap('scene.admin');
         const limit = typeof params['limit'] === 'number' ? Math.min(500, Math.max(1, Math.floor(params['limit']))) : 100;
         return { ok: true, entries: mpHost.log(limit) };
+      }
+      case 'mpAnticheat': {
+        requireCap('scene.admin');
+        return { ok: true, anticheat: mpHost.anticheatStatus() };
+      }
+      case 'mpAnticheatEvidence': {
+        requireCap('scene.admin');
+        const limit = typeof params['limit'] === 'number' ? Math.min(500, Math.max(1, Math.floor(params['limit']))) : 100;
+        return { ok: true, entries: mpHost.anticheatEvidence(limit) };
+      }
+      case 'mpAnticheatExport': {
+        requireCap('scene.admin');
+        const playerId = String(params['playerId'] ?? '');
+        if (!playerId) throw new AetherError(ERR.VALIDATION, 'playerId required');
+        return { ok: true, package: mpHost.anticheatExportEvidence(playerId) };
+      }
+      case 'mpAnticheatConfirmBan': {
+        requireCap('scene.admin');
+        const playerId = String(params['playerId'] ?? '');
+        if (!playerId) throw new AetherError(ERR.VALIDATION, 'playerId required');
+        return { ok: true, decision: mpHost.anticheatConfirmBan(playerId, actor) };
+      }
+      case 'mpAnticheatOverturn': {
+        requireCap('scene.admin');
+        const playerId = String(params['playerId'] ?? '');
+        if (!playerId) throw new AetherError(ERR.VALIDATION, 'playerId required');
+        return { ok: true, decision: mpHost.anticheatOverturn(playerId, actor, typeof params['note'] === 'string' ? params['note'] : 'appeal reviewed') };
       }
       default:
         throw new AetherError(ERR.VALIDATION, `unknown method ${method}`);
