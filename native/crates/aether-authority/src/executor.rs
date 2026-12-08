@@ -207,6 +207,57 @@ impl PermissionState {
     }
 }
 
+// ---- UUID 生成（TD-050(2)：entity.create 缺省 ID 注入） -------------------------
+
+/// 16 字节 → RFC 4122 v4 UUID 字符串（置 version/variant 位后格式化）。
+pub fn format_uuid_v4(mut b: [u8; 16]) -> String {
+    b[6] = (b[6] & 0x0f) | 0x40;
+    b[8] = (b[8] & 0x3f) | 0x80;
+    format!(
+        "{:02x}{:02x}{:02x}{:02x}-{:02x}{:02x}-{:02x}{:02x}-{:02x}{:02x}-{:02x}{:02x}{:02x}{:02x}{:02x}{:02x}",
+        b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7], b[8], b[9], b[10], b[11], b[12], b[13],
+        b[14], b[15]
+    )
+}
+
+/// 默认 UUID 来源：OS 随机源（Unix `/dev/urandom`，与 TS
+/// `crypto.randomUUID()` 同为密码学随机）。熵源不可用时具名 fail-closed
+/// 返回错误，绝不以时间+计数等非密码学来源冒充随机——与 TS 的
+/// `Math.random` fallback（非密码学，ids.ts 明示）不同，Rust 侧选择
+/// 拒绝提交（瞬时 PERSISTENCE_FAULT，可重试）而非降级随机质量。
+/// 非 Unix 平台的 OS 随机源（Windows BCryptGenRandom）属 A3/A5 平台
+/// 工作，本函数在非 Unix 上同样 fail-closed。
+pub fn os_random_uuid() -> Result<String, AetherError> {
+    #[cfg(unix)]
+    {
+        use std::io::Read;
+        let mut bytes = [0u8; 16];
+        let mut f = std::fs::File::open("/dev/urandom").map_err(|e| {
+            AetherError::new(
+                err::PERSISTENCE_FAULT,
+                format!("OS random source /dev/urandom unavailable: {e}"),
+            )
+        })?;
+        f.read_exact(&mut bytes).map_err(|e| {
+            AetherError::new(
+                err::PERSISTENCE_FAULT,
+                format!("OS random source /dev/urandom read failed: {e}"),
+            )
+        })?;
+        Ok(format_uuid_v4(bytes))
+    }
+    #[cfg(not(unix))]
+    {
+        Err(AetherError::new(
+            err::PERSISTENCE_FAULT,
+            "OS random source not wired on this platform (fail-closed; no non-cryptographic fallback)",
+        ))
+    }
+}
+
+/// UUID 生成器注入点（测试用确定性生成器；生产默认 [`os_random_uuid`]）。
+pub type UuidGenerator = Box<dyn FnMut() -> Result<String, AetherError>>;
+
 // ---- 指纹 ---------------------------------------------------------------------
 
 pub fn command_fingerprint(
@@ -480,6 +531,7 @@ pub struct Executor<W: WalWriter> {
     pub write_blocked: bool,
     pub write_blocked_reason: String,
     fence_check: Option<Box<dyn FnMut() -> bool>>,
+    uuid_gen: UuidGenerator,
 }
 
 impl<W: WalWriter> Executor<W> {
@@ -504,6 +556,47 @@ impl<W: WalWriter> Executor<W> {
             write_blocked: false,
             write_blocked_reason: String::new(),
             fence_check: None,
+            uuid_gen: Box::new(os_random_uuid),
+        }
+    }
+
+    /// 注入 UUID 生成器（TD-050：金标/测试用确定性生成器；默认 OS 随机源）。
+    pub fn set_uuid_generator(&mut self, f: impl FnMut() -> Result<String, AetherError> + 'static) {
+        self.uuid_gen = Box::new(f);
+    }
+
+    /// entity.create 缺省 ID 注入（TS executor.ts processSubmit/
+    /// processTransaction 逐字语义）：`entityId` 非 string（缺失/null/
+    /// 数字/布尔/对象/数组）时注入新 UUID v4，注入后 params 成为
+    /// canonical params（入 WAL 记录、参与 footprint/validate/apply）；
+    /// 命令指纹仍按注入前原始 params 计算（见 submit/submit_transaction）。
+    /// 空字符串是 string，不注入（后续 str 校验具名 VALIDATION_ERROR）。
+    /// 生成失败 → Err（调用方以瞬时 PERSISTENCE_FAULT 拒绝，不入账本）。
+    fn canonicalize_params(
+        &mut self,
+        cmd_type: &str,
+        params: &Value,
+    ) -> Result<Value, AetherError> {
+        if cmd_type != "entity.create" {
+            return Ok(params.clone());
+        }
+        match params.as_object() {
+            Some(map) => {
+                if matches!(map.get("entityId"), Some(Value::String(_))) {
+                    return Ok(params.clone());
+                }
+                let mut out = map.clone();
+                out.insert("entityId".to_string(), Value::String((self.uuid_gen)()?));
+                Ok(Value::Object(out))
+            }
+            // TS 对非对象 params 做 {...params, entityId} 展开（数组/字符串
+            // 产生索引键）；索引键不可观测——validate 必因 name 缺失具名
+            // 拒绝、footprint 范围与单键对象相同、拒绝不存 params。
+            None => {
+                let mut out = Map::new();
+                out.insert("entityId".to_string(), Value::String((self.uuid_gen)()?));
+                Ok(Value::Object(out))
+            }
         }
     }
 
@@ -755,6 +848,9 @@ impl<W: WalWriter> Executor<W> {
             .unwrap_or("")
             .to_string();
         let params = envelope.get("params").cloned().unwrap_or_else(|| json!({}));
+        // TD-050 核对结论：指纹按提交时原始 params 计算（TS submit 同），
+        // entity.create 的 UUID 注入发生在 process_submit 的
+        // canonicalize 阶段、不改变指纹；幂等以原始指纹判定。
         let fingerprint =
             command_fingerprint(&actor, &cmd_type, &params, envelope.get("preconditions"));
         if let Some((fp, result)) = self.terminal.get(&command_id).cloned() {
@@ -852,9 +948,16 @@ impl<W: WalWriter> Executor<W> {
                 command_id,
             );
         }
-        // canonicalize：子集内仅 entity.create 的恒等 canonicalize；
-        // TS 的缺失 entityId 注入 UUID 在 Rust 侧不做（差异登记）：
-        // footprint 的 str(entityId) 以 VALIDATION_ERROR 具名拒绝。
+        // canonicalize（TD-050）：entity.create 且 entityId 非 string 时
+        // 注入 UUID v4（在 footprint 之前，与 TS 同序）；注入后 params
+        // 为 canonical params 并写入 WAL 记录。指纹已在 submit() 按
+        // 原始 params 计算，不受注入影响。UUID 生成失败为瞬时故障：
+        // 不入账本、不写 WAL，熵源恢复后同 commandId 可重试。
+        let canonical_params = match self.canonicalize_params(cmd_type, params) {
+            Ok(p) => p,
+            Err(e) => return rejected_result(&e.code, &e.message, command_id),
+        };
+        let params = &canonical_params;
         let params_obj = params.as_object().cloned().unwrap_or_default();
         let footprint = match commands::footprint(cmd_type, &params_obj, &self.state) {
             Ok(fp) => fp,
@@ -1215,7 +1318,15 @@ impl<W: WalWriter> Executor<W> {
                     &format!("actor lacks {capability} for command index {i}"),
                 );
             }
-            let params_obj = cparams.as_object().cloned().unwrap_or_default();
+            // TD-050：事务内 entity.create 同样先注入缺省 ID 再
+            // footprint/validate/apply；canonicalCommands 存注入后
+            // params，每命令指纹仍按原始 cparams 计算（下方）。
+            // UUID 生成失败为瞬时故障：整批不入账本、不写 WAL。
+            let canonical_params = match self.canonicalize_params(cty, &cparams) {
+                Ok(p) => p,
+                Err(e) => return rejected_result(&e.code, &e.message, tx_id),
+            };
+            let params_obj = canonical_params.as_object().cloned().unwrap_or_default();
             let fp = match commands::footprint(cty, &params_obj, &view)
                 .and_then(|fp| commands::validate(cty, &params_obj, &view).map(|_| fp))
             {
@@ -1263,7 +1374,7 @@ impl<W: WalWriter> Executor<W> {
             canonical_commands.push(json!({
                 "commandId": cid,
                 "type": cty,
-                "params": cparams,
+                "params": canonical_params,
                 "fingerprint": command_fingerprint(actor, cty, &cparams, c.get("preconditions"))
             }));
         }
@@ -1978,6 +2089,238 @@ mod tests {
         assert_eq!(e.wal().records.len(), 1);
     }
 
+    // TD-050(2)：缺省 ID 注入——确定性生成器、WAL 存 canonical params、
+    // 指纹按原始 params、幂等重提交不产生第二个实体。
+    const TD050_UUID: &str = "11111111-1111-4111-8111-111111111111";
+
+    fn td050_gen(
+        ids: Vec<&str>,
+    ) -> (
+        impl FnMut() -> Result<String, AetherError>,
+        std::rc::Rc<std::cell::Cell<usize>>,
+    ) {
+        let calls = std::rc::Rc::new(std::cell::Cell::new(0usize));
+        let counter = calls.clone();
+        let mut queue: std::collections::VecDeque<String> =
+            ids.iter().map(|s| s.to_string()).collect();
+        let gen = move || {
+            counter.set(counter.get() + 1);
+            queue
+                .pop_front()
+                .ok_or_else(|| AetherError::new(err::PERSISTENCE_FAULT, "test uuid queue empty"))
+        };
+        (gen, calls)
+    }
+
+    #[test]
+    fn td050_default_id_injected_and_recorded() {
+        let mut e = ex();
+        let (gen, calls) = td050_gen(vec![TD050_UUID]);
+        e.set_uuid_generator(gen);
+        let original = json!({"name": "Auto", "tags": ["auto"]});
+        let r = e.submit(&env("c-auto", 0, "entity.create", original.clone()));
+        assert_eq!(status(&r), "committed", "{r}");
+        assert_eq!(calls.get(), 1);
+        let state = e.state();
+        assert!(
+            state["entities"].get(TD050_UUID).is_some(),
+            "entity must exist under injected id: {state}"
+        );
+        let rec = &e.wal().records[0];
+        assert_eq!(rec["params"]["entityId"], json!(TD050_UUID));
+        assert_eq!(rec["params"]["name"], json!("Auto"));
+        // 指纹按注入前原始 params（与 TS submit 同口径）
+        assert_eq!(
+            rec["fingerprint"],
+            json!(command_fingerprint(
+                "owner",
+                "entity.create",
+                &original,
+                None
+            ))
+        );
+        assert_eq!(rec["resultingStateHash"], json!(e.state_hash()));
+    }
+
+    #[test]
+    fn td050_idempotent_resubmit_no_second_entity() {
+        let mut e = ex();
+        let (gen, calls) = td050_gen(vec![TD050_UUID]);
+        e.set_uuid_generator(gen);
+        let envelope = env("c-auto", 0, "entity.create", json!({"name": "Auto"}));
+        let r1 = e.submit(&envelope);
+        assert_eq!(status(&r1), "committed", "{r1}");
+        let r2 = e.submit(&envelope);
+        assert_eq!(r1, r2, "exact resubmit returns recorded result");
+        assert_eq!(e.revision(), 1);
+        assert_eq!(e.wal().records.len(), 1);
+        assert_eq!(calls.get(), 1, "replay must not generate a second id");
+        assert_eq!(e.state()["entities"].as_object().unwrap().len(), 1);
+        // 同 commandId 但 params 改带显式 entityId（即便等于已注入值）：
+        // 原始指纹不同 → IDEMPOTENCY_KEY_REUSE（证明指纹按原始 params）。
+        let r3 = e.submit(&env(
+            "c-auto",
+            0,
+            "entity.create",
+            json!({"entityId": TD050_UUID, "name": "Auto"}),
+        ));
+        assert_eq!(code(&r3), err::IDEMPOTENCY_KEY_REUSE, "{r3}");
+        // 新 commandId 显式占用已注入 id → ENTITY_EXISTS
+        let r4 = e.submit(&create("c-dup", 1, TD050_UUID, "Impostor"));
+        assert_eq!(code(&r4), err::ENTITY_EXISTS, "{r4}");
+    }
+
+    #[test]
+    fn td050_non_string_entity_id_injected() {
+        for bad in [
+            json!(42),
+            Value::Null,
+            json!(true),
+            json!({"x": 1}),
+            json!([1]),
+        ] {
+            let mut e = ex();
+            let (gen, _) = td050_gen(vec![TD050_UUID]);
+            e.set_uuid_generator(gen);
+            let r = e.submit(&env(
+                "c-bad",
+                0,
+                "entity.create",
+                json!({"entityId": bad, "name": "Bad Id"}),
+            ));
+            assert_eq!(status(&r), "committed", "entityId={bad}: {r}");
+            assert!(e.state()["entities"].get(TD050_UUID).is_some());
+            assert_eq!(e.wal().records[0]["params"]["entityId"], json!(TD050_UUID));
+        }
+        // 空字符串是 string：不注入，str 校验具名拒绝
+        let mut e = ex();
+        let (gen, calls) = td050_gen(vec![TD050_UUID]);
+        e.set_uuid_generator(gen);
+        let r = e.submit(&env(
+            "c-empty",
+            0,
+            "entity.create",
+            json!({"entityId": "", "name": "Empty"}),
+        ));
+        assert_eq!(code(&r), err::VALIDATION, "{r}");
+        assert_eq!(calls.get(), 0, "empty string must not trigger injection");
+    }
+
+    #[test]
+    fn td050_uuid_failure_fail_closed_transient() {
+        let mut e = ex();
+        e.set_uuid_generator(|| {
+            Err(AetherError::new(
+                err::PERSISTENCE_FAULT,
+                "OS random source unavailable (injected)",
+            ))
+        });
+        let hash_before = e.state_hash();
+        let envelope = env("c-auto", 0, "entity.create", json!({"name": "Auto"}));
+        let r = e.submit(&envelope);
+        assert_eq!(code(&r), err::PERSISTENCE_FAULT, "{r}");
+        assert_eq!(e.revision(), 0);
+        assert_eq!(e.state_hash(), hash_before);
+        assert!(
+            e.wal().records.is_empty(),
+            "transient failure writes no WAL"
+        );
+        assert!(
+            !e.write_blocked,
+            "entropy failure is transient, not write-block"
+        );
+        // 熵源恢复后同 commandId 重试成功（未入账本）
+        let (gen, _) = td050_gen(vec![TD050_UUID]);
+        e.set_uuid_generator(gen);
+        let r2 = e.submit(&envelope);
+        assert_eq!(status(&r2), "committed", "{r2}");
+        assert!(e.state()["entities"].get(TD050_UUID).is_some());
+    }
+
+    #[test]
+    fn td050_transaction_default_id() {
+        let mut e = ex();
+        let (gen, calls) = td050_gen(vec![TD050_UUID]);
+        e.set_uuid_generator(gen);
+        let tx = json!({
+            "transactionId": "tx-auto", "actor": "owner", "baseRevision": 0,
+            "commands": [
+                {"commandId": "t1", "type": "entity.create", "params": {"name": "Tx Auto"}},
+                {"commandId": "t2", "type": "scene.setSetting", "params": {"key": "tx.auto", "value": 1}}
+            ]
+        });
+        let r = e.submit_transaction(&tx);
+        assert_eq!(status(&r), "committed", "{r}");
+        assert_eq!(calls.get(), 1);
+        let rec = &e.wal().records[0];
+        assert_eq!(rec["kind"], json!("transaction"));
+        assert_eq!(rec["commands"][0]["params"]["entityId"], json!(TD050_UUID));
+        // 每命令指纹按原始 params（TS canonicalCommands 同口径）
+        assert_eq!(
+            rec["commands"][0]["fingerprint"],
+            json!(command_fingerprint(
+                "owner",
+                "entity.create",
+                &json!({"name": "Tx Auto"}),
+                None
+            ))
+        );
+        assert!(e.state()["entities"].get(TD050_UUID).is_some());
+        // 事务精确重放：账本命中，不再注入
+        let r2 = e.submit_transaction(&tx);
+        assert_eq!(status(&r2), "committed", "{r2}");
+        assert_eq!(e.revision(), 1);
+        assert_eq!(calls.get(), 1);
+    }
+
+    #[test]
+    fn td050_replay_no_reinject() {
+        let mut e = ex();
+        let (gen, _) = td050_gen(vec![TD050_UUID]);
+        e.set_uuid_generator(gen);
+        let envelope = env("c-auto", 0, "entity.create", json!({"name": "Auto"}));
+        let r = e.submit(&envelope);
+        assert_eq!(status(&r), "committed", "{r}");
+        let records = e.wal().records.clone();
+        // WAL 重放（delta 应用）不重算命令：哈希与提交时逐字一致
+        let replayed = replay_records(&empty_scene(), &records);
+        assert_eq!(
+            aether_core_types::state_hash(&replayed),
+            e.state_hash(),
+            "replay must reproduce the committed hash"
+        );
+        // 恢复后重提交：账本命中，生成器零调用，ID 不变
+        let mut restored = Executor::new(empty_scene(), MemoryWalWriter::new());
+        let (gen2, calls2) = td050_gen(vec![]);
+        restored.set_uuid_generator(gen2);
+        restored.restore_from_records(replayed, 1, &records, None);
+        let r2 = restored.submit(&envelope);
+        assert_eq!(status(&r2), "committed", "{r2}");
+        assert_eq!(calls2.get(), 0, "restore+resubmit must not inject");
+        assert_eq!(restored.revision(), 1);
+        assert!(restored.state()["entities"].get(TD050_UUID).is_some());
+    }
+
+    #[test]
+    fn td050_os_uuid_is_v4_and_unique() {
+        let a = os_random_uuid().expect("urandom available on Linux test host");
+        let b = os_random_uuid().expect("urandom available on Linux test host");
+        assert_ne!(a, b);
+        for u in [&a, &b] {
+            assert_eq!(u.len(), 36, "{u}");
+            let bytes = u.as_bytes();
+            assert_eq!(bytes[14], b'4', "version nibble: {u}");
+            assert!(
+                matches!(bytes[19], b'8' | b'9' | b'a' | b'b'),
+                "variant: {u}"
+            );
+            assert_eq!(
+                format_uuid_v4([0; 16]),
+                "00000000-0000-4000-8000-000000000000"
+            );
+        }
+    }
+
     // NAT-L1-04：幂等同 id 异指纹
     #[test]
     fn nat_l1_04_idempotency_key_reuse() {
@@ -2387,12 +2730,19 @@ mod tests {
         assert_eq!(ent["components"]["Light"]["intensity"], json!(2));
         let r = e.submit(&create("a2", 1, "e1", "Dup"));
         assert_eq!(code(&r), err::ENTITY_EXISTS);
-        // 缺失 entityId：Rust 具名拒绝（差异登记，TS 注入 UUID）。
+        // 缺失 entityId：TD-050 后与 TS 一致注入 UUID 并提交
+        // （旧断言 VALIDATION_ERROR 为 A2 登记分叉，已由注入语义取代）。
         let r = e.submit(&env("a3", 1, "entity.create", json!({"name": "NoId"})));
-        assert_eq!(code(&r), err::VALIDATION);
+        assert_eq!(status(&r), "committed", "{r}");
+        let injected = e.wal().records.last().unwrap()["params"]["entityId"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        assert_eq!(injected.len(), 36);
+        assert!(e.state()["entities"].get(&injected).is_some());
         let r = e.submit(&env(
             "a4",
-            1,
+            2,
             "entity.create",
             json!({"entityId": "e2", "name": "B", "parentId": "ghost"}),
         ));

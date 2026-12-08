@@ -302,6 +302,83 @@ fn nat_l1_09_ack_before_crash_converges() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+// TD-050(2) child: submits an entity.create WITHOUT entityId (injected
+// UUID from a deterministic generator), records the generated id, then
+// waits to be SIGKILLed. The frame is durable; no ACK semantics needed.
+#[test]
+fn td050_child_entry() {
+    let dir = match std::env::var("AETHER_TD050_CHILD_DIR") {
+        Ok(d) => d,
+        Err(_) => return,
+    };
+    let dir = Path::new(&dir);
+    let mut store = SceneStore::new(dir);
+    store.create(&scene()).unwrap();
+    let mut ex = Executor::with_grants(scene(), store, None);
+    ex.set_uuid_generator(|| Ok("22222222-2222-4222-8222-222222222222".to_string()));
+    let env = json!({"commandId":"td050-crash-1","actor":"owner","baseRevision":0,"type":"entity.create","params":{"name":"Crash Auto"}});
+    let r = ex.submit(&env);
+    assert_eq!(r["status"], "committed", "{r}");
+    std::fs::write(
+        dir.join("child-result"),
+        format!("{} {}", ex.state_hash(), ex.revision()),
+    )
+    .unwrap();
+    std::thread::sleep(Duration::from_secs(60));
+}
+
+// TD-050(2): crash recovery for default-ID creates. After SIGKILL, the
+// recovered entity carries the id injected at submit time (WAL canonical
+// params), the hash equals the pre-crash hash, and resubmitting the
+// original envelope (still without entityId) returns the recorded
+// committed result without creating a second entity or generating a
+// new id.
+#[test]
+fn td050_default_id_crash_recovery() {
+    let dir = temp_dir("td050crash");
+    let mut child = spawn_child("td050_child_entry", "AETHER_TD050_CHILD_DIR", &dir);
+    let result = wait_file(&dir.join("child-result"), Duration::from_secs(20));
+    let mut parts = result.split_whitespace();
+    let pre_crash_hash = parts.next().unwrap_or("").to_string();
+    sigkill(&mut child);
+
+    let mut store = SceneStore::new(&dir);
+    let loaded = store.load().unwrap().unwrap();
+    assert_eq!(loaded.revision, 1, "durable frame must survive SIGKILL");
+    assert_eq!(aether_core_types::state_hash(&loaded.state), pre_crash_hash);
+    assert!(
+        loaded.state["entities"]
+            .get("22222222-2222-4222-8222-222222222222")
+            .is_some(),
+        "recovered entity must carry the submit-time injected id"
+    );
+    let records = loaded.records.clone();
+    let mut ex = Executor::with_grants(loaded.state.clone(), store, None);
+    ex.set_uuid_generator(|| {
+        Err(aether_authority::AetherError::new(
+            err::PERSISTENCE_FAULT,
+            "generator must not run during recovery resubmit",
+        ))
+    });
+    ex.restore_from_records(
+        loaded.state.clone(),
+        loaded.revision,
+        &records,
+        loaded.executor_state.as_ref(),
+    );
+    let env = json!({"commandId":"td050-crash-1","actor":"owner","baseRevision":0,"type":"entity.create","params":{"name":"Crash Auto"}});
+    let retry = ex.submit(&env);
+    assert_eq!(retry["status"], "committed", "{retry}");
+    assert_eq!(ex.revision(), 1, "retry must not double-apply");
+    assert_eq!(ex.state_hash(), pre_crash_hash);
+    assert_eq!(
+        ex.state()["entities"].as_object().unwrap().len(),
+        1,
+        "retry must not create a second entity"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 // Keep Arc import used on all platforms (fence closures in future tests).
 #[allow(dead_code)]
 fn _arc_marker(_: Arc<()>) {}

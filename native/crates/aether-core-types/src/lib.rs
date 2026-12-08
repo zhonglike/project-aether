@@ -933,9 +933,11 @@ pub fn state_hash_json_text(text: &str) -> Result<String, String> {
     Ok(sha256_hex(canonical_stringify_json_text(text)?.as_bytes()))
 }
 
-fn units_to_string(units: &[u16]) -> String {
-    // Value 域无法承载孤代理：与 serde_json 行为一致，孤代理替换为 U+FFFD
-    // （登记差异：TS 保留孤代理；需逐字保真时走 canonical 文本路径）。
+fn units_to_string(units: &[u16]) -> Result<String, String> {
+    // TD-050(4)：Value 域（Rust String）无法承载孤代理。旧行为静默替换为
+    // U+FFFD 会与 TS 的逐字保留静默分叉（同输入异哈希）；定版为具名
+    // fail-closed 拒绝。逐字保真路径是 canonical 文本路径
+    // （canonical_stringify_json_text），其输出与 TS 逐字一致。
     let mut s = String::new();
     let mut i = 0;
     while i < units.len() {
@@ -948,14 +950,15 @@ fn units_to_string(units: &[u16]) -> String {
             s.push(char::from_u32(scalar).expect("valid surrogate pair"));
             i += 2;
         } else if (0xd800..0xe000).contains(&u) {
-            s.push('\u{fffd}');
-            i += 1;
+            return Err(format!(
+                "lone surrogate U+{u:04X} in string: Value domain cannot represent it (fail-closed; canonical text path preserves it)"
+            ));
         } else {
             s.push(char::from_u32(u as u32).expect("BMP unit is a scalar"));
             i += 1;
         }
     }
-    s
+    Ok(s)
 }
 
 fn jval_to_value(v: JVal) -> Result<Value, String> {
@@ -963,12 +966,18 @@ fn jval_to_value(v: JVal) -> Result<Value, String> {
         JVal::Null => Value::Null,
         JVal::Bool(b) => Value::Bool(b),
         JVal::Num(n) => {
-            // Value 域无 Infinity/NaN 表示：溢出文本在此具名拒绝
-            // （TS 内存域为 Infinity；canonical 文本路径按规范编码为 null）。
-            let num = Number::from_f64(n).ok_or_else(|| "number out of range".to_string())?;
-            Value::Number(num)
+            // TD-050(1)：溢出文本（1e999）在 TS 内存域为 ±Infinity，canonical
+            // 编码为 null（CANONICAL_FLOAT_SPEC §2 定版：canonical 层面
+            // NaN/Infinity 与 null 不可区分）。Value 域以 Null 承载可使
+            // 解析→canonical→哈希三一致；残留差异仅在算术语义
+            // （如 incrementCounter 对溢出设置再增），登记于
+            // docs/g15a/DEEP_VALIDATION_MATRIX.md §5。
+            match Number::from_f64(n) {
+                Some(num) => Value::Number(num),
+                None => Value::Null,
+            }
         }
-        JVal::Str(units) => Value::String(units_to_string(&units)),
+        JVal::Str(units) => Value::String(units_to_string(&units)?),
         JVal::Arr(items) => {
             let mut out = Vec::with_capacity(items.len());
             for item in items {
@@ -979,7 +988,7 @@ fn jval_to_value(v: JVal) -> Result<Value, String> {
         JVal::Obj(entries) => {
             let mut map = Map::new();
             for (k, val) in entries {
-                map.insert(units_to_string(&k), jval_to_value(val)?);
+                map.insert(units_to_string(&k)?, jval_to_value(val)?);
             }
             Value::Object(map)
         }
@@ -987,9 +996,10 @@ fn jval_to_value(v: JVal) -> Result<Value, String> {
 }
 
 /// JSON 文本 → `Value`（JS `JSON.parse` 语义：数字按 f64 舍入、
-/// 重复键后值胜出）。登记差异：孤代理替换为 U+FFFD（serde_json 同）；
-/// 溢出数字（`1e999`）具名拒绝（Value 无 Infinity 表示）；
-/// 嵌套深度上限 [`MAX_JSON_DEPTH`]。
+/// 重复键后值胜出）。TD-050 定版：孤代理具名 fail-closed 拒绝
+/// （Value 域无法承载，禁止静默替换；文本 canonical 路径逐字保真）；
+/// 溢出数字（`1e999`）映射为 `Null`（canonical 等价，见
+/// CANONICAL_FLOAT_SPEC §2）；嵌套深度上限 [`MAX_JSON_DEPTH`]。
 pub fn parse_json(text: &str) -> Result<Value, String> {
     jval_to_value(parse_jval(text)?)
 }
@@ -1186,11 +1196,133 @@ mod tests {
             canonical_stringify_json_text(r#"{"s":"\ud83d\ude00"}"#).unwrap(),
             "{\"s\":\"😀\"}"
         );
-        // Value 路径登记差异：孤代理 → U+FFFD（serde_json 同）
+        // TD-050(4)：Value 路径具名 fail-closed 拒绝（禁止静默替换为 U+FFFD）
+        let err = parse_json(r#"{"s":"\ud800"}"#).expect_err("lone surrogate rejected");
+        assert!(err.contains("lone surrogate"), "{err}");
+    }
+
+    #[test]
+    fn td050_lone_surrogate_boundary_matrix() {
+        // 文本 canonical 路径与 TS 逐字一致（保留并转义）；Value 路径全部具名拒绝。
+        let cases: &[(&str, &str)] = &[
+            (r#"{"s":"\ud800"}"#, r#"{"s":"\ud800"}"#),
+            (r#"{"s":"\udc00"}"#, r#"{"s":"\udc00"}"#),
+            (r#"{"s":"a\ud800b"}"#, r#"{"s":"a\ud800b"}"#),
+            (r#"{"s":"\ud800\ud800"}"#, r#"{"s":"\ud800\ud800"}"#),
+            // 反序对（低代理在前）不是合法配对：两单元各自孤代理保留
+            (r#"{"s":"\udc00\ud800"}"#, r#"{"s":"\udc00\ud800"}"#),
+            (r#"{"s":"\ud83dx"}"#, r#"{"s":"\ud83dx"}"#),
+            (r#"["\ud800"]"#, r#"["\ud800"]"#),
+            (r#"{"\ud800":1}"#, r#"{"\ud800":1}"#),
+        ];
+        for (input, expected) in cases {
+            assert_eq!(
+                canonical_stringify_json_text(input).unwrap(),
+                *expected,
+                "text path {input}"
+            );
+            let err = parse_json(input).expect_err("Value path must fail closed");
+            assert!(err.contains("lone surrogate"), "{input}: {err}");
+        }
+        // 合法配对双路径一致
+        assert_eq!(v(r#""\ud83d\ude00""#), Value::String("😀".into()));
         assert_eq!(
-            v(r#"{"s":"\ud800"}"#)["s"],
-            Value::String("\u{fffd}".into())
+            canonical_stringify(&v(r#""\ud83d\ude00""#)),
+            canonical_stringify_json_text(r#""\ud83d\ude00""#).unwrap()
         );
+    }
+
+    #[test]
+    fn td050_float_parse_three_way_consistency() {
+        // 解析→canonical→哈希三一致：Value 路径与文本路径同 canonical 同哈希，
+        // 含溢出（→null）与次正规/舍入边界。TS 对照向量全量在 td050 金标包。
+        let cases: &[(&str, &str)] = &[
+            ("0", "0"),
+            ("-0", "0"),
+            ("1", "1"),
+            ("-1", "-1"),
+            ("9007199254740991", "9007199254740991"),
+            ("9007199254740993", "9007199254740992"),
+            ("-9007199254740993", "-9007199254740992"),
+            ("123456789012345678901234567890", "1.2345678901234568e+29"),
+            ("0.1", "0.1"),
+            ("0.30000000000000004", "0.30000000000000004"),
+            ("1e21", "1e+21"),
+            ("999999999999999900000", "999999999999999900000"),
+            ("1e-6", "0.000001"),
+            ("1e-7", "1e-7"),
+            ("1E5", "100000"),
+            ("1e+5", "100000"),
+            ("1.5E-7", "1.5e-7"),
+            ("0e999", "0"),
+            ("-0e999", "0"),
+            ("1e005", "100000"),
+            ("5e-324", "5e-324"),
+            ("4.9e-324", "5e-324"),
+            ("2.4e-324", "0"),
+            ("2.5e-324", "5e-324"),
+            ("1e-323", "1e-323"),
+            ("1.5e-323", "1.5e-323"),
+            ("2.2250738585072009e-308", "2.225073858507201e-308"),
+            ("2.2250738585072014e-308", "2.2250738585072014e-308"),
+            ("1.7976931348623157e308", "1.7976931348623157e+308"),
+            ("1e309", "null"),
+            ("-1e309", "null"),
+            ("1e999", "null"),
+            ("1e-999", "0"),
+            ("-1e-999", "0"),
+            ("4503599627370496.5", "4503599627370496"),
+            ("4503599627370497.5", "4503599627370498"),
+            ("0.49999999999999994", "0.49999999999999994"),
+            ("1.5e-300", "1.5e-300"), // TD-050(1) serde_json 1-ulp 原始失败样本回归
+        ];
+        for (input, expected) in cases {
+            let text_canon = canonical_stringify_json_text(input).unwrap();
+            assert_eq!(text_canon, *expected, "text {input}");
+            let value = v(input);
+            assert_eq!(canonical_stringify(&value), *expected, "value {input}");
+            assert_eq!(
+                state_hash(&value),
+                state_hash_json_text(input).unwrap(),
+                "hash {input}"
+            );
+            assert_eq!(state_hash(&value), sha256_hex(expected.as_bytes()));
+        }
+        // 次正规位级：最小次正规数 bits == 1
+        assert_eq!(v("5e-324").as_f64().unwrap().to_bits(), 1);
+        assert_eq!(v("1e-323").as_f64().unwrap().to_bits(), 2);
+    }
+
+    #[test]
+    fn td050_float_parse_rejections() {
+        // TS JSON.parse 同样拒绝的字面量/畸形数字（NaN/Infinity 非 JSON 数字）。
+        for input in [
+            "NaN",
+            "Infinity",
+            "-Infinity",
+            "+1",
+            ".5",
+            "1.",
+            "01",
+            "1e",
+            "1e+",
+            "0x10",
+            "1_000",
+            "--1",
+            "1..2",
+            "",
+            "-",
+            "1e999x",
+        ] {
+            assert!(
+                parse_json(input).is_err(),
+                "Value path must reject {input:?}"
+            );
+            assert!(
+                canonical_stringify_json_text(input).is_err(),
+                "text path must reject {input:?}"
+            );
+        }
     }
 
     #[test]
@@ -1374,7 +1506,9 @@ mod tests {
         assert!(parse_json("[1,]").is_err());
         assert!(parse_json(r#"{"a":}"#).is_err());
         assert!(parse_json("01").is_err());
-        assert!(parse_json("1e999").is_err()); // Value 域溢出拒绝（文本 canonical 路径为 null）
+        // TD-050(1)：溢出映射为 Null（canonical 等价），不再拒绝
+        assert_eq!(v("1e999"), Value::Null);
+        assert_eq!(v("-1e999"), Value::Null);
         assert!(parse_json("tru").is_err());
         assert!(parse_json("{} extra").is_err());
         assert!(parse_json("\"\u{01}\"").is_err());

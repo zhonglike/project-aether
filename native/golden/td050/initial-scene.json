@@ -1,0 +1,36 @@
+{
+  "entities": {
+    "hero": {
+      "components": {
+        "Transform": {
+          "position": {
+            "x": 1,
+            "y": 0,
+            "z": 2
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "scale": {
+            "x": 1,
+            "y": 1,
+            "z": 1
+          }
+        }
+      },
+      "id": "hero",
+      "name": "Hero",
+      "parentId": null,
+      "tags": []
+    }
+  },
+  "formatVersion": 2,
+  "name": "G15-A TD-050",
+  "sceneId": "g15a-td050",
+  "settings": {},
+  "terrain": {
+    "heights": {}
+  }
+}

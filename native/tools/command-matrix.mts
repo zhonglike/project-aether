@@ -52,7 +52,34 @@ interface MatrixCommand {
   status: 'ported' | 'unported';
   slices: Slice[];
   goldenCovered: boolean;
+  /** Extra parity notes (e.g. TD-050 semantics) for specific commands. */
+  notes?: string[];
+  /** Golden suites beyond a2-parity that cover this command. */
+  additionalGoldenSuites?: string[];
 }
+
+/** Per-command parity notes pinned by the matrix (TD-050 and successors). */
+const COMMAND_NOTES: Record<string, { notes: string[]; additionalGoldenSuites?: string[] }> = {
+  'entity.create': {
+    notes: [
+      'TD-050(2): when params.entityId is not a string (missing/null/number/boolean/object/array), the executor injects a fresh UUID v4 during canonicalize, before footprint computation (TS executor.ts processSubmit/processTransaction semantics). Empty string is a string and is NOT injected; it fails str validation with VALIDATION_ERROR.',
+      'TD-050(2): the command fingerprint is computed over the ORIGINAL submitted params (pre-injection); the WAL CommitRecord/TransactionRecord stores the canonical (post-injection) params. Idempotent resubmission is judged by the original fingerprint; WAL replay applies recorded deltas and never re-injects.',
+      'TD-050(2): Rust UUID source is the OS random source (/dev/urandom) with fail-closed transient PERSISTENCE_FAULT on entropy failure (no non-cryptographic fallback); TS uses crypto.randomUUID with a Math.random fallback in non-secure contexts. Golden coverage injects TS-captured ids through a deterministic generator.',
+      'Deep validation: RpgActor/RpgBattle/RpgNpc/RpgEnemy components via entity.create are named-rejected in Rust (VALIDATION_ERROR, matrix limitation) while TS deep-validates them; see docs/g15a/DEEP_VALIDATION_MATRIX.md.',
+    ],
+    additionalGoldenSuites: ['td050'],
+  },
+  'component.set': {
+    notes: [
+      'Deep validation: Animator fully ported; SpriteRenderer/Camera2D/Collider2D/Tilemap/RpgActor/RpgBattle/RpgNpc/RpgEnemy deep validators are not ported and are named-rejected (VALIDATION_ERROR, matrix limitation). See docs/g15a/DEEP_VALIDATION_MATRIX.md.',
+    ],
+  },
+  'scene.setSetting': {
+    notes: [
+      'Deep validation: keys "rpg" and "cards" are named-rejected in Rust (VALIDATION_ERROR, matrix limitation) while TS deep-validates the wholesale world replacement. See docs/g15a/DEEP_VALIDATION_MATRIX.md.',
+    ],
+  },
+};
 
 function slicesFor(type: string, ported: boolean): Slice[] {
   if (!ported) return [];
@@ -92,12 +119,15 @@ function buildMatrix(): { matrix: Record<string, unknown>; commands: MatrixComma
   const covered = goldenCoveredTypes();
   const commands: MatrixCommand[] = manifest.commands.map((c) => {
     const ported = portedSet.has(c.type);
+    const extra = COMMAND_NOTES[c.type];
     return {
       type: c.type,
       capability: c.capability,
       status: ported ? 'ported' : 'unported',
       slices: slicesFor(c.type, ported),
       goldenCovered: covered.has(c.type),
+      ...(extra ? { notes: extra.notes } : {}),
+      ...(extra?.additionalGoldenSuites ? { additionalGoldenSuites: extra.additionalGoldenSuites } : {}),
     };
   });
   const matrix = {
@@ -110,6 +140,7 @@ function buildMatrix(): { matrix: Record<string, unknown>; commands: MatrixComma
       portedCount: commands.filter((c) => c.status === 'ported').length,
       unportedCount: commands.filter((c) => c.status === 'unported').length,
       goldenSuite: 'a2-parity',
+      additionalGoldenSuites: ['td050'],
       generator: 'native/tools/command-matrix.mts',
     },
     commands,

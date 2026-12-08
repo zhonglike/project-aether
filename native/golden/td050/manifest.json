@@ -1,0 +1,21 @@
+{
+  "suite": "td050",
+  "generator": "native/tools/golden/generate-td050.mts",
+  "generatorVersion": "1.0.0",
+  "tsBaselineCommit": "6d406561a41f78d45d080ba3bd71836489e25bbd",
+  "generatedAt": "2026-12-08T16:28:38.591Z",
+  "protocolVersion": 1,
+  "sceneFormatVersion": 2,
+  "stepCount": 14,
+  "generatedIdCount": 7,
+  "initialStateHash": "6c2caf9241520a1db18d2cb44815caecb5511e4279af3825b161f6f542cd4a7c",
+  "finalStateHash": "f82ec52d340d72bdac91eafb8c844d832c43d96ea6e7ed592bf1a7f20967c937",
+  "vectorsSha256": "1e41c665cd15e9d9e1dc92bd540128e2c0232875ee175e274a7626dec40e338f",
+  "files": [
+    "manifest.json",
+    "initial-scene.json",
+    "vectors.json",
+    "expected.json"
+  ],
+  "notes": "Generated UUIDs are concrete per generation; --check compares modulo generated ids. The Rust comparator feeds expected.generatedIds into a deterministic UUID generator."
+}

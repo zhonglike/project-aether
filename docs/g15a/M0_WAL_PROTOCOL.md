@@ -1,8 +1,11 @@
 # G15-A 附属规格 — M0/WAL 跨运行时命令与事务协议
 
-状态：设计规格（桥接 #47 已批准为基线），未实现。TS 侧现状引用逐字来自
-`packages/engine-core/src/executor.ts`、`wal.ts`、`commands.ts`、
-`errors.ts`、`serialize.ts`、`hash.ts`（2026-12-08 读代码核对）。
+状态：设计规格（桥接 #47 已批准为基线）；A2 已按本规格实现并经桥接
+#49 验收（Linux PASS WITH ACTIONS），TD-050 修复已落地 §2.2 注入语义。
+TS 侧现状引用逐字来自 `packages/engine-core/src/executor.ts`、`wal.ts`、
+`commands.ts`、`errors.ts`、`serialize.ts`、`hash.ts`（2026-12-08 读代码
+核对，TD-050 于 2026-12-09 复核 executor.ts processSubmit/
+processTransaction/ids.ts）。
 
 ## 1. 适用范围
 
@@ -54,13 +57,56 @@ SubmitResult =
   `INVALID_REVISION`；`baseRevision < historyFloor` → 瞬时拒绝
   `RESYNC_REQUIRED`（不入终局账本）。
 - params canonical 化：命令的 `canonicalize` 步骤（生成 ID 等）
-  在足迹计算前执行，canonical 后 params 入帧并参与指纹。
+  在足迹计算前执行，canonical 后 params 入帧（WAL 记录存 canonical
+  params）；**指纹按注入前原始 params 计算**（见 §2.2/§3，TD-050
+  复核更正：此前「canonical 后参与指纹」表述与 TS 实现不符）。
+
+### 2.2 entity.create 缺省 ID 注入语义（TD-050 定版）
+
+TS 基线（`executor.ts` processSubmit / processTransaction，逐字核对）：
+
+1. **注入条件**：`cmd.type === 'entity.create'` 且
+   `typeof params.entityId !== 'string'`——即 entityId 缺失、null、
+   数字、布尔、对象、数组均注入；空字符串是 string，**不注入**，
+   随后由 `str` 校验以 `VALIDATION_ERROR` 具名拒绝。
+2. **注入时机**：信封校验与 baseRevision 判定之后、`canonicalize`
+   之前（TS 中注入代码紧贴 canonicalize 调用之前），在足迹
+   （footprint）计算之前完成；注入后的 params 成为 canonical
+   params，参与足迹/校验/应用，并写入 WAL 记录
+   （CommitRecord.params / TransactionRecord.commands[].params）。
+3. **指纹口径**：`commandFingerprint` 在提交入口按**原始 params**
+   计算（单命令在 `submit()`、事务每命令在 canonicalCommands 构造
+   时以 `c.params` 原始值计算）；注入不改变指纹。幂等以原始指纹
+   判定：同 commandId + 同原始 payload 重提交返回已记录终局结果、
+   不重执行、不产生第二个实体、ID 不变；同 commandId 改带显式
+   entityId（即便等于已注入值）属异指纹 → `IDEMPOTENCY_KEY_REUSE`。
+4. **重放**：WAL 重放应用记录中的 delta 与 canonical params
+   （entityId 已存在），**不再注入**；恢复重建账本时以记录中指纹
+   为准。崩溃恢复后实体 ID 与提交时注入值逐字一致。
+5. **事务**：事务内每条 entity.create 独立按同一规则注入；
+   TransactionRecord.commands[].params 存注入后 params，
+   commands[].fingerprint 按各自原始 params。
+6. **UUID 来源**：TS `newUuid()`（ids.ts）优先
+   `crypto.randomUUID()`（密码学随机），无该 API 的环境回退
+   `Math.random` 拼 v4（**非密码学**，代码注释明示）。Rust 实现：
+   OS 随机源 `/dev/urandom` 读 16 字节置 v4 位；熵源失败时
+   **fail-closed** 以瞬时 `PERSISTENCE_FAULT` 拒绝（不入账本、
+   不写 WAL、熵源恢复后同 commandId 可重试），不以时间+计数等
+   非密码学来源冒充随机——这是与 TS fallback 的有意差异（拒绝
+   优于降级随机质量），TS 侧该路径永不失败。生成器可注入，
+   金标以确定性生成器喂 TS 捕获的 ID 序列逐字对照
+   （`native/golden/td050/`）。
+7. **显式 ID**：字符串 entityId 原样保留；与既有实体（含此前
+   注入生成的实体）冲突 → `ENTITY_EXISTS`（双侧一致）。
 
 ## 3. 指纹与幂等
 
 - `commandFingerprint(actor, type, params, preconditions)` 与
   `transactionFingerprint(actor, commands)` 的 Rust 等价实现，
   输出逐字相等（L0 向量锁定，含浮点格式化边界 R-06）。
+  指纹的 params 入参恒为**提交时原始 params**（§2.2 第 3 条）；
+  Rust 实现经 TD-050 复核与 TS 一致（submit/submit_transaction
+  在 canonicalize 之前计算指纹），td050 金标以记录指纹逐字锁定。
 - 终局账本：commandId → (fingerprint, SubmitResult)。同 id 同
   指纹 → 返回账本终局结果（不重执行）；同 id 异指纹 →
   `IDEMPOTENCY_KEY_REUSE`。在途同 id 异指纹同判。

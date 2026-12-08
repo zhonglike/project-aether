@@ -21,8 +21,8 @@ pub mod racing;
 pub mod wal;
 
 pub use executor::{
-    command_fingerprint, transaction_fingerprint, Executor, MemoryWalWriter, PermissionState,
-    WalAppendError, WalWriter,
+    command_fingerprint, format_uuid_v4, os_random_uuid, replay_records, transaction_fingerprint,
+    Executor, MemoryWalWriter, PermissionState, UuidGenerator, WalAppendError, WalWriter,
 };
 pub use wal::{
     compute_record_hash, encode_frame, excise_frames, scan_wal, truncate_tail, FileWalWriter,

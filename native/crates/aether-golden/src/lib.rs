@@ -331,6 +331,629 @@ pub fn run_parity_suite(dir: &Path) -> Value {
     })
 }
 
+fn hex_decode(s: &str) -> Option<Vec<u8>> {
+    if !s.len().is_multiple_of(2) {
+        return None;
+    }
+    (0..s.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(&s[i..i + 2], 16).ok())
+        .collect()
+}
+
+fn td050_temp_dir(tag: &str) -> std::path::PathBuf {
+    let base = std::env::var("TMPDIR").unwrap_or_else(|_| "/tmp".into());
+    let dir =
+        std::path::PathBuf::from(base).join(format!("aether-td050-{tag}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("td050 temp dir");
+    dir
+}
+
+/// TD-050 金标包比对（桥接 #49 三项）：缺省 ID 注入语义（新鲜提交 +
+/// WAL 重放 + 崩溃恢复）、浮点解析三一致向量、孤代理边界。
+pub fn run_td050_suite(dir: &Path) -> Value {
+    use aether_authority::checkpoint::SceneStore;
+    use aether_authority::wal::{scan_wal, segment_name as wal_segment_name, ScanAnchor};
+    use aether_authority::{err, replay_records, AetherError};
+    use std::cell::Cell;
+    use std::collections::VecDeque;
+    use std::rc::Rc;
+
+    let mut diffs: Vec<Value> = Vec::new();
+    let mut diff = |id: &str, field: &str, expected: Value, actual: Value| {
+        diffs.push(json!({"id": id, "field": field, "expected": expected, "actual": actual}));
+    };
+    let initial = match read_json(&dir.join("initial-scene.json")) {
+        Ok(v) => v,
+        Err(e) => return json!({"pass": false, "fatal": e, "diffs": []}),
+    };
+    let vectors = match read_json(&dir.join("vectors.json")) {
+        Ok(v) => v,
+        Err(e) => return json!({"pass": false, "fatal": e, "diffs": []}),
+    };
+    let expected = read_json(&dir.join("expected.json")).unwrap_or(Value::Null);
+    let generated_ids: Vec<String> = expected
+        .get("generatedIds")
+        .and_then(|v| v.as_array())
+        .map(|a| {
+            a.iter()
+                .filter_map(|x| x.as_str().map(|s| s.to_string()))
+                .collect()
+        })
+        .unwrap_or_default();
+
+    // ---- TD-050(1) 浮点向量：解析→canonical→哈希三一致 ----
+    let mut float_pass = 0u64;
+    let mut float_total = 0u64;
+    if let Some(arr) = vectors.get("floatVectors").and_then(|v| v.as_array()) {
+        for f in arr {
+            float_total += 1;
+            let name = f.get("name").and_then(|v| v.as_str()).unwrap_or("?");
+            let input = f.get("inputJson").and_then(|v| v.as_str()).unwrap_or("");
+            let want = f.get("canonical").and_then(|v| v.as_str()).unwrap_or("");
+            let want_sha = f.get("sha256").and_then(|v| v.as_str()).unwrap_or("");
+            let mut ok = true;
+            match canonical_stringify_json_text(input) {
+                Ok(got) if got == want => {}
+                Ok(got) => {
+                    diff(name, "textCanonical", json!(want), json!(got));
+                    ok = false;
+                }
+                Err(e) => {
+                    diff(
+                        name,
+                        "textCanonical",
+                        json!(want),
+                        json!(format!("Err: {e}")),
+                    );
+                    ok = false;
+                }
+            }
+            if sha256_hex(want.as_bytes()) != want_sha {
+                diff(
+                    name,
+                    "sha256OfCanonical",
+                    json!(want_sha),
+                    json!(sha256_hex(want.as_bytes())),
+                );
+                ok = false;
+            }
+            match aether_core_types::parse_json(input) {
+                Ok(value) => {
+                    if canonical_stringify(&value) != want {
+                        diff(
+                            name,
+                            "valueCanonical",
+                            json!(want),
+                            json!(canonical_stringify(&value)),
+                        );
+                        ok = false;
+                    }
+                    if state_hash(&value) != want_sha {
+                        diff(
+                            name,
+                            "valueHash",
+                            json!(want_sha),
+                            json!(state_hash(&value)),
+                        );
+                        ok = false;
+                    }
+                    if let Some(bits) = f.get("bits").and_then(|v| v.as_str()) {
+                        let want_bits =
+                            u64::from_str_radix(bits.trim_start_matches("0x"), 16).unwrap_or(0);
+                        let got_bits = value.as_f64().map(|x| x.to_bits());
+                        if got_bits != Some(want_bits) {
+                            diff(
+                                name,
+                                "bits",
+                                json!(bits),
+                                json!(got_bits.map(|b| format!("{b:#x}"))),
+                            );
+                            ok = false;
+                        }
+                    }
+                    if f.get("overflow").and_then(|v| v.as_bool()) == Some(true) && !value.is_null()
+                    {
+                        diff(name, "overflowMapsToNull", json!("null"), value.clone());
+                        ok = false;
+                    }
+                }
+                Err(e) => {
+                    diff(name, "valueParse", json!(want), json!(format!("Err: {e}")));
+                    ok = false;
+                }
+            }
+            if ok {
+                float_pass += 1;
+            }
+        }
+    }
+    let mut rejected_pass = 0u64;
+    let mut rejected_total = 0u64;
+    if let Some(arr) = vectors
+        .get("floatRejectedVectors")
+        .and_then(|v| v.as_array())
+    {
+        for f in arr {
+            rejected_total += 1;
+            let name = f.get("name").and_then(|v| v.as_str()).unwrap_or("?");
+            let input = f.get("inputJson").and_then(|v| v.as_str()).unwrap_or("");
+            let text_err = canonical_stringify_json_text(input).is_err();
+            let value_err = aether_core_types::parse_json(input).is_err();
+            if text_err && value_err {
+                rejected_pass += 1;
+            } else {
+                diff(
+                    name,
+                    "parseRejection",
+                    json!("both Err"),
+                    json!({"textErr": text_err, "valueErr": value_err}),
+                );
+            }
+        }
+    }
+    let mut bits_pass = 0u64;
+    let mut bits_total = 0u64;
+    if let Some(arr) = vectors.get("floatBitsVectors").and_then(|v| v.as_array()) {
+        for f in arr {
+            bits_total += 1;
+            let name = f.get("name").and_then(|v| v.as_str()).unwrap_or("?");
+            let bits = f.get("inputBits").and_then(|v| v.as_str()).unwrap_or("0x0");
+            let want = f.get("canonical").and_then(|v| v.as_str()).unwrap_or("");
+            let want_sha = f.get("sha256").and_then(|v| v.as_str()).unwrap_or("");
+            let n = u64::from_str_radix(bits.trim_start_matches("0x"), 16).unwrap_or(0);
+            let got = js_number_to_string(f64::from_bits(n));
+            let mut ok = got == want && sha256_hex(got.as_bytes()) == want_sha;
+            if got != want {
+                diff(name, "bitsCanonical", json!(want), json!(got));
+                ok = false;
+            }
+            // 有限值：canonical 文本再解析须稳定（往返）
+            if f64::from_bits(n).is_finite() {
+                match canonical_stringify_json_text(&got) {
+                    Ok(round) if round == want => {}
+                    other => {
+                        diff(
+                            name,
+                            "bitsRoundTrip",
+                            json!(want),
+                            json!(format!("{other:?}")),
+                        );
+                        ok = false;
+                    }
+                }
+            }
+            if ok {
+                bits_pass += 1;
+            }
+        }
+    }
+
+    // ---- TD-050(4) 孤代理边界 ----
+    let mut surr_pass = 0u64;
+    let mut surr_total = 0u64;
+    if let Some(arr) = vectors.get("surrogateVectors").and_then(|v| v.as_array()) {
+        for s in arr {
+            surr_total += 1;
+            let name = s.get("name").and_then(|v| v.as_str()).unwrap_or("?");
+            let input = s.get("inputJson").and_then(|v| v.as_str()).unwrap_or("");
+            let want = s.get("canonical").and_then(|v| v.as_str()).unwrap_or("");
+            let want_sha = s.get("sha256").and_then(|v| v.as_str()).unwrap_or("");
+            let mut ok = true;
+            match canonical_stringify_json_text(input) {
+                Ok(got) if got == want && sha256_hex(got.as_bytes()) == want_sha => {}
+                Ok(got) => {
+                    diff(name, "textCanonical", json!(want), json!(got));
+                    ok = false;
+                }
+                Err(e) => {
+                    diff(
+                        name,
+                        "textCanonical",
+                        json!(want),
+                        json!(format!("Err: {e}")),
+                    );
+                    ok = false;
+                }
+            }
+            if name.contains("validPair") {
+                match aether_core_types::parse_json(input) {
+                    Ok(value) if canonical_stringify(&value) == want => {}
+                    other => {
+                        diff(
+                            name,
+                            "valueParseValidPair",
+                            json!(want),
+                            json!(format!("{other:?}")),
+                        );
+                        ok = false;
+                    }
+                }
+            } else {
+                match aether_core_types::parse_json(input) {
+                    Err(e) if e.contains("lone surrogate") => {}
+                    other => {
+                        diff(
+                            name,
+                            "valueParseFailClosed",
+                            json!("Err lone surrogate"),
+                            json!(format!("{other:?}")),
+                        );
+                        ok = false;
+                    }
+                }
+            }
+            if ok {
+                surr_pass += 1;
+            }
+        }
+    }
+    // TS 编码的含孤代理 WAL 帧：Rust 扫描须 fail-closed（CORRUPTED_RECORD，零帧接受）
+    let mut wal_surr_ok = false;
+    if let Some(w) = vectors.get("walSurrogateVector") {
+        let frame_hex = w.get("frameHex").and_then(|v| v.as_str()).unwrap_or("");
+        match hex_decode(frame_hex) {
+            Some(bytes) => {
+                let wdir = td050_temp_dir("walsurr");
+                std::fs::write(wdir.join(wal_segment_name(0)), &bytes).expect("write segment");
+                let scan = scan_wal(
+                    &wdir,
+                    &ScanAnchor {
+                        segment_id: 0,
+                        offset: 0,
+                        next_log_seq: 1,
+                        prev_hash: GENESIS_HASH.to_string(),
+                        epoch_floor: 0,
+                    },
+                );
+                let class = scan
+                    .corruption
+                    .as_ref()
+                    .map(|c| c.class.clone())
+                    .unwrap_or_default();
+                if class == "CORRUPTED_RECORD" && scan.frames.is_empty() {
+                    wal_surr_ok = true;
+                } else {
+                    diff(
+                        "walSurrogate",
+                        "scanClass",
+                        json!("CORRUPTED_RECORD + 0 frames"),
+                        json!({"class": class, "frames": scan.frames.len()}),
+                    );
+                }
+                let _ = std::fs::remove_dir_all(&wdir);
+            }
+            None => diff(
+                "walSurrogate",
+                "frameHex",
+                json!("hex"),
+                json!("undecodable"),
+            ),
+        }
+    }
+
+    // ---- TD-050(2) 步骤：新鲜提交（确定性生成器喂 TS 捕获的 ID 序列） ----
+    let grants = vectors.get("actors").cloned();
+    let steps_arr: Vec<Value> = vectors
+        .get("steps")
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default();
+    let mut ex = Executor::with_grants(initial.clone(), MemoryWalWriter::new(), grants.as_ref());
+    let gen_calls = Rc::new(Cell::new(0usize));
+    {
+        let counter = gen_calls.clone();
+        let mut queue: VecDeque<String> = generated_ids.iter().cloned().collect();
+        ex.set_uuid_generator(move || {
+            counter.set(counter.get() + 1);
+            queue.pop_front().ok_or_else(|| {
+                AetherError::new(err::PERSISTENCE_FAULT, "td050 golden: uuid queue exhausted")
+            })
+        });
+    }
+    let mut steps_pass = 0u64;
+    let mut steps_total = 0u64;
+    for step in &steps_arr {
+        steps_total += 1;
+        let id = step.get("id").and_then(|v| v.as_str()).unwrap_or("?");
+        let kind = step
+            .get("kind")
+            .and_then(|v| v.as_str())
+            .unwrap_or("command");
+        let envelope = step.get("envelope").cloned().unwrap_or(Value::Null);
+        let want_result = step.get("result").cloned().unwrap_or(Value::Null);
+        let wal_before = ex.wal().records.len();
+        let got_result = if kind == "transaction" {
+            ex.submit_transaction(&envelope)
+        } else {
+            ex.submit(&envelope)
+        };
+        let mut step_ok = true;
+        let gv = result_view(&got_result);
+        for field in ["status", "code", "rebased"] {
+            let want = want_result.get(field).cloned().unwrap_or(Value::Null);
+            let got = gv.get(field).cloned().unwrap_or(Value::Null);
+            if canonical_stringify(&want) != canonical_stringify(&got) {
+                diff(id, field, want, got);
+                step_ok = false;
+            }
+        }
+        if let Some(want_rev) = step.get("revisionAfter") {
+            if canonical_stringify(want_rev) != canonical_stringify(&json!(ex.revision())) {
+                diff(id, "revisionAfter", want_rev.clone(), json!(ex.revision()));
+                step_ok = false;
+            }
+        }
+        if let Some(want_hash) = step.get("resultingStateHash").and_then(|v| v.as_str()) {
+            if ex.state_hash() != want_hash {
+                diff(
+                    id,
+                    "resultingStateHash",
+                    json!(want_hash),
+                    json!(ex.state_hash()),
+                );
+                step_ok = false;
+            }
+        }
+        // WAL 记录逐字段对照（params/fingerprint/resultingStateHash 为 TD-050 实质）
+        let ts_records = step
+            .get("walRecords")
+            .and_then(|v| v.as_array())
+            .cloned()
+            .unwrap_or_default();
+        let rust_records: Vec<Value> = ex.wal().records[wal_before..].to_vec();
+        if ts_records.len() != rust_records.len() {
+            diff(
+                id,
+                "walRecordCount",
+                json!(ts_records.len()),
+                json!(rust_records.len()),
+            );
+            step_ok = false;
+        } else {
+            for (i, (ts_rec, rust_rec)) in ts_records.iter().zip(rust_records.iter()).enumerate() {
+                for field in [
+                    "kind",
+                    "commandId",
+                    "transactionId",
+                    "code",
+                    "fingerprint",
+                    "resultingStateHash",
+                    "revision",
+                ] {
+                    let want = ts_rec.get(field).cloned().unwrap_or(Value::Null);
+                    let got = rust_rec.get(field).cloned().unwrap_or(Value::Null);
+                    if canonical_stringify(&want) != canonical_stringify(&got) {
+                        diff(id, &format!("wal[{i}].{field}"), want, got);
+                        step_ok = false;
+                    }
+                }
+                // params：commit 存 canonical params；transaction 存 canonicalCommands
+                let ts_params =
+                    if ts_rec.get("kind").and_then(|v| v.as_str()) == Some("transaction") {
+                        ts_rec.get("commands").cloned().unwrap_or(Value::Null)
+                    } else {
+                        ts_rec.get("params").cloned().unwrap_or(Value::Null)
+                    };
+                let rust_params =
+                    if rust_rec.get("kind").and_then(|v| v.as_str()) == Some("transaction") {
+                        rust_rec.get("commands").cloned().unwrap_or(Value::Null)
+                    } else {
+                        rust_rec.get("params").cloned().unwrap_or(Value::Null)
+                    };
+                if canonical_stringify(&ts_params) != canonical_stringify(&rust_params) {
+                    diff(id, &format!("wal[{i}].params"), ts_params, rust_params);
+                    step_ok = false;
+                }
+            }
+        }
+        if let Some(gen_id) = step.get("generatedId").and_then(|v| v.as_str()) {
+            if ex.state()["entities"].get(gen_id).is_none() {
+                diff(id, "generatedEntityExists", json!(gen_id), json!("missing"));
+                step_ok = false;
+            }
+        }
+        if step_ok {
+            steps_pass += 1;
+        }
+    }
+    if gen_calls.get() != generated_ids.len() {
+        diff(
+            "steps",
+            "uuidGeneratorCalls",
+            json!(generated_ids.len()),
+            json!(gen_calls.get()),
+        );
+    }
+
+    // ---- TD-050(2) WAL 重放：TS 记录 → Rust 重放，哈希逐字一致且不重注入 ----
+    let mut replay_ok = false;
+    {
+        let mut all_records: Vec<Value> = Vec::new();
+        for step in &steps_arr {
+            if let Some(recs) = step.get("walRecords").and_then(|v| v.as_array()) {
+                all_records.extend(recs.iter().cloned());
+            }
+        }
+        let replayed = replay_records(&initial, &all_records);
+        let want_final = expected
+            .get("finalStateHash")
+            .and_then(|v| v.as_str())
+            .unwrap_or("");
+        let want_rev = expected
+            .get("finalRevision")
+            .and_then(|v| v.as_f64())
+            .map(|f| f as u64)
+            .unwrap_or(0);
+        if state_hash(&replayed) == want_final {
+            replay_ok = true;
+        } else {
+            diff(
+                "replay",
+                "finalStateHash",
+                json!(want_final),
+                json!(state_hash(&replayed)),
+            );
+        }
+        // 恢复后重提交首步与事务步：账本命中，生成器零调用
+        let mut restored =
+            Executor::with_grants(initial.clone(), MemoryWalWriter::new(), grants.as_ref());
+        let restore_calls = Rc::new(Cell::new(0usize));
+        {
+            let counter = restore_calls.clone();
+            restored.set_uuid_generator(move || {
+                counter.set(counter.get() + 1);
+                Err(AetherError::new(
+                    err::PERSISTENCE_FAULT,
+                    "generator must not run during replay",
+                ))
+            });
+        }
+        restored.restore_from_records(replayed, want_rev, &all_records, None);
+        if let Some(first) = steps_arr.first() {
+            let env0 = first.get("envelope").cloned().unwrap_or(Value::Null);
+            let r = restored.submit(&env0);
+            if r.get("status").and_then(|v| v.as_str()) != Some("committed")
+                || restored.revision() != want_rev
+            {
+                diff(
+                    "replay",
+                    "resubmitAfterRestore",
+                    json!("committed, revision unchanged"),
+                    r,
+                );
+                replay_ok = false;
+            }
+        }
+        if restore_calls.get() != 0 {
+            diff(
+                "replay",
+                "generatorCallsDuringRestore",
+                json!(0),
+                json!(restore_calls.get()),
+            );
+            replay_ok = false;
+        }
+    }
+
+    // ---- TD-050(2) 崩溃恢复：SceneStore 落盘 → 丢弃执行器 → 重开恢复 ----
+    let mut crash_ok = false;
+    {
+        let cdir = td050_temp_dir("crash");
+        let hash_before;
+        {
+            let mut store = SceneStore::new(&cdir);
+            match store.create(&initial) {
+                Ok(()) => {}
+                Err(e) => diff(
+                    "crash",
+                    "storeCreate",
+                    json!("ok"),
+                    json!(e.message.clone()),
+                ),
+            }
+            let mut cex = Executor::with_grants(initial.clone(), store, grants.as_ref());
+            let mut queue: VecDeque<String> = generated_ids.iter().cloned().collect();
+            cex.set_uuid_generator(move || {
+                queue.pop_front().ok_or_else(|| {
+                    AetherError::new(err::PERSISTENCE_FAULT, "td050 crash: uuid queue exhausted")
+                })
+            });
+            // 提交首步（缺省 ID）与显式 ID 步（t005）
+            for idx in [0usize, 4usize] {
+                if let Some(step) = steps_arr.get(idx) {
+                    let env = step.get("envelope").cloned().unwrap_or(Value::Null);
+                    let r = cex.submit(&env);
+                    if r.get("status").and_then(|v| v.as_str()) != Some("committed") {
+                        diff("crash", "submitBeforeCrash", json!("committed"), r);
+                    }
+                }
+            }
+            hash_before = cex.state_hash();
+            // cex/store 在此丢弃：模拟进程崩溃（SIGKILL 变体见 boundary 测试）
+        }
+        let mut store2 = SceneStore::new(&cdir);
+        match store2.load() {
+            Ok(Some(loaded)) => {
+                let gen0 = generated_ids.first().cloned().unwrap_or_default();
+                let id_ok = loaded.state["entities"].get(&gen0).is_some()
+                    && loaded.state["entities"].get("explicit-1").is_some();
+                let hash_ok = state_hash(&loaded.state) == hash_before;
+                let records = loaded.records.clone();
+                let revision = loaded.revision;
+                let mut rex = Executor::with_grants(loaded.state.clone(), store2, grants.as_ref());
+                rex.restore_from_records(
+                    loaded.state.clone(),
+                    revision,
+                    &records,
+                    loaded.executor_state.as_ref(),
+                );
+                let env0 = steps_arr
+                    .first()
+                    .and_then(|s| s.get("envelope"))
+                    .cloned()
+                    .unwrap_or(Value::Null);
+                let r = rex.submit(&env0);
+                let resubmit_ok = r.get("status").and_then(|v| v.as_str()) == Some("committed")
+                    && rex.revision() == revision
+                    && rex.state()["entities"]
+                        .as_object()
+                        .map(|m| m.len())
+                        .unwrap_or(0)
+                        == loaded.state["entities"]
+                            .as_object()
+                            .map(|m| m.len())
+                            .unwrap_or(0);
+                crash_ok = id_ok && hash_ok && resubmit_ok;
+                if !id_ok {
+                    diff(
+                        "crash",
+                        "entityIdsAfterRecovery",
+                        json!(gen0),
+                        json!("missing"),
+                    );
+                }
+                if !hash_ok {
+                    diff(
+                        "crash",
+                        "hashAfterRecovery",
+                        json!(hash_before),
+                        json!(state_hash(&loaded.state)),
+                    );
+                }
+                if !resubmit_ok {
+                    diff(
+                        "crash",
+                        "resubmitAfterRecovery",
+                        json!("committed, no second entity"),
+                        r,
+                    );
+                }
+            }
+            Ok(None) => diff("crash", "storeLoad", json!("Some"), json!("None")),
+            Err(e) => diff("crash", "storeLoad", json!("Ok"), json!(e.message.clone())),
+        }
+        let _ = std::fs::remove_dir_all(&cdir);
+    }
+
+    json!({
+        "suite": "td050",
+        "pass": diffs.is_empty(),
+        "float": {"pass": float_pass, "total": float_total},
+        "floatRejected": {"pass": rejected_pass, "total": rejected_total},
+        "floatBits": {"pass": bits_pass, "total": bits_total},
+        "surrogate": {"pass": surr_pass, "total": surr_total},
+        "walSurrogateFailClosed": wal_surr_ok,
+        "steps": {"pass": steps_pass, "total": steps_total},
+        "replayNoReinject": replay_ok,
+        "crashRecovery": crash_ok,
+        "finalRevision": ex.revision(),
+        "finalStateHash": ex.state_hash(),
+        "diffs": diffs,
+    })
+}
+
 /// 写比对报告到指定路径（证据落盘）。
 pub fn write_report(dir: &Path, out: &Path) -> Result<Value, String> {
     let report = run_parity_suite(dir);
@@ -361,6 +984,25 @@ mod tests {
     }
 
     #[test]
+    fn nat_td050_default_id_float_surrogate_suite() {
+        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../golden/td050");
+        let report = run_td050_suite(&dir);
+        if report["pass"] != json!(true) {
+            let diffs = report["diffs"].as_array().cloned().unwrap_or_default();
+            for d in diffs.iter().take(20) {
+                eprintln!("DIFF {}", serde_json::to_string(d).unwrap_or_default());
+            }
+            panic!("td050 suite failed with {} diffs", diffs.len());
+        }
+        assert_eq!(report["steps"]["pass"], report["steps"]["total"]);
+        assert_eq!(report["float"]["pass"], report["float"]["total"]);
+        assert_eq!(report["surrogate"]["pass"], report["surrogate"]["total"]);
+        assert_eq!(report["walSurrogateFailClosed"], json!(true));
+        assert_eq!(report["replayNoReinject"], json!(true));
+        assert_eq!(report["crashRecovery"], json!(true));
+    }
+
+    #[test]
     fn nat_l2_10_tampered_expectation_fails_and_locates() {
         let src = suite_dir();
         let base = std::env::var("TMPDIR").unwrap_or_else(|_| "/tmp".into());
@@ -375,9 +1017,11 @@ mod tests {
         ] {
             std::fs::copy(src.join(f), dst.join(f)).unwrap();
         }
-        let mut expected: Value =
-            serde_json::from_str(&std::fs::read_to_string(dst.join("expected.json")).unwrap())
-                .unwrap();
+        // TD-050(1)：权威/金标路径禁止 serde_json 文本解析，统一走 parse_json
+        let mut expected: Value = aether_core_types::parse_json(
+            &std::fs::read_to_string(dst.join("expected.json")).unwrap(),
+        )
+        .unwrap();
         let orig = expected["finalStateHash"].as_str().unwrap().to_string();
         let tampered = format!("0{}", &orig[1..]);
         expected["finalStateHash"] = json!(tampered);

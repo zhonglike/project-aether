@@ -14,12 +14,23 @@ run cargo fmt --all -- --check
 run cargo clippy --workspace --all-targets -- -D warnings
 run cargo test --workspace --offline
 run python3 tools/check-deps.py
+# TD-050(1) 权威路径解析禁令：serde_json 文本解析对部分长尾数差 1 ulp，
+# 权威/金标路径的 JSON 文本入口必须走 aether-core-types parse_json
+# （JS 语义正确舍入）。grep 守卫：crates 源码不得出现 serde_json 文本解析入口。
+echo "== TD-050(1) serde_json text-parse ban (authoritative paths)"
+if grep -rn "serde_json::from_str\|serde_json::from_slice\|serde_json::from_reader" crates --include='*.rs'; then
+  echo "serde_json text-parse ban: FAIL (use aether_core_types::parse_json)"
+  fail=1
+else
+  echo "serde_json text-parse ban: PASS (no serde_json::from_str/from_slice/from_reader in crates/)"
+fi
 if command -v cargo-audit >/dev/null 2>&1; then run cargo audit; else echo "cargo-audit: NOT INSTALLED (see A1 report; alternative: cargo tree + lockfile review)"; fi
 # R-11 协议漂移防护：TS 协议表面 vs Rust（拒绝码/命令类型/哈希常量/矩阵/金标）。
 if [ -x ../node_modules/.bin/tsx ]; then
   run ../node_modules/.bin/tsx tools/drift-check.mts
   run ../node_modules/.bin/tsx tools/command-matrix.mts --check
   run ../node_modules/.bin/tsx tools/golden/generate.mts --check
+  run ../node_modules/.bin/tsx tools/golden/generate-td050.mts --check
 else
   echo "tsx: NOT INSTALLED (drift checks skipped; install workspace deps to enable)"
   fail=1
