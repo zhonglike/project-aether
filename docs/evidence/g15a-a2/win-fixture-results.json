@@ -1,0 +1,34 @@
+{
+    "fixture":  "g15a-a2-win-fixture",
+    "platform":  "win32",
+    "os":  "Microsoft Windows NT 10.0.26100.0",
+    "powershell":  "5.1.26100.33822",
+    "user":  "zhonglike",
+    "at":  "2026-12-08T19:20:22.5625868Z",
+    "tests":  {
+                  "F1":  {
+                             "status":  "PASS",
+                             "detail":  "ACL grants only current user S-1-5-21-1422049552-555938886-447641398-500; rules: S-1-5-21-1422049552-555938886-447641398-500|Allow|FullControl;OWNER:S-1-5-32-544"
+                         },
+                  "F2":  {
+                             "status":  "PARTIAL",
+                             "detail":  "pipe created with PIPE_REJECT_REMOTE_CLIENTS and local creation path OK; true remote-client rejection requires a second machine: from another PC run [IO.File]::Open(\"\\\\\u003cthis-pc\u003e\\pipe\\\u003cname\u003e\",...) and confirm ERROR_ACCESS_DENIED / pipe not found, then upgrade to PASS"
+                         },
+                  "F3":  {
+                             "status":  "PASS",
+                             "detail":  "second locker refused cross-process: Exception calling \"Lock\" with \"2\" argument(s): \"The process cannot access the file because another process has locked a portion of the file.\r\n\""
+                         },
+                  "F4":  {
+                             "status":  "PASS",
+                             "detail":  "lock released on holder force-kill; successor acquired"
+                         },
+                  "F5":  {
+                             "status":  "PASS",
+                             "detail":  "epoch 1 -\u003e 2; stale holder verify=false, stale append wrote zero bytes"
+                         },
+                  "F6":  {
+                             "status":  "PARTIAL",
+                             "detail":  "clock offsets (+/-1h, +/-1d) do not change fence verdicts; sleep/resume still NOT_VERIFIED: put the PC to sleep with holder 2 running, wake it, confirm holder 2 still verifies and a stale holder 1 append is still refused, then upgrade to PASS"
+                         }
+              }
+}
