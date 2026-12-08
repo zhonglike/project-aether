@@ -1,0 +1,201 @@
+{
+  "step": "TD-010 step4 engine walLockMechanism",
+  "checks": {
+    "health": {
+      "code": 200,
+      "body": {
+        "ok": true,
+        "service": "aether-backend"
+      }
+    },
+    "open1": {
+      "code": 200,
+      "status": {
+        "hostInstanceId": "35d4b8b4-cc2a-4d29-8b3f-02627d41e54a",
+        "fencingEpoch": 1,
+        "lockMechanism": "oxcl-fallback",
+        "walLockMechanism": "win32-lockfile",
+        "walHelperPid": 10280,
+        "revision": 0,
+        "stateHash": "ca0d1d6444710f6c852e638e161eb84b6d285045d019917aa78dc06b2b4a06f7",
+        "writeBlocked": false,
+        "writeBlockedReason": "",
+        "permissions": {
+          "epoch": 0,
+          "grants": {
+            "owner": [
+              "scene.edit",
+              "scene.force-undo",
+              "scene.admin"
+            ]
+          }
+        },
+        "sceneId": "85ab7a3f4c37",
+        "multiplayer": {
+          "running": false,
+          "sceneId": "85ab7a3f4c37",
+          "revision": 0,
+          "fencingEpoch": 1
+        }
+      }
+    },
+    "mechanism_win32_lockfile": true,
+    "helper_alive": true,
+    "create1": {
+      "code": 200,
+      "result": {
+        "status": "committed",
+        "revision": 1,
+        "commandId": "td010-step4-1"
+      }
+    },
+    "status_after_create": {
+      "code": 200,
+      "status": {
+        "hostInstanceId": "35d4b8b4-cc2a-4d29-8b3f-02627d41e54a",
+        "fencingEpoch": 1,
+        "lockMechanism": "oxcl-fallback",
+        "walLockMechanism": "win32-lockfile",
+        "walHelperPid": 10280,
+        "revision": 1,
+        "stateHash": "9305b72a9ee3a78b333d443ae8da7679367dbdf32ed528519023082af6c93389",
+        "writeBlocked": false,
+        "writeBlockedReason": "",
+        "permissions": {
+          "epoch": 0,
+          "grants": {
+            "owner": [
+              "scene.edit",
+              "scene.force-undo",
+              "scene.admin"
+            ]
+          }
+        },
+        "sceneId": "85ab7a3f4c37",
+        "multiplayer": {
+          "running": false,
+          "sceneId": "85ab7a3f4c37",
+          "revision": 1,
+          "fencingEpoch": 1
+        }
+      }
+    },
+    "helper_dead_after_kill": true,
+    "create_after_helper_kill": {
+      "code": 200,
+      "result": {
+        "status": "rejected",
+        "code": "AUTHORITY_LOCK_LOST",
+        "message": "authority lock lost during commit; not committed",
+        "commandId": "td010-step4-2"
+      }
+    },
+    "write_rejected_after_helper_death": true,
+    "status_after_kill": {
+      "code": 200,
+      "status": {
+        "hostInstanceId": "35d4b8b4-cc2a-4d29-8b3f-02627d41e54a",
+        "fencingEpoch": 1,
+        "lockMechanism": "oxcl-fallback",
+        "walLockMechanism": "win32-lockfile",
+        "walHelperPid": 10280,
+        "revision": 1,
+        "stateHash": "9305b72a9ee3a78b333d443ae8da7679367dbdf32ed528519023082af6c93389",
+        "writeBlocked": true,
+        "writeBlockedReason": "authority lock lost during commit",
+        "permissions": {
+          "epoch": 0,
+          "grants": {
+            "owner": [
+              "scene.edit",
+              "scene.force-undo",
+              "scene.admin"
+            ]
+          }
+        },
+        "sceneId": "85ab7a3f4c37",
+        "multiplayer": {
+          "running": false,
+          "sceneId": "85ab7a3f4c37",
+          "revision": 1,
+          "fencingEpoch": 1
+        }
+      }
+    },
+    "close": {
+      "code": 200,
+      "result": {
+        "closed": true
+      }
+    },
+    "reopen": {
+      "code": 200,
+      "status": {
+        "hostInstanceId": "4cfa8849-5026-4d6b-b1fb-8ecb2f5a7b70",
+        "fencingEpoch": 2,
+        "lockMechanism": "oxcl-fallback",
+        "walLockMechanism": "win32-lockfile",
+        "walHelperPid": 5372,
+        "revision": 1,
+        "stateHash": "9305b72a9ee3a78b333d443ae8da7679367dbdf32ed528519023082af6c93389",
+        "writeBlocked": false,
+        "writeBlockedReason": "",
+        "permissions": {
+          "epoch": 0,
+          "grants": {
+            "owner": [
+              "scene.edit",
+              "scene.force-undo",
+              "scene.admin"
+            ]
+          }
+        },
+        "sceneId": "85ab7a3f4c37",
+        "multiplayer": {
+          "running": false,
+          "sceneId": "85ab7a3f4c37",
+          "revision": 1,
+          "fencingEpoch": 2
+        }
+      }
+    },
+    "mechanism_after_reopen": true,
+    "epoch_incremented": true,
+    "hash_continuity": true,
+    "create_after_restart": {
+      "code": 200,
+      "result": {
+        "status": "committed",
+        "revision": 2,
+        "commandId": "td010-step4-3"
+      }
+    },
+    "entities_after_restart": [
+      "Step4Entity",
+      "AfterRestart"
+    ],
+    "step4_entity_present": true,
+    "rejected_entity_absent": true
+  },
+  "log": [
+    "health: 200 {'ok': True, 'service': 'aether-backend'}",
+    "session code=200 actor=owner",
+    "project: 200 {'id': 'fa82a7d03d04', 'name': 'TD010-Step4'}",
+    "scene: 200 {'id': '85ab7a3f4c37', 'projectId': 'fa82a7d03d04', 'name': 'Step4Scene'}",
+    "open status: 200 {\"hostInstanceId\": \"35d4b8b4-cc2a-4d29-8b3f-02627d41e54a\", \"fencingEpoch\": 1, \"lockMechanism\": \"oxcl-fallback\", \"walLockMechanism\": \"win32-lockfile\", \"walHelperPid\": 10280, \"revision\": 0, \"stateHash\": \"ca0d1d6444710f6c852e638e161eb84b6d285045d019917aa78dc06b2b4a06f7\", \"writeBlocked\": false, \"writeBlockedReason\": \"\", \"permissions\": {\"epoch\": 0, \"grants\": {\"owner\": [\"scene.edit\", \"scene.force-undo\", \"scene.admin\"]}}, \"sceneId\": \"85ab7a3f4c37\", \"multiplayer\": {\"running\": false, \"sceneId\": \"85ab7a3f4c37\", \"revision\": 0, \"fencingEpoch\": 1}}",
+    "walLockMechanism=win32-lockfile walHelperPid=10280 alive=True epoch=1 lockMechanism=oxcl-fallback",
+    "entity.create #1: 200 {\"status\": \"committed\", \"revision\": 1, \"commandId\": \"td010-step4-1\"}",
+    "status after create: rev=1 hash=9305b72a9ee3a78b333d443ae8da7679367dbdf32ed528519023082af6c93389 mech=win32-lockfile",
+    "killing helper pid=10280",
+    "entity.create after helper kill: 200 {\"status\": \"rejected\", \"code\": \"AUTHORITY_LOCK_LOST\", \"message\": \"authority lock lost during commit; not committed\", \"commandId\": \"td010-step4-2\"}",
+    "status after kill: 200 {\"hostInstanceId\": \"35d4b8b4-cc2a-4d29-8b3f-02627d41e54a\", \"fencingEpoch\": 1, \"lockMechanism\": \"oxcl-fallback\", \"walLockMechanism\": \"win32-lockfile\", \"walHelperPid\": 10280, \"revision\": 1, \"stateHash\": \"9305b72a9ee3a78b333d443ae8da7679367dbdf32ed528519023082af6c93389\", \"writeBlocked\": true, \"writeBlockedReason\": \"authority lock lost during commit\", \"permissions\": {\"epoch\": 0, \"grants\": {\"owner\": [\"scene.edit\", \"scene.force-undo\", \"scene.admin\"]}}, \"sceneId\": \"85ab7a3f4c37\", \"multiplayer\": {\"runni",
+    "close: 200 {'closed': True}",
+    "reopen status: 200 {\"hostInstanceId\": \"4cfa8849-5026-4d6b-b1fb-8ecb2f5a7b70\", \"fencingEpoch\": 2, \"lockMechanism\": \"oxcl-fallback\", \"walLockMechanism\": \"win32-lockfile\", \"walHelperPid\": 5372, \"revision\": 1, \"stateHash\": \"9305b72a9ee3a78b333d443ae8da7679367dbdf32ed528519023082af6c93389\", \"writeBlocked\": false, \"writeBlockedReason\": \"\", \"permissions\": {\"epoch\": 0, \"grants\": {\"owner\": [\"scene.edit\", \"scene.force-undo\", \"scene.admin\"]}}, \"sceneId\": \"85ab7a3f4c37\", \"multiplayer\": {\"running\": false, \"sceneId\": \"85ab7a3f4c37\", \"revision\": 1, \"fencingEpoch\": 2}}",
+    "entity.create after restart: 200 {\"status\": \"committed\", \"revision\": 2, \"commandId\": \"td010-step4-3\"}",
+    "state entities: ['Step4Entity', 'AfterRestart']"
+  ],
+  "backendPid": 1480,
+  "walLockMechanism": "win32-lockfile",
+  "walHelperPid": 10280,
+  "step4": "PASS"
+}

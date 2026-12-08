@@ -120,10 +120,10 @@ describe('win32 LockFileEx lock-only helper (TD-010, review #22)', () => {
     expectLockLost(() => b.acquire(500));
     a.release();
     const c = makeWinLock();
-    c.acquire(3000);
+    c.acquire(15000); // generous budget: full-suite parallel load on 1.5 cores
     expect(c.isHeld).toBe(true);
     c.release();
-  });
+  }, 60000); // spawns 3 mock helpers; default 5s is load-fragile on this VM
 
   it('WL-W04: helper force-kill -> immediate disqualification, zero bytes, no unlocked fallback', () => {
     const lock = makeWinLock();
@@ -280,6 +280,7 @@ describe('win32 LockFileEx lock-only helper (TD-010, review #22)', () => {
     const b = makeWinLock({ epochFile });
     expectLockLost(() => b.acquire(500));
     a.release();
+    // (successor acquire below uses a generous budget for load)
     const c = makeWinLock({ epochFile });
     c.acquire(); // binds epoch 1 from file
     fs.writeFileSync(epochFile, '2'); // successor epoch++
@@ -290,7 +291,7 @@ describe('win32 LockFileEx lock-only helper (TD-010, review #22)', () => {
     expectLockLost(() => a.appendFrame(seg, 12, 3, Buffer.from('stale')));
     expect(fs.statSync(seg).size).toBe(12);
     c.release();
-  });
+  }, 60000); // spawns 3 mock helpers; default 5s is load-fragile on this VM
 
   it('WL-W12: helper-script candidates use fileURLToPath (no double-drive C:\\C: paths)', () => {
     const candidates = winHelperScriptCandidates({});

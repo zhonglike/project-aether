@@ -1,0 +1,32 @@
+{
+  "platform": "win32",
+  "node": "v22.12.0",
+  "at": "2026-12-08T21:25:06.779Z",
+  "tests": {
+    "W1_mutual_exclusion": {
+      "pass": true,
+      "a": "LOCK_HELD",
+      "b": "LOCK_FAILED 33"
+    },
+    "W2_crash_release": {
+      "pass": true,
+      "c": "LOCK_HELD"
+    },
+    "W4_takeover": {
+      "pass": true,
+      "ready": "﻿{\"pid\":10948,\"mechanism\":\"windows-lockfileex\"}\r\n"
+    },
+    "W3_allocation_no_duplicate": {
+      "pass": true,
+      "n1": 1,
+      "n2": 2
+    },
+    "W5_fencing": {
+      "pass": true,
+      "staleEpoch": 1,
+      "current": 2,
+      "note": "stale holder epoch != current epoch -> stale writes must be rejected by epoch check"
+    }
+  },
+  "allPass": true
+}

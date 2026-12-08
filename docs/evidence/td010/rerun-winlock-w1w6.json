@@ -1,0 +1,55 @@
+﻿{
+    "platform":  "win32",
+    "os":  "Microsoft Windows NT 10.0.26100.0",
+    "powershell":  "5.1.26100.33822",
+    "helper":  "C:\\aether-td010\\repo\\tools\\winlock\\winlock-helper.ps1",
+    "at":  "2026-12-08T21:25:41.5683795Z",
+    "tests":  {
+                  "W1_single_and_dual_contention":  {
+                                                        "singleAcquire":  true,
+                                                        "acquireAfterRelease":  true,
+                                                        "pass":  true,
+                                                        "loserReply":  "ERR TIMEOUT"
+                                                    },
+                  "W2_exit_and_force_kill_takeover":  {
+                                                          "takeoverAppend":  true,
+                                                          "pass":  true,
+                                                          "normalExitFrees":  true,
+                                                          "killedHelperGone":  true
+                                                      },
+                  "W3_host_crash_and_ipc_disconnect":  {
+                                                           "hostAcquire":  "OK 1",
+                                                           "pass":  true,
+                                                           "helperGoneAfterDisconnect":  true,
+                                                           "helperGoneAfterHostCrash":  true,
+                                                           "successorAcquires":  true
+                                                       },
+                  "W4_crash_disqualify_and_epoch_change":  {
+                                                               "epochZeroBytes":  true,
+                                                               "pass":  true,
+                                                               "successorWrites":  true,
+                                                               "epochDisqualified":  true,
+                                                               "crashDisqualified":  true,
+                                                               "crashZeroBytes":  true
+                                                           },
+                  "W5_linearization_and_pid_reuse":  {
+                                                         "chainRaw":  "1|GENESIS|e80a4f99a0a9c503c05707956777bcc96939c05866268e43ceebdbf8cedd39cf|hostA-0 ;; 2|e80a4f99a0a9c503c05707956777bcc96939c05866268e43ceebdbf8cedd39cf|b29e0bb4e0a7cda7e603154b1361034503dedaf34c5273286532df0002fb44eb|hostA-1 ;; 3|b29e0bb4e0a7cda7e603154b1361034503dedaf34c5273286532df0002fb44eb|f042700fba84432b51561159058cfd75725399546ac7fb6287cf9b5653fc5431|hostA-2 ;; 4|f042700fba84432b51561159058cfd75725399546ac7fb6287cf9b5653fc5431|afc8ca69abdf20e5ae65ab06d38cf15d01d969e84e2d62fff828ff3506d7caa2|hostA-3 ;; 5|afc8ca69abdf20e5ae65ab06d38cf15d01d969e84e2d62fff828ff3506d7caa2|a16f610731726e56a463f39f440ed1518cd1fc8348228cbda58582e2522eb205|hostB-0 ;; 6|a16f610731726e56a463f39f440ed1518cd1fc8348228cbda58582e2522eb205|c1373b83dd0faab9313b98232086eafbbe6deafc211f385f538cb3015759bd63|hostB-1 ;; 7|c1373b83dd0faab9313b98232086eafbbe6deafc211f385f538cb3015759bd63|a5759164d5e06ea4d83046c96e1cba9a47122325629e28e25397b94f96e2b51f|hostB-2 ;; 8|a5759164d5e06ea4d83046c96e1cba9a47122325629e28e25397b94f96e2b51f|8c416c61716d4ac8ae71d0cc1b118faff55d3f8deec62d1c6716b32c2382011e|hostB-3",
+                                                         "identityForgedRejected":  true,
+                                                         "helperPid":  2384,
+                                                         "identityRealAccepted":  true,
+                                                         "pass":  true,
+                                                         "helperStartTicks":  "639323620122577400",
+                                                         "chainOk":  true,
+                                                         "chainDetail":  [
+
+                                                                         ],
+                                                         "chainFrames":  8
+                                                     },
+                  "W6_job_object_orphan_prevention":  {
+                                                          "pass":  true,
+                                                          "helperTerminatedOnJobClose":  true,
+                                                          "successorAcquires":  true
+                                                      }
+              },
+    "allPass":  true
+}
