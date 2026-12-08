@@ -45,8 +45,12 @@
 //   binding), and fencing checks pass before AND after the append.
 //   Helper death/disconnect immediately disqualifies the Host
 //   (LOCK_LOST) with NO unlocked fallback. Implemented +
-//   protocol-tested against a mock helper on Linux; real-Windows
-//   verification pending owner PC run — NOT VERIFIED (TD-010).
+//   protocol-tested against a mock helper on Linux. Real-Windows
+//   step-4 run (tongyong, 2026-12-09) exposed a transport bug
+//   (numeric-fd pipe driving is impossible on Windows); the win32
+//   transport is now a worker-thread async bridge (see
+//   Win32HelperBridge). TD-010 closes only on a passing step-4
+//   re-run on real Windows.
 // - 'none-degraded': no holder available: ops run directly in-process,
 //   explicitly labeled; platform NOT VERIFIED for single-writer safety
 //   (docs/PLATFORM_SUPPORT.md). On win32 this also keeps concurrent
@@ -62,6 +66,8 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { spawn, spawnSync, execSync, type ChildProcess } from 'node:child_process';
+import { Worker } from 'node:worker_threads';
+import { fileURLToPath } from 'node:url';
 import { AetherError, ERR } from './errors.js';
 
 export type WalLockMechanism = 'python-fcntl' | 'flock-cli' | 'win32-lockfile' | 'none-degraded';
@@ -363,18 +369,214 @@ function pidAlive(pid: number): boolean {
   }
 }
 
-/** Raw fd behind a child stdio pipe stream (-1 when unavailable). */
-function pipeFd(stream: NodeJS.WritableStream | NodeJS.ReadableStream): number {
-  const s = stream as unknown as { fd?: unknown; _handle?: { fd?: unknown } };
-  if (typeof s.fd === 'number' && s.fd >= 0) return s.fd;
-  if (typeof s._handle?.fd === 'number' && s._handle.fd >= 0) return s._handle.fd;
-  return -1;
-}
+// ---------------------------------------------------------------------
+// win32 helper transport: worker-thread async bridge (TD-010 step 4
+// fix, tongyong real-Windows evidence 2026-12-09).
+//
+// The original transport drove the helper's stdio pipes synchronously
+// through numeric file descriptors (stream.fd / _handle.fd +
+// fs.readSync/writeSync). On Windows, Node/libuv pipe handles expose
+// NO numeric fd (diag: stdin fd -1, stdout fd -1), so trySpawnWin32
+// always threw 'helper pipe fds unavailable' and WalLock degraded to
+// 'none-degraded' on real Windows — invisible on Linux, where POSIX
+// pipes do have fds.
+//
+// Fix: a worker thread owns the helper child process and its stdio
+// streams (async IO, works on every platform). The main thread keeps
+// the existing synchronous op protocol: it copies one request line
+// into a SharedArrayBuffer, flips the control word, and Atomics.wait
+// for the response line. Fencing order is unchanged (the main thread
+// still performs fence -> append -> fence synchronously; the bridge
+// only moves bytes). Helper death is detected by the worker (child
+// 'exit' -> control state DEAD + notify) and, belt-and-braces, by the
+// main thread polling pidAlive(helperPid) between wait slices — the
+// worker thread runs independently of the blocked main thread, so
+// death surfaces within one slice. Every wait is deadline-bounded;
+// timeouts throw and the caller poisons the lock (markDead), which
+// terminates the worker and kills the helper. The helper wire
+// protocol (READY/ACQUIRE/STATUS/RELEASE/QUIT lines) is unchanged.
+// ---------------------------------------------------------------------
 
-/** Best-effort non-blocking mode so sync pipe reads can poll with deadlines. */
-function setPipeNonBlocking(stream: NodeJS.WritableStream | NodeJS.ReadableStream): void {
-  const s = stream as unknown as { _handle?: { setBlocking?: (b: boolean) => void } };
-  try { s._handle?.setBlocking?.(false); } catch { /* blocking fallback: EOF/death still surfaces */ }
+const BRIDGE_CTRL_BYTES = 64;
+const BRIDGE_REQ_CAP = 65536;
+const BRIDGE_RESP_CAP = 65536;
+// Control word (Int32Array index 0): 0 idle, 1 request pending,
+// 2 response ready, 3 helper dead, 4 terminate worker.
+// ctrl[1] = request byte length, ctrl[2] = response byte length,
+// ctrl[3] = helper pid (set by the worker at spawn).
+
+const WIN_BRIDGE_WORKER = `
+const { workerData } = require('worker_threads');
+const { spawn } = require('child_process');
+const sab = workerData.sab;
+const ctrl = new Int32Array(sab, 0, 8);
+const reqBuf = new Uint8Array(sab, ${BRIDGE_CTRL_BYTES}, ${BRIDGE_REQ_CAP});
+const respBuf = new Uint8Array(sab, ${BRIDGE_CTRL_BYTES + BRIDGE_REQ_CAP}, ${BRIDGE_RESP_CAP});
+const dec = new TextDecoder();
+const enc = new TextEncoder();
+let child = null;
+let lineBuf = '';
+const lineQueue = [];
+let lineWaiter = null;
+let childDead = false;
+function setState(v) { Atomics.store(ctrl, 0, v); Atomics.notify(ctrl, 0); }
+function markDead() { if (!childDead) { childDead = true; setState(3); } }
+function deliverLine(line) {
+  if (lineWaiter) { const w = lineWaiter; lineWaiter = null; w(line); }
+  else lineQueue.push(line);
+}
+function nextLine(timeoutMs) {
+  if (lineQueue.length) return Promise.resolve(lineQueue.shift());
+  if (childDead) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => { lineWaiter = null; resolve(null); }, timeoutMs);
+    lineWaiter = (line) => { clearTimeout(timer); resolve(line); };
+  });
+}
+function respond(line) {
+  const bytes = enc.encode(line);
+  const n = Math.min(bytes.length, respBuf.length);
+  respBuf.set(bytes.subarray(0, n));
+  Atomics.store(ctrl, 2, n);
+  setState(2);
+}
+async function main() {
+  try {
+    child = spawn(workerData.command, workerData.args, { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
+  } catch { markDead(); return; }
+  if (!child.pid || !child.stdin || !child.stdout) { markDead(); return; }
+  Atomics.store(ctrl, 3, child.pid);
+  child.stderr.on('data', () => {});
+  child.stdout.on('data', (chunk) => {
+    lineBuf += chunk.toString('utf8');
+    let nl;
+    while ((nl = lineBuf.indexOf('\\n')) >= 0) {
+      const line = lineBuf.slice(0, nl).trim();
+      lineBuf = lineBuf.slice(nl + 1);
+      if (line) deliverLine(line);
+    }
+  });
+  child.on('exit', () => { markDead(); if (lineWaiter) { const w = lineWaiter; lineWaiter = null; w(null); } });
+  child.on('error', () => markDead());
+  child.stdin.on('error', () => markDead());
+  // Handshake: first helper line is delivered as the first response.
+  const ready = await nextLine(30000);
+  if (ready === null) { markDead(); return; }
+  respond(ready);
+  for (;;) {
+    // Poll for a request without blocking this thread's event loop
+    // (stdout 'data' events must keep flowing).
+    while (Atomics.load(ctrl, 0) === 0) {
+      if (childDead) return;
+      await new Promise((r) => setTimeout(r, 1));
+    }
+    const state = Atomics.load(ctrl, 0);
+    if (state === 3 || state === 4) return;
+    if (state !== 1) continue;
+    const len = Atomics.load(ctrl, 1);
+    const line = dec.decode(reqBuf.subarray(0, len));
+    try { child.stdin.write(line + '\\n'); } catch { markDead(); return; }
+    const resp = await nextLine(60000);
+    if (resp === null) { markDead(); return; }
+    respond(resp);
+    if (line === 'QUIT') {
+      try { child.kill(); } catch {}
+      return;
+    }
+  }
+}
+main().catch(() => markDead());
+`;
+
+/** Synchronous request/response bridge to the win32 helper (worker-owned). */
+class Win32HelperBridge {
+  readonly helperPid: number;
+  readonly handshakeLine: string;
+  private worker: Worker;
+  private ctrl: Int32Array;
+  private reqBuf: Uint8Array;
+  private respBuf: Uint8Array;
+  private terminated = false;
+
+  private constructor(worker: Worker, sab: SharedArrayBuffer, helperPid: number, handshakeLine: string) {
+    this.worker = worker;
+    this.ctrl = new Int32Array(sab, 0, 8);
+    this.reqBuf = new Uint8Array(sab, BRIDGE_CTRL_BYTES, BRIDGE_REQ_CAP);
+    this.respBuf = new Uint8Array(sab, BRIDGE_CTRL_BYTES + BRIDGE_REQ_CAP, BRIDGE_RESP_CAP);
+    this.helperPid = helperPid;
+    this.handshakeLine = handshakeLine;
+  }
+
+  /** Spawn worker + helper and consume the READY handshake. Throws on failure. */
+  static start(command: string, args: string[], timeoutMs: number): Win32HelperBridge {
+    const sab = new SharedArrayBuffer(BRIDGE_CTRL_BYTES + BRIDGE_REQ_CAP + BRIDGE_RESP_CAP);
+    const ctrl = new Int32Array(sab, 0, 8);
+    const worker = new Worker(WIN_BRIDGE_WORKER, { eval: true, workerData: { command, args, sab } });
+    // Prevent an unhandled worker error from crashing the Host before
+    // the synchronous wait loop observes the dead state.
+    worker.on('error', () => { Atomics.store(ctrl, 0, 3); Atomics.notify(ctrl, 0); });
+    const deadline = Date.now() + timeoutMs;
+    for (;;) {
+      const state = Atomics.load(ctrl, 0);
+      if (state === 2) {
+        const len = Atomics.load(ctrl, 2);
+        const resp = new Uint8Array(sab, BRIDGE_CTRL_BYTES + BRIDGE_REQ_CAP, BRIDGE_RESP_CAP);
+        const line = new TextDecoder().decode(resp.subarray(0, len));
+        const helperPid = Atomics.load(ctrl, 3);
+        Atomics.store(ctrl, 0, 0);
+        return new Win32HelperBridge(worker, sab, helperPid, line);
+      }
+      if (state === 3) {
+        void worker.terminate();
+        throw new Error('win32 helper died during startup');
+      }
+      if (Date.now() >= deadline) {
+        void worker.terminate();
+        throw new Error('win32 helper startup timeout');
+      }
+      Atomics.wait(ctrl, 0, state, 50);
+    }
+  }
+
+  /** One synchronous line request/response. Throws on timeout / helper death. */
+  request(line: string, timeoutMs: number): string {
+    if (this.terminated) throw new Error('wal lock helper died');
+    if (Atomics.load(this.ctrl, 0) === 3) throw new Error('wal lock helper died');
+    const bytes = new TextEncoder().encode(line);
+    if (bytes.length > this.reqBuf.length) throw new Error('win32 helper request too large');
+    this.reqBuf.set(bytes);
+    Atomics.store(this.ctrl, 1, bytes.length);
+    Atomics.store(this.ctrl, 0, 1);
+    Atomics.notify(this.ctrl, 0);
+    const deadline = Date.now() + timeoutMs;
+    for (;;) {
+      const state = Atomics.load(this.ctrl, 0);
+      if (state === 2) {
+        const len = Atomics.load(this.ctrl, 2);
+        const out = new TextDecoder().decode(this.respBuf.subarray(0, len));
+        Atomics.store(this.ctrl, 0, 0);
+        return out;
+      }
+      if (state === 3) throw new Error('wal lock helper died');
+      if (this.helperPid > 0 && !pidAlive(this.helperPid)) {
+        Atomics.store(this.ctrl, 0, 3);
+        throw new Error('wal lock helper died');
+      }
+      if (Date.now() >= deadline) throw new Error('wal lock helper response timeout');
+      Atomics.wait(this.ctrl, 0, state, 50);
+    }
+  }
+
+  /** Terminate the worker and kill the helper (lock certainly released). */
+  terminate(): void {
+    if (this.terminated) return;
+    this.terminated = true;
+    try { Atomics.store(this.ctrl, 0, 4); Atomics.notify(this.ctrl, 0); } catch { /* noop */ }
+    if (this.helperPid > 0) {
+      try { process.kill(this.helperPid, 'SIGKILL'); } catch { /* gone */ }
+    }
+    void this.worker.terminate();
+  }
 }
 
 export interface WalLockOptions {
@@ -405,8 +607,11 @@ export function winHelperScriptCandidates(env: NodeJS.ProcessEnv = process.env):
   const out: string[] = [];
   if (env['AETHER_WINLOCK_HELPER']) out.push(env['AETHER_WINLOCK_HELPER']);
   // packages/engine-core/src -> repo root is three levels up.
+  // fileURLToPath (not URL.pathname): on win32 pathname carries a
+  // leading slash that produced 'C:\C:\...' double-drive candidates
+  // (TD-010 step-4 real-Windows evidence).
   try {
-    const here = path.dirname(new URL(import.meta.url).pathname);
+    const here = path.dirname(fileURLToPath(import.meta.url));
     out.push(path.resolve(here, '..', '..', '..', 'tools', 'winlock', 'winlock-helper.ps1'));
   } catch { /* import.meta unavailable in some bundlers */ }
   out.push(path.join(process.cwd(), 'tools', 'winlock', 'winlock-helper.ps1'));
@@ -475,8 +680,9 @@ export class WalLock {
   private respFd = -1;
   private respBuf = '';
   private ctlDir: string | null = null;
-  /** 'fifo' (Linux helpers) or 'pipe' (win32 helper stdio pipes). */
-  private transport: 'fifo' | 'pipe' = 'fifo';
+  /** 'fifo' (Linux helpers) or 'bridge' (win32 helper via worker bridge). */
+  private transport: 'fifo' | 'bridge' = 'fifo';
+  private bridge: Win32HelperBridge | null = null;
   /** win32 helper identity (pid + starttime; never pid alone, #22). */
   private helperIdentity: { pid: number; startTime: string } | null = null;
   /** Epoch bound at win32 ACQUIRE (lock-held attestation). */
@@ -577,67 +783,48 @@ export class WalLock {
   }
 
   /**
-   * Spawn the win32 LockFileEx helper (TD-010). Transport is the
-   * helper's stdin/stdout pipes driven synchronously through their
-   * file descriptors (set non-blocking where the runtime allows), so
-   * the existing sync op protocol (writeLine/readLine) is reused
-   * unchanged. Any probe/handshake failure returns null and the
+   * Spawn the win32 LockFileEx helper (TD-010) through the worker
+   * bridge (see Win32HelperBridge: Windows pipe handles have no
+   * numeric fd, so the helper's stdio is owned by a worker thread
+   * doing async IO while this thread keeps the synchronous op
+   * protocol). Any probe/handshake failure returns null and the
    * caller degrades to 'none-degraded' — never a silent unlocked
-   * claim of safety. Real-Windows pipe behavior is part of what the
-   * owner-PC TD-010 run must confirm (status stays NOT VERIFIED).
+   * claim of safety.
    */
   private static trySpawnWin32(walDir: string, lockPath: string, epochFile: string, opts: WalLockOptions): WalLock | null {
     const probe = probeWinHelper(opts);
     if (!probe.available || !probe.command) return null;
-    let child: ChildProcess;
+    let bridge: Win32HelperBridge;
     try {
-      child = spawn(probe.command, [...(probe.args ?? []), '-LockFile', lockPath, '-EpochFile', epochFile], {
-        stdio: ['pipe', 'pipe', 'pipe'],
-        windowsHide: true,
-      });
+      bridge = Win32HelperBridge.start(
+        probe.command,
+        [...(probe.args ?? []), '-LockFile', lockPath, '-EpochFile', epochFile],
+        START_TIMEOUT_MS,
+      );
     } catch {
       return null;
     }
-    if (!child.pid || !child.stdin || !child.stdout) {
-      try { child.kill(); } catch { /* noop */ }
-      return null;
-    }
-    const lock = new WalLock(walDir, 'win32-lockfile', child.pid, epochFile);
-    lock.transport = 'pipe';
-    lock.child = child;
-    child.on('exit', () => { lock.dead = true; });
-    // Drain stderr so a chatty helper can never block on a full pipe.
-    child.stderr?.on('data', () => { /* diagnostics only */ });
+    const lock = new WalLock(walDir, 'win32-lockfile', bridge.helperPid, epochFile);
+    lock.transport = 'bridge';
+    lock.bridge = bridge;
     try {
-      lock.reqFd = pipeFd(child.stdin);
-      lock.respFd = pipeFd(child.stdout);
-      setPipeNonBlocking(child.stdin);
-      setPipeNonBlocking(child.stdout);
-      if (lock.reqFd < 0 || lock.respFd < 0) throw new Error('helper pipe fds unavailable');
-      const line = lock.readLine(START_TIMEOUT_MS);
       // Handshake: READY <pid> <startTime> — identity is pid+starttime,
       // never pid alone (PID-reuse guard, review #22).
-      const m = /^READY (\d+) (\S+)$/.exec(line);
-      if (!m) throw new Error(`win32 helper handshake failed: ${line}`);
+      const m = /^READY (\d+) (\S+)$/.exec(bridge.handshakeLine);
+      if (!m) throw new Error(`win32 helper handshake failed: ${bridge.handshakeLine}`);
       lock.helperIdentity = { pid: parseInt(m[1]!, 10), startTime: m[2]! };
-      if (lock.helperIdentity.pid !== child.pid) throw new Error('win32 helper identity pid mismatch');
+      if (lock.helperIdentity.pid !== bridge.helperPid) throw new Error('win32 helper identity pid mismatch');
       return lock;
     } catch {
-      lock.killHelper();
-      try { child.stdin.destroy(); } catch { /* noop */ }
-      try { child.stdout.destroy(); } catch { /* noop */ }
+      bridge.terminate();
       return null;
     }
   }
 
   private closeFds(): void {
-    if (this.transport === 'pipe') {
-      // Pipe fds are owned by the child stdio streams; destroying the
-      // streams closes them (closeSync would double-close).
-      try { this.child?.stdin?.destroy(); } catch { /* noop */ }
-      try { this.child?.stdout?.destroy(); } catch { /* noop */ }
-      this.reqFd = -1;
-      this.respFd = -1;
+    if (this.transport === 'bridge') {
+      this.bridge?.terminate();
+      this.bridge = null;
       return;
     }
     for (const fd of [this.reqFd, this.respFd]) {
@@ -648,6 +835,10 @@ export class WalLock {
   }
 
   private killHelper(): void {
+    if (this.bridge) {
+      this.bridge.terminate();
+      this.bridge = null;
+    }
     if (this.child?.pid) {
       try { process.kill(this.child.pid, 'SIGKILL'); } catch { /* gone */ }
     }
@@ -707,6 +898,12 @@ export class WalLock {
 
   private op(line: string, timeoutMs: number, payload?: Buffer): string {
     try {
+      if (this.bridge) {
+        // win32 lock-only protocol is line-only (no payloads; WAL
+        // mutations run in-process under fences).
+        if (payload) throw new Error('win32 helper protocol carries no payloads');
+        return this.bridge.request(line, timeoutMs);
+      }
       this.writeLine(line);
       if (payload) this.writeRaw(payload);
       return this.readLine(timeoutMs);
@@ -963,7 +1160,10 @@ export class WalLock {
   close(): void {
     if (this.held) this.release();
     if (this.mechanism !== 'none-degraded') {
-      try { this.writeLine('QUIT'); } catch { /* helper may be gone */ }
+      try {
+        if (this.bridge) this.bridge.request('QUIT', RELEASE_TIMEOUT_MS);
+        else this.writeLine('QUIT');
+      } catch { /* helper may be gone */ }
       this.killHelper();
       this.closeFds();
     }

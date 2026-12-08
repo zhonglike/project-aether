@@ -34,6 +34,7 @@ const startTime = String(Date.now());
 const oplog = process.env.MOCK_OPLOG || '';
 const flipIdentity = process.env.MOCK_IDENTITY_FLIP === '1';
 const exitAfterAcquire = process.env.MOCK_EXIT_AFTER_ACQUIRE === '1';
+const hangStatus = process.env.MOCK_HANG_STATUS === '1';
 
 let buf = Buffer.alloc(0);
 let held = false;
@@ -126,6 +127,7 @@ for (;;) {
       send('ERR TIMEOUT');
     }
   } else if (cmd === 'STATUS') {
+    if (hangStatus) { for (;;) sleepSync(1000); } // never replies: bridge timeout test
     statusCount++;
     if (held) send(`OK HELD ${boundEpoch} ${process.pid} ${currentStartTime()}`);
     else send(`OK FREE -1 ${process.pid} ${currentStartTime()}`);

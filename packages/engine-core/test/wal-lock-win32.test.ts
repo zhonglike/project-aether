@@ -14,7 +14,7 @@ import * as path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { AetherError, ERR, type DecisionRecord } from '../src/index.js';
-import { WalLock, WalWriter, probeWinHelper, walLockMechanismPlan, segmentName, scanWal, GENESIS_HASH } from '../src/node.js';
+import { WalLock, WalWriter, probeWinHelper, walLockMechanismPlan, winHelperScriptCandidates, segmentName, scanWal, GENESIS_HASH } from '../src/node.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const MOCK = path.join(HERE, 'fixtures', 'winlock-mock.mjs');
@@ -243,5 +243,33 @@ describe('win32 LockFileEx lock-only helper (TD-010, review #22)', () => {
     const seg = segPath();
     expectLockLost(() => lock.appendFrame(seg, 0, 1, Buffer.from('x')));
     expect(fs.statSync(seg).size).toBe(0);
+  });
+
+  it('WL-W11: worker-bridge timeout — hung helper response disqualifies, zero bytes (TD-010 step-4 fix)', () => {
+    // The win32 transport is a worker-thread async bridge (Windows
+    // pipe handles have no numeric fd). A helper that never replies
+    // must surface as a bounded timeout -> LOCK_LOST, never a hang
+    // and never an unlocked write.
+    const lock = makeWinLock({ env: { MOCK_HANG_STATUS: '1' } });
+    const seg = segPath();
+    lock.acquire(); // ACQUIRE replies normally; STATUS hangs
+    const t0 = Date.now();
+    expectLockLost(() => lock.appendFrame(seg, 0, 1, Buffer.from('x')));
+    const elapsed = Date.now() - t0;
+    expect(elapsed).toBeLessThan(30000); // bounded (OP_TIMEOUT_MS 10s + slack)
+    expect(lock.isDead).toBe(true);
+    expect(fs.statSync(seg).size).toBe(0);
+  }, 60000);
+
+  it('WL-W12: helper-script candidates use fileURLToPath (no double-drive C:\\C: paths)', () => {
+    const candidates = winHelperScriptCandidates({});
+    expect(candidates.length).toBeGreaterThanOrEqual(2);
+    for (const c of candidates) {
+      expect(c).not.toMatch(/^[A-Za-z]:\\[A-Za-z]:\\/); // C:\C:\... regression
+      expect(c.endsWith(path.join('tools', 'winlock', 'winlock-helper.ps1'))).toBe(true);
+      expect(path.isAbsolute(c)).toBe(true);
+    }
+    // The repo-relative candidate resolves to the real helper script.
+    expect(candidates.some((c) => fs.existsSync(c))).toBe(true);
   });
 });
