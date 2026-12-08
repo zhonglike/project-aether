@@ -725,6 +725,45 @@ await section('RHY-16', '判定性能基线（原始样本+环境+污染标注�
   console.log(`  RHY-16: judge recompute median ${median.toFixed(3)}ms p95 ${p95.toFixed(3)}ms; session tick median ${stepMedian.toFixed(3)}ms; validity=${validity}`);
 });
 
+// ---- RHY-18: maturity registration ------------------------------------------------------------------------------
+// The capability manifest and guide chapter 26 must register
+// rhythm honestly: single-player runtime/autoBot/editor/HUD
+// VERIFIED (software path), networked/competitive rhythm and
+// GPU NOT VERIFIED, procedural-synth music labelled as such.
+// Per bridge #45 the anticheat detection area must read
+// PARTIALLY VERIFIED (downgraded), never VERIFIED.
+
+await section('RHY-18', 'maturity registration (manifest + guide ch.26)', async () => {
+  const manifest = JSON.parse(fs.readFileSync('docs/ai-authoring/capability-manifest.json', 'utf8')) as {
+    rhythm?: { package?: string; music?: string; notes?: string };
+    verification: { areas: { area: string; status: string }[] };
+    commands: { type: string }[];
+  };
+  assert(!!manifest.rhythm, 'RHY-18: manifest carries a rhythm section');
+  assert((manifest.rhythm?.music ?? '').includes('procedural'), 'RHY-18: manifest labels music procedural-synth');
+  const areas = manifest.verification.areas;
+  const find = (needle: string) => areas.find((a) => a.area.toLowerCase().includes(needle));
+  assert(find('rhythm single-player runtime')?.status === 'VERIFIED', 'RHY-18: single-player runtime VERIFIED');
+  assert(find('rhythm local autobot')?.status === 'VERIFIED', 'RHY-18: autoBot VERIFIED');
+  assert(find('rhythm editor')?.status === 'VERIFIED', 'RHY-18: editor VERIFIED');
+  assert(find('rhythm player hud')?.status === 'VERIFIED', 'RHY-18: player HUD VERIFIED');
+  assert(find('rhythm networked/competitive')?.status === 'NOT VERIFIED', 'RHY-18: competitive rhythm NOT VERIFIED');
+  assert(find('rhythm gpu')?.status === 'NOT VERIFIED', 'RHY-18: GPU NOT VERIFIED');
+  assert(find('anticheat detection')?.status === 'PARTIALLY VERIFIED', 'RHY-18: anticheat detection PARTIALLY VERIFIED per #45');
+  const rhythmCmds = manifest.commands.filter((c) => c.type.startsWith('rhythm.')).map((c) => c.type);
+  assert(rhythmCmds.length === 6, `RHY-18: 6 rhythm commands registered (${rhythmCmds.length})`);
+  const guide = fs.readFileSync('docs/ai-authoring/26-rhythm.md', 'utf8');
+  assert(guide.includes('NOT VERIFIED — networked/competitive rhythm'), 'RHY-18: guide registers competitive NOT VERIFIED');
+  assert(guide.includes('GPU/real-device NOT VERIFIED'), 'RHY-18: guide registers GPU NOT VERIFIED');
+  assert(guide.includes('procedural-synth'), 'RHY-18: guide labels music procedural-synth');
+  assert(guide.includes('RHY-17'), 'RHY-18: guide cites cross-runtime evidence RHY-17');
+  evidence['RHY-18'] = {
+    rhythmSection: !!manifest.rhythm,
+    areas: Object.fromEntries(areas.filter((a) => a.area.toLowerCase().includes('rhythm') || a.area.toLowerCase().includes('anticheat detection')).map((a) => [a.area, a.status])),
+    rhythmCommands: rhythmCmds,
+  };
+});
+
 // ---- evidence ---------------------------------------------------------------------------------------------------------------
 
 fs.mkdirSync('docs/evidence/g10', { recursive: true });

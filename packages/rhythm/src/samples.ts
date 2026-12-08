@@ -170,5 +170,6 @@ export function renderMusicPcm(chart: RhythmChart, sampleRate = 22050): Int16Arr
 
 export function musicPcmHash(chart: RhythmChart, sampleRate = 22050): string {
   const pcm = renderMusicPcm(chart, sampleRate);
-  return sha256Hex(Buffer.from(pcm.buffer, pcm.byteOffset, pcm.byteLength).toString('base64'));
+  // Browser-safe (no Node Buffer): hash the raw PCM bytes.
+  return sha256Hex(new Uint8Array(pcm.buffer, pcm.byteOffset, pcm.byteLength));
 }

@@ -218,6 +218,9 @@ importers:
       '@aether/renderer':
         specifier: workspace:*
         version: link:../../packages/renderer
+      '@aether/rhythm':
+        specifier: workspace:*
+        version: link:../../packages/rhythm
       '@aether/rts':
         specifier: workspace:*
         version: link:../../packages/rts
@@ -279,6 +282,9 @@ importers:
       '@aether/renderer':
         specifier: workspace:*
         version: link:../../packages/renderer
+      '@aether/rhythm':
+        specifier: workspace:*
+        version: link:../../packages/rhythm
       '@aether/rts':
         specifier: workspace:*
         version: link:../../packages/rts

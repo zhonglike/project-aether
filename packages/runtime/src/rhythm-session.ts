@@ -79,6 +79,9 @@ export class RhythmSession {
   private timeUs = 0;
   private pending: RhythmInput[] = [];
   private ticksSinceSubmit = 0;
+  private submitCadenceTicks = 10;
+  lastAdvanceMs = 0;
+  lastAdvanceSongUs = 0;
   private inputLog: Array<{ step: number; horizonUs: number; inputs: RhythmInput[] }> = [];
   readonly rejections: Array<{ step: number; command: string; code: string; message: string }> = [];
   lastStepMs = 0;
@@ -173,7 +176,7 @@ export class RhythmSession {
       const atEnd = chart !== undefined
         && this.timeUs >= chartEndUs(chart) + this.database.rules.goodUs;
       const hasDue = this.pending.some((i) => i.tUs <= this.timeUs);
-      if (hasDue || this.ticksSinceSubmit >= 10 || atEnd) {
+      if (hasDue || this.ticksSinceSubmit >= this.submitCadenceTicks || atEnd) {
         const due = this.pending.filter((i) => i.tUs <= this.timeUs);
         this.pending = this.pending.filter((i) => i.tUs > this.timeUs);
         due.sort((a, b) => a.tUs - b.tUs || a.lane - b.lane);
@@ -195,12 +198,33 @@ export class RhythmSession {
     };
   }
 
-  /** Advance the logical clock to targetUs in fixed ticks. */
+  /**
+   * Advance the logical clock to targetUs in fixed ticks.
+   * The submit cadence adapts to the advance length: one
+   * cadence submit per advance (plus due-input and song-end
+   * submits), so a long catch-up advance does not pay an M0
+   * submit every 10 ticks. Judgement outcomes are cadence
+   * independent (judgeChart recomputes wholesale per batch;
+   * horizons stay monotonic), which RHY-06 replay equality
+   * covers. Without this, slow submits make the song fall
+   * behind wall time under load and manual inputs stamp
+   * ahead of the committed horizon.
+   */
   async advanceTo(targetUs: number): Promise<void> {
-    while (this.timeUs < targetUs) {
-      await this.tick();
-      const play = this.play();
-      if (!play || play.status !== 'playing') break;
+    const t0 = performance.now();
+    const startUs = this.timeUs;
+    const ticksThisAdvance = Math.max(0, Math.ceil((targetUs - this.timeUs) / RHYTHM_STEP_US));
+    this.submitCadenceTicks = Math.max(10, ticksThisAdvance);
+    try {
+      while (this.timeUs < targetUs) {
+        await this.tick();
+        const play = this.play();
+        if (!play || play.status !== 'playing') break;
+      }
+    } finally {
+      this.submitCadenceTicks = 10;
+      this.lastAdvanceMs = performance.now() - t0;
+      this.lastAdvanceSongUs = this.timeUs - startUs;
     }
   }
 
@@ -211,6 +235,12 @@ export class RhythmSession {
     settlement: RhythmPlayState['settlement'];
     playHash: string | null;
     charts: Array<{ id: string; title: string; difficulty: string; lanes: number; notes: number }>;
+    recentInputs: Array<{ tUs: number; lane: number; kind: string }>;
+    recentDeltas: Array<{ noteId: string; grade: string; deltaUs: number | null }>;
+    pendingInputs: number;
+    pendingTUs: number[];
+    lastAdvanceMs: number;
+    lastAdvanceSongUs: number;
   } {
     const play = this.play();
     return {
@@ -228,6 +258,12 @@ export class RhythmSession {
       charts: this.database.charts.map((c) => ({
         id: c.id, title: c.title, difficulty: c.difficulty, lanes: c.lanes, notes: c.notes.length,
       })),
+      recentInputs: (play?.inputs ?? []).slice(-12).map((i) => ({ tUs: i.tUs, lane: i.lane, kind: i.kind })),
+      recentDeltas: (play?.judgements ?? []).slice(-12).map((j) => ({ noteId: j.noteId, grade: j.grade, deltaUs: j.deltaUs ?? null })),
+      pendingInputs: this.pending.length,
+      pendingTUs: this.pending.slice(0, 12).map((i) => i.tUs),
+      lastAdvanceMs: this.lastAdvanceMs,
+      lastAdvanceSongUs: this.lastAdvanceSongUs,
     };
   }
 

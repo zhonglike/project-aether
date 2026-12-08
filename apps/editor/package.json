@@ -17,6 +17,7 @@
     "@aether/localization": "workspace:*",
     "@aether/preview": "workspace:*",
     "@aether/renderer": "workspace:*",
+    "@aether/rhythm": "workspace:*",
     "@aether/rts": "workspace:*",
     "@aether/scripting": "workspace:*",
     "@aether/terrain": "workspace:*",

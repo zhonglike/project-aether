@@ -14,7 +14,7 @@
 // - Entities with Collider/Rigidbody get physics bodies (M31 buildFromScene).
 
 import type { EntityData, SceneData } from '@aether/engine-core';
-import { sampleHeight, type AnimClipInfo, type AnimStateMachineDef } from '@aether/engine-core';
+import { chartEndUs, sampleHeight, type AnimClipInfo, type AnimStateMachineDef } from '@aether/engine-core';
 import { AnimatorRuntime } from '@aether/animation';
 import { PhysicsWorld, headingDegFromQuaternion } from '@aether/physics';
 import { PlayerController, playerConfigFromScene } from './player.js';
@@ -55,7 +55,7 @@ import {
   type RhythmBotResult,
 } from './rhythm-session.js';
 import {
-  buildRhythmView, botInputs, decodeRhythmSaveSlice, encodeRhythmSaveSlice,
+  buildRhythmView, botInputs, decodeRhythmSaveSlice, encodeRhythmSaveSlice, musicSchedule,
   type RhythmHudView,
 } from '@aether/rhythm';
 
@@ -259,6 +259,16 @@ export class GameRuntime {
   // settings.autoBot='rhythm' runs the deterministic bot clear.
   rhythm: RhythmSession | null = null;
   private rhythmStepPromise: Promise<void> | null = null;
+  // Wall-clock anchor for manual input stamping: the session
+  // clock advances in frame-sized chunks, so stamping inputs
+  // at the last advanced timeUs quantizes them to frame
+  // boundaries (a 200ms error at 5fps). Inputs are stamped at
+  // anchorTimeUs + wall elapsed since the anchor, which keeps
+  // manual timing accurate at any frame rate. The stamped
+  // tUs enters the input log verbatim, so judgement/replay
+  // determinism is unchanged (bot/replay use explicit tUs).
+  private rhythmAnchorWallMs = 0;
+  private rhythmAnchorTimeUs = 0;
   private rhythmBotPromise: Promise<RhythmBotResult> | null = null;
   private rhythmBotResult: RhythmBotResult | null = null;
   private animationClipMap = new Map<string, AnimClipInfo[]>();
@@ -495,6 +505,8 @@ export class GameRuntime {
       ...this.rhythm.state(),
       bot: this.rhythmBotResult ? structuredClone(this.rhythmBotResult) : null,
       botRunning: this.rhythmBotPromise !== null && this.rhythmBotResult === null,
+      anchorTimeUs: this.rhythmAnchorTimeUs,
+      anchorAgeMs: Math.round(performance.now() - this.rhythmAnchorWallMs),
     };
   }
 
@@ -519,12 +531,77 @@ export class GameRuntime {
   async rhythmStart(chartId: string, calibrationUs = 0): Promise<string | null> {
     if (!this.rhythm) return 'no rhythm session';
     await this.rhythmPump();
-    return this.rhythm.startPlay(chartId, calibrationUs);
+    const err = await this.rhythm.startPlay(chartId, calibrationUs);
+    if (!err) {
+      this.rhythmAnchorWallMs = performance.now();
+      this.rhythmAnchorTimeUs = this.rhythm.currentTimeUs;
+    }
+    return err;
   }
 
-  /** G10: HUD key input (logical timestamp = session clock). */
+  /**
+   * G10: advance the rhythm session to its wall-anchored
+   * target. Called from step() per frame and from
+   * rhythmTimerTick() on a host timer, so the song clock
+   * keeps real-time pace even when the host frame loop
+   * stalls (headless compositor, background tab throttling
+   * rAF). Catch-up is capped at 2s per advance; beyond that
+   * the anchor resets so the song effectively pauses
+   * instead of spiralling. Advancing by frameDt alone would
+   * let the song fall behind wall time (slow-motion) and
+   * stamp manual inputs late against a lagging timeline.
+   */
+  rhythmAdvanceStep(frameDt: number): void {
+    if (!this.rhythm || this.rhythmStepPromise) return;
+    const session = this.rhythm;
+    const nowMs = performance.now();
+    let targetUs = this.rhythmAnchorTimeUs + Math.round((nowMs - this.rhythmAnchorWallMs) * 1000);
+    if (targetUs - session.currentTimeUs > 2000000 || targetUs < session.currentTimeUs) {
+      this.rhythmAnchorWallMs = nowMs;
+      this.rhythmAnchorTimeUs = session.currentTimeUs;
+      targetUs = session.currentTimeUs + Math.round(Math.min(frameDt, 0.25) * 1000000);
+    }
+    const run = session.advanceTo(targetUs).then(() => {
+      this.rhythmAnchorWallMs = performance.now();
+      this.rhythmAnchorTimeUs = session.currentTimeUs;
+      this.syncRenderScene();
+    });
+    this.rhythmStepPromise = run;
+    void run.finally(() => {
+      if (this.rhythmStepPromise === run) this.rhythmStepPromise = null;
+    });
+  }
+
+  /** G10: host-timer entry (see rhythmAdvanceStep). */
+  rhythmTimerTick(): void {
+    if (this.phase !== 'running') return;
+    if (this.sourceScene?.settings?.['autoBot'] === 'rhythm') return;
+    this.rhythmAdvanceStep(0.05);
+  }
+
+  /**
+   * G10: HUD key input. Stamped on the logical song clock via
+   * the wall anchor (see rhythmAnchorWallMs): tUs = session
+   * time at the last completed advance + wall time elapsed
+   * since, clamped to never precede the session clock.
+   */
   rhythmInput(lane: number, kind: 'down' | 'up'): void {
-    this.rhythm?.input(lane, kind);
+    if (!this.rhythm) return;
+    const elapsedUs = Math.round((performance.now() - this.rhythmAnchorWallMs) * 1000);
+    const tUs = Math.max(this.rhythm.currentTimeUs, this.rhythmAnchorTimeUs + elapsedUs);
+    this.rhythm.scheduleInput({ tUs, lane, kind });
+  }
+
+  /**
+   * G10: procedural music schedule for presentation-layer audio.
+   * The player schedules WebAudio from these logical times;
+   * judgement never reads the audio clock.
+   */
+  rhythmMusic(chartId: string): { events: ReturnType<typeof musicSchedule>; endUs: number } | null {
+    if (!this.rhythm) return null;
+    const chart = this.rhythm.database.charts.find((c) => c.id === chartId);
+    if (!chart) return null;
+    return { events: musicSchedule(chart), endUs: chartEndUs(chart) };
   }
 
   private ensureRhythmBot(): void {
@@ -1747,14 +1824,7 @@ export class GameRuntime {
         this.ensureRhythmBot();
         return;
       }
-      if (this.rhythmStepPromise) return;
-      const session = this.rhythm;
-      const targetUs = session.currentTimeUs + Math.round(Math.min(frameDt, 0.25) * 1000000);
-      const run = session.advanceTo(targetUs).then(() => this.syncRenderScene());
-      this.rhythmStepPromise = run;
-      void run.finally(() => {
-        if (this.rhythmStepPromise === run) this.rhythmStepPromise = null;
-      });
+      this.rhythmAdvanceStep(frameDt);
       return;
     }
     if (this.voxel) {

@@ -94,7 +94,7 @@ export function buildRhythmView(
     score: play?.score ?? 0,
     combo: play?.combo ?? 0,
     maxCombo: play?.maxCombo ?? 0,
-    health: play?.health ?? healthMax,
+    health: Math.max(0, play?.health ?? healthMax),
     healthMax,
     counts: play ? { ...play.counts } : { perfect: 0, great: 0, good: 0, miss: 0 },
     lastJudgement: last ? { grade: last.grade, deltaUs: last.deltaUs, judgeTimeUs: last.judgeTimeUs } : null,

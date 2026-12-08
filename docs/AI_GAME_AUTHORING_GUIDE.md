@@ -139,6 +139,7 @@ the manifest `platforms` section.
 | [23-rts-tower-defense](ai-authoring/23-rts-tower-defense.md) | RTS/tower defense: grid A* + would-block build rule, waves/towers, exactly-once economy ledger, deterministic session + autoBot, saves, editor panel + player HUD |
 | [24-voxel-streaming](ai-authoring/24-voxel-streaming.md) | Voxel streaming: seeded 16³ chunks + canonical codec, budgeted load/unload/meshing, mine/place objectives + autoBot, saves, editor panel + player HUD |
 | [25-anticheat](ai-authoring/25-anticheat.md) | Anti-cheat for networked/competitive play: server-authoritative recomputation, input integrity, visibility culling, anomaly detection, graded disposition, hash-chained evidence + appeal replay, editor panel + player notices |
+| [26-rhythm](ai-authoring/26-rhythm.md) | Rhythm games: chart data model (BPM/stops/tap/hold), deterministic logical-clock judgement + calibration + replay, M0 authority, editor chart panel + player HUD |
 
 A complete worked game built by following this guide (the self-scored exam
 dogfood) lives in `ai-authoring/examples/exam-adventure/` with evidence under

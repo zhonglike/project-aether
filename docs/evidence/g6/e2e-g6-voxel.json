@@ -86,7 +86,7 @@
         "lastSessionStep": 1
       },
       "sigkillPrefix": {
-        "k": 7,
+        "k": 6,
         "observedLines": 6
       },
       "pass": true
@@ -131,7 +131,7 @@
         "placed": 5,
         "settledStep": 320,
         "worldHash": "90850c3266d0e195330544d8d2f45473e98c6999c17d223ae32aff1c65f44ed9",
-        "wallMs": 1300,
+        "wallMs": 5935,
         "countedEdits": 8
       },
       "ember-rerun": {
@@ -140,7 +140,7 @@
         "placed": 5,
         "settledStep": 320,
         "worldHash": "90850c3266d0e195330544d8d2f45473e98c6999c17d223ae32aff1c65f44ed9",
-        "wallMs": 1094,
+        "wallMs": 3461,
         "countedEdits": 8
       },
       "frost": {
@@ -149,7 +149,7 @@
         "placed": 3,
         "settledStep": 310,
         "worldHash": "37772448fd64fea7604cbc8d688a411fcbe542c2c80a050ce99b4c6c1fd81523",
-        "wallMs": 1012,
+        "wallMs": 3324,
         "countedEdits": 6
       },
       "frost-rerun": {
@@ -158,7 +158,7 @@
         "placed": 3,
         "settledStep": 310,
         "worldHash": "37772448fd64fea7604cbc8d688a411fcbe542c2c80a050ce99b4c6c1fd81523",
-        "wallMs": 971,
+        "wallMs": 4010,
         "countedEdits": 6
       },
       "runtime": {
@@ -173,17 +173,17 @@
           "classification": "CONTAMINATED",
           "meshGenerationMs": {
             "n": 125,
-            "mean": 2.382,
-            "p50": 1.624,
-            "p95": 3.894,
-            "max": 45.55
+            "mean": 12.728,
+            "p50": 4.819,
+            "p95": 64.64,
+            "max": 83.566
           },
           "steadyStepMs": {
             "n": 240,
-            "mean": 2.428,
-            "p50": 0.121,
-            "p95": 0.382,
-            "max": 114.033
+            "mean": 7.452,
+            "p50": 0.16,
+            "p95": 2.345,
+            "max": 486.828
           },
           "derivedMiB": 4.971
         },
@@ -191,17 +191,17 @@
           "classification": "CONTAMINATED",
           "meshGenerationMs": {
             "n": 729,
-            "mean": 2.502,
-            "p50": 1.892,
-            "p95": 3.563,
-            "max": 50.037
+            "mean": 6.544,
+            "p50": 2.157,
+            "p95": 59.429,
+            "max": 80.877
           },
           "steadyStepMs": {
             "n": 240,
-            "mean": 97.595,
-            "p50": 0.714,
-            "p95": 2.261,
-            "max": 4027.678
+            "mean": 285.636,
+            "p50": 1.221,
+            "p95": 62.906,
+            "max": 12614.236
           },
           "derivedMiB": 9.374
         },
@@ -209,17 +209,17 @@
           "classification": "CONTAMINATED",
           "meshGenerationMs": {
             "n": 2197,
-            "mean": 6.579,
-            "p50": 2.104,
-            "p95": 60.42,
-            "max": 103.861
+            "mean": 7.263,
+            "p50": 2.321,
+            "p95": 55.991,
+            "max": 107.968
           },
           "steadyStepMs": {
             "n": 240,
-            "mean": 790.394,
-            "p50": 4.304,
-            "p95": 89.119,
-            "max": 35783.849
+            "mean": 703.58,
+            "p50": 4.86,
+            "p95": 84.728,
+            "max": 30793.594
           },
           "derivedMiB": 21.436
         }

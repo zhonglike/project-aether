@@ -1,7 +1,7 @@
 {
   "failures": 0,
   "notes": [
-    "RHY-16 perf baseline validity=CONTAMINATED (load1=4.60 cpus=4 availability=0.00); numbers are order-of-magnitude on a shared VM, not a production performance claim."
+    "RHY-16 perf baseline validity=CONTAMINATED (load1=1.36 cpus=4 availability=0.66); numbers are order-of-magnitude on a shared VM, not a production performance claim."
   ],
   "evidence": {
     "RHY-01": {
@@ -98,7 +98,7 @@
         "maxCombo": 91,
         "judgementHash": "d9b909d536b6b2c46b8fec39b136480350cee19236e5e52b1448e3ddc3af4ae3",
         "notes": 87,
-        "musicPcmHash": "8828a66b6a67bed7bae8e48f807eba158f20bbaa4d8bb2989940a334639b3f51"
+        "musicPcmHash": "8f598a77afbf52f999dac1894f0528ce5527300cb8b6672dddcf977a397c09fc"
       },
       "frost-waltz": {
         "grade": "S",
@@ -106,7 +106,7 @@
         "maxCombo": 62,
         "judgementHash": "25a01aa90ea6f16076721c9f5c3b813f95a3db809fea5154879fe2dfa9a72c93",
         "notes": 54,
-        "musicPcmHash": "a86bab8a13cd866f3d3268762859bcfd9f076535e4eaf007c2ac8ad659158fcc"
+        "musicPcmHash": "e8aedbcf2657707894799606815f2b98618625e6e33a8f9066a712a1e561dff9"
       },
       "pass": true
     },
@@ -135,7 +135,7 @@
       "pass": true
     },
     "RHY-14": {
-      "playHash": "05f63bc0cf7b927dc60afd5342bbcc0d4ac5a6c00fd157fe8345f0c18e597bbf",
+      "playHash": "1cc230f962cf4a2c49b4a95ae6ee2c0ae86495fb6d99920f86af981388a8e0a8",
       "refusals": [
         "RHY_SAVE_INTEGRITY_MISMATCH",
         "RHY_SAVE_DATABASE_MISMATCH",
@@ -151,40 +151,40 @@
     },
     "RHY-16": {
       "judgeRecomputeMs": {
-        "median": 0.08111200001440011,
-        "p95": 0.1227540000109002,
+        "median": 0.0801999999966938,
+        "p95": 0.42133099999045953,
         "samples": [
-          0.07864799999515526,
-          0.07969899999443442,
-          0.07985999999800697,
-          0.07986900000832975,
-          0.07998000000952743,
-          0.08001000000513159,
-          0.08038100000703707,
-          0.08042099999147467,
-          0.08074100001249462,
-          0.08108200001879595,
-          0.08111200001440011,
-          0.0813520000083372,
-          0.08164200000464916,
-          0.0825839999888558,
-          0.08264400000916794,
-          0.09155700000701472,
-          0.09597399999620393,
-          0.11113600002136081,
-          0.11718499998096377,
-          0.1227540000109002
+          0.07631400000536814,
+          0.0771660000027623,
+          0.07734600000549108,
+          0.0789879999938421,
+          0.0790090000082273,
+          0.07910899998387322,
+          0.07933899998897687,
+          0.07954900001641363,
+          0.07956899999408051,
+          0.08004000000073574,
+          0.0801999999966938,
+          0.08504799997899681,
+          0.09570300002815202,
+          0.09595299998181872,
+          0.10158300001057796,
+          0.14873300000908785,
+          0.1984470000024885,
+          0.25127599999541417,
+          0.2619120000163093,
+          0.42133099999045953
         ]
       },
       "sessionTickMs": {
-        "median": 0.8669499999959953,
+        "median": 0.9395469999872148,
         "ticks": 5300
       },
       "env": {
         "loadavg": [
-          4.6,
-          3.42,
-          3.02
+          1.36,
+          2.81,
+          3.01
         ],
         "cpus": 4,
         "platform": "linux",
@@ -192,6 +192,27 @@
       },
       "validity": "CONTAMINATED",
       "note": "Baseline only: full-song judgeChart recompute per M0 batch. No 60Hz/frame-rate claim; GPU NOT VERIFIED.",
+      "pass": true
+    },
+    "RHY-18": {
+      "rhythmSection": true,
+      "areas": {
+        "anticheat detection (anomaly scoring, graded disposition, appeal replay)": "PARTIALLY VERIFIED",
+        "rhythm single-player runtime (chart model, deterministic logical-clock judgement, calibration, replay, exactly-once settlement, M0 authority, M18/M28 exact restore, SIGKILL recovery, save integrity)": "VERIFIED",
+        "rhythm local autoBot (seeded deterministic bot, cross-runtime judgement equality)": "VERIFIED",
+        "rhythm editor authoring (M0-committed chart edits)": "VERIFIED",
+        "rhythm player HUD + exported-player playthrough + manual keyboard play (SwiftShader)": "VERIFIED",
+        "rhythm networked/competitive (multiplayer rhythm, ranked/competitive maturity)": "NOT VERIFIED",
+        "rhythm GPU/real-device performance and runs": "NOT VERIFIED"
+      },
+      "rhythmCommands": [
+        "rhythm.abandonPlay",
+        "rhythm.deleteChart",
+        "rhythm.sessionStep",
+        "rhythm.setDatabase",
+        "rhythm.startPlay",
+        "rhythm.upsertChart"
+      ],
       "pass": true
     }
   }

@@ -971,6 +971,9 @@
     },
     "anticheat": {
       "type": "object"
+    },
+    "rhythm": {
+      "type": "object"
     }
   },
   "required": [

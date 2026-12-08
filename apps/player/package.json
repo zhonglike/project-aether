@@ -18,6 +18,7 @@
     "@aether/localization": "workspace:*",
     "@aether/multiplayer": "workspace:*",
     "@aether/renderer": "workspace:*",
+    "@aether/rhythm": "workspace:*",
     "@aether/rts": "workspace:*",
     "@aether/runtime": "workspace:*",
     "@aether/visual-novel": "workspace:*",

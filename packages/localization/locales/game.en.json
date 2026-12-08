@@ -240,6 +240,22 @@
     "voxel.settledTitle": "All objectives complete!",
     "voxel.settledStep": "Settled at step {n}",
     "voxel.completedAt": "done @ {n}",
-    "voxel.beacon": "Beacon {x}, {y}, {z}"
+    "voxel.beacon": "Beacon {x}, {y}, {z}",
+    "rhythm.start": "Start",
+    "rhythm.keys": "Keys: D F G H J K L ; or tap lanes",
+    "rhythm.score": "Score",
+    "rhythm.combo": "COMBO",
+    "rhythm.health": "Health",
+    "rhythm.synthMusic": "procedural synth",
+    "rhythm.early": "EARLY",
+    "rhythm.late": "LATE",
+    "rhythm.grade.perfect": "PERFECT",
+    "rhythm.grade.great": "GREAT",
+    "rhythm.grade.good": "GOOD",
+    "rhythm.grade.miss": "MISS",
+    "rhythm.cleared": "Cleared!",
+    "rhythm.failed": "Failed",
+    "rhythm.maxCombo": "Max combo",
+    "rhythm.accuracy": "Accuracy"
   }
 }

@@ -97,3 +97,46 @@ describe('RhythmSession (U3)', () => {
     expect(() => new RhythmSession(emptyScene('plain', 'Plain'))).toThrow(/RHY_NOT_INITIALIZED/);
   });
 });
+
+describe('GameRuntime rhythm manual input stamping (U5)', () => {
+  it('wall-anchor stamping lands a strike inside the window at coarse frame steps', async () => {
+    const { GameRuntime, EMPTY_INPUT } = await import('../src/index.js');
+    const runtime = new GameRuntime();
+    await runtime.load(await rhythmScene());
+    const err = await runtime.rhythmStart('ember-beat', 0);
+    expect(err).toBeNull();
+    // Position the session 60ms before the first note, then
+    // strike through the manual input path. Frame-quantized
+    // stamping would err by up to a frame; the wall anchor
+    // stamps on the song timeline (never before the session
+    // clock), so the strike lands inside the window.
+    const chart = runtime.rhythm!.database.charts[0]!;
+    const firstNote = chart.notes[0]!;
+    const { beatToUs } = await import('@aether/engine-core');
+    const noteTUs = beatToUs(chart, firstNote.beatMilli);
+    await runtime.rhythm!.advanceTo(noteTUs - 60000);
+    runtime.rhythmInput(firstNote.lane, 'down');
+    runtime.rhythmInput(firstNote.lane, 'up');
+    await runtime.rhythm!.advanceTo(noteTUs + 200000);
+    // Wall-anchored catch-up: after 300ms of wall time a
+    // single small-frame step advances the song by ~300ms,
+    // not by one frameDt (the song must not slow-motion
+    // behind slow M0 submits).
+    const beforeUs = runtime.rhythm!.currentTimeUs;
+    await new Promise((r) => setTimeout(r, 300));
+    runtime.step(0.016, EMPTY_INPUT);
+    await runtime.rhythmPump();
+    // 100ms floor: 6x the 16ms frameDt proves catch-up; the
+    // exact figure is tick-quantized (5ms ticks) and VM-load
+    // dependent (185ms observed), so no tighter bound is
+    // asserted.
+    expect(runtime.rhythm!.currentTimeUs - beforeUs).toBeGreaterThanOrEqual(100000);
+    const play = runtime.rhythm!.play()!;
+    expect(play.inputs.length).toBe(2);
+    const j = play.judgements.find((x) => x.noteId === firstNote.id);
+    expect(j).toBeDefined();
+    expect(j!.grade).not.toBe('miss');
+    expect(Math.abs(j!.deltaUs ?? 999999)).toBeLessThanOrEqual(150000);
+    runtime.dispose();
+  }, 60000);
+});

@@ -240,6 +240,22 @@
     "voxel.settledTitle": "全部目标完成！",
     "voxel.settledStep": "结算于第 {n} 步",
     "voxel.completedAt": "完成于 {n}",
-    "voxel.beacon": "信标 {x}, {y}, {z}"
+    "voxel.beacon": "信标 {x}, {y}, {z}",
+    "rhythm.start": "开始",
+    "rhythm.keys": "按键：D F G H J K L ; 或点按轨道",
+    "rhythm.score": "分数",
+    "rhythm.combo": "连击",
+    "rhythm.health": "血量",
+    "rhythm.synthMusic": "程序化合成",
+    "rhythm.early": "偏早",
+    "rhythm.late": "偏晚",
+    "rhythm.grade.perfect": "完美",
+    "rhythm.grade.great": "优秀",
+    "rhythm.grade.good": "良好",
+    "rhythm.grade.miss": "错过",
+    "rhythm.cleared": "过关！",
+    "rhythm.failed": "失败",
+    "rhythm.maxCombo": "最大连击",
+    "rhythm.accuracy": "准确率"
   }
 }
