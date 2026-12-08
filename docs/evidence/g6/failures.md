@@ -99,3 +99,19 @@ TD-007 证据自评（G6_PLAN §10）：流式基线三档（驻留数/网格分
 | 单测 runtime voxel（mesh/objectives/session，含本次 VOX_DUPLICATE_WORLD 回归用例） | 31/31 通过 |
 
 结论：VOX-17 全绿，无回归；G6 改动（会话构造器具名码修复）未影响既有模块。
+
+## U6 复跑与收尾记录（2026-12-08）
+
+### 基线复跑（TD-007 证据，tests/g6-baseline-rerun.mts）
+
+- 全成本档（U4 口径逐字复用：meshBudgetMsPerStep 60000、loadPerStep 256、同漂移、同 classifyRun 阈值）：r2 新增尝试 4–7、r4 新增 4–6、r6 新增 4–6，全部 CONTAMINATED（availability 0.25–0.37、external 38.8–62.5%、pause 3.75–13.75%）；功能不变量每次全过，双跑确定性复检全过。注：尝试 4 由一次误启动的语法探针产生（import 即执行），其落盘尝试真实有效、保留并在此说明来源。
+- 预算切片档（会话默认预算 meshBudgetMsPerStep 8、loadPerStep 16；冷加载步数上限 5000，档位与预算逐尝试记录）：r2 尝试 8–10、r4 尝试 7–10、r6 尝试 7–9，全部 CONTAMINATED（availability 0.23–0.31；r4/r6 多次尝试 pause 判据通过，但 availability/external 仍失败）。
+- 切片档功能失败 5 条（断言保留、未弱化）：r4 a8/a9/a10 与 r6 a7/a8 的 steady step p95（349.52/408.67/412.20/383.87/483.18ms）超过 VOX-14 松弛界 250ms。根因：切片档把区块生成成本摊到每个漂移步（loadPerStep 16 个生成/步持续），且争抢下单区块网格可达 70–98ms，步 p95 因此高于全成本档（全成本档生成爆发于少数边界步、多数步空转）；r6 a9 p95 225.69ms 通过。驻留/确定性/网格等价断言在切片档全部通过——失败限于步时松弛界，非数据完整性。结论：默认预算在持续漂移+争抢下步时偏重，预算需随半径/漂移速度定容（TD-046(3) 增补）。
+- 中断记录：切片档首跑于 r4 a8 中途被 VM 重启 SIGTERM（a8 未落盘、无部分数据）；重启后以 --tiers=4,6 续跑，尝试编号续排（r4 a8 起），全部已落盘尝试保留。
+- 结构性分析（为何无 VALID）：(1) availability=本进程 CPU/墙钟，VOX-14 测量跨度含异步让出（stepOnce await、setImmediate），空载下亦只有 0.25–0.37，M26 校准的 0.83–0.88 来自忙循环帧采集器，口径前提不同；(2) 全成本档边界步单步网格化整片新区块（25–169 块），pause 帧（>max(10×p50,5ms)）结构性达 3.75–14.58%；(3) 并行负载真实存在（external 38.8–62.5%）。三因素并存，本 VM 类别下 VALID 不可达。TD-007 按「无 VALID 不宣称关闭」保持 OPEN，缺口收窄为计时证据（安静负载/所有者 PC 复跑）。
+
+### U6 E2E 复跑
+
+- VOX-15 收紧为显式登记断言（清单 voxel 段+6 验证区、指南 24 章同口径、竞技正则守卫不变）；VOX-14 改为追加式基线（旧尝试保留、编号续排，G6_VOX14_ATTEMPTS=1 复跑新增每档 1 次全成本尝试：r2 a11、r4 a11、r6 a10，均 CONTAMINATED）。U6 E2E 复跑结果：668 项检查 0 失败、exit 0（ALL G6 E2E CHECKS PASSED）；最终基线 32 次尝试（r2 11/r4 11/r6 10）全部 CONTAMINATED。
+- mcp-server 两项基线失败修复：protocol.test 命令数改读清单动态值（111）；MCP 目录经 generate-mcp-tools.mts 重生（AI-12 哈希随清单更新 f1e2a887…）；mcp-server 23/23 通过。
+- 指南验证首跑 39 项 SCREAMING_SNAKE 未知 token（校验器未登记 voxel 段）：校验器补 voxel errorCodes 与真实导出名（同 G8 schema+校验器同步先例），指南中 VOXEL_SAVE_*/VOXEL_OBJECTIVE_* 前缀改写为真实错误码；复跑 guide verification OK（26 files）。

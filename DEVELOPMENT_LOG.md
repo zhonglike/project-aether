@@ -1,5 +1,14 @@
 # DEVELOPMENT_LOG.md — 开发日志（时间序）
 
+## 2026-12-08 — G6 体素流式（2.3.0 模块 10，#43 条件启动）
+
+- U1：engine-core 体素核心——16³ 区块无界网格、floorDiv 坐标（含负数精确往返）、整数噪声种子地形生成（Node↔浏览器逐字相等）、规范调色板压缩编解码（encode→decode→encode 逐字）、已编辑区块 seedFingerprint+SHA-256 校验和绑定、伪造记录加载拒绝、种子/版本/坐标具名拒绝零变化。失败记录：仓内无 U1 失败条目（套件绿灯交付）。
+- U2：5 条 voxel.* M0 命令（setWorld 为 scene.admin；setBlock/setBlocks 原子批/clearChunkEdits/sessionStep 恰一次回执，commandId 幂等、拒绝哈希不变）+ runtime VoxelSession（固定步 1/60、半径+滞回流式、loadPerStep/meshBudget 切片、预算耗尽只推迟不销毁、飞行移动无碰撞、DDA 射线 mine/place、拒绝记录不吞、snapshot/restore 同哈希）+ 网格化（面剔除+跨区块邻居、贪心合并、边界编辑双侧 stale、流式单位面集与独立非流式参考逐字相等；UV 拉伸取舍登记）。失败记录：mcp-server 两项陈旧常量失败（protocol 硬编码 87 命令数、AI-12 清单哈希），U6 修复（见下）。
+- U3：@aether/voxel（mine/place/reach 目标追踪恰一次结算+账本重算校验、HUD 视图模型、存档切片 SHA-256+深校验、确定性目标 autoBot）+ 双样本 Ember Isles（settled 320、mine 3/place 5）+ Frost Hollow 复用（settled 310、mine 3/place 3、零共享 id）。失败记录：仓内无 U3 失败条目（套件绿灯交付）。
+- U4（e59df83）：E2E VOX-01…15+VOX-17 回归。三跑全记录（docs/evidence/g6/failures.md）：run1 16 断言失败（5 测试 bug + 1 真缺陷：VoxelSession 构造器丢 VOX_DUPLICATE_WORLD 具名码，已修+回归）；run2 VM 重启中断 + VOX-07 shim 孤儿写者 harness 缺陷（改进程组强杀+静默断言）；run3 全过 715 断言。VOX-17 中 vn 首跑失败为本 worktree 缺 player dist，补构建后 PASS。流式基线 r2/4/6=125/729/2197 驻留、派生内存 4.97/9.37/21.44MiB，计时全部 CONTAMINATED 标注保留。
+- U5（609e924）：玩家体素 HUD（位置/流式读数/调色板/目标/目标面板/闩锁结算，仅渲染 HUD 视图）+autoBot='voxel'；编辑器 VoxelPanel 全经 M0（setBlock revision 1→2、非法草稿与 VOX_WORLD_ACTIVE 原文拒绝 revision 不变、重置保存 2→3）；浏览器 E2E 74 项检查 0 失败（双样本导出玩家结算、跨运行时 worldHash 逐字相等、SwiftShader 帧基线 avg 5.98ms/p95 10.4ms，GPU NOT VERIFIED）。
+- U6（本提交）：指南第 24 章+索引、能力清单 voxel 段与验证区 6 条（111 命令/34 组件，--check 干净；单机/autoBot/编辑器/HUD VERIFIED、竞技与 GPU NOT VERIFIED，竞技措辞按 G8 模式避开正则误报）、MCP 目录重生（111 命令，sha256 f1e2a887…；protocol 命令数改读清单动态值、AI-12 哈希随重生更新，mcp-server 23/23）、verify-agent-guide OK（26 files；首跑 39 项未知 token，校验器补 voxel 段后通过）、VOX-15 收紧为显式登记断言后 E2E 复跑 668 项检查 0 失败、TD-046 登记、G6_REPORT、状态文件同步。**TD-007 结论：保持 OPEN，缺口收窄为计时证据**——U6 基线复跑（全成本+预算切片两档，尝试追加不删）最终 32 次尝试（r2 11/r4 11/r6 10）全部 CONTAMINATED 无 VALID（availability 0.18–0.37、pause 1.67–30.0%、external 41.7–62.5%；三重结构性原因：异步让出压低 availability、全成本边界步结构性超暂停阈值、并行负载并存；切片档另有 5 次松弛步界失败已登记未弱化；复跑中一次 VM 重启中断已记录续跑）。流式功能证据齐备（驻留精确、卸载/重载逐字一致、预算耗尽保数据、SIGKILL 恢复、M18/M28 精确恢复）；关闭路径=安静负载或所有者 PC 复跑取至少一档 VALID（TD-046(3)）；TD-026 保持 OPEN。成熟度分开登记：单机体素流式运行时/autoBot/编辑器创作/玩家 HUD VERIFIED（软件路径）；联网竞技 NOT VERIFIED 待 G13（竞技成熟度 ≤ G13 集成成熟度）；GPU 真机 NOT VERIFIED；流体/光照传播/红石/方块物理/实体战斗/背包合成/观察者碰撞 UNSUPPORTED。待桥接 #44 裁决；未推送、未发布。
+
 ## 2026-12-08 — G8 RTS/塔防基础（2.3.0 模块 9，桥接 #41 批准启动）
 
 - U1（2ceacbf）：engine-core RTS 核心——RtsDatabase（网格地图/塔等级表/敌人/波次/经济）全量校验、4 向 A* 确定性 tie-break（f→h→格索引）、堵路规则 RTS_PATH_WOULD_BLOCK、实例注册表单一生命周期权威、经济账本恰一次结算、事件驱动步寻址时钟、伪造状态深校验（注册表唯一/终局一致/账本重算/基地血核算）。失败记录：类型形状对齐与浮点进度边界处理（进度为浮点累积，重寻路映射与卡住 epsilon 1e-6 按此设计）。

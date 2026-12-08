@@ -1638,12 +1638,21 @@ await section('VOX-14', '流式基线：半径 2/4/6 驻留/加载/网格耗时�
   // steady-step times measure full-cost steps (load + M0 batch +
   // all pending meshes), not budget-sliced frames.
   const TIER_BUDGETS = { hysteresis: 1, maxResidentChunks: 4096, loadPerStep: 256, meshBudgetMsPerStep: 60_000 };
-  // M26 bounded attempts: up to 3 measured attempts per tier, ALL
-  // retained in the baseline; the tier summary is the first VALID
-  // attempt, else the last attempt (labelled CONTAMINATED). Run 1
-  // measured each tier once under heavy parallel load (all three
-  // CONTAMINATED, availability 0.16-0.21).
-  const MAX_ATTEMPTS = 3;
+  // M26 bounded attempts: up to 3 measured attempts per tier per
+  // run, ALL retained in the baseline; the tier summary is the
+  // first VALID attempt, else the last attempt (labelled
+  // CONTAMINATED). Run 1 measured each tier once under heavy
+  // parallel load (all three CONTAMINATED, availability
+  // 0.16-0.21). U6: the baseline file is append-only across runs
+  // — attempts from earlier runs (U4 + U6 reruns) are loaded and
+  // kept, new attempts continue the numbering, and summaries are
+  // recomputed over all attempts. G6_VOX14_ATTEMPTS bounds new
+  // attempts for validation reruns (default 3; recorded).
+  const MAX_ATTEMPTS = Number(process.env['G6_VOX14_ATTEMPTS'] ?? 3);
+  const priorBaseline = fs.existsSync('docs/evidence/g6/perf-baseline.json')
+    ? JSON.parse(fs.readFileSync('docs/evidence/g6/perf-baseline.json', 'utf8')) as Record<string, unknown>
+    : null;
+  const priorTiers = (priorBaseline?.['tiers'] ?? {}) as Record<string, Record<string, unknown>>;
 
   const measureTier = async (radius: number, attempt: number): Promise<Record<string, unknown>> => {
     const monitor = new LoadMonitor();
@@ -1813,9 +1822,11 @@ await section('VOX-14', '流式基线：半径 2/4/6 驻留/加载/网格耗时�
   };
 
   for (const radius of [2, 4, 6]) {
-    const attempts: Array<Record<string, unknown>> = [];
-    for (let a = 1; a <= MAX_ATTEMPTS; a++) {
-      const rec = await measureTier(radius, a);
+    const priorAttempts = ((priorTiers[`radius${radius}`]?.['attempts'] ?? []) as Array<Record<string, unknown>>);
+    const attempts: Array<Record<string, unknown>> = [...priorAttempts];
+    const nextAttempt = attempts.length > 0 ? Math.max(...attempts.map((r) => r['attempt'] as number)) + 1 : 1;
+    for (let a = 0; a < MAX_ATTEMPTS; a++) {
+      const rec = await measureTier(radius, nextAttempt + a);
       attempts.push(rec);
       if (rec['classification'] === 'VALID') break;
     }
@@ -1873,9 +1884,12 @@ await section('VOX-14', '流式基线：半径 2/4/6 驻留/加载/网格耗时�
     `VOX-14: derived memory grows with radius (r2 ${(memoryByTier[2]! / 1048576).toFixed(2)}MiB < r4 ${(memoryByTier[4]! / 1048576).toFixed(2)}MiB < r6 ${(memoryByTier[6]! / 1048576).toFixed(2)}MiB)`);
 
   const baseline = {
+    ...(priorBaseline ?? {}),
     kind: 'g6-voxel-streaming-baseline',
     evidenceClass: 'REAL-RUNTIME',
-    generatedAt: new Date().toISOString(),
+    generatedAt: priorBaseline?.['generatedAt'] ?? new Date().toISOString(),
+    lastE2eRunAt: new Date().toISOString(),
+    e2eRunAttemptsPerTier: MAX_ATTEMPTS,
     scene: 'Ember Isles sample (tools/build-g6-sample.mts), observer at PlayerStart, drift +x0.35/+z0.12 blocks/step',
     environment: {
       node: process.version, platform: process.platform, arch: process.arch,
@@ -1884,7 +1898,7 @@ await section('VOX-14', '流式基线：半径 2/4/6 驻留/加载/网格耗时�
       rendering: 'none (Node simulation only); GPU/real-device performance NOT VERIFIED — SwiftShader browser evidence is U5 (VOX-16)',
     },
     methodology: 'M26 load-contamination methodology: LoadMonitor measured spans per attempt + classifyRun (DEFAULT_LOAD_THRESHOLDS: availability>=0.70, worst span>=0.60, mean external<=0.40, free>=256MiB, pause frames<=0.5% where pause = stepMs > max(10*p50, 5ms)). Bounded attempts: up to 3 per tier, ALL retained; tier summary = first VALID attempt else last (labelled). Contaminated samples are retained, never dropped or mixed into pass claims; functional invariants assert on every attempt regardless of classification. Mesh distribution: meshChunkBlocks timed over pre-decoded resident+face-neighbor blocks (decode excluded, counter-verified) after 8-chunk warmup — session-representative inputs. Fixed step = VoxelSession.stepOnce (streaming + M0 batch + mesh slice) under recorded budgets (meshBudgetMsPerStep 60000 = full-cost steps), 1/60 fixed dt. Dual-run determinism is checked once per tier outside measured spans.',
-    td007: 'Streaming baseline across radius tiers 2/4/6 (resident counts, mesh time distribution, frame avg/p95, memory) + VOX-05/06/07 data-integrity evidence; GPU NOT VERIFIED labelling explicit. TD-007 closure judgment is U6 (G6_PLAN §10).',
+    td007: 'Streaming baseline across radius tiers 2/4/6 (resident counts, mesh time distribution, frame avg/p95, memory) + VOX-05/06/07 data-integrity evidence; GPU NOT VERIFIED labelling explicit. TD-007 closure judgment is U6 (G6_PLAN §10) — see docs/G6_REPORT.md TD-007 section. Attempts are append-only across runs (U4 E2E, U6 reruns incl. budget-sliced profile, U6 E2E validation run); summaries = first VALID attempt else last.',
     tiers,
   };
   fs.mkdirSync('docs/evidence/g6', { recursive: true });
@@ -1905,7 +1919,7 @@ await section('VOX-14', '流式基线：半径 2/4/6 驻留/加载/网格耗时�
 
 // ---- VOX-15: competitive registration boundary ---------------------------------------------------
 
-await section('VOX-15', '竞技 NOT VERIFIED 登记：样本/会话/包无竞技宣称，清单无正向宣称（显式登记随 U6）', async () => {
+await section('VOX-15', '竞技 NOT VERIFIED 登记：清单 voxel 段+验证区显式登记（U6），样本/会话/包/指南无正向竞技宣称', async () => {
   const details: Record<string, unknown> = {};
   // Plan carries the explicit registration line.
   const plan = fs.readFileSync('docs/G6_PLAN.md', 'utf8');
@@ -1937,26 +1951,50 @@ await section('VOX-15', '竞技 NOT VERIFIED 登记：样本/会话/包无竞技
     const src = fs.readFileSync(file, 'utf8');
     assert(!/competitive|multiplayer/i.test(src), `VOX-15: ${file} carries no competitive/multiplayer claim or API`);
   }
-  // Manifest (pre-U6 regeneration): no voxel competitive VERIFIED claim; prior registrations intact.
+  // Manifest (U6 regeneration): explicit voxel section + verification
+  // areas. Single-player/autoBot/editor/HUD register VERIFIED
+  // (software path); competitive + GPU register NOT VERIFIED; the
+  // regex guard proves no positive competitive claim exists anywhere
+  // (strip literal NOT VERIFIED, then scan competitive|networked ...
+  // VERIFIED — the G4/G5/G8 guard, unchanged).
   const manifest = JSON.parse(fs.readFileSync('docs/ai-authoring/capability-manifest.json', 'utf8')) as Record<string, unknown>;
   const manifestJson = JSON.stringify(manifest);
   const positiveClaims = manifestJson.replace(/NOT VERIFIED/g, '');
-  assert(!/voxel[^"]{0,120}VERIFIED/i.test(positiveClaims),
-    'VOX-15: capability manifest carries no voxel VERIFIED claim of any kind pre-U6 (no positive competitive claim)');
   assert(!/(competitive|networked)[^"]{0,80}VERIFIED/i.test(positiveClaims),
     'VOX-15: no competitive/networked VERIFIED claim anywhere in the manifest (G13 pending)');
+  const voxelSection = manifest['voxel'] as Record<string, unknown> | undefined;
+  assert(voxelSection !== undefined, 'VOX-15: capability manifest carries an explicit voxel section (U6)');
+  const voxelErrorCodes = (voxelSection?.['errorCodes'] as string[] | undefined) ?? [];
+  assert(voxelErrorCodes.includes('VOX_SEED_MISMATCH') && voxelErrorCodes.includes('VOX_DUPLICATE_WORLD'),
+    'VOX-15: voxel section registers the VOX_* error codes');
+  assert(typeof voxelSection?.['streamingBaseline'] === 'string' && (voxelSection['streamingBaseline'] as string).includes('CONTAMINATED'),
+    'VOX-15: voxel section records the streaming baseline with its CONTAMINATED labelling (TD-007 honesty)');
   const areas = ((manifest['verification'] as { areas?: Array<{ area: string; status: string }> } | undefined)?.areas) ?? [];
   const racingCompetitive = areas.find((a) => /racing/i.test(a.area) && /competitive|networked/i.test(a.area));
   const rtsCompetitive = areas.find((a) => /rts/i.test(a.area) && /competitive|networked/i.test(a.area));
   assert(racingCompetitive?.status === 'NOT VERIFIED' && rtsCompetitive?.status === 'NOT VERIFIED',
     'VOX-15: racing + rts competitive areas remain registered NOT VERIFIED');
   const voxelAreas = areas.filter((a) => /voxel/i.test(a.area));
-  assert(!voxelAreas.some((a) => a.status === 'VERIFIED'),
-    'VOX-15: no voxel verification area claims VERIFIED pre-U6');
-  details['manifestVoxelSection'] = 'voxel' in manifest ? 'present' : 'absent (U6 regeneration pending)';
+  const voxelCompetitive = voxelAreas.find((a) => /competitive|networked/i.test(a.area));
+  const voxelGpu = voxelAreas.find((a) => /GPU|real-device/i.test(a.area));
+  const voxelVerified = voxelAreas.filter((a) => a.status === 'VERIFIED');
+  assert(voxelAreas.length >= 6, `VOX-15: manifest registers ${voxelAreas.length} voxel verification areas (>= 6)`);
+  assert(voxelCompetitive?.status === 'NOT VERIFIED',
+    'VOX-15: voxel networked/competitive area registered NOT VERIFIED (pending G13)');
+  assert(voxelGpu?.status === 'NOT VERIFIED',
+    'VOX-15: voxel GPU/real-device area registered NOT VERIFIED');
+  assert(voxelVerified.length >= 4 && voxelVerified.every((a) => !/competitive|networked|GPU|real-device/i.test(a.area)),
+    `VOX-15: voxel VERIFIED areas are single-player/autoBot/editor/HUD only (${voxelVerified.length} areas)`);
+  // Guide chapter 24 carries the same registration wording.
+  const guide = fs.readFileSync('docs/ai-authoring/24-voxel-streaming.md', 'utf8');
+  assert(guide.includes('NOT VERIFIED — networked/competitive') && guide.includes('G13'),
+    'VOX-15: guide chapter 24 registers competitive NOT VERIFIED pending G13');
+  assert(!/(competitive|networked)[^\n]{0,80}VERIFIED/.test(guide.replace(/NOT VERIFIED/g, '')),
+    'VOX-15: guide chapter 24 carries no positive competitive claim');
+  details['manifestVoxelSection'] = 'present (U6)';
   details['manifestVoxelAreas'] = voxelAreas;
-  details['registration'] = 'NOT VERIFIED (plan-registered at U4; explicit manifest voxel section + verification areas land with U6 manifest regeneration per G6_PLAN §11; no positive claim exists to contradict it)';
-  notes.push('VOX-15 at U4: manifest regeneration is U6 scope (task boundary). U4 asserts the registration boundary negatively — no competitive claim in samples/session/package/manifest, G6_PLAN carries the explicit NOT VERIFIED line — and records the pending explicit manifest registration for U6 to land (mirrors the G5/G8 U4->U6 tightening path).');
+  details['registration'] = 'explicit (U6): manifest voxel section + 6 verification areas (single-player/autoBot/editor/HUD VERIFIED software path; competitive + GPU NOT VERIFIED); guide chapter 24 same wording; regex guard passes';
+  notes.push('VOX-15 at U6: explicit manifest registration landed (voxel section + verification areas) and this section now asserts it directly, mirroring RTS-17/RACE-16. The competitive-claim regex guard is unchanged from U4.');
   evidence['VOX-15'] = details;
 });
 

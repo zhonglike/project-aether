@@ -4,7 +4,7 @@
     "VOX-02: Node dual-process determinism verified here; Node↔browser byte-identity is VOX-16 (U5 browser E2E), not claimed at U4. Generation is integer-only by construction (engine-core voxel.ts), so cross-runtime equality is expected but remains NOT VERIFIED until U5.",
     "VOX-10 semantics: a sessionStep batch receipts the step clock (lastSessionStep) even when every intent is rejected, so worldHash moves via the step field only; chunk records are byte-identical. Asserted by checksum comparison, not by hash invariance.",
     "VOX-10: session.world() returns the revision-cached clone (read-only by contract, doc-commented). Tampering it is confined to the cache, detected as VOX_HASH_MISMATCH on the next commit, and never reaches executor authority (proven by input-log replay equality). Executor getState() clones, so no public path mutates authority outside M0 commands.",
-    "VOX-15 at U4: manifest regeneration is U6 scope (task boundary). U4 asserts the registration boundary negatively — no competitive claim in samples/session/package/manifest, G6_PLAN carries the explicit NOT VERIFIED line — and records the pending explicit manifest registration for U6 to land (mirrors the G5/G8 U4->U6 tightening path)."
+    "VOX-15 at U6: explicit manifest registration landed (voxel section + verification areas) and this section now asserts it directly, mirroring RTS-17/RACE-16. The competitive-claim regex guard is unchanged from U4."
   ],
   "evidence": {
     "VOX-01": {
@@ -131,7 +131,7 @@
         "placed": 5,
         "settledStep": 320,
         "worldHash": "90850c3266d0e195330544d8d2f45473e98c6999c17d223ae32aff1c65f44ed9",
-        "wallMs": 7300,
+        "wallMs": 5317,
         "countedEdits": 8
       },
       "ember-rerun": {
@@ -140,7 +140,7 @@
         "placed": 5,
         "settledStep": 320,
         "worldHash": "90850c3266d0e195330544d8d2f45473e98c6999c17d223ae32aff1c65f44ed9",
-        "wallMs": 5419,
+        "wallMs": 4532,
         "countedEdits": 8
       },
       "frost": {
@@ -149,7 +149,7 @@
         "placed": 3,
         "settledStep": 310,
         "worldHash": "37772448fd64fea7604cbc8d688a411fcbe542c2c80a050ce99b4c6c1fd81523",
-        "wallMs": 8188,
+        "wallMs": 5795,
         "countedEdits": 6
       },
       "frost-rerun": {
@@ -158,7 +158,7 @@
         "placed": 3,
         "settledStep": 310,
         "worldHash": "37772448fd64fea7604cbc8d688a411fcbe542c2c80a050ce99b4c6c1fd81523",
-        "wallMs": 5979,
+        "wallMs": 3393,
         "countedEdits": 6
       },
       "runtime": {
@@ -173,17 +173,17 @@
           "classification": "CONTAMINATED",
           "meshGenerationMs": {
             "n": 125,
-            "mean": 13.413,
-            "p50": 5.202,
-            "p95": 66.353,
-            "max": 97.18
+            "mean": 14.896,
+            "p50": 3.093,
+            "p95": 75.975,
+            "max": 107.673
           },
           "steadyStepMs": {
             "n": 240,
-            "mean": 11.982,
-            "p50": 0.135,
-            "p95": 3.69,
-            "max": 679.524
+            "mean": 8.698,
+            "p50": 0.118,
+            "p95": 3.188,
+            "max": 503.033
           },
           "derivedMiB": 4.971
         },
@@ -191,17 +191,17 @@
           "classification": "CONTAMINATED",
           "meshGenerationMs": {
             "n": 729,
-            "mean": 5.865,
-            "p50": 2.126,
-            "p95": 58.989,
-            "max": 71.724
+            "mean": 5.225,
+            "p50": 2.114,
+            "p95": 40.014,
+            "max": 74.253
           },
           "steadyStepMs": {
             "n": 240,
-            "mean": 296.477,
-            "p50": 0.795,
-            "p95": 64.041,
-            "max": 15392.255
+            "mean": 352.035,
+            "p50": 0.839,
+            "p95": 67.805,
+            "max": 16791.564
           },
           "derivedMiB": 9.374
         },
@@ -209,17 +209,17 @@
           "classification": "CONTAMINATED",
           "meshGenerationMs": {
             "n": 2197,
-            "mean": 6.671,
-            "p50": 2.16,
-            "p95": 62.007,
-            "max": 90.026
+            "mean": 9.162,
+            "p50": 2.608,
+            "p95": 63.896,
+            "max": 100.427
           },
           "steadyStepMs": {
             "n": 240,
-            "mean": 530.961,
-            "p50": 3.906,
-            "p95": 81.299,
-            "max": 22724.138
+            "mean": 714.956,
+            "p50": 5.592,
+            "p95": 100.575,
+            "max": 32700.497
           },
           "derivedMiB": 21.436
         }
@@ -228,9 +228,46 @@
       "pass": true
     },
     "VOX-15": {
-      "manifestVoxelSection": "absent (U6 regeneration pending)",
-      "manifestVoxelAreas": [],
-      "registration": "NOT VERIFIED (plan-registered at U4; explicit manifest voxel section + verification areas land with U6 manifest regeneration per G6_PLAN §11; no positive claim exists to contradict it)",
+      "manifestVoxelSection": "present (U6)",
+      "manifestVoxelAreas": [
+        {
+          "area": "voxel single-player streaming runtime (seeded deterministic generation, canonical chunk codec, border-consistent meshing, budgeted load/unload, M0 authority, M18/M28 exact restore, SIGKILL recovery, save integrity)",
+          "status": "VERIFIED",
+          "evidence": "packages/engine-core/test/ voxel suites (71: voxel.test + voxel-commands.test); packages/voxel/test/ (21: bot/objectives/save/view); packages/runtime/test/ voxel suites (31: mesh/objectives/session incl. VOX_DUPLICATE_WORLD regression); tests/e2e-g6-voxel.mts VOX-01..15 ALL PASS, 715 assertions (coordinate round-trips incl. negatives, dual-process seed determinism, codec bit-width round-trips, border-edit cross-chunk consistency vs independent reference mesher, unload/reload byte-identity, budget-exhaustion defer-never-destroy, SIGKILL WAL recovery, named mismatch rejections, forged-chunk refusal, cache-tamper single-authority, M18/M28 exact restore, dual-dataset objective playthroughs, streaming baseline tiers, competitive registration boundary); docs/evidence/g6/",
+          "limits": "Software path only. Streaming timing samples are CONTAMINATED on this VM under M26 methodology (availability 0.18-0.33, pause frames 3.75-14.58%; full-cost boundary steps spike by design) — retained labelled in perf-baseline.json, no clean frame-time claim made from them; functional invariants held on every attempt. TD-007 judgment and the budget-sliced profile are recorded in docs/G6_REPORT.md. Observer movement is fly controls without block collision. Merged-quad UVs stretch instead of repeat."
+        },
+        {
+          "area": "voxel local autoBot (deterministic objective bot, exactly-once settlement)",
+          "status": "VERIFIED",
+          "evidence": "packages/voxel/test/ bot+objectives; VOX-13 Ember/Frost objective playthroughs with independent tracker equality and exactly-once settlement; VOX-16 browser runs reproduce Node worldHash/settledStep/mined/placed byte-identically (ember 90850c32 step 320, frost 37772448 step 310); docs/evidence/g6/",
+          "limits": "Objective kinds are mine/place/reach only; bot navigation is direct-to-target with reach checks, no pathfinding around terrain obstacles beyond fly movement."
+        },
+        {
+          "area": "voxel editor authoring (M0-committed world and block edits)",
+          "status": "VERIFIED",
+          "evidence": "tests/e2e-g6-browser.mts editor section: VoxelPanel renders the Ember world, panel block edit committed via M0 with revision evidence, core rejections verbatim; docs/evidence/g6/e2e-g6-browser.json + screenshots g6-05/06",
+          "limits": "Numeric coordinate editing only; no 3D brush/paint tool. Editor authoring proves data validity through M0; playability is proven by the player runtime registration below."
+        },
+        {
+          "area": "voxel player HUD + exported-player playthrough (SwiftShader)",
+          "status": "VERIFIED",
+          "evidence": "tests/e2e-g6-browser.mts 74 checks: Ember Isles + Frost Hollow objective autoBot playthroughs settle in the exported player, HUD position/streaming/palette/objectives/target asserted live, settlement latched exactly once, cross-runtime worldHash byte-identical to Node runs; docs/evidence/g6/e2e-g6-browser.json + screenshots g6-01..04",
+          "limits": "SwiftShader software rendering only (Ember frame baseline avg 5.98ms / p95 10.4ms at 195 resident chunks — a baseline, not a performance pass). Cross-runtime hash equality measured Node<->browser SwiftShader; not a claim of byte-identical determinism on other CPUs/engines."
+        },
+        {
+          "area": "voxel networked/competitive (multiplayer worlds, ranked/competitive maturity)",
+          "status": "NOT VERIFIED",
+          "evidence": "No networked voxel implementation exists; VOX-15 asserts this explicit NOT VERIFIED registration and the absence of any positive competitive claim",
+          "limits": "Pending G13-Core + G13-Detection + specialized attack tests; competitive maturity must not exceed G13 integration maturity. M34 cooperative multiplayer regression passing does not upgrade this registration."
+        },
+        {
+          "area": "voxel GPU/real-device performance and runs",
+          "status": "NOT VERIFIED",
+          "evidence": "All rendering evidence is SwiftShader headless Chrome on a 1.5-core VM (docs/evidence/g6/e2e-g6-browser.json); no Windows/Android real-device run of the voxel player exists; Node streaming timing attempts are CONTAMINATED-labelled (docs/evidence/g6/perf-baseline.json)",
+          "limits": "Owner-PC/real-device run still owed, as for G1-G5/G8. Derived-memory baseline (125/729/2197 resident chunks -> 4.97/9.37/21.44 MiB) is a VM Node measurement, not a device guarantee."
+        }
+      ],
+      "registration": "explicit (U6): manifest voxel section + 6 verification areas (single-player/autoBot/editor/HUD VERIFIED software path; competitive + GPU NOT VERIFIED); guide chapter 24 same wording; regex guard passes",
       "pass": true
     }
   }
