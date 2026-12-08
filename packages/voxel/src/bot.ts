@@ -191,7 +191,13 @@ export async function runVoxelObjectiveBot(
     steps++;
     feedTracker();
     opts.onStep?.();
-    if (steps % 100 === 0) await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    // Yield to the macrotask queue every few steps: the
+    // step loop otherwise runs as a microtask cascade that
+    // starves rendering/input for seconds at a time in the
+    // browser (stepOnce carries meshing slices). Yielding
+    // changes wall-clock pacing only — the step/intent
+    // sequence, and therefore every hash, is identical.
+    if (steps % 5 === 0) await new Promise<void>((resolve) => setTimeout(resolve, 0));
   };
 
   /** Fly the observer to `point` (within tolerance). */

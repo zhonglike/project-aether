@@ -288,6 +288,9 @@ importers:
       '@aether/visual-novel':
         specifier: workspace:*
         version: link:../../packages/visual-novel
+      '@aether/voxel':
+        specifier: workspace:*
+        version: link:../../packages/voxel
     devDependencies:
       vite:
         specifier: ^6.4.6
