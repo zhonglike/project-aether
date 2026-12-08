@@ -134,6 +134,26 @@ export class EvidenceChain {
 export function replayEvidencePackage(pkg: EvidencePackage): { ok: boolean; conclusions: { recordId: string; expected: string; recomputed: string; match: boolean }[] } {
   const conclusions: { recordId: string; expected: string; recomputed: string; match: boolean }[] = [];
   let ok = true;
+  // Integrity first: every record's self-hash must recompute (the hash
+  // covers prevHash + all fields, so tampering any field breaks it even
+  // in a per-player filtered package), and record ids must be monotonic.
+  let lastSeq = 0;
+  for (const r of pkg.records) {
+    const { hash, ...base } = r;
+    if (sha256Hex(r.prevHash + canonicalJson(base)) !== hash) {
+      ok = false;
+      conclusions.push({ recordId: r.id, expected: r.verdict, recomputed: 'AC_EVIDENCE_HASH_MISMATCH', match: false });
+      continue;
+    }
+    const seq = Number(r.id.replace(/^ev-/, ''));
+    if (!Number.isInteger(seq) || seq <= lastSeq) {
+      ok = false;
+      conclusions.push({ recordId: r.id, expected: r.verdict, recomputed: 'AC_EVIDENCE_ORDER_BROKEN', match: false });
+      continue;
+    }
+    lastSeq = seq;
+  }
+  if (!ok) return { ok, conclusions };
   for (const r of pkg.records) {
     const rs = pkg.ruleSets[r.ruleSetHash];
     if (rs === undefined) { ok = false; conclusions.push({ recordId: r.id, expected: r.verdict, recomputed: 'AC_RULESET_MISSING', match: false }); continue; }

@@ -116,3 +116,20 @@ export function validateRuleSet(raw: unknown): { ok: boolean; errors: string[]; 
   if (errors.length > 0) return { ok: false, errors };
   return { ok: true, errors: [], ruleSet: rs as RuleSet };
 }
+
+/**
+ * Competitive match seed from server entropy (G13 scope per the
+ * G4 core note: competitive seed generation is never
+ * client-supplied and never a weak PRNG). Fails closed when no
+ * cryptographic source exists — a competitive match must not
+ * start on a predictable seed.
+ */
+export function generateCompetitiveSeed(): number {
+  const c = (globalThis as { crypto?: { getRandomValues?: (a: Uint32Array) => Uint32Array } }).crypto;
+  if (!c || typeof c.getRandomValues !== 'function') {
+    throw new Error('AC_SEED_ENTROPY_UNAVAILABLE: no cryptographic RNG for competitive seed');
+  }
+  const buf = new Uint32Array(1);
+  c.getRandomValues(buf);
+  return buf[0]! >>> 0;
+}
