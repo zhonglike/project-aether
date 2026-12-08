@@ -147,7 +147,8 @@ async function main(): Promise<void> {
   const { tools } = await client.listTools();
   check('A1 tools/list returns 20 tools', tools.length === 20, `got ${tools.length}`);
   const caps = toolJson(await client.callTool({ name: 'aether_capabilities', arguments: { area: 'all' } }));
-  check('A2 capabilities: 87 commands + cards maturity data', caps.counts.commands === 87 && !!caps.cards, JSON.stringify(caps.counts));
+  const manifestCounts = (JSON.parse(fs.readFileSync('docs/ai-authoring/capability-manifest.json', 'utf8')) as { counts: Record<string, number> }).counts;
+  check('A2 capabilities: counts match manifest + cards maturity data', JSON.stringify(caps.counts) === JSON.stringify(manifestCounts) && !!caps.cards, JSON.stringify(caps.counts));
   const unknownTool = await client.callTool({ name: 'aether_nope', arguments: {} }).catch((e: Error) => ({ isError: true, content: [{ type: 'text', text: e.message }] }));
   check('A3 unknown tool errors explicitly', isErr(unknownTool));
   const missingKey = await client.callTool({ name: 'aether_scene_command', arguments: { projectId: 'p', sceneId: 's', type: 'entity.create', params: { name: 'x' } } }).catch((e: Error) => ({ isError: true, content: [{ type: 'text', text: e.message }] }));

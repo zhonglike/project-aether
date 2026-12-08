@@ -1,7 +1,7 @@
 {
   "evidence": {
     "attackMatrix": {
-      "records": 18,
+      "records": 16,
       "leaks": 0
     },
     "detection": {
@@ -11,9 +11,9 @@
       "samples": 20
     },
     "perf": {
-      "intentMs": 106.0616030000001,
-      "moveMs": 12.32158900000104,
-      "cullMs": 80.4638329999998,
+      "intentMs": 78.47777700000006,
+      "moveMs": 6.345984999999928,
+      "cullMs": 4.460047000000031,
       "note": "VM software run; host load uncontrolled — baseline only, GPU NOT VERIFIED"
     },
     "m28": {
@@ -22,8 +22,8 @@
     },
     "g4Online": {
       "winner": "p2",
-      "turns": 58,
-      "leakChecks": 58,
+      "turns": 57,
+      "leakChecks": 57,
       "cheatAttempts": 2,
       "cheatRejected": 2,
       "seedEntropy": "crypto"

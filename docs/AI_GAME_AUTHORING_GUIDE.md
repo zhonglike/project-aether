@@ -138,6 +138,7 @@ the manifest `platforms` section.
 | [22-racing](ai-authoring/22-racing.md) | Racing games: raycast vehicles + tuning bounds, ordered checkpoints/laps, deterministic replay, AiView-isolated AI drivers, saves, editor panel + player HUD |
 | [23-rts-tower-defense](ai-authoring/23-rts-tower-defense.md) | RTS/tower defense: grid A* + would-block build rule, waves/towers, exactly-once economy ledger, deterministic session + autoBot, saves, editor panel + player HUD |
 | [24-voxel-streaming](ai-authoring/24-voxel-streaming.md) | Voxel streaming: seeded 16³ chunks + canonical codec, budgeted load/unload/meshing, mine/place objectives + autoBot, saves, editor panel + player HUD |
+| [25-anticheat](ai-authoring/25-anticheat.md) | Anti-cheat for networked/competitive play: server-authoritative recomputation, input integrity, visibility culling, anomaly detection, graded disposition, hash-chained evidence + appeal replay, editor panel + player notices |
 
 A complete worked game built by following this guide (the self-scored exam
 dogfood) lives in `ai-authoring/examples/exam-adventure/` with evidence under

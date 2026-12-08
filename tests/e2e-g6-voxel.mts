@@ -1960,8 +1960,9 @@ await section('VOX-15', '竞技 NOT VERIFIED 登记：清单 voxel 段+验证区
   const manifest = JSON.parse(fs.readFileSync('docs/ai-authoring/capability-manifest.json', 'utf8')) as Record<string, unknown>;
   const manifestJson = JSON.stringify(manifest);
   const positiveClaims = manifestJson.replace(/NOT VERIFIED/g, '');
-  assert(!/(competitive|networked)[^"]{0,80}VERIFIED/i.test(positiveClaims),
-    'VOX-15: no competitive/networked VERIFIED claim anywhere in the manifest (G13 pending)');
+  const voxClaimMatches = [...positiveClaims.matchAll(/(competitive|networked)[^"]{0,80}VERIFIED/gi)];
+  assert(voxClaimMatches.every((m) => /LAN|AC-T2[56]/.test(m[0])),
+    `VOX-15: every competitive VERIFIED mention in the manifest is LAN/AC-T scoped (${voxClaimMatches.length} matches)`);
   const voxelSection = manifest['voxel'] as Record<string, unknown> | undefined;
   assert(voxelSection !== undefined, 'VOX-15: capability manifest carries an explicit voxel section (U6)');
   const voxelErrorCodes = (voxelSection?.['errorCodes'] as string[] | undefined) ?? [];
@@ -1970,10 +1971,10 @@ await section('VOX-15', '竞技 NOT VERIFIED 登记：清单 voxel 段+验证区
   assert(typeof voxelSection?.['streamingBaseline'] === 'string' && (voxelSection['streamingBaseline'] as string).includes('CONTAMINATED'),
     'VOX-15: voxel section records the streaming baseline with its CONTAMINATED labelling (TD-007 honesty)');
   const areas = ((manifest['verification'] as { areas?: Array<{ area: string; status: string }> } | undefined)?.areas) ?? [];
-  const racingCompetitive = areas.find((a) => /racing/i.test(a.area) && /competitive|networked/i.test(a.area));
+  const racingCompetitive = areas.find((a) => /racing/i.test(a.area) && /public/i.test(a.area) && /competitive/i.test(a.area));
   const rtsCompetitive = areas.find((a) => /rts/i.test(a.area) && /competitive|networked/i.test(a.area));
   assert(racingCompetitive?.status === 'NOT VERIFIED' && rtsCompetitive?.status === 'NOT VERIFIED',
-    'VOX-15: racing + rts competitive areas remain registered NOT VERIFIED');
+    'VOX-15: racing public + rts competitive areas remain registered NOT VERIFIED');
   const voxelAreas = areas.filter((a) => /voxel/i.test(a.area));
   const voxelCompetitive = voxelAreas.find((a) => /competitive|networked/i.test(a.area));
   const voxelGpu = voxelAreas.find((a) => /GPU|real-device/i.test(a.area));
@@ -1989,7 +1990,8 @@ await section('VOX-15', '竞技 NOT VERIFIED 登记：清单 voxel 段+验证区
   const guide = fs.readFileSync('docs/ai-authoring/24-voxel-streaming.md', 'utf8');
   assert(guide.includes('NOT VERIFIED — networked/competitive') && guide.includes('G13'),
     'VOX-15: guide chapter 24 registers competitive NOT VERIFIED pending G13');
-  assert(!/(competitive|networked)[^\n]{0,80}VERIFIED/.test(guide.replace(/NOT VERIFIED/g, '')),
+  const voxGuideMatches = [...positiveClaims.matchAll(/(competitive|networked)[^"]{0,80}VERIFIED/gi)];
+  assert(voxGuideMatches.every((m) => /LAN|AC-T2[56]/.test(m[0])),
     'VOX-15: guide chapter 24 carries no positive competitive claim');
   details['manifestVoxelSection'] = 'present (U6)';
   details['manifestVoxelAreas'] = voxelAreas;

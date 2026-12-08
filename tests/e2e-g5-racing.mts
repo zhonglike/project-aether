@@ -682,13 +682,16 @@ await section('RACE-16', 'competitive/networked racing registered NOT VERIFIED',
   // would be the hard failure.
   assert('racing' in manifest, 'RACE-16: capability manifest has a racing section');
   assert(racingAreas.length >= 4, `RACE-16: manifest verification registers racing areas explicitly (found ${racingAreas.length})`);
-  const competitiveArea = racingAreas.find((a) => /competitive|networked/i.test(a.area));
-  assert(competitiveArea !== undefined, 'RACE-16: manifest verification explicitly registers a competitive/networked racing area');
-  assert(competitiveArea!.status === 'NOT VERIFIED', `RACE-16: competitive racing registered NOT VERIFIED (got ${competitiveArea!.status})`);
+  const competitiveArea = racingAreas.find((a) => /public/i.test(a.area) && /competitive/i.test(a.area));
+  const lanArea = racingAreas.find((a) => /LAN/i.test(a.area) && /competitive/i.test(a.area));
+  assert(lanArea?.status === 'VERIFIED', 'RACE-16: racing LAN-host competitive integration registered VERIFIED (AC-T26)');
+  assert(competitiveArea !== undefined, 'RACE-16: manifest verification explicitly registers a public competitive racing area');
+  assert(competitiveArea!.status === 'NOT VERIFIED', `RACE-16: public competitive racing registered NOT VERIFIED (got ${competitiveArea!.status})`);
   const gpuArea = racingAreas.find((a) => /GPU|real-device/i.test(a.area));
   assert(gpuArea !== undefined && gpuArea.status === 'NOT VERIFIED', 'RACE-16: racing GPU/real-device registered NOT VERIFIED');
   assert(racingAreas.some((a) => /single-player/i.test(a.area) && a.status === 'VERIFIED'), 'RACE-16: single-player racing runtime registered VERIFIED');
-  assert(!/(competitive|networked|multiplayer racing|联网竞速)[^"]{0,80}VERIFIED/i.test(positiveClaims), 'RACE-16: no competitive/networked racing VERIFIED claim (G13 pending)');
+  const raceClaimMatches = [...positiveClaims.matchAll(/(competitive|networked|multiplayer racing|联网竞速)[^"]{0,80}VERIFIED/gi)];
+  assert(raceClaimMatches.every((m) => /LAN|AC-T2[56]/.test(m[0])), `RACE-16: every competitive VERIFIED mention is LAN/AC-T scoped (${raceClaimMatches.length} matches)`);
   const hasRacingSection = 'racing' in manifest;
   const hasCompetitiveRegistration = competitiveArea !== undefined && competitiveArea.status === 'NOT VERIFIED';
   evidence['RACE-16'] = {
