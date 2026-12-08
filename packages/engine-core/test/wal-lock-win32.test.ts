@@ -261,6 +261,37 @@ describe('win32 LockFileEx lock-only helper (TD-010, review #22)', () => {
     expect(fs.statSync(seg).size).toBe(0);
   }, 60000);
 
+  it('WL-W13: takeover rebind — acquire before epoch++ (missing epoch file), rebind, then fenced writes (TD-010 step-4)', () => {
+    // Real core-host order (review #5): authority flock -> WAL
+    // section -> epoch++ -> setAuthorityEpoch -> recovery/writes.
+    // On a fresh scene the epoch file does not exist at WAL acquire.
+    const epochFile = path.join(dir, 'authority.epoch');
+    const seg = segPath();
+    const a = makeWinLock({ epochFile });
+    a.acquire(); // binds -1 (epoch file missing), must not fail
+    expect(a.isHeld).toBe(true);
+    // No writes happen before rebind in the real flow (create/recover
+    // run after setAuthorityEpoch). epoch++ is performed by
+    // AuthorityLock under both locks, then the Host rebinds.
+    fs.writeFileSync(epochFile, '1');
+    a.bindEpoch(1);
+    expect(a.appendFrame(seg, 0, 1, Buffer.from('epoch1'))).toBe(6);
+    // Successor cannot acquire while A holds; A releases, B takes over.
+    const b = makeWinLock({ epochFile });
+    expectLockLost(() => b.acquire(500));
+    a.release();
+    const c = makeWinLock({ epochFile });
+    c.acquire(); // binds epoch 1 from file
+    fs.writeFileSync(epochFile, '2'); // successor epoch++
+    c.bindEpoch(2);
+    expect(c.appendFrame(seg, 6, 2, Buffer.from('epoch2'))).toBe(12);
+    // Stale A (released, not held) cannot rebind back in.
+    expect(() => a.bindEpoch(3)).not.toThrow(); // not held -> no-op by contract
+    expectLockLost(() => a.appendFrame(seg, 12, 3, Buffer.from('stale')));
+    expect(fs.statSync(seg).size).toBe(12);
+    c.release();
+  });
+
   it('WL-W12: helper-script candidates use fileURLToPath (no double-drive C:\\C: paths)', () => {
     const candidates = winHelperScriptCandidates({});
     expect(candidates.length).toBeGreaterThanOrEqual(2);

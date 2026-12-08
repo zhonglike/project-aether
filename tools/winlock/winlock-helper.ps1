@@ -14,6 +14,7 @@
 # Protocol (stdin/stdout lines):
 #   -> READY <pid> <startTimeTicks>     identity = pid+starttime
 #   ACQUIRE <deadlineSec> <epoch>       -> OK <epoch> | ERR TIMEOUT
+#   REBIND <epoch>                      -> OK <epoch> | ERR NOT_HELD
 #   STATUS                              -> OK HELD <epoch> <pid> <startTimeTicks>
 #                                          | OK FREE -1 <pid> <startTimeTicks>
 #   RELEASE                             -> OK
@@ -95,6 +96,17 @@ while ($true) {
     } else {
       Send-Line 'ERR TIMEOUT'
     }
+  }
+  elseif ($cmd -eq 'REBIND') {
+    # Takeover order acquires the WAL section before epoch++; the
+    # holder rebinds its attestation to the advanced epoch. Only the
+    # current holder may rebind (the Host additionally fences on
+    # STATUS identity + epoch-file equality + monotonic advance).
+    if (-not $script:held) { Send-Line 'ERR NOT_HELD'; continue }
+    $epoch = -1
+    if ($parts.Length -gt 1) { $epoch = [int]$parts[1] }
+    $script:boundEpoch = $epoch
+    Send-Line ('OK ' + $epoch)
   }
   elseif ($cmd -eq 'STATUS') {
     if ($script:held) {

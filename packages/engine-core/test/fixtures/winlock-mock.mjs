@@ -126,6 +126,10 @@ for (;;) {
     } else {
       send('ERR TIMEOUT');
     }
+  } else if (cmd === 'REBIND') {
+    if (!held) { send('ERR NOT_HELD'); continue; }
+    boundEpoch = parseInt(parts[1] ?? '-1', 10);
+    send(`OK ${boundEpoch}`);
   } else if (cmd === 'STATUS') {
     if (hangStatus) { for (;;) sleepSync(1000); } // never replies: bridge timeout test
     statusCount++;

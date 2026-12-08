@@ -925,11 +925,15 @@ export class WalLock {
     if (this.mechanism === 'win32-lockfile') {
       // Lock-only helper (#22): bind the current authority epoch into
       // the lock-held attestation. Reply: OK <boundEpoch>.
-      const epochArg = this.epochFile ? this.readEpochFile() : -1;
-      if (epochArg === 'ERR') {
-        this.markDead();
-        throw new AetherError(ERR.LOCK_LOST, 'authority epoch unreadable at win32 acquire; writes stopped');
-      }
+      // Takeover order acquires the WAL section BEFORE epoch++
+      // (review #5), so at this point the epoch file may be missing
+      // (fresh scene) or still hold the predecessor epoch. Bind what
+      // is readable (-1 when missing/unreadable); the caller rebinds
+      // to the advanced epoch via bindEpoch() after epoch++ and
+      // before any write. A corrupt epoch file still fails closed:
+      // bindEpoch requires the file to equal the target epoch.
+      const read = this.epochFile ? this.readEpochFile() : -1;
+      const epochArg = read === 'ERR' ? -1 : read;
       const line = this.op(`ACQUIRE ${deadlineSec} ${epochArg}`, timeoutMs + 1000);
       const m = /^OK (-?\d+)$/.exec(line);
       if (!m || parseInt(m[1]!, 10) !== epochArg) {
@@ -946,6 +950,49 @@ export class WalLock {
       throw new AetherError(ERR.LOCK_LOST, `wal critical section unavailable: ${line}`);
     }
     this.held = true;
+  }
+
+  /**
+   * Rebind the win32 lock-held attestation to the advanced authority
+   * epoch (takeover order: WAL section acquired -> epoch++ -> rebind
+   * -> recovery/writes). No-op for other mechanisms and when the
+   * section is not held (the next acquire binds from the epoch file
+   * directly). Safety: the helper must attest HELD with the current
+   * bound epoch and the exact handshake identity, the epoch file
+   * must already equal the target, and the target must advance
+   * monotonically. A stale Host cannot rebind its way back: epoch++
+   * only happens under the authority flock + WAL section, so a
+   * successor's advance implies this Host's helper no longer holds
+   * the lock (STATUS FREE) or is dead — both fail here with
+   * LOCK_LOST and zero writes.
+   */
+  bindEpoch(epoch: number): void {
+    if (this.mechanism !== 'win32-lockfile' || !this.held) return;
+    if (this.dead) throw new AetherError(ERR.LOCK_LOST, 'wal lock helper dead; authority restart required');
+    if (epoch === this.boundEpoch) return;
+    const fail = (msg: string): never => {
+      this.markDead();
+      throw new AetherError(ERR.LOCK_LOST, msg);
+    };
+    if (!Number.isInteger(epoch) || epoch < 0 || (this.boundEpoch !== null && this.boundEpoch >= 0 && epoch <= this.boundEpoch)) {
+      fail(`win32 epoch rebind not monotonic: ${this.boundEpoch} -> ${epoch}`);
+    }
+    if (this.epochFile && this.readEpochFile() !== epoch) {
+      fail('authority epoch file does not match rebind target; writes stopped');
+    }
+    const line = this.op('STATUS', OP_TIMEOUT_MS);
+    const m = /^OK (HELD|FREE) (-?\d+) (\d+) (\S+)$/.exec(line);
+    if (!m) fail(`win32 lock attestation malformed at rebind: ${line}`);
+    const [, state, epochStr, pidStr, startTime] = m!;
+    if (!this.helperIdentity || parseInt(pidStr!, 10) !== this.helperIdentity.pid || startTime !== this.helperIdentity.startTime) {
+      fail('win32 helper identity mismatch at rebind (possible PID reuse); write qualification revoked');
+    }
+    if (state !== 'HELD' || parseInt(epochStr!, 10) !== this.boundEpoch) {
+      fail(`win32 lock not held for bound epoch at rebind: ${line}`);
+    }
+    const reply = this.op(`REBIND ${epoch}`, OP_TIMEOUT_MS);
+    if (reply !== `OK ${epoch}`) fail(`win32 epoch rebind refused: ${reply}`);
+    this.boundEpoch = epoch;
   }
 
   /** Read the authority epoch file (win32 fencing). 'ERR' on any failure. */

@@ -80,6 +80,10 @@ export class SceneStore implements PersistenceAdapter {
   setAuthorityEpoch(epoch: number): void {
     if (this.wal) throw new AetherError(ERR.VALIDATION, 'authority epoch must be set before the WAL writer opens');
     this.authorityEpoch = epoch;
+    // win32 lock-only helper: the takeover section was acquired
+    // before epoch++, so rebind its attestation to the new epoch
+    // before recovery/writes (no-op on Linux mechanisms).
+    this.walLock?.bindEpoch(epoch);
   }
 
   /**
