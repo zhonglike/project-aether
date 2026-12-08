@@ -691,6 +691,13 @@ export function abandonRhythmPlay(world: RhythmWorldState): RhythmResult<void> {
 
 // ---- deep validation (scene load, fail-closed) ----
 
+function canonicalJson(value: unknown): string {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null';
+  if (Array.isArray(value)) return '[' + value.map(canonicalJson).join(',') + ']';
+  const obj = value as Record<string, unknown>;
+  return '{' + Object.keys(obj).sort().map((k) => JSON.stringify(k) + ':' + canonicalJson(obj[k])).join(',') + '}';
+}
+
 export function validateRhythmWorld(world: RhythmWorldState): string[] {
   const errors: string[] = [];
   if (typeof world.enabled !== 'boolean') errors.push(`${RHY_ERR.STATE_FORGED}: enabled must be boolean`);
@@ -746,7 +753,7 @@ export function validateRhythmWorld(world: RhythmWorldState): string[] {
         errors.push(`${RHY_ERR.SETTLEMENT_FORGED}: finished play has no settlement`);
       } else {
         const expected = buildSettlement(play, outcome);
-        if (JSON.stringify(play.settlement) !== JSON.stringify(expected)) {
+        if (canonicalJson(play.settlement) !== canonicalJson(expected)) {
           errors.push(`${RHY_ERR.SETTLEMENT_FORGED}: settlement does not recompute from the input log`);
         }
         if (!world.settlements.some((s) => s.settlementId === play.settlement!.settlementId)) {
