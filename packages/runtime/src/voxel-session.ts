@@ -285,7 +285,12 @@ export class VoxelSession {
     try {
       anchor = voxelAnchorOfScene(this.scene);
     } catch (err) {
-      throw new Error((err as Error).message);
+      // Preserve the named VOX_* code (e.g. VOX_DUPLICATE_WORLD): every
+      // other constructor refusal carries its code as a message prefix,
+      // and callers/tests match on it. Rethrowing message-only would
+      // silently drop the named-rejection contract.
+      if (err instanceof VoxelError) throw new Error(`${err.code}: ${err.message}`);
+      throw err;
     }
     if (!anchor || !anchor.component.world?.database) {
       throw new Error(`${VOX_ERR.NOT_INITIALIZED}: VoxelSession requires a scene with a VoxelWorld component carrying a world database (run voxel.setWorld first)`);

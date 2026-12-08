@@ -402,6 +402,17 @@ describe('voxel GameRuntime integration (U2)', () => {
     expect(isVoxelScene(emptyScene('plain', 'Plain'))).toBe(false);
     expect(() => new VoxelSession(emptyScene('plain', 'Plain'))).toThrow(VOX_ERR.NOT_INITIALIZED);
 
+    // Duplicate VoxelWorld anchors: the constructor refusal must carry
+    // the named VOX_DUPLICATE_WORLD code (regression: the anchor
+    // catch used to rethrow message-only, dropping the code — found
+    // by the G6 U4 VOX-09 E2E).
+    const dup = structuredClone(scene);
+    const anchorId = Object.values(dup.entities).find((e) => e.components['VoxelWorld'])!.id;
+    dup.entities['dup-world'] = structuredClone(dup.entities[anchorId]!);
+    dup.entities['dup-world']!.id = 'dup-world';
+    expect(isVoxelScene(dup)).toBe(false);
+    expect(() => new VoxelSession(dup)).toThrow(VOX_ERR.DUPLICATE_WORLD);
+
     const rt = new GameRuntime();
     await rt.load(scene);
     expect(rt.voxel).not.toBeNull();

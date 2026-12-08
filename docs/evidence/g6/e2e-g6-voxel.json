@@ -1,0 +1,237 @@
+{
+  "failures": 0,
+  "notes": [
+    "VOX-02: Node dual-process determinism verified here; Node↔browser byte-identity is VOX-16 (U5 browser E2E), not claimed at U4. Generation is integer-only by construction (engine-core voxel.ts), so cross-runtime equality is expected but remains NOT VERIFIED until U5.",
+    "VOX-10 semantics: a sessionStep batch receipts the step clock (lastSessionStep) even when every intent is rejected, so worldHash moves via the step field only; chunk records are byte-identical. Asserted by checksum comparison, not by hash invariance.",
+    "VOX-10: session.world() returns the revision-cached clone (read-only by contract, doc-commented). Tampering it is confined to the cache, detected as VOX_HASH_MISMATCH on the next commit, and never reaches executor authority (proven by input-log replay equality). Executor getState() clones, so no public path mutates authority outside M0 commands.",
+    "VOX-15 at U4: manifest regeneration is U6 scope (task boundary). U4 asserts the registration boundary negatively — no competitive claim in samples/session/package/manifest, G6_PLAN carries the explicit NOT VERIFIED line — and records the pending explicit manifest registration for U6 to land (mirrors the G5/G8 U4->U6 tightening path)."
+  ],
+  "evidence": {
+    "VOX-01": {
+      "smallChecked": 8883,
+      "largeSamples": 8000,
+      "pass": true
+    },
+    "VOX-02": {
+      "chunkHashes": {
+        "0,0,0": "a2265a0049f7793b21f4e9e1f348d9ddd878c864203fba37ee13987603af0129",
+        "1,0,-1": "14d9bbf7a7cbe4adbda11580ef3214dc768404a3ec63a7f482d27a936ed68c56",
+        "-3,1,2": "f14b5c049fbdfbb35d3658b7aa45d8d9af4fbe94552fbe98a5c7559cfb64ec8e",
+        "17,-2,-17": "e52b00df7dd13a4dd83cfc03aefc44c5229b31c2776ca9707d687819717c3af9",
+        "5,0,5": "7d392d3ea2a92d771b72cebdac513e17acbe277645839de6bbf196b984803e56",
+        "-100,0,100": "3e0dd752d116066195cb5cefb1522cba3c0d6b19856be7017b392541090192ee"
+      },
+      "diffCellsOtherSeed": 1354,
+      "pass": true
+    },
+    "VOX-03": {
+      "genuinePalette": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        7
+      ],
+      "genuineBits": 3,
+      "pass": true
+    },
+    "VOX-04": {
+      "baseline": {
+        "faces": 2304
+      },
+      "after-border-place": {
+        "faces": 2308
+      },
+      "after-twin-place": {
+        "faces": 2310
+      },
+      "after-twin-mine": {
+        "faces": 2308
+      },
+      "after-glass-border": {
+        "faces": 2316
+      },
+      "facesBeforeBorderPlace": 256,
+      "pass": true
+    },
+    "VOX-05": {
+      "worldHash": "b15e4538f65c26cf77a70625dd37be27f34e6ebf9533a5f3d00468d21f4f485b",
+      "editedChunks": [
+        "0,0,0",
+        "-1,0,-1",
+        "1,0,1"
+      ],
+      "pass": true
+    },
+    "VOX-06": {
+      "starvedMeshed": 0,
+      "cappedResident": 5,
+      "pass": true
+    },
+    "VOX-07": {
+      "sigkill": {
+        "stateHash": "23018f18841bb9f149ac6737fbb1510a06d343548dbc87a67d94b1b39348b20f",
+        "worldHash": "0eb6bd0c5ccb15ebf71a09ae76784fda57b220e0332ac9fb11cd171387b2a723",
+        "checksums": {
+          "-2,0,-2": "df72dfb715e41497d00f9ec7fbf417bdadabd0b55a5048879b98dfb1a088a505",
+          "0,0,0": "b871377d718aab15ee5221519c9c2fd767e55a24cf17f4086d4f405eb6da235a",
+          "1,0,0": "82e769c85190b214824402d1272ecdb0141d7cd5634e39e1d1dfcaf7b008b00d"
+        },
+        "appliedEdits": {
+          "kill-e1": 1,
+          "kill-e2": 1
+        },
+        "lastSessionStep": 1
+      },
+      "sigkillPrefix": {
+        "k": 6,
+        "observedLines": 6
+      },
+      "pass": true
+    },
+    "VOX-08": {
+      "worldActive": "VOX_WORLD_ACTIVE: world has 1 edited chunk(s); changing seed/generator parameters requires reset",
+      "version-99": "invalid voxel state: entity voxel-world: VOX_VERSION_UNSUPPORTED: chunk '1000000,0,-1000000': chunk (1000000, 0, -1000000) version 99 is not supported (expected 1)",
+      "seed-fingerprint": "invalid voxel state: entity voxel-world: VOX_SEED_MISMATCH: chunk '1000000,0,-1000000': chunk (1000000, 0, -1000000) seed fingerprint does not match the world database",
+      "pass": true
+    },
+    "VOX-09": {
+      "checksum-tamper": "invalid voxel state: entity voxel-world: VOX_CHECKSUM_MISMATCH: chunk '0,0,0': chunk (0, 0, 0) checksum does not match its fields",
+      "palette-out-of-world": "invalid voxel state: entity voxel-world: VOX_BLOCK_NOT_IN_PALETTE: chunk '0,0,0': chunk (0, 0, 0) palette id 999 is not in the world palette",
+      "payload-truncated": "invalid voxel state: entity voxel-world: VOX_PAYLOAD_LENGTH: chunk '0,0,0': chunk (0, 0, 0) payload rejected: payload is 1533 bytes, expected 1536 for palette size 5",
+      "key-misalignment": "invalid voxel state: entity voxel-world: VOX_INVALID_STATE: chunk record under key '0,0,0' does not carry matching coordinates",
+      "index-out-of-range": "invalid voxel state: entity voxel-world: VOX_BLOCK_NOT_IN_PALETTE: chunk '0,0,0': chunk (0, 0, 0) payload rejected: palette index 3 at cell 0 outside palette size 3",
+      "noncanonical-base64": "invalid voxel state: entity voxel-world: VOX_MALFORMED_PAYLOAD: chunk '0,0,0': chunk (0, 0, 0) payload rejected: data is not canonical base64",
+      "malformed-key": "invalid voxel state: entity voxel-world: VOX_INVALID_STATE: chunk key 'bogus-key' is not a valid \"cx,cy,cz\" key",
+      "duplicate-world": "invalid voxel state: VOX_DUPLICATE_WORLD: scene carries 2 VoxelWorld components (voxel-world, second-world); exactly one voxel authority is allowed",
+      "forgedSlice": "VOX_SAVE_WORLD_INVALID: voxel save slice world invalid: VOX_CHECKSUM_MISMATCH: chunk '0,0,0': chunk (0, 0, 0) checksum does not match its fields",
+      "pass": true
+    },
+    "VOX-10": {
+      "hashMismatchDetected": true,
+      "pass": true
+    },
+    "VOX-11": {
+      "hashAtSnapshot": "78d0f1b75c3063950d6075b169143d54de553d7f0a989274c77ec08a91a557fb",
+      "worldHashAtSnapshot": "e13b54ec28abef6f75b744f8e3c2acb09c7469c4b6d3765cb2fddfd0dc5f28d8",
+      "pass": true
+    },
+    "VOX-12": {
+      "backupId": "b1-89150f9f",
+      "cutHash": "13ae9e636f9db7c1f7a3863c62a7db9e9109f4052e1c3b8da587412ce66efa2a",
+      "cutWorldHash": "f385fae39cb4fa86def89b8d1854daf05dd1493b82f1c61724d3847ad14da554",
+      "pass": true
+    },
+    "VOX-13": {
+      "ember": {
+        "steps": 327,
+        "mined": 3,
+        "placed": 5,
+        "settledStep": 320,
+        "worldHash": "90850c3266d0e195330544d8d2f45473e98c6999c17d223ae32aff1c65f44ed9",
+        "wallMs": 7300,
+        "countedEdits": 8
+      },
+      "ember-rerun": {
+        "steps": 327,
+        "mined": 3,
+        "placed": 5,
+        "settledStep": 320,
+        "worldHash": "90850c3266d0e195330544d8d2f45473e98c6999c17d223ae32aff1c65f44ed9",
+        "wallMs": 5419,
+        "countedEdits": 8
+      },
+      "frost": {
+        "steps": 318,
+        "mined": 3,
+        "placed": 3,
+        "settledStep": 310,
+        "worldHash": "37772448fd64fea7604cbc8d688a411fcbe542c2c80a050ce99b4c6c1fd81523",
+        "wallMs": 8188,
+        "countedEdits": 6
+      },
+      "frost-rerun": {
+        "steps": 318,
+        "mined": 3,
+        "placed": 3,
+        "settledStep": 310,
+        "worldHash": "37772448fd64fea7604cbc8d688a411fcbe542c2c80a050ce99b4c6c1fd81523",
+        "wallMs": 5979,
+        "countedEdits": 6
+      },
+      "runtime": {
+        "steps": 1,
+        "worldHash": "90850c3266d0e195330544d8d2f45473e98c6999c17d223ae32aff1c65f44ed9"
+      },
+      "pass": true
+    },
+    "VOX-14": {
+      "tiers": {
+        "radius2": {
+          "classification": "CONTAMINATED",
+          "meshGenerationMs": {
+            "n": 125,
+            "mean": 13.413,
+            "p50": 5.202,
+            "p95": 66.353,
+            "max": 97.18
+          },
+          "steadyStepMs": {
+            "n": 240,
+            "mean": 11.982,
+            "p50": 0.135,
+            "p95": 3.69,
+            "max": 679.524
+          },
+          "derivedMiB": 4.971
+        },
+        "radius4": {
+          "classification": "CONTAMINATED",
+          "meshGenerationMs": {
+            "n": 729,
+            "mean": 5.865,
+            "p50": 2.126,
+            "p95": 58.989,
+            "max": 71.724
+          },
+          "steadyStepMs": {
+            "n": 240,
+            "mean": 296.477,
+            "p50": 0.795,
+            "p95": 64.041,
+            "max": 15392.255
+          },
+          "derivedMiB": 9.374
+        },
+        "radius6": {
+          "classification": "CONTAMINATED",
+          "meshGenerationMs": {
+            "n": 2197,
+            "mean": 6.671,
+            "p50": 2.16,
+            "p95": 62.007,
+            "max": 90.026
+          },
+          "steadyStepMs": {
+            "n": 240,
+            "mean": 530.961,
+            "p50": 3.906,
+            "p95": 81.299,
+            "max": 22724.138
+          },
+          "derivedMiB": 21.436
+        }
+      },
+      "baselineFile": "docs/evidence/g6/perf-baseline.json",
+      "pass": true
+    },
+    "VOX-15": {
+      "manifestVoxelSection": "absent (U6 regeneration pending)",
+      "manifestVoxelAreas": [],
+      "registration": "NOT VERIFIED (plan-registered at U4; explicit manifest voxel section + verification areas land with U6 manifest regeneration per G6_PLAN §11; no positive claim exists to contradict it)",
+      "pass": true
+    }
+  }
+}
