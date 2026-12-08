@@ -1,6 +1,6 @@
 # G15-A 附属规格 — M0/WAL 跨运行时命令与事务协议
 
-状态：设计规格（待桥接 #47 评审），未实现。TS 侧现状引用逐字来自
+状态：设计规格（桥接 #47 已批准为基线），未实现。TS 侧现状引用逐字来自
 `packages/engine-core/src/executor.ts`、`wal.ts`、`commands.ts`、
 `errors.ts`、`serialize.ts`、`hash.ts`（2026-12-08 读代码核对）。
 
@@ -156,6 +156,7 @@ submit(envelope):
 - Rust 侧机制登记：`mechanism` 字段取值在 A2 定版
   （`flock` / `lockfileex`）；`oxcl-fallback` 类降级机制
   在原生侧不作为 SUPPORTED 证据（Q-04）。
+- **fencing token 要求（#47 Q-04/R-12）**：持有者切换须以单调 fencing token（authority epoch 或等价单调令牌）证明新旧次序；租约过期判定不得仅依赖本地时钟（须结合 OS 锁存活/持有证明复验）；过期持有者在休眠恢复、进程重启、时钟回拨后提交仍须被拒（append 前复验 token 等于当前值）；多进程竞争、崩溃、句柄残留、休眠/恢复、时钟变更均为 A2 fencing 测试范围（NAT-L1-10/42/43）；Windows 管道/锁行为须真机证据，A2 租约出口门未含 fencing 证据前 Windows 原生独立形态不得登记 VERIFIED。
 
 ## 7. 协议契约测试清单（A2 出口门）
 
@@ -173,7 +174,7 @@ submit(envelope):
 | NAT-L1-10 | fencing 双写者 | 旧持有者 append 零字节中止；其帧不成为历史 |
 | NAT-L1-11 | 未移植命令 | UNKNOWN_COMMAND 具名拒绝 + 审计，零变化 |
 | NAT-L1-12 | RESULT_RECORDED 重放 | 重放结果与记录逐字一致，不重算分叉 |
-| NAT-L1-13 | checkpoint 往返 | TS 写 checkpoint → Rust 恢复 → 继续提交哈希链连续（Q-10） |
+| NAT-L1-13 | checkpoint 双向兼容 | TS 写 → Rust 读、Rust 写 → TS 读均可恢复且权威语义一致；恢复后状态哈希/权限 epoch/事务水位/审计连续性一致；未知字段/版本不兼容/损坏/部分写 fail-closed，不静默丢字段/猜格式/默认值掩盖（#47 Q-10，A2 出口硬条件；通过前 Rust 不得持有独立权威租约） |
 | NAT-L1-14 | 场景迁移链 | formatVersion 0/1 样本迁移结果与 TS 逐字一致；>2 拒绝 |
 
 ## 8. 版本与兼容
