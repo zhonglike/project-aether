@@ -1,0 +1,1082 @@
+== cargo fmt --all -- --check
+== cargo clippy --workspace --all-targets -- -D warnings
+    Checking aether-core-types v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-core-types)
+    Checking aether-scene v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-scene)
+    Checking aether-assets v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-assets)
+    Checking aether-ecs v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-ecs)
+    Checking aether-vn v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-vn)
+    Checking aether-input v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-input)
+    Checking aether-audio v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-audio)
+    Checking aether-ipc v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-ipc)
+    Checking aether-physics v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-physics)
+    Checking aether-authority v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-authority)
+    Checking aether-racing v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-racing)
+    Checking aether-render v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-render)
+    Checking aether-script v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-script)
+    Checking aether-player v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-player)
+    Checking aether-golden v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-golden)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 30.48s
+== cargo test --workspace --offline
+   Compiling aether-core-types v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-core-types)
+   Compiling aether-scene v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-scene)
+   Compiling aether-ecs v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-ecs)
+   Compiling aether-physics v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-physics)
+   Compiling aether-authority v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-authority)
+   Compiling aether-racing v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-racing)
+   Compiling aether-vn v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-vn)
+   Compiling aether-assets v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-assets)
+   Compiling aether-render v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-render)
+   Compiling aether-script v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-script)
+   Compiling aether-input v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-input)
+   Compiling aether-ipc v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-ipc)
+   Compiling aether-audio v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-audio)
+   Compiling aether-golden v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-golden)
+   Compiling aether-player v0.1.0 (/home/hatch/workspace/aether-g15/native/crates/aether-player)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2m 18s
+     Running unittests src/lib.rs (target/debug/build/aether-assets/562a9ac422f447d8/out/aether_assets-562a9ac422f447d8)
+
+running 11 tests
+test tests::content_hash_matches_ts_sha256 ... ok
+test tests::corrupted_backend_load_fails_store_unchanged_then_recovers ... ok
+test tests::lease_handles_stale_after_unload ... ok
+test tests::missing_and_hash_mismatch_named_rejection ... ok
+test tests::register_load_release_cycle ... ok
+test tests::scene_load_idempotent_double_lease ... ok
+test tests::scene_assets_collect_skips_empty_and_dedupes ... ok
+test tests::scene_load_failure_rolls_back_batch ... ok
+test tests::scene_switch_a_b_a_refcounts_correct ... ok
+test tests::stale_handle_after_unload_named_rejection ... ok
+test tests::leak_evidence_1000_cycles_return_to_baseline ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.52s
+
+     Running unittests src/lib.rs (target/debug/build/aether-audio/ff46b53493a46e5c/out/aether_audio-ff46b53493a46e5c)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/build/aether-authority/b6ab1a1574efc8a0/out/aether_authority-b6ab1a1574efc8a0)
+
+running 48 tests
+test checkpoint::tests::nat_l1_13_future_format_version_rejected ... ok
+test executor::tests::checkpoint_round_trip ... ok
+test executor::tests::cmd_component_set_remove ... ok
+test executor::tests::cmd_animation_paths ... ok
+test executor::tests::cmd_entity_create_paths ... ok
+test executor::tests::cmd_entity_delete_reparents_children ... ok
+test executor::tests::cmd_racing_database_validation ... ok
+test executor::tests::cmd_entity_rename_setparent_settags_setflags ... ok
+test executor::tests::cmd_scene_setting_counter_terrain ... ok
+test executor::tests::envelope_revision_rules ... ok
+test executor::tests::fence_loss_after_commit_converges_via_recovery ... ok
+test executor::tests::footprint_declared_and_preconditions ... ok
+test executor::tests::nat_l1_03_idempotent_same_fingerprint ... ok
+test executor::tests::nat_l1_04_idempotency_key_reuse ... ok
+test executor::tests::nat_l1_05_transaction_atomicity ... ok
+test executor::tests::cmd_racing_full_flow ... ok
+test executor::tests::nat_l1_06_rebase_and_conflict ... ok
+test executor::tests::nat_l1_11_unknown_command ... ok
+test executor::tests::nat_l1_07_permission_linearization ... ok
+test executor::tests::persistence_fault_blocks_writes ... ok
+test executor::tests::td050_default_id_injected_and_recorded ... ok
+test executor::tests::td050_idempotent_resubmit_no_second_entity ... ok
+test executor::tests::td050_non_string_entity_id_injected ... ok
+test checkpoint::tests::nat_l1_13_corrupt_snapshot_fail_closed_and_generation_fallback ... ok
+test executor::tests::td050_os_uuid_is_v4_and_unique ... ok
+test executor::tests::td050_transaction_default_id ... ok
+test executor::tests::td050_uuid_failure_fail_closed_transient ... ok
+test executor::tests::td050_replay_no_reinject ... ok
+test executor::tests::nat_l1_12_replay_consistency ... ok
+test lease::tests::lease_child_holder_entry ... ok
+test executor::tests::wal_file_writer_round_trip_and_external_change ... ok
+test checkpoint::tests::nat_l1_13_rust_checkpoint_roundtrip_preserves_unknown_fields ... ok
+test lease::tests::epoch_monotonic_and_lockinfo_shape ... ok
+test lease::tests::nat_l1_10_dual_fd_contention_one_winner ... ok
+test lease::tests::nat_l1_10_stale_holder_verify_fails_after_takeover ... ok
+test lease::tests::nat_l1_10_sigkill_holder_then_takeover_epoch_increments ... ok
+test wal::tests::legacy_epochless_prefix_accepted_then_regression_is_stale ... ok
+test wal::tests::nat_l1_08_built_upon_stale_accepted_as_history ... ok
+test wal::tests::nat_l1_08_chain_break_on_missing_frame ... ok
+test wal::tests::nat_l1_08_corrupted_record_blocks ... ok
+test wal::tests::nat_l1_08_incomplete_non_final_segment_is_chain_break ... ok
+test wal::tests::nat_l1_08_incomplete_tail_truncates ... ok
+test wal::tests::nat_l1_08_bypass_excision_keeps_successor ... ok
+test wal::tests::nat_l1_08_stale_epoch_tail_truncates ... ok
+test wal::tests::nat_l1_08_stale_non_final_segment_is_chain_break ... ok
+test lease::tests::nat_l1_42_clock_jump_does_not_affect_fencing ... ok
+test lease::tests::nat_l1_43_inherited_fd_residue_blocks_takeover_until_closed ... ok
+test wal::tests::writer_rotation_and_anchor_scan ... ok
+
+test result: ok. 48 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.30s
+
+     Running tests/boundary_skeleton.rs (target/debug/build/aether-authority/3e2629d1d4fa946d/out/boundary_skeleton-3e2629d1d4fa946d)
+
+running 9 tests
+test nat_l1_09_child_entry ... ok
+test nat_l1_40_authority_api_only_via_command_submit ... ok
+test nat_l1_42_child_holder_entry ... ok
+test nat_l1_10_fencing_double_writer ... ok
+test td050_child_entry ... ok
+test nat_l1_09_ack_before_crash_converges ... ok
+test nat_l1_41_bypass_attempt_rejected ... ok
+test nat_l1_42_lease_contention_single_holder ... ok
+test td050_default_id_crash_recovery ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.83s
+
+     Running unittests src/lib.rs (target/debug/build/aether-core-types/6972fa3a6e9adae2/out/aether_core_types-6972fa3a6e9adae2)
+
+running 23 tests
+test tests::delta_deep_equal_number_semantics ... ok
+test tests::delta_get_at_path_and_op_json_roundtrip ... ok
+test tests::delta_root_and_array_semantics ... ok
+test tests::delta_roundtrip_nested_scene ... ok
+test tests::json_parse_semantics ... ok
+test tests::json_canonical_roundtrip_stability ... ok
+test tests::nat_l1_01_canonical_scene_golden ... ok
+test tests::nat_l1_01_delta_golden ... ok
+test tests::nat_l1_01_float_bit_vectors ... ok
+test tests::nat_l1_01_float_text_vectors ... ok
+test tests::nat_l1_01_key_order_insertion_independent ... ok
+test tests::nat_l1_01_lone_surrogate_preserved_in_text_path ... ok
+test tests::nat_l1_01_float_notation_boundaries ... ok
+test tests::nat_l1_01_struct_vectors ... ok
+test tests::nat_l1_01_unicode_raw_and_escapes ... ok
+test tests::nat_l1_01_float_tie_to_even ... ok
+test tests::nat_l1_02_crc32_vectors ... ok
+test tests::td050_float_parse_rejections ... ok
+test tests::nat_l1_01_utf16_key_order ... ok
+test tests::nat_l1_02_state_hash_text_path ... ok
+test tests::td050_lone_surrogate_boundary_matrix ... ok
+test tests::td050_float_parse_three_way_consistency ... ok
+test tests::nat_l1_02_sha256_vectors ... ok
+
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
+
+     Running unittests src/lib.rs (target/debug/build/aether-ecs/13366f01cc067141/out/aether_ecs-13366f01cc067141)
+
+running 15 tests
+test tests::dangling_parent_sync_rejected_mirror_unchanged ... ok
+test tests::component_remove_and_modify_events ... ok
+test tests::delete_parent_reparents_children_like_ts ... ok
+test tests::from_scene_hash_equals_authoritative ... ok
+test tests::initial_events_replay_complete ... ok
+test tests::invalid_scene_named_rejection ... ok
+test tests::discard_and_rebuild_hash_consistent ... ok
+test tests::handle_exhaustion_fail_closed ... ok
+test tests::parent_cycle_rejected ... ok
+test tests::incremental_sync_hash_equals_rebuild ... ok
+test tests::typed_components_defaults_and_validation ... ok
+test tests::scene_mismatch_sync_rejected_rebuild_switches ... ok
+test tests::unknown_component_and_fields_round_trip ... ok
+test tests::queries_and_hierarchy ... ok
+test tests::long_incremental_chain_matches_rebuild ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.32s
+
+     Running tests/api_surface.rs (target/debug/build/aether-ecs/a382ad4dfa846eaf/out/api_surface-a382ad4dfa846eaf)
+
+running 3 tests
+test mirror_fields_are_private ... ok
+test no_mutator_named_public_fns ... ok
+test public_api_has_no_authority_bypass ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running unittests src/lib.rs (target/debug/build/aether-golden/4e83e64b4b4b0870/out/aether_golden-4e83e64b4b4b0870)
+
+running 3 tests
+test tests::nat_l2_10_tampered_expectation_fails_and_locates ... ok
+test tests::nat_td050_default_id_float_surrogate_suite ... ok
+test tests::nat_l2_a2_parity_suite ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.50s
+
+     Running unittests src/bin/checkpoint_tool.rs (target/debug/build/aether-golden/0d4c2da0b3318f95/out/checkpoint_tool-0d4c2da0b3318f95)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/build/aether-input/f3a60730b92d3d54/out/aether_input-f3a60730b92d3d54)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/build/aether-ipc/60cebe64b03b15e5/out/aether_ipc-60cebe64b03b15e5)
+
+running 18 tests
+test tests::expired_session_rejected ... ok
+test tests::nat_l1_21_replay_idempotent_no_duplicate_execution ... ok
+test tests::nat_l1_22_sequence_rollback_and_gap_rejected ... ok
+test tests::nat_l1_23_scope_violation_rejected_and_audited ... ok
+test tests::nat_l1_24_revoked_session_rejected ... ok
+test tests::nat_l1_20_epoch_and_actor_mismatch_rejected ... ok
+test tests::nat_l1_27_package_traversal_rejected ... ok
+test tests::nat_l1_28_no_direct_write_path ... ok
+test tests::nat_l1_25_oversized_and_malformed_frames ... ok
+test tests::nat_l1_26_asset_path_requests_rejected ... ok
+test tests::nat_l1_29_old_protocol_version_rejected ... ok
+test tests::nat_l1_31_second_connection_same_session_rejected ... ok
+test tests::nat_l1_20_wrong_token_rejected_and_failure_limit_revokes ... ok
+test tests::sha256_and_hmac_vectors ... ok
+test tests::socket_permissions_and_peer_cred ... ok
+test tests::validation_and_unknown_op ... ok
+test tests::rate_limit_rejects_burst ... ok
+test tests::nat_l1_30_restart_does_not_restore_authorization ... ok
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s
+
+     Running unittests src/lib.rs (target/debug/build/aether-physics/45ec8588d563eeeb/out/aether_physics-45ec8588d563eeeb)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running unittests src/bin/phys-snapshot-child.rs (target/debug/build/aether-physics/86ed219dfd2b9975/out/phys_snapshot_child-86ed219dfd2b9975)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/spike-runner.rs (target/debug/build/aether-physics/a0169d7d561cc658/out/spike_runner-a0169d7d561cc658)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/physics_tests.rs (target/debug/build/aether-physics/ca4f8d6d91134cd2/out/physics_tests-ca4f8d6d91134cd2)
+
+running 17 tests
+test character_movement_flat_and_wall ... ok
+test bridge_deck_supports_box ... ok
+test heightfield_raycast_and_rest ... ok
+READY
+test raycast_exclude_and_ground_returns_none ... ok
+test snapshot_corrupt_bytes_fail_closed ... ok
+test sigkill_recovery_from_envelope_file ... ok
+test snapshot_handle_residue_removed_entity_stays_removed ... ok
+test snapshot_vehicle_continuity_bitwise ... ok
+test snapshot_vehicle_state_mismatch_fail_closed ... ok
+test snapshot_version_unsupported_fail_closed ... ok
+test step_accumulator_caps_frame_dt ... ok
+test vehicle_input_clamps_counted ... ok
+test stack_falls_and_rests_in_order ... ok
+test vehicle_steer_right_turns_right ... ok
+test vehicle_reverse_deadzone_and_brake ... ok
+test snapshot_handle_unresolved_and_live_world_intact ... ok
+test snapshot_restore_continuity_bitwise ... ok
+
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.82s
+
+     Running unittests src/lib.rs (target/debug/build/aether-player/d668e6e40577f0ca/out/aether_player-d668e6e40577f0ca)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (target/debug/build/aether-player/b2c9ca2b9dcd6693/out/aether_player-b2c9ca2b9dcd6693)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/slices.rs (target/debug/build/aether-player/8498b4415e1b7a6e/out/slices-8498b4415e1b7a6e)
+
+running 3 tests
+test slice_c_vn_no_physics_checkpoint_roundtrip ... ok
+test slice_a_adventure_scene_physics_snapshot_continuity ... ok
+test slice_b_harbor_loop_vehicle_checkpoints_snapshot ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.89s
+
+     Running unittests src/lib.rs (target/debug/build/aether-racing/2505e6aea54d4797/out/aether_racing-2505e6aea54d4797)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/build/aether-render/395ef527177432a2/out/aether_render-395ef527177432a2)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/build/aether-scene/95a653271aa90ad3/out/aether_scene-95a653271aa90ad3)
+
+running 11 tests
+test tests::nat_l1_14_deserialize_and_serialize ... ok
+test tests::nat_l1_14_migration_edge_cases ... ok
+test tests::nat_l1_14_migration_future_version_rejected ... ok
+test tests::nat_l1_14_migration_ts_golden_samples ... ok
+test tests::nat_l1_14_migration_v0_array_entities ... ok
+test tests::nat_l1_14_migration_v1_sparse_terrain ... ok
+test tests::nat_l1_14_migration_v2_unknown_keys_preserved ... ok
+test tests::nat_l1_14_validate_defaults_and_preservation ... ok
+test tests::nat_l1_14_validate_rejects ... ok
+test tests::racing_shallow_guard_accepts_sound ... ok
+test tests::racing_shallow_guard_rejects_broken ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running unittests src/lib.rs (target/debug/build/aether-script/f542bd61e3a03ea3/out/aether_script-f542bd61e3a03ea3)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/build/aether-vn/4d0b562564411460/out/aether_vn-4d0b562564411460)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests aether_assets
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests aether_audio
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests aether_authority
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests aether_core_types
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests aether_ecs
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests aether_golden
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests aether_input
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests aether_ipc
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests aether_physics
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests aether_player
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests aether_racing
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests aether_render
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests aether_scene
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests aether_script
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests aether_vn
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+== python3 tools/check-deps.py
+aether-assets: deps=['aether-core-types'] external=[]
+aether-audio: deps=['aether-core-types'] external=[]
+aether-authority: deps=['aether-core-types', 'aether-ecs', 'aether-scene'] external=['serde_json']
+aether-core-types: deps=[] external=['serde_json']
+aether-ecs: deps=['aether-core-types', 'aether-scene'] external=[]
+aether-golden: deps=['aether-authority', 'aether-core-types', 'aether-racing', 'aether-scene', 'aether-vn'] external=['serde_json']
+aether-input: deps=['aether-core-types'] external=[]
+aether-ipc: deps=['aether-core-types'] external=['libc']
+aether-physics: deps=['aether-core-types', 'aether-ecs'] external=['bincode', 'rapier3d', 'serde']
+aether-player: deps=['aether-assets', 'aether-audio', 'aether-authority', 'aether-core-types', 'aether-ecs', 'aether-input', 'aether-ipc', 'aether-physics', 'aether-racing', 'aether-render', 'aether-scene', 'aether-script', 'aether-vn'] external=[]
+aether-racing: deps=['aether-core-types', 'aether-physics'] external=[]
+aether-render: deps=['aether-assets', 'aether-core-types', 'aether-ecs'] external=['wgpu']
+aether-scene: deps=['aether-core-types'] external=[]
+aether-script: deps=['aether-authority', 'aether-core-types'] external=[]
+aether-vn: deps=['aether-core-types', 'aether-scene'] external=[]
+DEPENDENCY CHECK: PASS
+== TD-050(1) serde_json text-parse ban (authoritative paths)
+serde_json text-parse ban: PASS (no serde_json::from_str/from_slice/from_reader in crates/)
+== cargo audit
+    Fetching advisory database from `https://github.com/RustSec/advisory-db.git`
+      Loaded 1629 security advisories (from /home/hatch/.cargo/advisory-db)
+    Updating crates.io index
+    Scanning Cargo.lock for vulnerabilities (186 crate dependencies)
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+error: couldn't check if the package is yanked: registry: request could not be completed in the allotted timeframe
+Caused by:
+  -> request could not be completed in the allotted timeframe
+Crate:     bincode
+Version:   1.3.3
+Warning:   unmaintained
+Title:     Bincode is unmaintained
+Date:      2025-12-16
+ID:        RUSTSEC-2025-0141
+URL:       https://rustsec.org/advisories/RUSTSEC-2025-0141
+Solution:  No fixed upgrade is available!
+
+Crate:     paste
+Version:   1.0.15
+Warning:   unmaintained
+Title:     paste - no longer maintained
+Date:      2024-10-07
+ID:        RUSTSEC-2024-0436
+URL:       https://rustsec.org/advisories/RUSTSEC-2024-0436
+Solution:  No fixed upgrade is available!
+
+Crate:     heapless
+Version:   0.8.0
+Warning:   unsound
+Title:     `FindMutView::pop` after mutating the value would lead to a use after free
+Date:      2026-11-18
+ID:        RUSTSEC-2026-0574
+URL:       https://rustsec.org/advisories/RUSTSEC-2026-0574
+Solution:  Upgrade to >=0.9.4 (patched)
+
+Crate:     heapless
+Version:   0.8.0
+Warning:   unsound
+Title:     `Spsc::peek` used `Relaxed` ordering where it should have use `Acquire`
+Date:      2026-11-18
+ID:        RUSTSEC-2026-0575
+URL:       https://rustsec.org/advisories/RUSTSEC-2026-0575
+Solution:  Upgrade to >=0.9.4 (patched)
+
+Crate:     heapless
+Version:   0.8.0
+Warning:   unsound
+Title:     `IndexMap::truncate` could lead to an inconsistent state
+Date:      2026-11-18
+ID:        RUSTSEC-2026-0576
+URL:       https://rustsec.org/advisories/RUSTSEC-2026-0576
+Solution:  Upgrade to >=0.9.4 (patched)
+
+Crate:     heapless
+Version:   0.8.0
+Warning:   unsound
+Title:     Panicking `Drop` implementation could lead to UB
+Date:      2026-11-18
+ID:        RUSTSEC-2026-0577
+URL:       https://rustsec.org/advisories/RUSTSEC-2026-0577
+Solution:  Upgrade to >=0.9.4 (patched)
+
+Crate:     heapless
+Version:   0.8.0
+Warning:   unsound
+Title:     `SortedLinkedList::zeroize` lead to an inconsistent state
+Date:      2026-11-18
+ID:        RUSTSEC-2026-0578
+URL:       https://rustsec.org/advisories/RUSTSEC-2026-0578
+Solution:  Upgrade to >=0.9.4 (patched)
+
+Crate:     heapless
+Version:   0.8.0
+Warning:   unsound
+Title:     The `Deque` implementation from `TryFrom` was wrong when the `Deque` ended up full
+Date:      2026-11-18
+ID:        RUSTSEC-2026-0579
+URL:       https://rustsec.org/advisories/RUSTSEC-2026-0579
+Solution:  Upgrade to >=0.9.4 (patched)
+
+Crate:     heapless
+Version:   0.8.0
+Warning:   unsound
+Title:     The treiber stack implementation in heapless had a race condition
+Date:      2026-11-18
+ID:        RUSTSEC-2026-0580
+URL:       https://rustsec.org/advisories/RUSTSEC-2026-0580
+Solution:  Upgrade to >=0.9.4 (patched)
+
+Crate:     heapless
+Version:   0.8.0
+Warning:   unsound
+Title:     `Deque::make_contiguous` could lead to broken invariants
+Date:      2026-11-18
+ID:        RUSTSEC-2026-0581
+URL:       https://rustsec.org/advisories/RUSTSEC-2026-0581
+Solution:  Upgrade to >=0.9.4 (patched)
+
+Crate:     heapless
+Version:   0.8.0
+Warning:   unsound
+Title:     On maps of `u16::MAX` elements, `IndexMap::insert` could lead to a broken invariant
+Date:      2026-11-18
+ID:        RUSTSEC-2026-0582
+URL:       https://rustsec.org/advisories/RUSTSEC-2026-0582
+Solution:  Upgrade to >=0.9.4 (patched)
+
+warning: 11 allowed warnings found
+== ../node_modules/.bin/tsx tools/drift-check.mts
+  note: matrix: 117 commands, 21 ported, unported families: ai, asset, cards, graph, mod, prefab, preset, rhythm, rpg, rts, twod, voxel, world
+  note: rust authority sources: 7 file(s); ipc sources: 1 file(s)
+  note: error codes: all 49 ERR+RACING_ERR codes present in Rust sources
+  note: rpg: 36 domain codes excused (family fully unported; Rust answers UNKNOWN_COMMAND)
+  note: cards: 24 domain codes excused (family fully unported; Rust answers UNKNOWN_COMMAND)
+  note: rts: 54 domain codes excused (family fully unported; Rust answers UNKNOWN_COMMAND)
+  note: voxel: 18 domain codes excused (family fully unported; Rust answers UNKNOWN_COMMAND)
+  note: rhythm: 14 domain codes excused (family fully unported; Rust answers UNKNOWN_COMMAND)
+  note: rust-only SCREAMING literals (not TS protocol codes; review if they become protocol surface): CORRUPTION, INCOMPLETE_TAIL, STALE_EPOCH_TAIL, TMPDIR, NPC, AETHER_TEST_TMP, AETHER_LEASE_CHILD_DIR, NAT_NOT_IMPLEMENTED_A1, CORRUPTED_RECORD, CHAIN_OR_SEQUENCE_BREAK, STALE_EPOCH_EXCISED, IPC_PROTOCOL_VERSION, IPC_UNKNOWN_OP, IPC_VALIDATION, IPC_MALFORMED_FRAME, IPC_FRAME_TOO_LARGE, IPC_REPLAY, IPC_SEQUENCE_GAP, IPC_SCOPE_DENIED, IPC_SESSION_REVOKED, IPC_SESSION_IN_USE, IPC_SESSION_EXPIRED, IPC_RATE_LIMITED, IPC_PEER_DENIED, ASSET_PATH_FORBIDDEN, PACKAGE_ENTRY_REJECTED, PACKAGE_TOO_LARGE
+  note: command types: all 21 ported types present in Rust sources
+drift-check: PASS (TS protocol surface == Rust authority surface)
+== ../node_modules/.bin/tsx tools/command-matrix.mts --check
+command-matrix --check: PASS (117 commands, 21 ported, 21/21 ported golden-covered)
+== ../node_modules/.bin/tsx tools/golden/generate.mts --check
+golden --check: PASS (96 steps, finalRevision 51)
+== ../node_modules/.bin/tsx tools/golden/generate-td050.mts --check
+td050 golden --check: PASS (14 steps, 62 float vectors)
+== reproducible double clean build (TD-049(4), dev profile)
+repro build1: 88cc6d2851acdd1f028019b22a95beae0910e8d0fe4e8ca97642bba8b75fb576
+repro build2: 88cc6d2851acdd1f028019b22a95beae0910e8d0fe4e8ca97642bba8b75fb576
+reproducible: PASS
+CI RESULT: PASS

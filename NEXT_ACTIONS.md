@@ -1,5 +1,7 @@
 # NEXT_ACTIONS.md
 
+更新：2026-12-09（**G15-A A3 已完成待裁决**：docs/G15A_A3_REPORT.md 送桥接 #50（分支 g15-native-design，未推送，待主聊送桥）；#50 PASS 后按 #47 逐级准入申请 **A4 渲染/输入/音频+脚本边界+VN 原生运行时**。A3 边界：ECS 镜像/物理/快照/资源/三切片 Linux 全过、尖峰容差对等结论、TD-050(1)(2)(4) 关闭；**独立租约前置未齐**：Windows 真机 F1–F6+W1–W6 结果（tongyong 服务器配通中，需先推分支或传文件）、TD-050(3) 加载 LOAD GAP 关闭；GPU/Windows/Android/窗口/音频设备 NOT VERIFIED；R-04 处置建议（容差对等接受）待裁决）
+
 更新：2026-12-09（**G15-A A2 已完成待裁决**：docs/G15A_A2_REPORT.md 送桥接 #49（分支 g15-native-design，未推送，待主聊送桥）；#49 PASS 后按 #47 逐级准入申请 **A3 渲染/输入/物理/音频**。A2 边界：Linux NAT-L1-01…14+20…31 全 PASS、checkpoint 双向达成、金标 96/96；Windows fencing 真机 NOT VERIFIED 待所有者 PC 跑 native/tools/win-fixture 回传 win-fixture-results.json（TD-010 W1–W6 口径不变）；Rust 独立租约未批准、权威仍经 TS Core Host/M0/WAL；TD-050 登记差异（serde 解析入口/entity.create UUID 策略/深校验矩阵等）随 A3 逐项处理）
 
 更新：2026-12-08（**G15-A A1 已完成待裁决**：docs/G15A_A1_REPORT.md 送桥接 #48（分支 g15-native-design，未推送，待主聊送桥）；#48 PASS 后按 #47 逐级准入启动 **A2 权威与协议对等**（NAT-L1-01…14+20…31、租约 fencing、checkpoint 双向兼容硬条件）。A1 边界：工具链 1.100.1 锁定+15 crate 地基+软件冒烟 VERIFIED 口径仅 Linux 构建/测试/冒烟实测；Windows/Android/窗口/GPU NOT VERIFIED；字节级可复现未达成 TD-049(4)；权威行为测试占位未启用；A1 不含完整权威内核）

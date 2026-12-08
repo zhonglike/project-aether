@@ -14,10 +14,14 @@
 - 分发二进制时附第三方许可证清单（由 Cargo.lock 生成：crate 名/版本/许可证），随发布包提供；清单生成脚本在发版门（A5）落地，A2 先登记要求。
 - paste（unmaintained）跟踪：wgpu 链传递依赖，无修复版本；每次 wgpu 升级时复查是否已脱离 paste 链，复查记录入当阶段报告（TD-049(5)）。
 
-## 3. 体积
+## 3. 体积与分发（A3 定版，TD-049(6) 关闭证据）
 
-- vendor 目录随仓库分发，体积以当前 Cargo.lock 为准（A1：137 依赖）；新增大依赖（如 cosmic-text/cpal 链）须在引入报告中登记 vendor 体积增量与二进制体积影响。
+- vendor 目录不入库（.gitignore，A1 实测 423MB）；分发形态定版为双通道：
+  1. **在线通道**：`native/tools/bootstrap.sh` 在有网环境执行 `cargo vendor` 按入库的 `Cargo.lock` 重新生成 vendor（校验和由 lock 固定，生成结果与 lock 一致即等价）；
+  2. **离线通道**：发版时把 vendor 目录打包为 tarball 随 GitHub Release 附件分发（文件名含 Cargo.lock 哈希前 12 位），离线环境解包到 `native/vendor/` 后 `cargo build --offline` 直接可用。tarball 生成与校验脚本在 A5 发版门落地并实测（解包→离线构建 exit 0）后，TD-049(6) 按此定版关闭；A3 先定版形态与验收标准。
+- 体积以当前 Cargo.lock 为准（A1：137 依赖）；新增大依赖（如 cosmic-text/cpal/rapier 链）须在引入报告中登记 vendor 体积增量与二进制体积影响。
 - 不 vendor 与三切片无关的可选特性：依赖特性最小化（default-features 按需关闭），以 Cargo.toml 注释登记每项特性理由。
+- 第三方许可证清单由 `native/tools/third-party-licenses.py` 从 Cargo.lock+vendor 元数据生成到 `docs/g15a/THIRD_PARTY_LICENSES.md`，许可证不在允许集内或缺失时脚本 exit 1；随每个阶段报告重新生成并核对。
 
 ## 4. 离线重建
 

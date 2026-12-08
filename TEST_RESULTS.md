@@ -1,3 +1,9 @@
+## G15-A A3（2026-12-09）
+
+- `native/tools/ci.sh` exit 0（docs/evidence/g15a-a3/ci-run.log）：fmt/clippy -D warnings 0 警告、cargo test 161 passed/0 failed（38 组）、cargo audit、check-deps、TD-050 serde grep 守卫、drift、matrix --check（117/21/21）、golden --check（96 步）、td050 golden --check（14 步/62 浮点向量）、双 clean build 可复现 PASS（88cc6d28…）。
+- 尖峰：5 场景×3 跑×双侧，同侧逐字一致；L0/L1 全过（S1 7.1e-4m、S2 0m、S2b 4.6e-4m、S3 8.9e-4m、S4 2.05e-4m 恒定）；证据 docs/evidence/g15a-a3/spike-comparison.md+traces/；失败 F1 保留 spike-failures.md。
+- TS 回归：engine-core 530/530、manifest --check OK（117/34/64/122）。
+
 # TEST_RESULTS.md — 测试证据记录
 
 ## G15-A A2（2026-12-09）

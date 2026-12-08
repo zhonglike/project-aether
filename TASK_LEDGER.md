@@ -1,5 +1,21 @@
 # TASK_LEDGER.md — 模块与任务台账
 
+## G15-A A3（2026-12-09）
+
+| 任务 | 状态 | 证据 |
+|---|---|---|
+| ECS 镜像（sync-only、哈希证明投影） | IMPLEMENTED+TESTED | aether-ecs 15+3 测试、docs/g15a/ECS_MIRROR.md |
+| Rapier Rust 0.36.1 物理+车辆+角色控制器 | IMPLEMENTED+TESTED | aether-physics、docs/g15a/RAPIER_RUST.md |
+| 快照封套 validate-then-swap+连续性 | IMPLEMENTED+TESTED | 物理快照测试、切片 continuityBitwise |
+| TS/Rust 分叉尖峰（预登记） | 容差对等（L0/L1/L2 全过） | docs/evidence/g15a-a3/spike-comparison.md |
+| 资源生命周期+泄漏证据 | IMPLEMENTED+TESTED | aether-assets 11 测试、1000 循环 live=0 |
+| 三切片复用 | IMPLEMENTED+TESTED | docs/evidence/g15a-a3/slices/ |
+| TD-050(1)(2)(4) | CLOSED | docs/G15A_TD050_REPORT.md、td050 金标 |
+| TD-050(3) 深校验/LOAD GAP | OPEN（矩阵成文） | docs/g15a/DEEP_VALIDATION_MATRIX.md |
+| TD-049(6) vendor 分发 | 定版双通道，A5 实测关闭 | docs/g15a/VENDOR_POLICY.md §3 |
+| Windows 真机门 | NOT VERIFIED（服务器配通中） | native/tools/win-fixture/ |
+| Rust 独立租约 | NOT APPROVED | #49 口径不变 |
+
 ## G15-A A2（2026-12-09）
 
 | 任务 | 状态 | 证据 |
