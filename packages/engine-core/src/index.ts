@@ -29,5 +29,6 @@ export * from './cards.js';
 export * from './racing.js';
 export * from './rts.js';
 export * from './voxel.js';
+export * from './rhythm.js';
 export * from './executor.js';
 export * from './memory-persistence.js';
