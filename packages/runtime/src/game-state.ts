@@ -5,6 +5,7 @@
 import type { RpgSaveSlice } from '@aether/rpg';
 import type { CardsSaveSlice } from '@aether/cards';
 import type { RacingSaveSlice } from '@aether/racing';
+import type { VoxelSaveSlice } from '@aether/voxel';
 
 export interface QuestDef {
   questId: string;
@@ -77,6 +78,10 @@ export interface SaveData {
    *  full input log), integrity-hashed; deep-validated by
    *  decodeRacingSaveSlice; parseSave checks structure only. */
   racing?: RacingSaveSlice;
+  /** G6: voxel world + session + objective state, integrity-
+   *  hashed; deep-validated by decodeVoxelSaveSlice; parseSave
+   *  checks structure only. */
+  voxel?: VoxelSaveSlice;
 }
 
 export interface SaveStorage {
@@ -262,6 +267,13 @@ export function parseSave(json: string): SaveData {
     if (typeof r['integrity'] !== 'string' || (r['integrity'] as string).length === 0) throw bad('racing slice integrity missing');
     if (typeof r['snapshot'] !== 'object' || r['snapshot'] === null || Array.isArray(r['snapshot'])) throw bad('racing slice snapshot invalid');
     if (!Array.isArray(r['inputsLog'])) throw bad('racing slice inputsLog invalid');
+  }
+  if (data.voxel !== undefined) {
+    const v = data.voxel as unknown as Record<string, unknown>;
+    if (typeof v !== 'object' || v === null || Array.isArray(v)) throw bad('voxel slice invalid');
+    if (v['format'] !== 1) throw bad('voxel slice format unsupported');
+    if (typeof v['integrity'] !== 'string' || (v['integrity'] as string).length === 0) throw bad('voxel slice integrity missing');
+    if (typeof v['snapshot'] !== 'object' || v['snapshot'] === null || Array.isArray(v['snapshot'])) throw bad('voxel slice snapshot invalid');
   }
   return data;
 }

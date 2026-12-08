@@ -2,6 +2,21 @@
 
 只记真实执行过的测试。格式：日期 / 阶段 / 命令 / 结果 / 证据路径。
 
+## 2026-12-08 — G6 体素流式（U1–U6）
+
+| # | 命令 | 结果 | 证据 |
+|---|---|---|---|
+| G6-1 | vitest engine-core voxel（voxel.test.ts+voxel-commands.test.ts） | 71/71 | packages/engine-core/test/ |
+| G6-2 | vitest packages/voxel 全套 | 21/21（4 文件） | packages/voxel/test/ |
+| G6-3 | vitest runtime voxel（mesh/session/objectives） | 31/31（3 文件） | packages/runtime/test/ |
+| G6-4 | tsx tests/e2e-g6-voxel.mts（VOX-01…15） | ALL PASS，0 failures；U4 run3 715 断言；U6 复跑（VOX-15 收紧为显式登记断言、VOX-14 追加式 G6_VOX14_ATTEMPTS=1）668 项检查 0 失败 exit 0 | docs/evidence/g6/e2e-g6-voxel.json |
+| G6-5 | tsx tests/e2e-g6-browser.mts（VOX-16） | PASS，74 项检查 0 failures；双样本导出玩家结算、跨运行时 worldHash 逐字相等；编辑器 revision 1→2、非法草稿与 VOX_WORLD_ACTIVE 拒绝 revision 不变、重置保存 2→3（seed 20261209）；SwiftShader 帧基线 avg 5.98ms/p95 10.4ms（GPU NOT VERIFIED） | docs/evidence/g6/e2e-g6-browser.json |
+| G6-6 | VOX-14 流式基线 + U6 复跑（tests/g6-baseline-rerun.mts） | 功能不变量每次尝试全过（驻留 r2/r4/r6=125/729/2197、派生内存 4.97/9.37/21.44MiB、双跑确定性）；计时 32 次尝试（r2 11/r4 11/r6 10，全成本+预算切片两档）全部 CONTAMINATED 无 VALID（availability 0.18–0.37、pause 1.67–30.0%、external 41.7–62.5%）；切片档 5 次松弛步界失败（r4 a8–a10、r6 a7/a8，断言未弱化）；TD-007 保持 OPEN 缺 VALID 计时 | docs/evidence/g6/perf-baseline.json、failures.md U6 附录 |
+| G6-7 | VOX-17 回归 g1–g5/g8/m34/vn | PASS（U4 轮；vn 首跑缺 player dist 为本 worktree 构建缺口，补构建后 PASS） | docs/evidence/g6/e2e-g6-voxel.json |
+| G6-8 | tsx tools/generate-capability-manifest.mts + --check；generate-mcp-tools.mts + --check | 111 命令/34 组件，voxel 段+验证区 6 条（单机/autoBot/编辑器/HUD VERIFIED；竞技+GPU NOT VERIFIED），check 干净；MCP 目录 111 命令 sha256 f1e2a887… | docs/ai-authoring/capability-manifest.json |
+| G6-9 | vitest packages/mcp-server | 23/23（U2 两项基线失败已修：protocol 命令数改读清单动态值、AI-12 哈希随目录重生更新） | packages/mcp-server/test/ |
+| G6-10 | tsx tools/verify-agent-guide.mts | OK：26 files, 111 commands, 64 nodes, 110 routes（第 24 章纳入；首跑 39 项未知 token 校验器补 voxel 段后通过） | docs/ai-authoring/24-voxel-streaming.md |
+
 ## 2026-12-08 — G8 RTS/塔防（U1–U6）
 
 | # | 命令 | 结果 | 证据 |

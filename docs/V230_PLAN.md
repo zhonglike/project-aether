@@ -17,7 +17,12 @@ after G10, before the release gate; G16 full parity in 2.4.0;
 HF-11…24 added; archive `docs/reviews/G15_BRIDGE_042.md`.
 **G8 RTS/TD PASS WITH ACTIONS (bridge #43)**, merged,
 TD-045-01…08 OPEN (300-enemy scale PARTIAL); archive
-`docs/reviews/G8_REVIEW_BRIDGE_043.md`. **G6 is NEXT.**
+`docs/reviews/G8_REVIEW_BRIDGE_043.md`. **G6 Voxel Streaming
+IMPLEMENTED+TESTED (2026-12-08)**, branch `g6-voxel-streaming`,
+awaiting bridge #44; TD-046 OPEN; TD-007 per evidence in
+`docs/G6_REPORT.md` (streaming implemented + data-integrity
+evidence VOX-05/06/07; timing samples CONTAMINATED-labelled on
+this VM). **G13 is NEXT** (after #44 PASS).
 Owner authorized the full pipeline end-to-end (adjudication →
 implementation → merge/push → release → preview → X post) without
 per-step approval. Gates that remain: per-module GPT bridge review;

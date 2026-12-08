@@ -874,6 +874,9 @@
     "rts": {
       "type": "object"
     },
+    "voxel": {
+      "type": "object"
+    },
     "versioning": {
       "properties": {
         "engineVersion": {
@@ -996,6 +999,7 @@
     "cards",
     "racing",
     "rts",
+    "voxel",
     "versioning",
     "backups"
   ],

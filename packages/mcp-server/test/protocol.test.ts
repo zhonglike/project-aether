@@ -62,7 +62,14 @@ describe('MCP protocol surface', () => {
   it('capabilities tool returns real manifest data without a grant', async () => {
     const res = await client.callTool({ name: 'aether_capabilities', arguments: { area: 'commands', query: 'cards.' } });
     const parsed = JSON.parse(resultText(res)) as { commands: { type: string }[]; counts: { commands: number } };
-    expect(parsed.counts.commands).toBe(87);
+    // The count must equal the capability manifest on disk (the
+    // tool serves real manifest data). Read it dynamically instead
+    // of hardcoding: the manifest grows with every module (87 at
+    // G14, 106 at G8, 111 at G6), and a stale constant would fail
+    // without indicating any real drift. AI-12 separately pins
+    // the catalog to the manifest hash.
+    const manifest = JSON.parse(fs.readFileSync(path.join(repoRoot, 'docs/ai-authoring/capability-manifest.json'), 'utf8')) as { commands: unknown[] };
+    expect(parsed.counts.commands).toBe(manifest.commands.length);
     expect(parsed.commands.length).toBeGreaterThan(0);
     expect(parsed.commands.every((c) => c.type.includes('cards.'))).toBe(true);
   });

@@ -1,0 +1,231 @@
+{
+  "evidenceClass": "local-real (SwiftShader headless Chrome; GPU NOT VERIFIED)",
+  "checks": [
+    "ember: voxel HUD mounted in exported player",
+    "ember: HUD position readout live (位置 15, -3, 12)",
+    "ember: HUD streaming readout live (流式加载: 驻留 200 · 加载中 0 · 网格化中 0 · 已网格化 200 · 已编辑区块 3 · 面数 4933)",
+    "ember: HUD palette hotbar shows 7 blocks",
+    "ember: HUD objectives list shows 3 objectives",
+    "ember: HUD target panel rendered",
+    "ember: 3D scene draws chunk meshes (19 draws, 4560 tris)",
+    "ember: streamed meshes carry faces (4933)",
+    "ember: all objectives settled in exported player",
+    "ember: mid-play HUD observed with resident meshed chunks",
+    "ember: mid-play screenshot candidates captured (3)",
+    "ember: zero core rejections in browser run",
+    "ember: objective autoBot completed with zero failures",
+    "ember: worldHash byte-identical browser vs Node (90850c3266d0e195…)",
+    "ember: settledStep identical (320)",
+    "ember: bot step count identical (327)",
+    "ember: mined/placed identical (mined 3, placed 5)",
+    "ember: edited chunk count identical (4)",
+    "ember: settlement screen shows settled step 320",
+    "ember: settlement screen shows all objectives complete",
+    "ember: exactly one settlement screen element",
+    "ember: settlement latched — hash and settledStep stable after settlement (exactly once)",
+    "ember: settled scene draws streamed chunks (33 draws, 9150 tris)",
+    "frost: voxel HUD mounted in exported player",
+    "frost: HUD position readout live (位置 -2, -4, -4)",
+    "frost: HUD streaming readout live (流式加载: 驻留 150 · 加载中 0 · 网格化中 0 · 已网格化 150 · 已编辑区块 2 · 面数 10094)",
+    "frost: HUD palette hotbar shows 5 blocks",
+    "frost: HUD objectives list shows 3 objectives",
+    "frost: HUD target panel rendered",
+    "frost: 3D scene draws chunk meshes (31 draws, 10404 tris)",
+    "frost: streamed meshes carry faces (7844)",
+    "frost: all objectives settled in exported player",
+    "frost: mid-play HUD observed with resident meshed chunks",
+    "frost: mid-play screenshot candidates captured (3)",
+    "frost: zero core rejections in browser run",
+    "frost: objective autoBot completed with zero failures",
+    "frost: worldHash byte-identical browser vs Node (37772448fd64fea7…)",
+    "frost: settledStep identical (310)",
+    "frost: bot step count identical (318)",
+    "frost: mined/placed identical (mined 3, placed 3)",
+    "frost: edited chunk count identical (3)",
+    "frost: settlement screen shows settled step 310",
+    "frost: settlement screen shows all objectives complete",
+    "frost: exactly one settlement screen element",
+    "frost: settlement latched — hash and settledStep stable after settlement (exactly once)",
+    "frost: settled scene draws streamed chunks (81 draws, 30172 tris)",
+    "perf samples collected during Ember play (57)",
+    "perf baseline recorded (avg 5.98ms, p95 10.4ms, 195 resident chunks, 28 draws)",
+    "ember world authored via M0 API (committed)",
+    "VoxelPanel renders voxel world (palette with ember crystal)",
+    "target cell (2,8,2) is air before the panel edit",
+    "number input voxel-block-x committed value 2 (shows 2)",
+    "number input voxel-block-y committed value 8 (shows 8)",
+    "number input voxel-block-z committed value 2 (shows 2)",
+    "panel set-block button clicked",
+    "panel setBlock committed via M0 (revision 1 -> 2)",
+    "authoritative world holds grass at (2,8,2) (got block 1)",
+    "edited chunk record stored for 0,0,0",
+    "panel edited-chunk list shows 0,0,0 with checksum short code",
+    "number input voxel-seed committed value -1 (shows -1)",
+    "panel lists VOX_INVALID_DATABASE for out-of-bounds seed draft",
+    "seed field marked invalid (red) in the panel",
+    "save button disabled while draft is illegal",
+    "illegal draft never submitted (revision unchanged 2)",
+    "panel revert button clicked",
+    "number input voxel-seed committed value 20261209 (shows 20261209)",
+    "panel flags the seed fingerprint change with edited chunks present",
+    "panel save button clicked (no reset)",
+    "panel shows core rejection verbatim (VOX_WORLD_ACTIVE) for fingerprint change without reset",
+    "VOX_WORLD_ACTIVE rejection left revision unchanged (2)",
+    "panel save button clicked (reset)",
+    "reset save committed via M0 (revision 2 -> 3)",
+    "world seed updated to 20261209 after reset",
+    "reset cleared all edited chunk records"
+  ],
+  "playShots": {
+    "ember": {
+      "file": "g6-01-ember-play.png",
+      "chosen": {
+        "window": 70,
+        "triggerStep": 75,
+        "stepAfter": 80,
+        "bytes": 230352,
+        "file": "cand-ember-70.png"
+      },
+      "candidates": [
+        {
+          "window": 70,
+          "triggerStep": 75,
+          "stepAfter": 80,
+          "bytes": 230352,
+          "file": "cand-ember-70.png"
+        },
+        {
+          "window": 150,
+          "triggerStep": 150,
+          "stepAfter": 155,
+          "bytes": 63897,
+          "file": "cand-ember-150.png"
+        },
+        {
+          "window": 230,
+          "triggerStep": 235,
+          "stepAfter": 240,
+          "bytes": 189339,
+          "file": "cand-ember-230.png"
+        }
+      ],
+      "note": "largest-PNG candidate kept; CDP capture lags bot progress, frame step lies within [triggerStep, stepAfter]"
+    },
+    "frost": {
+      "file": "g6-02-frost-play.png",
+      "chosen": {
+        "window": 150,
+        "triggerStep": 150,
+        "stepAfter": 155,
+        "bytes": 423547,
+        "file": "cand-frost-150.png"
+      },
+      "candidates": [
+        {
+          "window": 70,
+          "triggerStep": 70,
+          "stepAfter": 75,
+          "bytes": 82818,
+          "file": "cand-frost-70.png"
+        },
+        {
+          "window": 150,
+          "triggerStep": 150,
+          "stepAfter": 155,
+          "bytes": 423547,
+          "file": "cand-frost-150.png"
+        },
+        {
+          "window": 230,
+          "triggerStep": 245,
+          "stepAfter": 255,
+          "bytes": 136143,
+          "file": "cand-frost-230.png"
+        }
+      ],
+      "note": "largest-PNG candidate kept; CDP capture lags bot progress, frame step lies within [triggerStep, stepAfter]"
+    }
+  },
+  "perfSampler": {
+    "method": "backend render() duration (renderStats.frameMs) polled every 150ms over a 12s settled steady-state soak (time-weighted); in-page rAF sampler frames recorded as context — mid-bot rAF is starved by the bot async step loop",
+    "soakSamples": 57,
+    "rafFramesRecorded": 28,
+    "rafMidPlayFrames": 27
+  },
+  "emberPlaythrough": {
+    "browserWorldHash": "90850c3266d0e195330544d8d2f45473e98c6999c17d223ae32aff1c65f44ed9",
+    "nodeWorldHash": "90850c3266d0e195330544d8d2f45473e98c6999c17d223ae32aff1c65f44ed9",
+    "worldHashEqual": true,
+    "settledStep": 320,
+    "botSteps": 327,
+    "mined": 3,
+    "placed": 5,
+    "editedChunks": 4,
+    "objectives": {
+      "ember-mine-crystals": {
+        "progress": 3,
+        "completedStep": 124
+      },
+      "ember-place-blocks": {
+        "progress": 5,
+        "completedStep": 250
+      },
+      "ember-reach-beacon": {
+        "progress": 1,
+        "completedStep": 320
+      }
+    },
+    "elapsedMs": 47870
+  },
+  "frostPlaythrough": {
+    "browserWorldHash": "37772448fd64fea7604cbc8d688a411fcbe542c2c80a050ce99b4c6c1fd81523",
+    "nodeWorldHash": "37772448fd64fea7604cbc8d688a411fcbe542c2c80a050ce99b4c6c1fd81523",
+    "worldHashEqual": true,
+    "settledStep": 310,
+    "botSteps": 318,
+    "mined": 3,
+    "placed": 3,
+    "editedChunks": 3,
+    "objectives": {
+      "frost-mine-quartz": {
+        "progress": 3,
+        "completedStep": 118
+      },
+      "frost-build-bridge": {
+        "progress": 3,
+        "completedStep": 199
+      },
+      "frost-reach-beacon": {
+        "progress": 1,
+        "completedStep": 310
+      }
+    },
+    "elapsedMs": 52097
+  },
+  "perf": {
+    "renderer": "SwiftShader (software WebGL2, headless Chrome) — GPU NOT VERIFIED; software-render baseline, not a performance pass",
+    "scene": "Ember Isles: settled scene at full streaming residency (bot finished at beacon); steady-state render window",
+    "samples": 57,
+    "frameMsAvg": 5.98,
+    "frameMsP95": 10.4,
+    "residentChunks": 195,
+    "drawCalls": 28,
+    "triangles": 7190,
+    "fps": 167.16
+  },
+  "editor": {
+    "revisionBefore": 1,
+    "revisionAfterPanelSetBlock": 2,
+    "setBlockCell": {
+      "x": 2,
+      "y": 8,
+      "z": 2
+    },
+    "editedChunkKey": "0,0,0",
+    "revisionAfterIllegalDraft": 2,
+    "revisionAfterWorldActiveReject": 2,
+    "revisionAfterResetSave": 3,
+    "newSeed": 20261209
+  },
+  "failures": []
+}

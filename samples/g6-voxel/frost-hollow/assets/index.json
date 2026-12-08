@@ -1,0 +1,154 @@
+{
+  "atlas": {
+    "hash": "7ac58345f32ee6e1e88b020e1e47e20926f575119551f929495abd2fd38a3f27",
+    "width": 64,
+    "height": 64,
+    "tileSize": 16,
+    "tiles": {
+      "101:top": {
+        "u0": 0,
+        "v0": 0,
+        "u1": 0.25,
+        "v1": 0.25
+      },
+      "101:side": {
+        "u0": 0.25,
+        "v0": 0,
+        "u1": 0.5,
+        "v1": 0.25
+      },
+      "101:bottom": {
+        "u0": 0.5,
+        "v0": 0,
+        "u1": 0.75,
+        "v1": 0.25
+      },
+      "102:top": {
+        "u0": 0.75,
+        "v0": 0,
+        "u1": 1,
+        "v1": 0.25
+      },
+      "102:side": {
+        "u0": 0,
+        "v0": 0.25,
+        "u1": 0.25,
+        "v1": 0.5
+      },
+      "102:bottom": {
+        "u0": 0.25,
+        "v0": 0.25,
+        "u1": 0.5,
+        "v1": 0.5
+      },
+      "103:top": {
+        "u0": 0.5,
+        "v0": 0.25,
+        "u1": 0.75,
+        "v1": 0.5
+      },
+      "103:side": {
+        "u0": 0.75,
+        "v0": 0.25,
+        "u1": 1,
+        "v1": 0.5
+      },
+      "103:bottom": {
+        "u0": 0,
+        "v0": 0.5,
+        "u1": 0.25,
+        "v1": 0.75
+      },
+      "104:top": {
+        "u0": 0.25,
+        "v0": 0.5,
+        "u1": 0.5,
+        "v1": 0.75
+      },
+      "104:side": {
+        "u0": 0.5,
+        "v0": 0.5,
+        "u1": 0.75,
+        "v1": 0.75
+      },
+      "104:bottom": {
+        "u0": 0.75,
+        "v0": 0.5,
+        "u1": 1,
+        "v1": 0.75
+      },
+      "105:top": {
+        "u0": 0,
+        "v0": 0.75,
+        "u1": 0.25,
+        "v1": 1
+      },
+      "105:side": {
+        "u0": 0.25,
+        "v0": 0.75,
+        "u1": 0.5,
+        "v1": 1
+      },
+      "105:bottom": {
+        "u0": 0.5,
+        "v0": 0.75,
+        "u1": 0.75,
+        "v1": 1
+      }
+    },
+    "provenance": "procedural: packages/runtime/src/voxel-mesh.ts buildVoxelAtlas (deterministic per-pixel noise over BlockDef colors)"
+  },
+  "blocks": [
+    {
+      "id": 0,
+      "name": "air",
+      "color": "#000000",
+      "solid": false,
+      "transparent": true
+    },
+    {
+      "id": 101,
+      "name": "snow",
+      "color": "#eef4fa",
+      "solid": true,
+      "transparent": false
+    },
+    {
+      "id": 102,
+      "name": "ice",
+      "color": "#a8d8ea",
+      "solid": true,
+      "transparent": true
+    },
+    {
+      "id": 103,
+      "name": "basalt",
+      "color": "#3c3f46",
+      "solid": true,
+      "transparent": false
+    },
+    {
+      "id": 104,
+      "name": "pine",
+      "color": "#5a3d24",
+      "solid": true,
+      "transparent": false
+    },
+    {
+      "id": 105,
+      "name": "quartz",
+      "color": "#d9c8ff",
+      "solid": true,
+      "transparent": false
+    }
+  ],
+  "terrain": {
+    "seed": 771177,
+    "generatorVersion": 1,
+    "baseHeight": 20,
+    "amplitude": 28,
+    "seaLevel": 4,
+    "biomeScale": 20,
+    "provenance": "deterministic integer-noise generator (engine-core voxel.ts); no external assets"
+  }
+}

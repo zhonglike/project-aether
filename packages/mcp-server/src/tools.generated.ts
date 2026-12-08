@@ -3,7 +3,7 @@
 // Regenerate: ./node_modules/.bin/tsx tools/generate-mcp-tools.mts
 // Drift check: ./node_modules/.bin/tsx tools/generate-mcp-tools.mts --check
 
-export const MCP_CATALOG_MANIFEST_SHA256 = 'ba7514f7a34ba02d452e2537bc3505f91583bc738a3ca20cef6b46f90369e1db';
+export const MCP_CATALOG_MANIFEST_SHA256 = 'f1e2a887983b0313ffde6822063da351498e9349949059705f5f1ade018b24a0';
 export const MCP_CATALOG_ENGINE_VERSION = '2.2.0';
 
 export interface McpCommandCatalogEntry {
@@ -473,6 +473,74 @@ export const MCP_COMMAND_CATALOG: McpCommandCatalogEntry[] = [
     "hasAssetRefs": false
   },
   {
+    "type": "racing.checkpointPass",
+    "capability": "scene.edit",
+    "requiredParams": [
+      "checkpointId",
+      "racerId"
+    ],
+    "optionalParams": [],
+    "undoable": true,
+    "hasAssetRefs": false
+  },
+  {
+    "type": "racing.pause",
+    "capability": "scene.edit",
+    "requiredParams": [],
+    "optionalParams": [],
+    "undoable": true,
+    "hasAssetRefs": false
+  },
+  {
+    "type": "racing.respawn",
+    "capability": "scene.edit",
+    "requiredParams": [
+      "racerId"
+    ],
+    "optionalParams": [],
+    "undoable": true,
+    "hasAssetRefs": false
+  },
+  {
+    "type": "racing.resume",
+    "capability": "scene.edit",
+    "requiredParams": [],
+    "optionalParams": [],
+    "undoable": true,
+    "hasAssetRefs": false
+  },
+  {
+    "type": "racing.setDatabase",
+    "capability": "scene.edit",
+    "requiredParams": [],
+    "optionalParams": [
+      "database",
+      "enabled"
+    ],
+    "undoable": true,
+    "hasAssetRefs": false
+  },
+  {
+    "type": "racing.settle",
+    "capability": "scene.edit",
+    "requiredParams": [],
+    "optionalParams": [],
+    "undoable": true,
+    "hasAssetRefs": false
+  },
+  {
+    "type": "racing.startRace",
+    "capability": "scene.edit",
+    "requiredParams": [
+      "trackId"
+    ],
+    "optionalParams": [
+      "laps"
+    ],
+    "undoable": true,
+    "hasAssetRefs": false
+  },
+  {
     "type": "rpg.addItem",
     "capability": "scene.edit",
     "requiredParams": [
@@ -768,6 +836,105 @@ export const MCP_COMMAND_CATALOG: McpCommandCatalogEntry[] = [
     "hasAssetRefs": false
   },
   {
+    "type": "rts.buildTower",
+    "capability": "scene.edit",
+    "requiredParams": [],
+    "optionalParams": [],
+    "undoable": true,
+    "hasAssetRefs": false
+  },
+  {
+    "type": "rts.enemyKilled",
+    "capability": "scene.edit",
+    "requiredParams": [],
+    "optionalParams": [],
+    "undoable": true,
+    "hasAssetRefs": false
+  },
+  {
+    "type": "rts.enemyLeaked",
+    "capability": "scene.edit",
+    "requiredParams": [],
+    "optionalParams": [],
+    "undoable": true,
+    "hasAssetRefs": false
+  },
+  {
+    "type": "rts.pause",
+    "capability": "scene.edit",
+    "requiredParams": [],
+    "optionalParams": [],
+    "undoable": true,
+    "hasAssetRefs": false
+  },
+  {
+    "type": "rts.resume",
+    "capability": "scene.edit",
+    "requiredParams": [],
+    "optionalParams": [],
+    "undoable": true,
+    "hasAssetRefs": false
+  },
+  {
+    "type": "rts.sellTower",
+    "capability": "scene.edit",
+    "requiredParams": [],
+    "optionalParams": [],
+    "undoable": true,
+    "hasAssetRefs": false
+  },
+  {
+    "type": "rts.sessionStep",
+    "capability": "scene.edit",
+    "requiredParams": [],
+    "optionalParams": [],
+    "undoable": true,
+    "hasAssetRefs": false
+  },
+  {
+    "type": "rts.setDatabase",
+    "capability": "scene.edit",
+    "requiredParams": [],
+    "optionalParams": [
+      "database",
+      "enabled"
+    ],
+    "undoable": true,
+    "hasAssetRefs": false
+  },
+  {
+    "type": "rts.settleMatch",
+    "capability": "scene.edit",
+    "requiredParams": [],
+    "optionalParams": [],
+    "undoable": true,
+    "hasAssetRefs": false
+  },
+  {
+    "type": "rts.startWave",
+    "capability": "scene.edit",
+    "requiredParams": [],
+    "optionalParams": [],
+    "undoable": true,
+    "hasAssetRefs": false
+  },
+  {
+    "type": "rts.upgradeTower",
+    "capability": "scene.edit",
+    "requiredParams": [],
+    "optionalParams": [],
+    "undoable": true,
+    "hasAssetRefs": false
+  },
+  {
+    "type": "rts.waveCleared",
+    "capability": "scene.edit",
+    "requiredParams": [],
+    "optionalParams": [],
+    "undoable": true,
+    "hasAssetRefs": false
+  },
+  {
     "type": "scene.importConfig",
     "capability": "scene.edit",
     "requiredParams": [],
@@ -1005,6 +1172,48 @@ export const MCP_COMMAND_CATALOG: McpCommandCatalogEntry[] = [
     "hasAssetRefs": true
   },
   {
+    "type": "voxel.clearChunkEdits",
+    "capability": "scene.edit",
+    "requiredParams": [],
+    "optionalParams": [],
+    "undoable": true,
+    "hasAssetRefs": false
+  },
+  {
+    "type": "voxel.sessionStep",
+    "capability": "scene.edit",
+    "requiredParams": [],
+    "optionalParams": [],
+    "undoable": true,
+    "hasAssetRefs": false
+  },
+  {
+    "type": "voxel.setBlock",
+    "capability": "scene.edit",
+    "requiredParams": [],
+    "optionalParams": [],
+    "undoable": true,
+    "hasAssetRefs": false
+  },
+  {
+    "type": "voxel.setBlocks",
+    "capability": "scene.edit",
+    "requiredParams": [],
+    "optionalParams": [],
+    "undoable": true,
+    "hasAssetRefs": false
+  },
+  {
+    "type": "voxel.setWorld",
+    "capability": "scene.admin",
+    "requiredParams": [],
+    "optionalParams": [
+      "enabled"
+    ],
+    "undoable": true,
+    "hasAssetRefs": false
+  },
+  {
     "type": "world.buildBridge",
     "capability": "scene.edit",
     "requiredParams": [
@@ -1127,6 +1336,7 @@ export const MCP_COMPONENT_NAMES: string[] = [
   "PrefabInstance",
   "PrefabMember",
   "Quest",
+  "RacingEntry",
   "Rigidbody",
   "River",
   "Road",
@@ -1134,9 +1344,11 @@ export const MCP_COMPONENT_NAMES: string[] = [
   "RpgBattle",
   "RpgEnemy",
   "RpgNpc",
+  "RtsMatch",
   "SpriteRenderer",
   "Tilemap",
   "Transform",
   "Trigger",
+  "VoxelWorld",
   "WaterBody"
 ];

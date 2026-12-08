@@ -41,6 +41,7 @@ const screaming = new Set<string>([
   ...(manifest.cards?.errorCodes ?? []),
   ...(manifest.racing?.errorCodes ?? []),
   ...(manifest.rts?.errorCodes ?? []),
+  ...(manifest.voxel?.errorCodes ?? []),
   ...(manifest.agentIntegration?.errorCodes ?? []),
   ...(manifest.agentIntegration?.envVars ?? []),
   'G14_REPORT', // real docs file name
@@ -50,7 +51,8 @@ const screaming = new Set<string>([
   'VN_CAPS', 'VN_FORMAT_VERSION', // real @aether/visual-novel exports (manifest generator imports them)
   'TUNING_BOUNDS', 'TUNING_FIELDS', 'MAX_RACE_EVENTS', 'RACE_EVENT_KINDS', 'RACING_ERR', 'RACING_SAVE_ERR', // real racing exports (manifest generator imports them)
   'MAX_RTS_MAP_DIM', 'RTS_STUCK_STEPS', 'RTS_UNSTUCK_STEPS', 'RTS_AI_ISOLATION_STATEMENT', 'RTS_SAVE_ERR', // real rts exports (manifest generator imports them; stuck constants from runtime session)
-  'G5_REPORT', 'G8_REPORT', // real docs file names
+  'G5_REPORT', 'G8_REPORT', 'G6_REPORT', // real docs file names
+  'CHUNK_SIZE', 'CHUNK_VOLUME', 'MAX_WORLD_COORD', 'MAX_CHUNK_COORD', 'VOXEL_REACH', 'VOX_ERR', 'VOXEL_SAVE_ERR', 'VOXEL_OBJECTIVE_ERR', 'VOXEL_BOT_ERR', // real voxel exports (manifest generator imports them; VOXEL_REACH from runtime session)
   'LICENSES', 'HRTF',
   ...manifest.buildExport.buildStates,
   ...manifest.performance.evidenceClasses,

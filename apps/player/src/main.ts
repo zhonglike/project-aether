@@ -23,6 +23,7 @@ import { mountRpgUi, type RpgUi } from './rpg-ui.js';
 import { mountCardsUi, type CardsUi } from './cards-ui.js';
 import { mountRacingUi, type RacingUi } from './racing-ui.js';
 import { mountRtsUi, type RtsUi } from './rts-ui.js';
+import { mountVoxelUi, type VoxelUi } from './voxel-ui.js';
 import { chooseCardsAction } from '@aether/cards';
 
 // ---------- M35 localization + settings ----------
@@ -528,6 +529,9 @@ async function main(): Promise<void> {
     // G8: RTS session + HUD view evidence for tests/diagnostics.
     rts: runtime.rtsState(),
     rtsView: runtime.rtsHudView(),
+    // G6: voxel session + HUD view evidence for tests/diagnostics.
+    voxel: runtime.voxelState(),
+    voxelView: runtime.voxelHudView(),
     renderStats: backend.stats(),
   });
 
@@ -557,6 +561,13 @@ async function main(): Promise<void> {
   const ensureRtsUi = () => {
     if (runtime.rts && !rtsUi) rtsUi = mountRtsUi(runtime, (key, vars) => t(key, vars));
     if (!runtime.rts && rtsUi) { rtsUi.dispose(); rtsUi = null; }
+  };
+
+  // G6: voxel HUD overlay (mounted lazily when a voxel scene loads).
+  let voxelUi: VoxelUi | null = null;
+  const ensureVoxelUi = () => {
+    if (runtime.voxel && !voxelUi) voxelUi = mountVoxelUi(runtime, (key, vars) => t(key, vars));
+    if (!runtime.voxel && voxelUi) { voxelUi.dispose(); voxelUi = null; }
   };
 
   // G4: settings.autoBot='cards' — drives the human seat with the
@@ -1020,6 +1031,11 @@ async function main(): Promise<void> {
     if (rtsUi && runtime.rts) {
       const view = runtime.rtsHudView();
       if (view) rtsUi.update(view);
+    }
+    ensureVoxelUi();
+    if (voxelUi && runtime.voxel) {
+      const view = runtime.voxelHudView();
+      if (view) voxelUi.update(view);
     }
     if (runtime.renderScene) {
       // Guard against overlapping syncs: scene sync is async (asset

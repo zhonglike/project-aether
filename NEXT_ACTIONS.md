@@ -1,5 +1,7 @@
 # NEXT_ACTIONS.md
 
+更新：2026-12-08（**G6 体素流式 IMPLEMENTED+TESTED，分支 g6-voxel-streaming，报告 docs/G6_REPORT.md，待桥接 #44 裁决**；TD-046 残留（10 项全 OPEN）；单机流式运行时/autoBot/编辑器/HUD VERIFIED（软件路径）、联网竞技 NOT VERIFIED 待 G13、GPU 真机 NOT VERIFIED；流式基线 r2/4/6=125/729/2197 驻留、派生内存 4.97/9.37/21.44MiB，计时样本 CONTAMINATED 标注（TD-007 证据节见报告）；未推送。#44 PASS 后按 2.3.0 序进 G13 反作弊）
+
 更新：2026-12-08（**G8 RTS/塔防 IMPLEMENTED+TESTED，分支 g8-rts-td，报告 docs/G8_REPORT.md，待桥接 #43 裁决**；TD-045 残留（8 项全 OPEN）；单机运行时/autoBot/编辑器/HUD VERIFIED、联网竞技 NOT VERIFIED 待 G13、GPU 真机 NOT VERIFIED；规模基线 100/300 敌人 16.3/59.8ms CPU 中位（M0 提交主导，不宣称 60fps）；未推送。#43 PASS 后按 2.3.0 序进 G6 体素流式）
 
 更新：2026-12-05（Phase 6：M27 插件 SDK IMPLEMENTED+TESTED 待桥接 #27 裁决；M35 PASS WITH ACTIONS #26 收官；M34 审查 #24 PASS WITH ACTIONS 已收官；大逃杀 FPS 已按所有者纠正拆为独立项目《潮汐战场》，不在本计划台账内）
@@ -17,6 +19,8 @@
 更新：2026-12-07（G4 卡牌/桌游 IMPLEMENTED+TESTED，分支 g4-card-board，报告 docs/G4_REPORT.md，待桥接 #37；TD-042 残留；联网竞技 NOT VERIFIED 待 G13；未推送）
 
 更新：2026-12-07（G1 RPG IMPLEMENTED+TESTED，分支 g1-rpg，报告 docs/G1_REPORT.md，待桥接 #35；TD-041 残留；未推送）
+
+0-G6. **G6 体素流式已完成待裁决**：docs/G6_REPORT.md 送桥接 #44（分支 g6-voxel-streaming，未推送，待主 Agent 合并+送桥）；#44 PASS 后按 2.3.0 序进 **G13 反作弊**（G6 不过不启 G13）。G6 边界：单机体素流式运行时（种子确定性生成、规范编解码、边界一致网格化、预算流式、M0 权威、M18/M28 精确恢复、SIGKILL 恢复）VERIFIED（软件路径）、本地 autoBot VERIFIED、编辑器创作 VERIFIED、玩家 HUD 与导出玩家通关 VERIFIED（SwiftShader）；联网/竞技 NOT VERIFIED 待 G13-Core+G13-Detection（竞技成熟度 ≤ G13 集成成熟度，TD-046(1)）；GPU/真机 NOT VERIFIED（TD-046(2)）；流式计时样本 CONTAMINATED、TD-007 结论以报告证据节为准（TD-046(3)）；UV 拉伸、appliedEdits 账本增长、飞行无碰撞、网格数组内存、跨构建确定性、流体/光照/红石 UNSUPPORTED（TD-046(4)–(10) 全部 OPEN）；跨运行时哈希逐字相等仅 Node↔浏览器 SwiftShader 实测口径，不得扩展宣称全平台逐字确定。
 
 0-TD044. **TD-044(4) 连续性修复已完成，待桥接 #41 送审**：Rapier 世界级快照恢复使中途 snapshot/restore 与不间断运行权威结果逐字一致（8/8 路径、偏差精确 0）；#41 PASS 后按 2.3.0 序正式启动 **G8 塔防基础**。边界：逐字等价以同一 Rapier 构建/平台为范围；legacy-rebuild 旧快照无连续性保证；TD-044(1)(2)(3)(5)(6)(7)(8) 保持 OPEN。
 

@@ -17,6 +17,9 @@ import {
 import {
   validateRtsMatchComponent, RTS_ERR,
 } from './rts.js';
+import {
+  validateVoxelWorldComponent, VOX_ERR,
+} from './voxel.js';
 
 export function canonicalStringify(value: unknown): string {
   if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null';
@@ -175,6 +178,31 @@ export function validateSceneData(raw: unknown): SceneData {
     }
     if (errors.length > 0) {
       throw new AetherError(ERR.VALIDATION, `invalid rts state: ${errors.slice(0, 6).join('; ')}`, { errors });
+    }
+  }
+  // G6: voxel world state gets the same deep validation on
+  // load — the VoxelWorld component's database and every
+  // edited chunk record are recomputed end to end (seed
+  // fingerprint, payload canonicality, SHA-256 checksum,
+  // palette membership, session ledger), so a forged chunk
+  // is refused by name and the load fails closed. Exactly
+  // one VoxelWorld anchor may exist per scene.
+  const voxelAnchorIds = Object.entries(entities)
+    .filter(([, e]) => ((e as Record<string, unknown>)['components'] as Record<string, unknown>)['VoxelWorld'])
+    .map(([id]) => id);
+  if (voxelAnchorIds.length > 0) {
+    const errors: string[] = [];
+    if (voxelAnchorIds.length > 1) {
+      errors.push(`${VOX_ERR.DUPLICATE_WORLD}: scene carries ${voxelAnchorIds.length} VoxelWorld components (${voxelAnchorIds.join(', ')}); exactly one voxel authority is allowed`);
+    }
+    for (const id of voxelAnchorIds) {
+      const comps = (entities[id] as Record<string, unknown>)['components'] as Record<string, unknown>;
+      for (const iss of validateVoxelWorldComponent(comps['VoxelWorld'])) {
+        errors.push(`entity ${id}: ${iss.code}: ${iss.message}`);
+      }
+    }
+    if (errors.length > 0) {
+      throw new AetherError(ERR.VALIDATION, `invalid voxel state: ${errors.slice(0, 6).join('; ')}`, { errors });
     }
   }
   return migrated as unknown as SceneData;

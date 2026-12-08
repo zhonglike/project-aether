@@ -288,6 +288,9 @@ importers:
       '@aether/visual-novel':
         specifier: workspace:*
         version: link:../../packages/visual-novel
+      '@aether/voxel':
+        specifier: workspace:*
+        version: link:../../packages/voxel
     devDependencies:
       vite:
         specifier: ^6.4.6
@@ -681,6 +684,9 @@ importers:
       '@aether/two-d':
         specifier: workspace:*
         version: link:../two-d
+      '@aether/voxel':
+        specifier: workspace:*
+        version: link:../voxel
     devDependencies:
       '@types/node':
         specifier: ^24.0.0
@@ -731,6 +737,19 @@ importers:
 
   packages/visual-novel:
     devDependencies:
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.19.4
+
+  packages/voxel:
+    dependencies:
+      '@aether/engine-core':
+        specifier: workspace:*
+        version: link:../engine-core
+    devDependencies:
+      '@aether/runtime':
+        specifier: workspace:*
+        version: link:../runtime
       '@types/node':
         specifier: ^24.0.0
         version: 24.19.4
