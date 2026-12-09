@@ -1,3 +1,12 @@
+## 五天自主更新周期 2026-12-09
+
+- visual-novel：`vitest run --root packages/visual-novel` 42/42 PASS。
+- localization：`vitest run --root packages/localization` 18/18 PASS。
+- 类型检查：`tsc --noEmit -p apps/player/tsconfig.json` 修复前 1 个既有错误（runtime `rhythmState` 返回类型缺 `anchorTimeUs`/`anchorAgeMs`，stash 基线对照同错）；补齐类型后 player 与 runtime（`packages/runtime/tsconfig.json`）均 exit 0。
+- rhythm-session：`vitest run --root packages/runtime test/rhythm-session.test.ts` 7/7 PASS（另 1 个 vitest RPC 已知类 error，测试全过）。
+- VN 导出冒烟：临时故事（《潮汐信》副本+SE 音频引用）web 导出 exit 0；`audio/` 文件入 payload 且 sha256 与源一致；manifest 151 文件全量哈希校验 0 坏；index 标题为本地化名；bundle 含 `__VN_INLINE__` 挂载逻辑。产物哈希见 `docs/FIVE_DAY_CYCLE_2026-12-09.md` §5。浏览器 file:// 无参数挂载未重跑（逻辑与 master 已验提交逐字一致）。
+- GitHub 检查：Open PR 0、Open Issues 0、近 5 天 PR/Issue 活动 0；仓库无 `.github/workflows`（无 Actions CI）；删除计数门 0。
+
 ## G15-A A3（2026-12-09）
 
 ## G15-A A4（2026-12-09）

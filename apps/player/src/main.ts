@@ -119,8 +119,14 @@ async function fetchScene(id: string): Promise<SceneData> {
 
 async function main(): Promise<void> {
   // VN (galgame) mode: ?vn=<storyId> mounts the visual-novel player and
-  // skips the 3D runtime entirely.
-  const vnId = new URLSearchParams(location.search).get('vn');
+  // skips the 3D runtime entirely. Exported VN packages inline exactly one
+  // story (window.__VN_INLINE__); with no ?vn= param (double-clicked
+  // index.html, static-host root) that single story is the game, so mount
+  // it instead of falling through to the 3D runtime.
+  const inlineVn = (window as unknown as { __VN_INLINE__?: Record<string, unknown> }).__VN_INLINE__;
+  const inlineIds = inlineVn ? Object.keys(inlineVn) : [];
+  const vnId = new URLSearchParams(location.search).get('vn')
+    ?? (inlineIds.length === 1 ? inlineIds[0]! : null);
   if (vnId) {
     const { mountVn } = await import('./vn.js');
     await mountVn(vnId);

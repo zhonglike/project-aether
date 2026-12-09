@@ -2,7 +2,7 @@
 
 所有者指令（2026-12-04）：立即加 10 个新功能；留 20+ 进后续路线图，每 5 天自主更新一次（Muse 自行更新、不需所有者同意；PR/issue 由 Muse 与 GPT 定夺）。治理与验收以审查 #18 裁决为准（`docs/reviews/FEATURES_GOVERNANCE_BRIDGE_018.md`）。
 
-## F1–F10（2026-12-04 全部完成，含 M26-ACTION-01；汇总见 docs/FEATURES_F1_F10_REPORT.md，待桥接 #20 复核）
+## F1–F10（2026-12-04 全部完成，含 M26-ACTION-01；汇总见 docs/FEATURES_F1_F10_REPORT.md，桥接 #20 已复核确认，见 docs/reviews/FEATURES_REVIEW_BRIDGE_020.md）
 
 | 序 | ID | 功能 | 验收重点 | 状态 |
 |---|---|---|---|---|
@@ -25,7 +25,7 @@
 
 | 级 | ID | 功能 | 约束要点 | 状态 |
 |---|---|---|---|---|
-| P0 | R1 | 编辑器 EN/ZH 语言切换 | 统一 i18n、禁散落硬编码 | 待实施 |
+| P0 | R1 | 编辑器 EN/ZH 语言切换 | 统一 i18n、禁散落硬编码 | 已实施（经 M35 本地化，桥接 #26 PASS WITH ACTIONS：编辑器 zh/en 实时切换、玩家 zh/en/de 实时切换、键对等由 localization 测试守卫；RTL 布局镜像与 AI 翻译 PARTIALLY VERIFIED，见 docs/M35_REPORT.md） |
 | P0 | R11 | 资产拖拽导入 | 完整 M2→M16→M36 治理链 | 待实施 |
 | P0 | R10 | 诊断严重度过滤+安全修复 | 过滤只改视图；修复授权经 M0 | 待实施 |
 | P0 | R2 | 场景缩略图 | 异步、缓存失效、资源释放 | 待实施 |
@@ -35,7 +35,7 @@
 | P1 | R8 | 脚本图小地图 | 大图导航 | 待实施 |
 | P1 | R9 | 脚本断点/单步调试 Lite | 不污染正式运行时 | 待实施 |
 | P1 | R12 | 地形笔刷 | 事务/撤销/性能预算 | 待实施 |
-| P1 | R19 | 游戏文本本地化表编辑器 | 与 R1 共用结构、区分 UI/内容 | 待实施 |
+| P1 | R19 | 游戏文本本地化表编辑器 | 与 R1 共用结构、区分 UI/内容 | 已实施（经 M35 LocalizationPanel game scope：与 editor scope 共用 StringTableSet 结构、键浏览/缺失报告/审核队列/JSON-CSV 导入导出、提案经审核才入正式表；AI 翻译提案无凭据时报不可用，PARTIALLY VERIFIED，见 docs/M35_REPORT.md） |
 | P1 | R20 | 项目模板画廊 | 可构建可运行真项目 | 待实施 |
 | P1 | R13 | 昼夜循环与天气预设 | 确定性可序列化 | 待实施 |
 | P1 | R14 | NPC 巡逻路径编辑器 | 复用路径/导航能力 | 待实施 |

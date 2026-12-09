@@ -82,11 +82,20 @@ if (!existsSync(bundlePath)) {
 
 const outDir = allocateOutputDir({ ...(outRoot ? { root: outRoot } : {}), sourceProjectDir: process.cwd() }, story.id).dir;
 
+// Display title for exported shells (browser tab, Windows launcher, Android
+// app label): the story's localized title, never a template/sample name.
+const displayTitle = locales['zh-CN']?.entries[story.titleKey]
+  ?? locales.en?.entries[story.titleKey]
+  ?? story.id;
+const escXml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
 // ---- web payload (shared by all platforms) ----
 const payloadDir = platform === 'android' ? join(outDir, 'web') : outDir;
 mkdirSync(payloadDir, { recursive: true });
 const indexTemplate = readFileSync('apps/player/index.html', 'utf8');
-const indexHtml = indexTemplate.replace(
+const indexHtml = indexTemplate
+  .replace(/<title>[^<]*<\/title>/, `<title>${escXml(displayTitle)}</title>`)
+  .replace(
   '<script type="module" src="/src/main.ts"></script>',
   '<script src="vn-data.js"></script>\n<script src="player.js"></script>',
 );
@@ -104,6 +113,7 @@ cpSync(join(storyDir, 'story.json'), join(vnOut, 'story.json'));
 cpSync(join(storyDir, 'locales'), join(vnOut, 'locales'), { recursive: true });
 cpSync(join(storyDir, 'art'), join(vnOut, 'art'), { recursive: true });
 if (existsSync(join(storyDir, 'voice'))) cpSync(join(storyDir, 'voice'), join(vnOut, 'voice'), { recursive: true });
+if (existsSync(join(storyDir, 'audio'))) cpSync(join(storyDir, 'audio'), join(vnOut, 'audio'), { recursive: true });
 if (existsSync(join(storyDir, 'movie'))) cpSync(join(storyDir, 'movie'), join(vnOut, 'movie'), { recursive: true });
 writeFileSync(join(payloadDir, 'LICENSES.txt'), gate.licensesManifest);
 
@@ -125,7 +135,7 @@ writeFileSync(join(payloadDir, 'vn-package.json'), JSON.stringify(manifest, null
 // ---- windows portable wrapper (M8 shape) ----
 if (platform === 'windows') {
   writeFileSync(join(outDir, 'launch.html'),
-    `<!doctype html><meta charset="utf-8"><title>${story.id}</title><meta http-equiv="refresh" content="0;url=index.html?vn=${story.id}"><a href="index.html?vn=${story.id}">Start</a>\n`);
+    `<!doctype html><meta charset="utf-8"><title>${escXml(displayTitle)}</title><meta http-equiv="refresh" content="0;url=index.html?vn=${story.id}"><a href="index.html?vn=${story.id}">Start</a>\n`);
   writeFileSync(join(outDir, '启动游戏.bat'), '@echo off\r\nstart "" "%~dp0launch.html"\r\n');
   writeFileSync(join(outDir, 'WINDOWS-README.txt'),
     'Windows portable VN build (prepared on Linux; NOT verified on a real Windows machine — see vn-package.json).\r\n' +
@@ -188,7 +198,7 @@ dependencies {
     `<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application
-        android:label="Letters of the Tide"
+        android:label="${escXml(displayTitle)}"
         android:theme="@android:style/Theme.NoTitleBar.Fullscreen"
         android:usesCleartextTraffic="false">
         <activity
@@ -275,12 +285,14 @@ offline in a fullscreen WebView. Saves persist via WebView localStorage
 
 ## Build the APK
 
-Requirements: JDK 17, Android SDK (platform 34, build-tools), Gradle
-wrapper or Android Studio.
+Requirements: JDK 17, Android SDK (platform 34, build-tools), and
+Android Studio (recommended) or a system Gradle 8.x. No Gradle wrapper
+is bundled with this generated project; Android Studio generates one
+on first import, after which ./gradlew works.
 
 \`\`\`sh
 cd android
-./gradlew assembleDebug        # debug APK
+./gradlew assembleDebug        # debug APK (after wrapper generation)
 # or: ./gradlew assembleRelease (sign with your own keystore)
 \`\`\`
 

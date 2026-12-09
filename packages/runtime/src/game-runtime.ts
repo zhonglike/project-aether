@@ -499,6 +499,8 @@ export class GameRuntime {
   rhythmState(): (ReturnType<RhythmSession['state']> & {
     bot: RhythmBotResult | null;
     botRunning: boolean;
+    anchorTimeUs: number;
+    anchorAgeMs: number;
   }) | null {
     if (!this.rhythm) return null;
     return {
