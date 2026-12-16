@@ -1,0 +1,36 @@
+{
+  "fixture": "/home/hatch/workspace/aether-g15/docs/evidence/g15a-a5/native-produced-state.json",
+  "crossRuntimeHashContinuity": {
+    "rustHash": "f5c8fbe3fd85bffdb52c69f8181956ed5d65ff9f26c7468c9a09db4573c24229",
+    "tsHash": "f5c8fbe3fd85bffdb52c69f8181956ed5d65ff9f26c7468c9a09db4573c24229",
+    "revision": 3
+  },
+  "tsTakeoverSettleHash": {
+    "tsFinalHash": "20bc1229cdecd1c03abf2906146851ccdcf624672bc78de7608efce5eb57d12a",
+    "rustFinalHash": "20bc1229cdecd1c03abf2906146851ccdcf624672bc78de7608efce5eb57d12a",
+    "gems": 3,
+    "settled": true
+  },
+  "m18VersionRestore": {
+    "rollbackOk": true,
+    "restoredHash": "f5c8fbe3fd85bffdb52c69f8181956ed5d65ff9f26c7468c9a09db4573c24229",
+    "nativeHash": "f5c8fbe3fd85bffdb52c69f8181956ed5d65ff9f26c7468c9a09db4573c24229",
+    "preservedHash": "20bc1229cdecd1c03abf2906146851ccdcf624672bc78de7608efce5eb57d12a",
+    "editedHash": "20bc1229cdecd1c03abf2906146851ccdcf624672bc78de7608efce5eb57d12a"
+  },
+  "m28BackupRestore": {
+    "backupId": "b1-11240569",
+    "verifyOk": true,
+    "restoreOk": true,
+    "cutHash": "f5c8fbe3fd85bffdb52c69f8181956ed5d65ff9f26c7468c9a09db4573c24229",
+    "postEditHash": "20bc1229cdecd1c03abf2906146851ccdcf624672bc78de7608efce5eb57d12a",
+    "restoredHash": "f5c8fbe3fd85bffdb52c69f8181956ed5d65ff9f26c7468c9a09db4573c24229"
+  },
+  "fallbackTsPathIntact": {
+    "nativeSpawnFailed": true,
+    "nativeWiringHits": 0,
+    "tsFinalHash": "20bc1229cdecd1c03abf2906146851ccdcf624672bc78de7608efce5eb57d12a",
+    "note": "native EXPERIMENTAL not wired into TS export/player; TS is the only/default path"
+  },
+  "result": "PASS"
+}
