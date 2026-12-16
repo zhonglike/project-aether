@@ -642,11 +642,23 @@ pub fn run_td050_suite(dir: &Path) -> Value {
         .unwrap_or_default();
     let mut ex = Executor::with_grants(initial.clone(), MemoryWalWriter::new(), grants.as_ref());
     let gen_calls = Rc::new(Cell::new(0usize));
+    // TD-050(2) entropy fail-closed steps (#51): flagged steps run with a
+    // failing generator, mirroring TS globalThis.crypto removal; both
+    // sides must yield the verbatim transient PERSISTENCE_FAULT, zero WAL,
+    // and a same-id retry commit on the following step.
+    let entropy_failure = Rc::new(Cell::new(false));
     {
         let counter = gen_calls.clone();
+        let entropy = entropy_failure.clone();
         let mut queue: VecDeque<String> = generated_ids.iter().cloned().collect();
         ex.set_uuid_generator(move || {
             counter.set(counter.get() + 1);
+            if entropy.get() {
+                return Err(AetherError::new(
+                    err::PERSISTENCE_FAULT,
+                    "OS random source unavailable (td050 golden entropyFailure step)",
+                ));
+            }
             queue.pop_front().ok_or_else(|| {
                 AetherError::new(err::PERSISTENCE_FAULT, "td050 golden: uuid queue exhausted")
             })
@@ -663,6 +675,11 @@ pub fn run_td050_suite(dir: &Path) -> Value {
             .unwrap_or("command");
         let envelope = step.get("envelope").cloned().unwrap_or(Value::Null);
         let want_result = step.get("result").cloned().unwrap_or(Value::Null);
+        entropy_failure.set(
+            step.get("entropyFailure")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false),
+        );
         let wal_before = ex.wal().records.len();
         let got_result = if kind == "transaction" {
             ex.submit_transaction(&envelope)
@@ -758,11 +775,21 @@ pub fn run_td050_suite(dir: &Path) -> Value {
             steps_pass += 1;
         }
     }
-    if gen_calls.get() != generated_ids.len() {
+    // Generator calls = successful injections + one failed attempt per
+    // entropyFailure step (each such step injects exactly once).
+    let entropy_steps = steps_arr
+        .iter()
+        .filter(|s| {
+            s.get("entropyFailure")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false)
+        })
+        .count();
+    if gen_calls.get() != generated_ids.len() + entropy_steps {
         diff(
             "steps",
             "uuidGeneratorCalls",
-            json!(generated_ids.len()),
+            json!(generated_ids.len() + entropy_steps),
             json!(gen_calls.get()),
         );
     }

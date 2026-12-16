@@ -222,9 +222,11 @@ pub fn format_uuid_v4(mut b: [u8; 16]) -> String {
 
 /// 默认 UUID 来源：OS 随机源（Unix `/dev/urandom`，与 TS
 /// `crypto.randomUUID()` 同为密码学随机）。熵源不可用时具名 fail-closed
-/// 返回错误，绝不以时间+计数等非密码学来源冒充随机——与 TS 的
-/// `Math.random` fallback（非密码学，ids.ts 明示）不同，Rust 侧选择
-/// 拒绝提交（瞬时 PERSISTENCE_FAULT，可重试）而非降级随机质量。
+/// 返回错误，绝不以时间+计数等非密码学来源冒充随机。TS 侧旧
+/// `Math.random` fallback 已于 TD-050(2)（桥接 #51 批准，2026-12-17
+/// 实施）删除，双侧同为拒绝提交（瞬时 PERSISTENCE_FAULT，可重试）
+/// 而非降级随机质量；迁移说明见
+/// docs/g15a/ENTROPY_FAILCLOSED_MIGRATION.md。
 /// 非 Unix 平台的 OS 随机源（Windows BCryptGenRandom）属 A3/A5 平台
 /// 工作，本函数在非 Unix 上同样 fail-closed。
 pub fn os_random_uuid() -> Result<String, AetherError> {

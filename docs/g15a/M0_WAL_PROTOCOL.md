@@ -86,16 +86,24 @@ TS 基线（`executor.ts` processSubmit / processTransaction，逐字核对）�
 5. **事务**：事务内每条 entity.create 独立按同一规则注入；
    TransactionRecord.commands[].params 存注入后 params，
    commands[].fingerprint 按各自原始 params。
-6. **UUID 来源**：TS `newUuid()`（ids.ts）优先
-   `crypto.randomUUID()`（密码学随机），无该 API 的环境回退
-   `Math.random` 拼 v4（**非密码学**，代码注释明示）。Rust 实现：
-   OS 随机源 `/dev/urandom` 读 16 字节置 v4 位；熵源失败时
-   **fail-closed** 以瞬时 `PERSISTENCE_FAULT` 拒绝（不入账本、
-   不写 WAL、熵源恢复后同 commandId 可重试），不以时间+计数等
-   非密码学来源冒充随机——这是与 TS fallback 的有意差异（拒绝
-   优于降级随机质量），TS 侧该路径永不失败。生成器可注入，
-   金标以确定性生成器喂 TS 捕获的 ID 序列逐字对照
-   （`native/golden/td050/`）。
+6. **UUID 来源（TD-050(2) 熵 fail-closed，桥接 #51 批准、
+   2026-12-17 实施，待 #52 关闭裁决）**：双侧均只从密码学随机源
+   铸 ID，熵源不可用时**具名 fail-closed**，永不以
+   `Math.random`/时间/计数等非密码学来源冒充随机、永不静默
+   生成替代 ID。TS `newUuid()`（ids.ts）：`crypto.randomUUID()`
+   → `crypto.getRandomValues()` 手工拼 v4 → 抛
+   `AetherError(PERSISTENCE_FAULT, 'secure random source unavailable…')`
+   （旧 `Math.random` fallback 已删除，旧行为记录见迁移说明）。
+   Rust：OS 随机源 `/dev/urandom` 读 16 字节置 v4 位，失败同
+   码。注入点熵失败为**瞬时拒绝**（不入终局账本、不写 WAL、
+   不 write-block、发 `entropy-unavailable` audit 事件、熵恢复
+   后同 commandId/transactionId 可重试），单命令/事务/非
+   string entityId/undo/redo 同口径；显式 string entityId 与
+   已提交命令的幂等重提交/重放不受熵故障影响。生成器可注入，
+   金标以确定性生成器喂 TS 捕获的 ID 序列逐字对照，熵失败步
+   （t015–t020，`entropyFailure` 标记）双侧同码逐字对照
+   （`native/golden/td050/`）。迁移说明：
+   `docs/g15a/ENTROPY_FAILCLOSED_MIGRATION.md`。
 7. **显式 ID**：字符串 entityId 原样保留；与既有实体（含此前
    注入生成的实体）冲突 → `ENTITY_EXISTS`（双侧一致）。
 

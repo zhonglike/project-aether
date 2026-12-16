@@ -1,6 +1,11 @@
 // G15-A TD-050 golden package generator (TS baseline).
 //
-// Covers the three TD-050 parity items ruled on in bridge #49:
+// Covers the three TD-050 parity items ruled on in bridge #49, plus the
+// TD-050(2) entropy fail-closed steps approved in bridge #51 (steps flagged
+// entropyFailure run with globalThis.crypto removed on the TS side and with
+// a failing UUID generator on the Rust side; both must produce the verbatim
+// transient PERSISTENCE_FAULT rejection, zero WAL, and a successful retry
+// of the same commandId/transactionId once entropy returns):
 //  (2) entity.create default-ID injection semantics (UUID injected when
 //      entityId is not a string; fingerprint over ORIGINAL params; WAL
 //      records store canonical params; replay never re-injects);
@@ -74,6 +79,8 @@ interface StepRecord {
   walRecords: unknown[];
   /** entityId captured from the canonical params of this step's commit, when the step injected one. */
   generatedId: string | null;
+  /** TD-050(2) entropy fail-closed step: run with no secure random source. */
+  entropyFailure?: boolean;
 }
 
 function toStepResult(r: SubmitResult, revisionAfter: number): StepResult {
@@ -103,11 +110,23 @@ async function runSuite(initialScene: SceneData): Promise<{
   async function step(
     kind: 'command' | 'transaction', note: string, envelope: CommandEnvelope | TransactionEnvelope,
     want: { status: string; code?: string },
+    opts: { entropyFailure?: boolean } = {},
   ): Promise<StepRecord> {
     const before = persistence.records.length;
-    const r = kind === 'transaction'
-      ? await ex.submitTransaction(envelope as TransactionEnvelope)
-      : await ex.submit(envelope as CommandEnvelope);
+    const realCrypto = globalThis.crypto;
+    if (opts.entropyFailure) {
+      Object.defineProperty(globalThis, 'crypto', { value: undefined, configurable: true, writable: true });
+    }
+    let r: SubmitResult;
+    try {
+      r = kind === 'transaction'
+        ? await ex.submitTransaction(envelope as TransactionEnvelope)
+        : await ex.submit(envelope as CommandEnvelope);
+    } finally {
+      if (opts.entropyFailure) {
+        Object.defineProperty(globalThis, 'crypto', { value: realCrypto, configurable: true, writable: true });
+      }
+    }
     const result = toStepResult(r, ex.currentRevision);
     expect(result.status === want.status, `${note}: expected ${want.status}, got ${result.status} (${result.code ?? ''})`);
     if (want.code !== undefined) {
@@ -148,6 +167,7 @@ async function runSuite(initialScene: SceneData): Promise<{
       revisionAfter: ex.currentRevision,
       walRecords,
       generatedId,
+      ...(opts.entropyFailure ? { entropyFailure: true } : {}),
     };
     steps.push(rec);
     return rec;
@@ -232,6 +252,48 @@ async function runSuite(initialScene: SceneData): Promise<{
   const rTx2 = await step('transaction', 'transaction: exact replay is idempotent', structuredClone(txEnv), { status: 'committed' });
   expect(ex.currentRevision === revAfterTx, 'tx replay changed revision');
   expect(rTx2.walRecords.length === 0, 'tx replay appended a WAL record');
+
+  // TD-050(2) entropy fail-closed (#51): no secure random source ->
+  // transient PERSISTENCE_FAULT, zero WAL, no ledger entry; the same
+  // commandId/transactionId commits once entropy returns. Rust parity:
+  // td050_uuid_failure_fail_closed_transient /
+  // td050_transaction_entropy_failure_fail_closed /
+  // td050_nonstring_id_entropy_failure_fail_closed.
+  const hashBeforeEntropy = ex.getStateHash();
+  const revBeforeEntropy = ex.currentRevision;
+  const entEnv = env({ type: 'entity.create', params: { name: 'Entropy Auto' } });
+  const rEnt = await step('command', 'entropy-failure: default-id create fails closed', structuredClone(entEnv),
+    { status: 'rejected', code: ERR.PERSISTENCE_FAULT }, { entropyFailure: true });
+  expect(rEnt.walRecords.length === 0, 'entropy rejection appended a WAL record');
+  expect(ex.currentRevision === revBeforeEntropy && ex.getStateHash() === hashBeforeEntropy,
+    'entropy rejection changed revision/state');
+  const rEntRetry = await step('command', 'entropy-failure: same commandId retries after entropy returns', structuredClone(entEnv),
+    { status: 'committed' });
+  expect(rEntRetry.generatedId !== null, 'entropy retry must capture a generated id');
+
+  const entTx: TransactionEnvelope = {
+    transactionId: 'td050-tx-entropy', actor: 'owner', baseRevision: ex.currentRevision,
+    commands: [
+      { commandId: 'td050-tx-entropy-a', type: 'entity.create', params: { name: 'Tx Entropy' } },
+      { commandId: 'td050-tx-entropy-b', type: 'scene.setSetting', params: { key: 'td050.entropy', value: 1 } },
+    ],
+  };
+  const hashBeforeEntTx = ex.getStateHash();
+  const rEntTx = await step('transaction', 'entropy-failure: transaction default-id fails closed', structuredClone(entTx),
+    { status: 'rejected', code: ERR.PERSISTENCE_FAULT }, { entropyFailure: true });
+  expect(rEntTx.walRecords.length === 0, 'entropy tx rejection appended a WAL record');
+  expect(ex.getStateHash() === hashBeforeEntTx, 'entropy tx rejection changed state');
+  const rEntTxRetry = await step('transaction', 'entropy-failure: same transactionId retries after entropy returns', structuredClone(entTx),
+    { status: 'committed' });
+  expect(rEntTxRetry.generatedId !== null, 'entropy tx retry must capture a generated id');
+
+  const entNonString = env({ type: 'entity.create', params: { entityId: 123, name: 'Entropy Numeric Id' } });
+  const rEntNs = await step('command', 'entropy-failure: non-string entityId injection fails closed', structuredClone(entNonString),
+    { status: 'rejected', code: ERR.PERSISTENCE_FAULT }, { entropyFailure: true });
+  expect(rEntNs.walRecords.length === 0, 'entropy non-string rejection appended a WAL record');
+  const rEntNsRetry = await step('command', 'entropy-failure: non-string entityId retries after entropy returns', structuredClone(entNonString),
+    { status: 'committed' });
+  expect(rEntNsRetry.generatedId !== null, 'entropy non-string retry must capture a generated id');
 
   return { steps, executor: ex, generatedIds };
 }
@@ -414,6 +476,7 @@ async function buildPackage(): Promise<Td050Package> {
     stepCount: steps.length,
     generatedIds,
     entityIds: Object.keys(ex.getState().entities).sort(),
+    entropyFailureStepCount: steps.filter((s) => s.entropyFailure).length,
     floatVectorCount: floats.accepted.length,
     floatRejectedCount: floats.rejected.length,
   };
@@ -529,7 +592,7 @@ async function main(): Promise<void> {
   const manifest = {
     suite: 'td050',
     generator: 'native/tools/golden/generate-td050.mts',
-    generatorVersion: '1.0.0',
+    generatorVersion: '1.1.0',
     tsBaselineCommit,
     generatedAt: new Date().toISOString(),
     protocolVersion: 1,
@@ -540,7 +603,7 @@ async function main(): Promise<void> {
     finalStateHash: (pkg.expected as { finalStateHash: string }).finalStateHash,
     vectorsSha256: sha256Hex(canonicalStringify(pkg.vectors)),
     files: ['manifest.json', 'initial-scene.json', 'vectors.json', 'expected.json'],
-    notes: 'Generated UUIDs are concrete per generation; --check compares modulo generated ids. The Rust comparator feeds expected.generatedIds into a deterministic UUID generator.',
+    notes: 'Generated UUIDs are concrete per generation; --check compares modulo generated ids. The Rust comparator feeds expected.generatedIds into a deterministic UUID generator, and steps flagged entropyFailure run with a failing generator (TD-050(2) fail-closed, bridge #51).',
   };
   writeFileSync(join(OUT_DIR, 'initial-scene.json'), prettyCanonical(pkg.initialScene));
   writeFileSync(join(OUT_DIR, 'vectors.json'), prettyCanonical(pkg.vectors));

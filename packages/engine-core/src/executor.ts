@@ -583,6 +583,32 @@ export class CommandExecutor {
     this.onAudit?.({ event: 'write-blocked', reason, revision: this.revision });
   }
 
+  /**
+   * TD-050(2) entropy fail-closed: ID injection could not mint a
+   * cryptographic UUID (newUuid threw PERSISTENCE_FAULT). The rejection is
+   * TRANSIENT, mirroring the Rust authority: it is returned directly like
+   * RESYNC_REQUIRED — never via recordDecision/rejectTransaction — so it
+   * writes no WAL record, does not enter the terminal ledger, does not
+   * write-block, and the same commandId/transactionId may be retried once
+   * entropy is available. No substitute ID is ever generated. The audit
+   * event makes the rejection observable/auditable even though it is
+   * (deliberately) not durable in the WAL.
+   */
+  private entropyRejection(commandId: string, context: string, e: unknown): SubmitResult {
+    const err = e as AetherError;
+    const code = err.code ?? ERR.PERSISTENCE_FAULT;
+    const message = `entropy unavailable for ID injection (${context}): ${err.message}`;
+    this.onAudit?.({
+      event: 'entropy-unavailable', code, commandId, context,
+      revision: this.revision, message,
+      ...(err.details ? { details: err.details } : {}),
+    });
+    return {
+      status: 'rejected', code, message, commandId,
+      details: { transient: true, retryable: true, context, ...(err.details ?? {}) },
+    };
+  }
+
   /** Clear write-blocked after successful recovery verification (store-driven). */
   clearWriteBlocked(): void {
     this.writeBlocked = false;
@@ -633,7 +659,11 @@ export class CommandExecutor {
     // Canonicalize params (generated entity IDs become part of canonical params).
     let params = structuredClone(cmd.params);
     if (cmd.type === 'entity.create' && typeof params['entityId'] !== 'string') {
-      params = { ...params, entityId: newUuid() };
+      try {
+        params = { ...params, entityId: newUuid() };
+      } catch (e) {
+        return this.entropyRejection(cmd.commandId, 'entity.create default-ID injection', e);
+      }
     }
     if (def.canonicalize) params = def.canonicalize(params, this.state);
 
@@ -882,7 +912,15 @@ export class CommandExecutor {
         return this.rejectTransaction(tx, fingerprint, code, `actor lacks ${def.capability} for command index ${i}`);
       }
       let params = structuredClone(c.params);
-      if (c.type === 'entity.create' && typeof params['entityId'] !== 'string') params = { ...params, entityId: newUuid() };
+      if (c.type === 'entity.create' && typeof params['entityId'] !== 'string') {
+        try {
+          params = { ...params, entityId: newUuid() };
+        } catch (e) {
+          // Whole transaction transiently rejected: zero WAL, no decision
+          // records (rejectTransaction would ledger it and block retry).
+          return this.entropyRejection(tx.transactionId, `transaction entity.create default-ID injection at index ${i}`, e);
+        }
+      }
       if (def.canonicalize) params = def.canonicalize(params, view);
       let fp: Footprint;
       try {
@@ -1015,7 +1053,12 @@ export class CommandExecutor {
         const actual = getAtPath(this.state, p);
         if (!deepEqual(expected, actual)) conflicts.push({ path: p, expected, actual });
       }
-      const undoCommandId = newUuid();
+      let undoCommandId: string;
+      try {
+        undoCommandId = newUuid();
+      } catch (e) {
+        return this.entropyRejection('undo', 'undo commandId generation', e);
+      }
       if (conflicts.length > 0 && !opts.force) {
         return {
           status: 'rejected', code: ERR.UNDO_CONFLICT,
@@ -1065,7 +1108,12 @@ export class CommandExecutor {
       const stack = this.redoStacks.get(actor) ?? [];
       const entry = stack[stack.length - 1];
       if (!entry) return { status: 'rejected', code: ERR.VALIDATION, message: 'nothing to redo', commandId: 'redo' };
-      const redoCommandId = newUuid();
+      let redoCommandId: string;
+      try {
+        redoCommandId = newUuid();
+      } catch (e) {
+        return this.entropyRejection('redo', 'redo commandId generation', e);
+      }
       if (entry.invalidatedBy) {
         return { status: 'rejected', code: ERR.REDO_INVALIDATED, message: `redo invalidated by command ${entry.invalidatedBy}`, commandId: redoCommandId };
       }

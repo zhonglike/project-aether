@@ -5,13 +5,17 @@
     "44c6c174-8b2c-4197-9fd3-aeb195af78cb",
     "4cdd9652-54c7-4aa7-aeb0-b88112a126f0",
     "62ee20b7-b8cd-49ef-aa6e-14e139f78143",
+    "690154cd-be63-433e-9540-bf77a9bee157",
+    "6b2b78fa-1df9-4d67-bcf1-31449dca1e6d",
     "873dea27-244e-4312-89a0-65e255d89e9c",
     "ba587e53-389b-4707-b483-3b2444d098f5",
+    "de42e316-adf2-4970-b7e0-6f03434c69dc",
     "explicit-1",
     "hero"
   ],
-  "finalRevision": 8,
-  "finalStateHash": "f82ec52d340d72bdac91eafb8c844d832c43d96ea6e7ed592bf1a7f20967c937",
+  "entropyFailureStepCount": 3,
+  "finalRevision": 11,
+  "finalStateHash": "e4d1640846be443c927efc9bc12885723ac77300ed5d33b35958fd3ba07f20e4",
   "floatRejectedCount": 16,
   "floatVectorCount": 62,
   "generatedIds": [
@@ -21,9 +25,12 @@
     "371c49cc-9984-4115-b393-fd194931ca0d",
     "ba587e53-389b-4707-b483-3b2444d098f5",
     "62ee20b7-b8cd-49ef-aa6e-14e139f78143",
-    "4cdd9652-54c7-4aa7-aeb0-b88112a126f0"
+    "4cdd9652-54c7-4aa7-aeb0-b88112a126f0",
+    "de42e316-adf2-4970-b7e0-6f03434c69dc",
+    "690154cd-be63-433e-9540-bf77a9bee157",
+    "6b2b78fa-1df9-4d67-bcf1-31449dca1e6d"
   ],
   "initialStateHash": "6c2caf9241520a1db18d2cb44815caecb5511e4279af3825b161f6f542cd4a7c",
-  "stepCount": 14,
+  "stepCount": 20,
   "suite": "td050"
 }

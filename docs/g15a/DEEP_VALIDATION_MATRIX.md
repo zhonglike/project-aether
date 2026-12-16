@@ -160,16 +160,21 @@ TD-050(3) 命令层部分维持推进中。
    浮点金标扩围完成。关闭口径：金标通过不等于全部数值输入已
    验证——向量覆盖类别见 §4，未覆盖的长尾十进制文本依赖
    Rust/JS 双侧正确舍入实现的一致性（IEEE 最近偶数），非逐值验证。
-2. **TD-050(2) 关闭**：注入语义定版（协议 §2.2）+ td050 金标
-   （缺省/显式/重复/非 string/幂等/事务/重放/崩溃恢复全覆盖）。
+2. **TD-050(2) 注入语义关闭；熵残余 IMPLEMENTED+TESTED 待 #52**：
+   注入语义定版（协议 §2.2）+ td050 金标（缺省/显式/重复/
+   非 string/幂等/事务/重放/崩溃恢复全覆盖）。熵 fail-closed
+   已于 2026-12-17 双侧对齐实施（TS 删 `Math.random` fallback，
+   瞬时 `PERSISTENCE_FAULT`；金标 t015–t020 熵失败步双侧逐字
+   一致），迁移说明 `docs/g15a/ENTROPY_FAILCLOSED_MIGRATION.md`；
+   关闭待桥接 #52 裁决，未 CLOSED。
 3. **TD-050(3) 推进中**：本矩阵即其交付物；加载层 LOAD GAP
    已关闭（A4，路径 (a) 全移植 + 676 项矩阵 + 37 例负向
    金标，§3）；命令层 8 类组件深校验 + rpg/cards 整包校验
    仍 NOT PORTED（具名拒绝），随对应命令移植逐项解除。
    TD-050(2) 熵残余：Rust 侧 fail-closed 注入测试已补齐
    （单命令/事务/非 string ID 三路径）；TS `Math.random`
-   fallback 改 fail-closed 为提案未实施
-   （`docs/g15a/ENTROPY_FAILCLOSED_PROPOSAL.md`）。
+   fallback 已改 fail-closed 并测试（2026-12-17，见上条与
+   迁移说明），待 #52 关闭裁决。
 4. **TD-050(4) 定版为永久 fail-closed**（Value 域）：文本路径
    等价保真；Value/WAL 路径具名拒绝。关闭条件原为「JVal 域哈希
    复算落地或登记为永久 fail-closed」——取后者：权威 Value 域

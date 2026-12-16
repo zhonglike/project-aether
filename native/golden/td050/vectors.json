@@ -1810,6 +1810,462 @@
       "resultingStateHash": "f82ec52d340d72bdac91eafb8c844d832c43d96ea6e7ed592bf1a7f20967c937",
       "revisionAfter": 8,
       "walRecords": []
+    },
+    {
+      "entropyFailure": true,
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 8,
+        "commandId": "td050-015",
+        "params": {
+          "name": "Entropy Auto"
+        },
+        "type": "entity.create"
+      },
+      "generatedId": null,
+      "id": "t015",
+      "index": 14,
+      "kind": "command",
+      "note": "entropy-failure: default-id create fails closed",
+      "result": {
+        "code": "PERSISTENCE_FAULT",
+        "rebased": false,
+        "revision": 8,
+        "status": "rejected"
+      },
+      "resultingStateHash": "f82ec52d340d72bdac91eafb8c844d832c43d96ea6e7ed592bf1a7f20967c937",
+      "revisionAfter": 8,
+      "walRecords": []
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 8,
+        "commandId": "td050-015",
+        "params": {
+          "name": "Entropy Auto"
+        },
+        "type": "entity.create"
+      },
+      "generatedId": "de42e316-adf2-4970-b7e0-6f03434c69dc",
+      "id": "t016",
+      "index": 15,
+      "kind": "command",
+      "note": "entropy-failure: same commandId retries after entropy returns",
+      "result": {
+        "code": null,
+        "rebased": false,
+        "revision": 9,
+        "status": "committed"
+      },
+      "resultingStateHash": "54724004e0be2c67ed1e059aa1d682cfe6def8535245ac1aed10fc4fed7ec36a",
+      "revisionAfter": 9,
+      "walRecords": [
+        {
+          "actor": "owner",
+          "affectedPaths": [
+            [
+              "entities",
+              "de42e316-adf2-4970-b7e0-6f03434c69dc"
+            ]
+          ],
+          "assetRefs": [],
+          "baseRevision": 8,
+          "commandId": "td050-015",
+          "delta": [
+            {
+              "op": "set",
+              "path": [
+                "entities",
+                "de42e316-adf2-4970-b7e0-6f03434c69dc"
+              ],
+              "value": {
+                "components": {
+                  "Transform": {
+                    "position": {
+                      "x": 0,
+                      "y": 0,
+                      "z": 0
+                    },
+                    "rotation": {
+                      "x": 0,
+                      "y": 0,
+                      "z": 0
+                    },
+                    "scale": {
+                      "x": 1,
+                      "y": 1,
+                      "z": 1
+                    }
+                  }
+                },
+                "id": "de42e316-adf2-4970-b7e0-6f03434c69dc",
+                "name": "Entropy Auto",
+                "parentId": null,
+                "tags": []
+              }
+            }
+          ],
+          "fingerprint": "3c7a1bf98273cc61a11d9c819f75ab469bfa6c6b84054eb5e42f4d1e22dbc507",
+          "footprint": {
+            "read": [],
+            "write": [
+              {
+                "entityId": "de42e316-adf2-4970-b7e0-6f03434c69dc",
+                "kind": "existence"
+              },
+              {
+                "kind": "collection",
+                "name": "scene.entities"
+              }
+            ]
+          },
+          "inverseDelta": [
+            {
+              "op": "delete",
+              "path": [
+                "entities",
+                "de42e316-adf2-4970-b7e0-6f03434c69dc"
+              ]
+            }
+          ],
+          "kind": "commit",
+          "params": {
+            "entityId": "de42e316-adf2-4970-b7e0-6f03434c69dc",
+            "name": "Entropy Auto"
+          },
+          "permissionEpoch": 0,
+          "resultingStateHash": "54724004e0be2c67ed1e059aa1d682cfe6def8535245ac1aed10fc4fed7ec36a",
+          "revision": 9,
+          "type": "entity.create"
+        }
+      ]
+    },
+    {
+      "entropyFailure": true,
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 9,
+        "commands": [
+          {
+            "commandId": "td050-tx-entropy-a",
+            "params": {
+              "name": "Tx Entropy"
+            },
+            "type": "entity.create"
+          },
+          {
+            "commandId": "td050-tx-entropy-b",
+            "params": {
+              "key": "td050.entropy",
+              "value": 1
+            },
+            "type": "scene.setSetting"
+          }
+        ],
+        "transactionId": "td050-tx-entropy"
+      },
+      "generatedId": null,
+      "id": "t017",
+      "index": 16,
+      "kind": "transaction",
+      "note": "entropy-failure: transaction default-id fails closed",
+      "result": {
+        "code": "PERSISTENCE_FAULT",
+        "rebased": false,
+        "revision": 9,
+        "status": "rejected"
+      },
+      "resultingStateHash": "54724004e0be2c67ed1e059aa1d682cfe6def8535245ac1aed10fc4fed7ec36a",
+      "revisionAfter": 9,
+      "walRecords": []
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 9,
+        "commands": [
+          {
+            "commandId": "td050-tx-entropy-a",
+            "params": {
+              "name": "Tx Entropy"
+            },
+            "type": "entity.create"
+          },
+          {
+            "commandId": "td050-tx-entropy-b",
+            "params": {
+              "key": "td050.entropy",
+              "value": 1
+            },
+            "type": "scene.setSetting"
+          }
+        ],
+        "transactionId": "td050-tx-entropy"
+      },
+      "generatedId": "690154cd-be63-433e-9540-bf77a9bee157",
+      "id": "t018",
+      "index": 17,
+      "kind": "transaction",
+      "note": "entropy-failure: same transactionId retries after entropy returns",
+      "result": {
+        "code": null,
+        "rebased": false,
+        "revision": 10,
+        "status": "committed"
+      },
+      "resultingStateHash": "6d37fa237c444606eca99354415d74ea20a69d247c8bdfc7c53c2260da7eba8a",
+      "revisionAfter": 10,
+      "walRecords": [
+        {
+          "actor": "owner",
+          "affectedPaths": [
+            [
+              "settings",
+              "td050.entropy"
+            ],
+            [
+              "entities",
+              "690154cd-be63-433e-9540-bf77a9bee157"
+            ]
+          ],
+          "assetRefs": [],
+          "baseRevision": 9,
+          "commands": [
+            {
+              "commandId": "td050-tx-entropy-a",
+              "fingerprint": "f0046b44fd17dfe46bd0150ca6f0212e1f4da0276c5ce21b86fbd9fffe6e4846",
+              "params": {
+                "entityId": "690154cd-be63-433e-9540-bf77a9bee157",
+                "name": "Tx Entropy"
+              },
+              "type": "entity.create"
+            },
+            {
+              "commandId": "td050-tx-entropy-b",
+              "fingerprint": "51266d9fcaf9fd5c291ff524b1ab9e77b66e9a114df17d5de3e4434db123fcf7",
+              "params": {
+                "key": "td050.entropy",
+                "value": 1
+              },
+              "type": "scene.setSetting"
+            }
+          ],
+          "delta": [
+            {
+              "op": "set",
+              "path": [
+                "settings",
+                "td050.entropy"
+              ],
+              "value": 1
+            },
+            {
+              "op": "set",
+              "path": [
+                "entities",
+                "690154cd-be63-433e-9540-bf77a9bee157"
+              ],
+              "value": {
+                "components": {
+                  "Transform": {
+                    "position": {
+                      "x": 0,
+                      "y": 0,
+                      "z": 0
+                    },
+                    "rotation": {
+                      "x": 0,
+                      "y": 0,
+                      "z": 0
+                    },
+                    "scale": {
+                      "x": 1,
+                      "y": 1,
+                      "z": 1
+                    }
+                  }
+                },
+                "id": "690154cd-be63-433e-9540-bf77a9bee157",
+                "name": "Tx Entropy",
+                "parentId": null,
+                "tags": []
+              }
+            }
+          ],
+          "fingerprint": "0fca44bf743eb98476535a4187fb71ec7c15fe96d367db562d294a6bf1a78a22",
+          "footprint": {
+            "read": [],
+            "write": [
+              {
+                "entityId": "690154cd-be63-433e-9540-bf77a9bee157",
+                "kind": "existence"
+              },
+              {
+                "kind": "collection",
+                "name": "scene.entities"
+              },
+              {
+                "key": "td050.entropy",
+                "kind": "sceneSetting"
+              }
+            ]
+          },
+          "inverseDelta": [
+            {
+              "op": "delete",
+              "path": [
+                "entities",
+                "690154cd-be63-433e-9540-bf77a9bee157"
+              ]
+            },
+            {
+              "op": "delete",
+              "path": [
+                "settings",
+                "td050.entropy"
+              ]
+            }
+          ],
+          "kind": "transaction",
+          "permissionEpoch": 0,
+          "resultingStateHash": "6d37fa237c444606eca99354415d74ea20a69d247c8bdfc7c53c2260da7eba8a",
+          "revision": 10,
+          "transactionId": "td050-tx-entropy"
+        }
+      ]
+    },
+    {
+      "entropyFailure": true,
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 10,
+        "commandId": "td050-019",
+        "params": {
+          "entityId": 123,
+          "name": "Entropy Numeric Id"
+        },
+        "type": "entity.create"
+      },
+      "generatedId": null,
+      "id": "t019",
+      "index": 18,
+      "kind": "command",
+      "note": "entropy-failure: non-string entityId injection fails closed",
+      "result": {
+        "code": "PERSISTENCE_FAULT",
+        "rebased": false,
+        "revision": 10,
+        "status": "rejected"
+      },
+      "resultingStateHash": "6d37fa237c444606eca99354415d74ea20a69d247c8bdfc7c53c2260da7eba8a",
+      "revisionAfter": 10,
+      "walRecords": []
+    },
+    {
+      "envelope": {
+        "actor": "owner",
+        "baseRevision": 10,
+        "commandId": "td050-019",
+        "params": {
+          "entityId": 123,
+          "name": "Entropy Numeric Id"
+        },
+        "type": "entity.create"
+      },
+      "generatedId": "6b2b78fa-1df9-4d67-bcf1-31449dca1e6d",
+      "id": "t020",
+      "index": 19,
+      "kind": "command",
+      "note": "entropy-failure: non-string entityId retries after entropy returns",
+      "result": {
+        "code": null,
+        "rebased": false,
+        "revision": 11,
+        "status": "committed"
+      },
+      "resultingStateHash": "e4d1640846be443c927efc9bc12885723ac77300ed5d33b35958fd3ba07f20e4",
+      "revisionAfter": 11,
+      "walRecords": [
+        {
+          "actor": "owner",
+          "affectedPaths": [
+            [
+              "entities",
+              "6b2b78fa-1df9-4d67-bcf1-31449dca1e6d"
+            ]
+          ],
+          "assetRefs": [],
+          "baseRevision": 10,
+          "commandId": "td050-019",
+          "delta": [
+            {
+              "op": "set",
+              "path": [
+                "entities",
+                "6b2b78fa-1df9-4d67-bcf1-31449dca1e6d"
+              ],
+              "value": {
+                "components": {
+                  "Transform": {
+                    "position": {
+                      "x": 0,
+                      "y": 0,
+                      "z": 0
+                    },
+                    "rotation": {
+                      "x": 0,
+                      "y": 0,
+                      "z": 0
+                    },
+                    "scale": {
+                      "x": 1,
+                      "y": 1,
+                      "z": 1
+                    }
+                  }
+                },
+                "id": "6b2b78fa-1df9-4d67-bcf1-31449dca1e6d",
+                "name": "Entropy Numeric Id",
+                "parentId": null,
+                "tags": []
+              }
+            }
+          ],
+          "fingerprint": "10ca531e6ca12fafbcd95a0677460492b545dbb7ebea968b7199ac8586ff25ef",
+          "footprint": {
+            "read": [],
+            "write": [
+              {
+                "entityId": "6b2b78fa-1df9-4d67-bcf1-31449dca1e6d",
+                "kind": "existence"
+              },
+              {
+                "kind": "collection",
+                "name": "scene.entities"
+              }
+            ]
+          },
+          "inverseDelta": [
+            {
+              "op": "delete",
+              "path": [
+                "entities",
+                "6b2b78fa-1df9-4d67-bcf1-31449dca1e6d"
+              ]
+            }
+          ],
+          "kind": "commit",
+          "params": {
+            "entityId": "6b2b78fa-1df9-4d67-bcf1-31449dca1e6d",
+            "name": "Entropy Numeric Id"
+          },
+          "permissionEpoch": 0,
+          "resultingStateHash": "e4d1640846be443c927efc9bc12885723ac77300ed5d33b35958fd3ba07f20e4",
+          "revision": 11,
+          "type": "entity.create"
+        }
+      ]
     }
   ],
   "suite": "td050",

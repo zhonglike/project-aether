@@ -141,6 +141,21 @@ describe('M31 templates', () => {
   it('unknown template rejected', () => {
     expect(() => createFromTemplate('nope', 'x')).toThrow(/unknown template/);
   });
+
+  it('TD-050(2): template instantiation fails closed by name without entropy (no substitute IDs)', () => {
+    const realCrypto = globalThis.crypto;
+    Object.defineProperty(globalThis, 'crypto', { value: undefined, configurable: true, writable: true });
+    try {
+      let err: unknown;
+      try { createFromTemplate('empty', 'No Entropy'); } catch (e) { err = e; }
+      expect((err as { code?: string }).code).toBe('PERSISTENCE_FAULT');
+      expect((err as Error).message).toContain('secure random source unavailable');
+    } finally {
+      Object.defineProperty(globalThis, 'crypto', { value: realCrypto, configurable: true, writable: true });
+    }
+    // Entropy restored: instantiation works again.
+    expect(Object.keys(createFromTemplate('empty', 'Entropy Back').entities).length).toBeGreaterThanOrEqual(3);
+  });
 });
 
 describe('M31 game UI', () => {
