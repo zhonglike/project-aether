@@ -1,0 +1,34 @@
+lock hash prefix: 89a0f6a3242d
+tarball: /home/hatch/workspace/aether-g15/native/../.tmp/aether-native-vendor-89a0f6a3242d.tar.gz
+tar seconds: 54
+-rw-rw---- 1 root root 124M Dec 16 23:46 /home/hatch/workspace/aether-g15/native/../.tmp/aether-native-vendor-89a0f6a3242d.tar.gz
+dc2ebb8b09ec655190aaef30ddf5d22976582016ea4925862a060252f093f9cb  /home/hatch/workspace/aether-g15/native/../.tmp/aether-native-vendor-89a0f6a3242d.tar.gz
+extracting tarball into clean tree...
+extract seconds: 32
+866M	/home/hatch/workspace/aether-g15/native/../.tmp/a5-vendor-clean/vendor
+offline build from extracted vendor (aether-core-types + aether-scene + aether-authority)...
+   Compiling zmij v1.0.23
+   Compiling serde_core v1.0.229
+   Compiling serde_json v1.0.157
+   Compiling equivalent v1.0.3
+   Compiling hashbrown v0.17.2
+   Compiling indexmap v2.14.2
+   Compiling itoa v1.0.19
+   Compiling memchr v2.8.4
+   Compiling foldhash v0.2.0
+   Compiling aether-core-types v0.1.0 (/home/hatch/workspace/aether-g15/.tmp/a5-vendor-clean/crates/aether-core-types)
+   Compiling aether-scene v0.1.0 (/home/hatch/workspace/aether-g15/.tmp/a5-vendor-clean/crates/aether-scene)
+   Compiling aether-ecs v0.1.0 (/home/hatch/workspace/aether-g15/.tmp/a5-vendor-clean/crates/aether-ecs)
+   Compiling aether-authority v0.1.0 (/home/hatch/workspace/aether-g15/.tmp/a5-vendor-clean/crates/aether-authority)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 33.39s
+offline build seconds: 34
+target/debug/libaether_authority.rlib
+target/debug/libaether_core_types.rlib
+target/debug/libaether_scene.rlib
+VENDOR TARBALL CHANNEL: PASS
+
+Independent re-run after restart takeover (2026-12-17, this worker):
+bash native/tools/a5-vendor-tarball.sh exit 0; tar 38s, extract 13s,
+offline build 15s, VENDOR TARBALL CHANNEL: PASS. Tarball remains in
+.tmp/ only; nothing published externally. Pre-rerun tarball SHA-256
+matched dc2ebb8b... above and Cargo.lock prefix 89a0f6a3242d.

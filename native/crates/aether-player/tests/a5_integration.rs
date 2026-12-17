@@ -7,7 +7,7 @@
 //! 另产出 native-produced-state.json 证据供 TS 侧 M18/M28/回退脚本消费
 //! （native 产出状态经 TS 权威路径接管，无第二写入者）。
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use aether_authority::checkpoint::SceneStore;
 use aether_authority::{Executor, MemoryWalWriter};
@@ -58,7 +58,7 @@ fn assert_committed(r: &Value, what: &str) {
 /// save→restore：drop 执行器（WAL 已落盘）→ 重开 SceneStore load →
 /// restore_from_records 重建账本。返回续跑执行器与恢复点哈希。
 fn save_and_restore(
-    dir: &PathBuf,
+    dir: &Path,
     ex: Executor<SceneStore>,
 ) -> (Executor<MemoryWalWriter>, String, u64) {
     let hash_at_save = ex.state_hash();

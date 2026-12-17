@@ -1,0 +1,32 @@
+# TD-049(4) release-configuration double clean-build (A5, 2026-12-17)
+
+Config (docs/g15a/VENDOR_POLICY.md §5 reproducible config):
+CARGO_INCREMENTAL=0,
+RUSTFLAGS='--remap-path-prefix=$HOME=. -C debuginfo=0 -C codegen-units=1',
+cargo build --release --offline --lib --bins, own crates:
+aether-core-types/aether-scene/aether-authority/aether-ipc/aether-golden
+(same set as CI dev-profile check). Each build preceded by
+`cargo clean --release -p <set>` and verified no own rlibs remained;
+9 own-crate compilations per build. Default release profile
+(codegen-units=16) is NOT claimed byte-reproducible.
+
+build1: 139s, build2: 127s. Per-rlib SHA-256 identical both builds:
+6ce66f5d07c529b34fabfc7d22e83adfa3715f9197a0a83eaeeff89d6b6efd10  libaether_authority.rlib
+61b3c0a284070c98de1349eea1fb7314214a3940d653a4d8bcafcb0f97238072  libaether_core_types.rlib
+76a193908ee54bedd14c6fa679f8c274503d6775f88b586bf9b0c64919c45f0c  libaether_golden.rlib
+eb88456e47284ee07dc9cbd82926f9813738b1304e01ad22d35e8aa5cc02fb82  libaether_ipc.rlib
+e6f3f1d43f83e6030643733947b0c5fa75647d5c4002ef2a3cc1a8d4d0b974e7  libaether_scene.rlib
+diff: clean. RELEASE REPRO: PASS
+
+Failure record (retained): first two attempts used `cargo clean -p`
+without --release, which cleans only the dev profile; second builds
+were 2s no-ops and their PASS was invalid. Also the two attempts ran
+concurrently and contended on the build lock. Root-caused, discarded,
+and re-run sequentially above with clean-verification. Note CI's dev
+check is unaffected (dev profile is the default clean target).
+
+Independent re-run after restart takeover (2026-12-17, this worker):
+same config, cargo clean --release verified 0 own rlibs before each
+build; build1 71s exit 0, build2 93s exit 0; per-rlib SHA-256 diff
+clean (TD049-4 RERUN DIFF CLEAN PASS). Pre-rerun on-disk release
+rlibs also matched the hashes above verbatim.
