@@ -188,15 +188,6 @@ fn random_uuid() -> String {
     )
 }
 
-fn iso_now() -> String {
-    // Informational only; fencing never reads this back.
-    let secs = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0);
-    format!("unix:{secs}")
-}
-
 fn fsync_dir(dir: &Path) {
     if let Ok(f) = File::open(dir) {
         let _ = f.sync_all();
@@ -309,7 +300,7 @@ impl AuthorityLease {
             pid: std::process::id(),
             process_start_time: process_start_time(std::process::id()),
             boot_id: boot_id(),
-            acquired_at: iso_now(),
+            acquired_at: crate::iso_now(),
             mechanism: "flock".to_string(),
         };
         let publish = (|| -> Result<(), LeaseError> {

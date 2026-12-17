@@ -278,3 +278,85 @@ pub(crate) fn delta_from_json(v: &Value) -> Vec<aether_core_types::DeltaOp> {
     }
     out
 }
+
+/// Format Unix epoch milliseconds as ISO 8601 UTC with millisecond
+/// precision (`YYYY-MM-DDTHH:MM:SS.mmmZ`), matching the shape of JS
+/// `new Date().toISOString()` used by the TS Core Host for checkpoint
+/// `createdAt` and lease `acquiredAt` metadata (TD-050(6)). Metadata
+/// only: never fed into hashes or fencing decisions. No date crate is
+/// pulled in for this; the civil-from-days conversion below is the
+/// standard proleptic-Gregorian algorithm (Howard Hinnant), valid for
+/// the full u64 millisecond range this is called with.
+pub(crate) fn format_iso8601_utc_millis(epoch_millis: u64) -> String {
+    let secs = (epoch_millis / 1000) as i64;
+    let millis = epoch_millis % 1000;
+    let days = secs.div_euclid(86_400);
+    let day_secs = secs.rem_euclid(86_400);
+    let (hour, minute, second) = (day_secs / 3600, (day_secs % 3600) / 60, day_secs % 60);
+
+    // Civil from days: shift epoch to 0000-03-01 so leap days fall at
+    // era/year ends, then split into 400-year eras.
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let day_of_era = z.rem_euclid(146_097); // [0, 146096]
+    let year_of_era =
+        (day_of_era - day_of_era / 1460 + day_of_era / 36_524 - day_of_era / 146_096) / 365; // [0, 399]
+    let year = year_of_era + era * 400;
+    let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100); // [0, 365]
+    let month_prime = (5 * day_of_year + 2) / 153; // [0, 11], March = 0
+    let day = day_of_year - (153 * month_prime + 2) / 5 + 1; // [1, 31]
+    let month = if month_prime < 10 {
+        month_prime + 3
+    } else {
+        month_prime - 9
+    }; // [1, 12]
+    let year = if month <= 2 { year + 1 } else { year };
+
+    format!("{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}.{millis:03}Z")
+}
+
+/// Current time as ISO 8601 UTC (see [`format_iso8601_utc_millis`]).
+/// A clock set before the Unix epoch degrades to the epoch itself
+/// rather than failing: callers use this for informational metadata
+/// only, never for validity decisions.
+pub(crate) fn iso_now() -> String {
+    let millis = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0);
+    format_iso8601_utc_millis(millis)
+}
+
+#[cfg(test)]
+mod iso8601_tests {
+    use super::format_iso8601_utc_millis;
+
+    #[test]
+    fn known_vectors_match_js_to_iso_string_shape() {
+        // Vectors cross-checked against `date -u -d @<secs>`.
+        assert_eq!(format_iso8601_utc_millis(0), "1970-01-01T00:00:00.000Z");
+        // Leap day in a 400-divisible year.
+        assert_eq!(
+            format_iso8601_utc_millis(951_782_400_000),
+            "2000-02-29T00:00:00.000Z"
+        );
+        assert_eq!(
+            format_iso8601_utc_millis(1_765_958_340_123),
+            "2025-12-17T07:59:00.123Z"
+        );
+        // 2100 is not a leap year (century rule).
+        assert_eq!(
+            format_iso8601_utc_millis(4_102_444_800_000),
+            "2100-01-01T00:00:00.000Z"
+        );
+        // Last millisecond of a day rolls into the next date cleanly.
+        assert_eq!(
+            format_iso8601_utc_millis(86_399_999),
+            "1970-01-01T23:59:59.999Z"
+        );
+        assert_eq!(
+            format_iso8601_utc_millis(86_400_000),
+            "1970-01-02T00:00:00.000Z"
+        );
+    }
+}

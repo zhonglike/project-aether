@@ -435,7 +435,7 @@ impl SceneStore {
         );
         manifest.insert("authorityEpoch".into(), json!(self.authority_epoch));
         manifest.insert("permissionEpoch".into(), json!(permission_epoch));
-        manifest.insert("createdAt".into(), Value::String(iso_now()));
+        manifest.insert("createdAt".into(), Value::String(crate::iso_now()));
         let manifest = Value::Object(manifest);
         let tmp_manifest = self.dir.join(".tmp-manifest.json");
         write_durable(
@@ -476,16 +476,6 @@ impl SceneStore {
         }
         Ok(manifest)
     }
-}
-
-fn iso_now() -> String {
-    // createdAt 仅为元数据（不入哈希）；用 Unix 秒构造 ISO 形状即可，
-    // TS 侧只要求 string。精确 UTC 格式化由宿主日志承担。
-    let secs = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0);
-    format!("unix:{secs}")
 }
 
 impl WalWriter for SceneStore {
