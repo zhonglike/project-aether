@@ -206,14 +206,14 @@ pub(crate) fn as_int(v: &Value) -> Option<i64> {
     }
 }
 
-/// JS `JSON.stringify` 等值语义的跨运行时近似：canonical 形相等。
-/// 标量与 TS 逐字一致；对象键序不敏感（TS 为插入序敏感，登记为差异，
-/// 金标标量路径不受影响）。
+/// JS `JSON.stringify` 等值语义（TS checkPrecondition 逐字移植）：
+/// 键序敏感形相等——下标键升序在前、其余插入序（TD-050(5)）。
+/// 缺失（TS undefined）仅与缺失相等。
 pub(crate) fn js_json_equal(a: Option<&Value>, b: Option<&Value>) -> bool {
     match (a, b) {
         (None, None) => true,
         (Some(x), Some(y)) => {
-            aether_core_types::canonical_stringify(x) == aether_core_types::canonical_stringify(y)
+            aether_core_types::js_json_stringify(x) == aether_core_types::js_json_stringify(y)
         }
         _ => false,
     }
@@ -358,5 +358,30 @@ mod iso8601_tests {
             format_iso8601_utc_millis(86_400_000),
             "1970-01-02T00:00:00.000Z"
         );
+    }
+}
+
+#[cfg(test)]
+mod js_json_equal_tests {
+    use super::js_json_equal;
+    use aether_core_types::parse_json;
+
+    #[test]
+    fn object_equality_is_key_order_sensitive_like_ts() {
+        // TD-050(5)：TS checkPrecondition 用 JSON.stringify 等值，
+        // 对象键序不同即不等；同序（含下标键重排后同序）相等。
+        let a = parse_json(r#"{"x":{"b":1,"a":2}}"#).unwrap();
+        let b = parse_json(r#"{"x":{"a":2,"b":1}}"#).unwrap();
+        assert!(!js_json_equal(Some(&a), Some(&b)));
+        assert!(js_json_equal(Some(&a), Some(&a.clone())));
+        let c = parse_json(r#"{"2":2,"1":1}"#).unwrap();
+        let d = parse_json(r#"{"1":1,"2":2}"#).unwrap();
+        assert!(js_json_equal(Some(&c), Some(&d)));
+        // 标量与缺失语义不变。
+        let n = parse_json("1").unwrap();
+        let s = parse_json(r#""1""#).unwrap();
+        assert!(!js_json_equal(Some(&n), Some(&s)));
+        assert!(js_json_equal(None, None));
+        assert!(!js_json_equal(Some(&n), None));
     }
 }

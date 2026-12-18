@@ -346,6 +346,71 @@ pub fn canonical_stringify(value: &Value) -> String {
     out
 }
 
+/// JS 数组下标键判定（ECMAScript OrdinaryOwnPropertyKeys）：规范十进制
+/// uint32 串且不等于 2^32-1（"01"/"+1"/"4294967295" 均非下标键）。
+fn js_array_index_key(k: &str) -> Option<u32> {
+    if k.is_empty() || (k.len() > 1 && k.starts_with('0')) {
+        return None;
+    }
+    if !k.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let n: u32 = k.parse().ok()?;
+    (n != u32::MAX).then_some(n)
+}
+
+fn write_js_json(value: &Value, out: &mut String) {
+    match value {
+        Value::Null => out.push_str("null"),
+        Value::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
+        Value::Number(n) => out.push_str(&js_number_to_string(n.as_f64().unwrap_or(f64::NAN))),
+        Value::String(s) => write_json_string(s, out),
+        Value::Array(arr) => {
+            out.push('[');
+            for (i, v) in arr.iter().enumerate() {
+                if i > 0 {
+                    out.push(',');
+                }
+                write_js_json(v, out);
+            }
+            out.push(']');
+        }
+        Value::Object(map) => {
+            // JS 自有键序：数组下标键数值升序在前，其余字符串键插入序
+            // （preserve_order 的 Map 迭代序即插入序）。
+            let mut indexed: Vec<(u32, &String)> = Vec::new();
+            let mut rest: Vec<&String> = Vec::new();
+            for k in map.keys() {
+                match js_array_index_key(k) {
+                    Some(n) => indexed.push((n, k)),
+                    None => rest.push(k),
+                }
+            }
+            indexed.sort_by_key(|(n, _)| *n);
+            out.push('{');
+            for (i, k) in indexed.iter().map(|(_, k)| *k).chain(rest).enumerate() {
+                if i > 0 {
+                    out.push(',');
+                }
+                write_json_string(k, out);
+                out.push(':');
+                write_js_json(&map[k], out);
+            }
+            out.push('}');
+        }
+    }
+}
+
+/// JS `JSON.stringify` 等价序列化（Value 域）：对象键序敏感——下标键
+/// 升序在前、其余插入序，与 canonical 的递归排序不同。precondition
+/// 对象等值（TS `JSON.stringify(a) === JSON.stringify(b)`）用此形，
+/// 不得用 canonical 形替代（TD-050(5)）。
+pub fn js_json_stringify(value: &Value) -> String {
+    let mut out = String::new();
+    write_js_json(value, &mut out);
+    out
+}
+
 /// 状态哈希：SHA-256(canonical UTF-8 字节) 小写十六进制（TS `stateHash` 等价）。
 pub fn state_hash(value: &Value) -> String {
     sha256_hex(canonical_stringify(value).as_bytes())
@@ -1531,5 +1596,32 @@ mod tests {
             assert_eq!(c1, c2, "sample {s}");
             assert_eq!(state_hash_json_text(s).unwrap(), state_hash(&v(s)));
         }
+    }
+
+    #[test]
+    fn js_json_stringify_key_order_matches_js() {
+        // 向量经 Node JSON.stringify 实测（TD-050(5)）：下标键数值升序
+        // 在前（4294967294 为最大下标键），其余插入序；"01" 与
+        // "4294967295" 非下标键、留在插入序段。
+        let o = v(r#"{"b":1,"2":2,"a":3,"10":4,"1":5,"01":6,"4294967295":7,"4294967294":8}"#);
+        assert_eq!(
+            js_json_stringify(&o),
+            r#"{"1":5,"2":2,"10":4,"4294967294":8,"b":1,"a":3,"01":6,"4294967295":7}"#
+        );
+        // 嵌套对象同样键序敏感（与 canonical 排序形不同）。
+        assert_eq!(
+            js_json_stringify(&v(r#"{"x":{"b":1,"a":2}}"#)),
+            r#"{"x":{"b":1,"a":2}}"#
+        );
+        assert_ne!(
+            js_json_stringify(&v(r#"{"x":{"b":1,"a":2}}"#)),
+            js_json_stringify(&v(r#"{"x":{"a":2,"b":1}}"#))
+        );
+        // 标量/数组与 JSON.stringify 一致。
+        assert_eq!(
+            js_json_stringify(&v(r#"[1,"a",null,true,0.1]"#)),
+            r#"[1,"a",null,true,0.1]"#
+        );
+        assert_eq!(js_json_stringify(&Value::Null), "null");
     }
 }
