@@ -198,4 +198,22 @@ describe('cards runtime session', () => {
     expect(state.finished).toBe(true);
     expect(state.winner).toBe('p2');
   });
+
+  it('importSaveSlice over a read-cached session serves the imported match, not the cache', async () => {
+    const { CardsSession } = await import('../src/cards-session.js');
+    // Source: a started match, exported as a save slice.
+    const src = new CardsSession(buildCardsScene());
+    expect(await src.startMatch(7)).toBeNull();
+    const slice = src.exportSaveSlice();
+    expect(src.match()).not.toBeNull();
+    // Target: populate the read cache with the no-match state at
+    // revision 0, then import (executor swap; revision collides).
+    const dst = new CardsSession(buildCardsScene());
+    expect(dst.match()).toBeNull();
+    expect(dst.importSaveSlice(slice)).toBeNull();
+    expect(dst.match()).not.toBeNull();
+    expect(dst.matchHashNow()).toBe(src.matchHashNow());
+    // Repeated reads at one revision serve the same cached object.
+    expect(dst.match()).toBe(dst.match());
+  });
 });

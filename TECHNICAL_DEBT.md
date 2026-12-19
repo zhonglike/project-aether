@@ -181,6 +181,7 @@
 - 状态：OPEN。A5 期间 runtime 全量两跑出现 rhythm-session 超时与 vitest RPC（Timeout calling "onTaskUpdate"）已知类失败，原始记录保留于 docs/G15A_A5_REPORT.md 失败记录与 docs/evidence/g15a-a5/。
 - 根因/影响（待证）：无证据表明破坏 A5 三切片验收；RPC 类为并行负载下测试基础设施超时（历史同类：G10 runtime 143/143 但 exit 1）；rhythm-session 超时须区分基础设施负载与真实运行时问题，未定性前不宣称全绿。
 - 2026-12-19 每日小更新进展：rhythm-session 类已定性为真实运行时读路径成本、非判定问题——`RhythmSession.world()` 每次 `play()` 深克隆整场景（谱面库+增长的判定日志），`tick()` 每 5ms tick 读数次，整曲 advance 付数千次整场景克隆；单跑即 47.2s（bot 10.1s/snapshot 续跑 17.0s/replay 17.6s，60s 上限），并行全量下必然超时。已按 racing/rpg 先例加 revision 键读缓存（restore 时失效，返回只读），同文件 8/8 过、测试时长 47.2s→5.2s、判定/play 哈希不变，新增 restore 覆盖已缓存会话的回归测试。RPC 类未动、全量回归确认未跑，TD-051 维持 OPEN。
+- 2026-12-19 五天周期全量确认：runtime 全套件两跑均 exit 0（改动前 14 文件 145/145、Duration 62.85s；CardsSession 读缓存后 146/146、57.44s），rhythm-session 8/8、无 `onTaskUpdate` RPC 错误。rhythm 类全量确认达成；RPC 类两跑未复现但无根因修复证据，TD-051 维持 OPEN（仅 RPC 类）。同周期排查同类热点：CardsSession 为唯一未加 revision 读缓存的会话，已按先例修复（cards 文件 3.6s→0.57s，新增 import 覆盖已缓存会话回归测试）。报告 docs/FIVE_DAY_CYCLE_2026-12-19.md。
 - 关闭条件：分别登记两类故障根因与影响范围；后续全量回归以修复证明关闭，不以单纯重试覆盖；发版门清单如实列示。
 
 ## Q-07 性能债务（2026-12-17，桥接 #52 保留 OPEN）

@@ -86,8 +86,26 @@ export class CardsSession {
   get humanPlayerId(): string { return this.humanSeat.playerId; }
   get revision(): number { return this.executor.currentRevision; }
 
+  // Match-state read cache keyed by executor revision (mirrors
+  // RtsSession.match / RhythmSession.world): execState()
+  // deep-clones the whole scene (card database included), and
+  // match() is read several times per state()/projection/AI
+  // step. Every committed command bumps the revision, so the
+  // cache can never serve stale state; the returned object is
+  // READ-ONLY for callers. importSaveSlice swaps the executor
+  // (revision may collide), so it invalidates explicitly.
+  private matchCacheRevision = -1;
+  private matchCache: CardsMatchState | null = null;
+
   match(): CardsMatchState | null {
-    return cardsWorldOfScene(this.execState())?.match ?? null;
+    const revision = this.executor.currentRevision;
+    if (revision !== this.matchCacheRevision) {
+      // execState() already returns a fresh deep clone owned by
+      // this call, so the cached match needs no second clone.
+      this.matchCache = cardsWorldOfScene(this.execState())?.match ?? null;
+      this.matchCacheRevision = revision;
+    }
+    return this.matchCache;
   }
 
   matchHashNow(): string | null {
@@ -312,6 +330,8 @@ export class CardsSession {
     });
     this.queue = [];
     this.hashCache = null;
+    this.matchCache = null;
+    this.matchCacheRevision = -1;
     this.lastFinished = this.match()?.finished ?? false;
     return null;
   }
