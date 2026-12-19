@@ -104,10 +104,28 @@ export class RhythmSession {
     });
   }
 
+  // World read cache: executor.getState() deep-clones the whole
+  // scene (chart database + growing judgement log), and tick()
+  // reads play() several times per 5ms tick, so an uncached read
+  // made a full-song advance pay thousands of whole-scene clones
+  // (TD-051: rhythm-session tests timed out under parallel load).
+  // The cache is keyed by executor revision (every committed
+  // command bumps it), so it can never serve stale state; the
+  // returned object is the cached clone — treat it as READ-ONLY
+  // (snapshot() clones before handing anything out). Same pattern
+  // as RacingSession.race() / RpgSession.execState().
+  private worldCacheRevision = -1;
+  private worldCache: RhythmWorldState | null = null;
+
   world(): RhythmWorldState {
-    const w = rhythmWorldOfScene(this.executor.getState());
-    if (!w) throw new Error('rhythm world missing from executor state');
-    return w;
+    const revision = this.executor.currentRevision;
+    if (revision !== this.worldCacheRevision || !this.worldCache) {
+      const w = rhythmWorldOfScene(this.executor.getState());
+      if (!w) throw new Error('rhythm world missing from executor state');
+      this.worldCache = w;
+      this.worldCacheRevision = revision;
+    }
+    return this.worldCache;
   }
 
   play(): RhythmPlayState | null { return this.world().play; }
@@ -314,6 +332,10 @@ export class RhythmSession {
       persistence: new RtsSessionPersistence(next),
       initialGrants: { player: ['scene.edit'] },
     });
+    // The new executor restarts at revision 0, which can collide
+    // with the cached revision of the swapped-out executor.
+    this.worldCache = null;
+    this.worldCacheRevision = -1;
     this.step = snap.session.step;
     this.cmdSeq = snap.session.cmdSeq;
     this.timeUs = snap.session.timeUs;

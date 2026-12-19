@@ -57,6 +57,22 @@ describe('RhythmSession (U3)', () => {
     expect(b.rejections).toEqual([]);
   }, 60000);
 
+  it('restore over a read-cached session serves the restored play, not the cache', async () => {
+    // TD-051: world() reads are cached by executor revision; a
+    // restore swaps in a fresh executor at revision 0, which must
+    // not collide with a cache entry taken before any commit.
+    const scene = await rhythmScene();
+    const a = new RhythmSession(scene);
+    await a.startPlay('ember-beat', 0);
+    await a.advanceTo(2000000);
+    const snap = a.snapshot();
+    const b = new RhythmSession(scene);
+    expect(b.play()).toBeNull(); // populate the read cache at revision 0
+    expect(b.restore(snap)).toBeNull();
+    expect(b.play()).not.toBeNull();
+    expect(rhythmPlayHash(b.play()!)).toBe(rhythmPlayHash(a.play()!));
+  }, 60000);
+
   it('replay reproduces the live play hash', async () => {
     const scene = await rhythmScene();
     const chart = rhythmSampleDatabase().charts[0]!;
