@@ -1,15 +1,16 @@
-import { type MaterialSlot, type MeshData } from './mesh.js';
+import { type MaterialSlot, type MeshData, type TextureImage } from './mesh.js';
 import { qualityGate, type QualityGateOptions, type QualityReport } from './quality.js';
-import { readGlb, readGltf } from './gltf.js';
+import { imageSize, readGlb, readGltf } from './gltf.js';
 
 /**
  * External-model import for formats that arrive from tools (M38).
  *
  * GLB/glTF go through the scene-graph reader in gltf.ts. OBJ and STL are
  * parsed here into the same MeshData shape so the M36 quality gate applies
- * uniformly. MTL material files are not evaluated (material names are kept,
- * parameters default); that limitation is reported as a warning rather than
- * silently pretending fidelity.
+ * uniformly. MTL material libraries referenced by an OBJ are evaluated when
+ * the caller supplies them via the dependencies map (Kd/d/Tr/Ke/Ns and
+ * map_Kd textures); a referenced library that was not supplied is reported
+ * as a warning with defaults applied, never silently pretended.
  */
 
 export interface ModelImportResult {
@@ -47,7 +48,78 @@ function computeNormals(positions: number[], indices: number[]): Float32Array {
   return normals;
 }
 
-export function parseObj(bytes: Uint8Array, name = 'obj-import'): ModelImportResult {
+
+export interface MtlMaterial {
+  name: string;
+  /** Kd diffuse RGB, clamped to 0..1 per channel. */
+  diffuse?: [number, number, number];
+  /** Opacity from `d`, or 1 - Tr when only Tr is present. */
+  opacity?: number;
+  /** Ke emissive RGB. */
+  emissive?: [number, number, number];
+  /** Phong Ns exponent (0..1000 in the MTL spec). */
+  shininess?: number;
+  /** map_Kd texture filename (last token; map options are not evaluated). */
+  diffuseMap?: string;
+}
+
+const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
+
+/**
+ * Parse an MTL material library. Only the parameters that map onto
+ * MaterialSlot are evaluated (Kd, d/Tr, Ke, Ns, map_Kd); other statements
+ * (Ka/Ks/illum/map options/...) are ignored. Malformed numeric values are
+ * ignored rather than failing the whole import.
+ */
+export function parseMtl(bytes: Uint8Array): Map<string, MtlMaterial> {
+  const out = new Map<string, MtlMaterial>();
+  let current: MtlMaterial | undefined;
+  const rgb = (parts: string[]): [number, number, number] | undefined => {
+    const v = parts.slice(1, 4).map(Number);
+    return v.length === 3 && v.every(Number.isFinite) ? [clamp01(v[0]!), clamp01(v[1]!), clamp01(v[2]!)] : undefined;
+  };
+  for (const rawLine of new TextDecoder().decode(bytes).split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith('#')) continue;
+    const parts = line.split(/\s+/);
+    const head = parts[0]!;
+    if (head === 'newmtl') {
+      const name = line.slice('newmtl'.length).trim() || 'default';
+      current = { name };
+      out.set(name, current);
+    } else if (!current) {
+      continue;
+    } else if (head === 'Kd') {
+      const v = rgb(parts);
+      if (v) current.diffuse = v;
+    } else if (head === 'Ke') {
+      const v = rgb(parts);
+      if (v) current.emissive = v;
+    } else if (head === 'd') {
+      const v = Number(parts[1]);
+      if (Number.isFinite(v)) current.opacity = clamp01(v);
+    } else if (head === 'Tr') {
+      const v = Number(parts[1]);
+      if (Number.isFinite(v) && current.opacity === undefined) current.opacity = clamp01(1 - v);
+    } else if (head === 'Ns') {
+      const v = Number(parts[1]);
+      if (Number.isFinite(v) && v >= 0) current.shininess = v;
+    } else if (head === 'map_Kd') {
+      // Options (e.g. -s u v w) precede the filename; the filename is last.
+      const file = parts[parts.length - 1];
+      if (file && file !== 'map_Kd') current.diffuseMap = file;
+    }
+  }
+  return out;
+}
+
+function lookupDependency(dependencies: Map<string, Uint8Array>, ref: string): Uint8Array | undefined {
+  const base = ref.split(/[\\/]/).pop()!;
+  return dependencies.get(ref) ?? dependencies.get(base)
+    ?? [...dependencies.entries()].find(([k]) => k.split(/[\\/]/).pop() === base)?.[1];
+}
+
+export function parseObj(bytes: Uint8Array, name = 'obj-import', dependencies: Map<string, Uint8Array> = new Map()): ModelImportResult {
   const warnings: string[] = [];
   const text = new TextDecoder().decode(bytes);
   const srcPos: number[] = [];
@@ -67,7 +139,7 @@ export function parseObj(bytes: Uint8Array, name = 'obj-import'): ModelImportRes
   let groupStart = 0;
   let solidStart = 0;
   let objectCount = 0;
-  let sawMtl = false;
+  const mtlLibraries: string[] = [];
 
   const matIdx = (matName: string): number => {
     let idx = materialIndex.get(matName);
@@ -122,10 +194,10 @@ export function parseObj(bytes: Uint8Array, name = 'obj-import'): ModelImportRes
     if (head === 'v') srcPos.push(Number(parts[1]), Number(parts[2]), Number(parts[3]));
     else if (head === 'vt') srcUv.push(Number(parts[1]), Number(parts[2]));
     else if (head === 'vn') srcNorm.push(Number(parts[1]), Number(parts[2]), Number(parts[3]));
-    else if (head === 'mtllib') sawMtl = true;
+    else if (head === 'mtllib') mtlLibraries.push(...parts.slice(1));
     else if (head === 'usemtl') {
       closeGroup();
-      currentMaterial = parts[1] ?? 'default';
+      currentMaterial = line.slice('usemtl'.length).trim() || 'default';
     } else if (head === 'o' || head === 'g') {
       closeGroup();
       closeSolid();
@@ -139,7 +211,40 @@ export function parseObj(bytes: Uint8Array, name = 'obj-import'): ModelImportRes
   closeGroup();
   closeSolid();
   if (positions.length === 0 || indices.length === 0) throw new Error('OBJ contains no faces');
-  if (sawMtl) warnings.push('OBJ references an MTL library; material parameters were not evaluated (names preserved, defaults applied)');
+  const textures: TextureImage[] = [];
+  for (const lib of mtlLibraries) {
+    const libBytes = lookupDependency(dependencies, lib);
+    if (!libBytes) {
+      warnings.push(`OBJ references MTL library ${lib} which was not supplied; material parameters were not evaluated (names preserved, defaults applied)`);
+      continue;
+    }
+    for (const mtl of parseMtl(libBytes).values()) {
+      const idx = materialIndex.get(mtl.name);
+      if (idx === undefined) continue; // defined in MTL but never used by the OBJ
+      const slot = materials[idx]!;
+      if (mtl.diffuse) slot.baseColor = [mtl.diffuse[0], mtl.diffuse[1], mtl.diffuse[2], slot.baseColor[3]];
+      if (mtl.opacity !== undefined) {
+        slot.baseColor = [slot.baseColor[0], slot.baseColor[1], slot.baseColor[2], mtl.opacity];
+        if (mtl.opacity < 1) slot.alphaMode = 'blend';
+      }
+      if (mtl.emissive) slot.emissive = mtl.emissive;
+      // Phong exponent -> GGX roughness approximation (common conversion).
+      if (mtl.shininess !== undefined) slot.roughness = clamp01(Math.sqrt(2 / (mtl.shininess + 2)));
+      if (mtl.diffuseMap) {
+        const texBytes = lookupDependency(dependencies, mtl.diffuseMap);
+        if (!texBytes) {
+          warnings.push(`MTL material ${mtl.name} references map_Kd ${mtl.diffuseMap} which was not supplied; texture not applied`);
+        } else {
+          const id = mtl.diffuseMap.split(/[\\/]/).pop()!;
+          if (!textures.some((t) => t.id === id)) {
+            const size = imageSize(texBytes);
+            textures.push({ id, bytes: texBytes, width: size.width, height: size.height, source: 'mtl-import' });
+          }
+          slot.textures = { ...slot.textures, baseColor: id };
+        }
+      }
+    }
+  }
   const hasUvs = srcUv.length > 0;
   const hasNormals = srcNorm.length > 0;
   const mesh: MeshData = {
@@ -151,7 +256,7 @@ export function parseObj(bytes: Uint8Array, name = 'obj-import'): ModelImportRes
     groups,
     solids,
     materials: materials.length > 0 ? materials : [defaultMaterial('default')],
-    textures: [],
+    textures,
   };
   return { mesh, warnings, format: 'obj' };
 }
@@ -213,7 +318,7 @@ export function importModelBytes(bytes: Uint8Array, name: string, dependencies: 
     const r = readGltf(bytes, dependencies);
     return { mesh: r.mesh, warnings: r.warnings, format: 'gltf' };
   }
-  if (lower.endsWith('.obj')) return parseObj(bytes, name.replace(/\.obj$/i, ''));
+  if (lower.endsWith('.obj')) return parseObj(bytes, name.replace(/\.obj$/i, ''), dependencies);
   if (lower.endsWith('.stl')) return parseStl(bytes, name.replace(/\.stl$/i, ''));
   // Content sniffing for extensionless payloads.
   const head = new TextDecoder().decode(bytes.subarray(0, Math.min(bytes.length, 512)));
@@ -221,7 +326,7 @@ export function importModelBytes(bytes: Uint8Array, name: string, dependencies: 
     const r = readGltf(bytes, dependencies);
     return { mesh: r.mesh, warnings: r.warnings, format: 'gltf' };
   }
-  if (/^\s*(v\s|#|mtllib|o\s)/m.test(head)) return parseObj(bytes, name);
+  if (/^\s*(v\s|#|mtllib|o\s)/m.test(head)) return parseObj(bytes, name, dependencies);
   if (head.trimStart().toLowerCase().startsWith('solid')) return parseStl(bytes, name);
   throw new Error(`unsupported model format for ${name}`);
 }

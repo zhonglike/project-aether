@@ -6,7 +6,7 @@ import { MeshBuilder, boundingBox, triangleCount, type MeshData } from '../src/m
 import { analyzeMesh, qualityGate, QUALITY_ALGORITHM_VERSION } from '../src/quality.js';
 import { simplifyMesh } from '../src/lod.js';
 import { readGlb, writeGlb } from '../src/gltf.js';
-import { gateModelBytes, parseObj, parseStl } from '../src/mesh-import.js';
+import { gateModelBytes, parseMtl, parseObj, parseStl } from '../src/mesh-import.js';
 
 const ATLAS = [{ name: 'atlas', baseColor: [0.8, 0.8, 0.8, 1] as [number, number, number, number], metallic: 0, roughness: 0.8, uvMode: 'atlas' as const }];
 const PLAIN = [{ name: 'plain', baseColor: [0.8, 0.8, 0.8, 1] as [number, number, number, number], metallic: 0, roughness: 0.8 }];
@@ -388,6 +388,65 @@ describe('M38 pre-stage: OBJ/STL model gate', () => {
     expect(gate.format).toBe('obj');
     expect(gate.errors).toEqual([]);
     expect(gate.ok).toBe(true);
+  });
+
+  it('TD-029: supplied MTL library is evaluated (Kd/d/Ke/Ns/map_Kd), unused materials skipped', () => {
+    const obj = [
+      'mtllib cube.mtl',
+      'o cube',
+      'v 0 0 0', 'v 1 0 0', 'v 1 1 0', 'v 0 1 0',
+      'vt 0 0', 'vt 1 0', 'vt 1 1', 'vt 0 1',
+      'usemtl painted',
+      'f 1/1 2/2 3/3 4/4',
+      'usemtl ghost',
+      'f 4/4 3/3 2/2 1/1',
+    ].join('\n');
+    const mtl = [
+      'newmtl painted',
+      'Kd 0.25 0.5 0.75',
+      'd 0.5',
+      'Ke 0.1 0.2 0.3',
+      'Ns 100',
+      'map_Kd -s 1 1 1 textures/paint.png',
+      'newmtl ghost',
+      'Kd 1 0 0',
+      'Tr 0.25',
+      'map_Kd missing.png',
+      'newmtl unused',
+      'Kd 0 1 0',
+    ].join('\n');
+    // Minimal PNG header: signature + IHDR with width/height 4x2 (imageSize reads IHDR only).
+    const png = new Uint8Array(24);
+    png.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    new DataView(png.buffer).setUint32(16, 4);
+    new DataView(png.buffer).setUint32(20, 2);
+    const deps = new Map<string, Uint8Array>([
+      ['cube.mtl', new TextEncoder().encode(mtl)],
+      ['paint.png', png],
+    ]);
+    const parsed = parseObj(new TextEncoder().encode(obj), 'cube', deps);
+    const painted = parsed.mesh.materials.find((m) => m.name === 'painted')!;
+    expect(painted.baseColor).toEqual([0.25, 0.5, 0.75, 0.5]);
+    expect(painted.alphaMode).toBe('blend');
+    expect(painted.emissive).toEqual([0.1, 0.2, 0.3]);
+    expect(painted.roughness).toBeCloseTo(Math.sqrt(2 / 102), 10);
+    expect(painted.textures?.baseColor).toBe('paint.png');
+    expect(parsed.mesh.textures).toHaveLength(1);
+    expect(parsed.mesh.textures[0]).toMatchObject({ id: 'paint.png', width: 4, height: 2, source: 'mtl-import' });
+    const ghost = parsed.mesh.materials.find((m) => m.name === 'ghost')!;
+    expect(ghost.baseColor).toEqual([1, 0, 0, 0.75]); // Tr 0.25 -> opacity 0.75
+    expect(parsed.mesh.materials.some((m) => m.name === 'unused')).toBe(false);
+    expect(parsed.warnings.some((w) => w.includes('missing.png'))).toBe(true);
+    expect(parsed.warnings.some((w) => w.includes('not evaluated'))).toBe(false);
+    // Round-trip: evaluated MTL parameters survive GLB export/import.
+    const back = readGlb(writeGlb(parsed.mesh)).mesh;
+    const backPainted = back.materials.find((m) => m.name === 'painted')!;
+    expect(backPainted.baseColor[0]).toBeCloseTo(0.25, 6);
+    expect(backPainted.baseColor[3]).toBeCloseTo(0.5, 6);
+    expect(back.textures.length).toBeGreaterThanOrEqual(1);
+    // Malformed numbers are ignored, not fatal.
+    const bad = parseMtl(new TextEncoder().encode('newmtl x\nKd a b c\nd nope\nNs -5\n'));
+    expect(bad.get('x')).toEqual({ name: 'x' });
   });
 
   it('M38-T15: ASCII STL tetrahedron passes with missing-UV warning only', () => {
