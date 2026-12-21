@@ -66,6 +66,21 @@ export interface MtlMaterial {
 const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
 
 /**
+ * Parse `count` numeric fields after a statement head, rejecting missing
+ * or non-finite values. Without this, a malformed coordinate (e.g.
+ * `v 1 two 3`) silently became NaN in the mesh: the quality gate catches
+ * non-finite positions, but NaN UVs/normals passed through undiagnosed
+ * and direct parseObj/parseStl callers got a poisoned mesh with no error.
+ */
+function finiteFields(parts: string[], count: number, label: string): number[] {
+  const values = parts.slice(1, 1 + count).map(Number);
+  if (values.length < count || !values.every(Number.isFinite)) {
+    throw new Error(`invalid ${label} values: ${parts.join(' ')}`);
+  }
+  return values;
+}
+
+/**
  * Parse an MTL material library. Only the parameters that map onto
  * MaterialSlot are evaluated (Kd, d/Tr, Ke, Ns, map_Kd); other statements
  * (Ka/Ks/illum/map options/...) are ignored. Malformed numeric values are
@@ -191,9 +206,13 @@ export function parseObj(bytes: Uint8Array, name = 'obj-import', dependencies: M
     if (!line || line.startsWith('#')) continue;
     const parts = line.split(/\s+/);
     const head = parts[0]!;
-    if (head === 'v') srcPos.push(Number(parts[1]), Number(parts[2]), Number(parts[3]));
-    else if (head === 'vt') srcUv.push(Number(parts[1]), Number(parts[2]));
-    else if (head === 'vn') srcNorm.push(Number(parts[1]), Number(parts[2]), Number(parts[3]));
+    if (head === 'v') srcPos.push(...finiteFields(parts, 3, 'OBJ vertex'));
+    else if (head === 'vt') {
+      // vt may carry only u (v defaults to 0); a present-but-malformed v is an error.
+      const uv = finiteFields(parts, Math.min(2, parts.length - 1), 'OBJ uv');
+      srcUv.push(uv[0]!, uv[1] ?? 0);
+    }
+    else if (head === 'vn') srcNorm.push(...finiteFields(parts, 3, 'OBJ normal'));
     else if (head === 'mtllib') mtlLibraries.push(...parts.slice(1));
     else if (head === 'usemtl') {
       closeGroup();
@@ -273,11 +292,14 @@ export function parseStl(bytes: Uint8Array, name = 'stl-import'): ModelImportRes
   if (isBinary) {
     const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     const count = dv.getUint32(80, true);
+    if (count === 0) throw new Error('binary STL contains no facets');
     for (let i = 0; i < count; i++) {
       const base = 84 + i * 50;
       for (let v = 0; v < 3; v++) {
         const off = base + 12 + v * 12;
-        positions.push(dv.getFloat32(off, true), dv.getFloat32(off + 4, true), dv.getFloat32(off + 8, true));
+        const vertex = [dv.getFloat32(off, true), dv.getFloat32(off + 4, true), dv.getFloat32(off + 8, true)];
+        if (!vertex.every(Number.isFinite)) throw new Error(`binary STL facet ${i} has a non-finite vertex`);
+        positions.push(...vertex);
         indices.push(positions.length / 3 - 1);
       }
     }
@@ -286,7 +308,7 @@ export function parseStl(bytes: Uint8Array, name = 'stl-import'): ModelImportRes
     const verts: number[] = [];
     for (const line of text.split(/\r?\n/)) {
       const parts = line.trim().split(/\s+/);
-      if (parts[0] === 'vertex') verts.push(Number(parts[1]), Number(parts[2]), Number(parts[3]));
+      if (parts[0] === 'vertex') verts.push(...finiteFields(parts, 3, 'STL vertex'));
     }
     if (verts.length === 0 || verts.length % 9 !== 0) throw new Error('ASCII STL contains no complete facets');
     for (let i = 0; i < verts.length / 3; i++) {

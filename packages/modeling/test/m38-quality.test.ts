@@ -472,4 +472,29 @@ describe('M38 pre-stage: OBJ/STL model gate', () => {
     expect(gate.ok).toBe(true);
     expect(gate.warnings.some((w) => w.includes('STL carries no UVs'))).toBe(true);
   });
+
+  it('malformed OBJ/STL coordinates are rejected by name instead of becoming NaN', () => {
+    const enc = (s: string) => new TextEncoder().encode(s);
+    const tri = (v: string) => `${v}\nv 1 0 0\nv 0 1 0\nf 1 2 3\n`;
+    expect(() => parseObj(enc(tri('v 0 two 0')), 'bad')).toThrow(/invalid OBJ vertex/);
+    expect(() => parseObj(enc(tri('v 0 0')), 'bad')).toThrow(/invalid OBJ vertex/);
+    expect(() => parseObj(enc('v 0 0 0\nv 1 0 0\nv 0 1 0\nvt 0.5 nope\nf 1/1 2/1 3/1\n'), 'bad')).toThrow(/invalid OBJ uv/);
+    expect(() => parseObj(enc('v 0 0 0\nv 1 0 0\nv 0 1 0\nvn 0 0 Infinity\nf 1//1 2//1 3//1\n'), 'bad')).toThrow(/invalid OBJ normal/);
+    // Single-coordinate vt is legal OBJ: v defaults to 0.
+    const oneCoord = parseObj(enc('v 0 0 0\nv 1 0 0\nv 0 1 0\nvt 0.25\nf 1/1 2/1 3/1\n'), 'ok');
+    expect([...oneCoord.mesh.uvs!]).toEqual([0.25, 0, 0.25, 0, 0.25, 0]);
+    expect(() => parseStl(enc('solid x\nfacet normal 0 0 0\nouter loop\nvertex 0 0 nan\nvertex 1 0 0\nvertex 0 1 0\nendloop\nendfacet\nendsolid x\n'), 'bad')).toThrow(/invalid STL vertex/);
+    // Binary STL: zero facets and non-finite vertices are named errors, not empty/NaN meshes.
+    const empty = new Uint8Array(84);
+    expect(() => parseStl(empty, 'bad')).toThrow(/no facets/);
+    const oneFacet = new Uint8Array(84 + 50);
+    const dv = new DataView(oneFacet.buffer);
+    dv.setUint32(80, 1, true);
+    dv.setFloat32(84 + 12, Number.NaN, true);
+    expect(() => parseStl(oneFacet, 'bad')).toThrow(/non-finite vertex/);
+    // The gate surfaces the parse error instead of a poisoned mesh.
+    const gate = gateModelBytes(enc(tri('v 0 two 0')), 'bad.obj');
+    expect(gate.ok).toBe(false);
+    expect(gate.parseError).toMatch(/invalid OBJ vertex/);
+  });
 });
