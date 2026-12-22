@@ -176,8 +176,11 @@ export function parseObj(bytes: Uint8Array, name = 'obj-import', dependencies: M
     solidStart = indices.length / 3;
   };
   const resolve = (raw: string, count: number): number => {
+    // Strict integer syntax: parseInt alone would silently accept
+    // "1.5" / "1abc" as index 1 and import the wrong vertex.
+    if (!/^[+-]?\d+$/.test(raw)) throw new Error(`invalid OBJ index ${raw}`);
     const v = Number.parseInt(raw, 10);
-    if (!Number.isInteger(v) || v === 0) throw new Error(`invalid OBJ index ${raw}`);
+    if (v === 0) throw new Error(`invalid OBJ index ${raw}`);
     const idx = v > 0 ? v - 1 : count + v;
     if (idx < 0 || idx >= count) throw new Error(`OBJ index ${raw} out of range`);
     return idx;
@@ -185,7 +188,9 @@ export function parseObj(bytes: Uint8Array, name = 'obj-import', dependencies: M
   const vertexFor = (token: string): number => {
     let idx = vertexMap.get(token);
     if (idx !== undefined) return idx;
-    const [pRaw, uvRaw, nRaw] = token.split('/');
+    const fields = token.split('/');
+    if (fields.length > 3) throw new Error(`invalid OBJ face vertex ${token}`);
+    const [pRaw, uvRaw, nRaw] = fields;
     const pi = resolve(pRaw!, srcPos.length / 3);
     positions.push(srcPos[pi * 3]!, srcPos[pi * 3 + 1]!, srcPos[pi * 3 + 2]!);
     if (uvRaw) {
@@ -208,7 +213,10 @@ export function parseObj(bytes: Uint8Array, name = 'obj-import', dependencies: M
     const head = parts[0]!;
     if (head === 'v') srcPos.push(...finiteFields(parts, 3, 'OBJ vertex'));
     else if (head === 'vt') {
-      // vt may carry only u (v defaults to 0); a present-but-malformed v is an error.
+      // vt may carry only u (v defaults to 0); a present-but-malformed v is
+      // an error, and a bare `vt` with no u at all is likewise rejected
+      // (it previously pushed undefined into the uv array).
+      if (parts.length < 2) throw new Error(`invalid OBJ uv values: ${line}`);
       const uv = finiteFields(parts, Math.min(2, parts.length - 1), 'OBJ uv');
       srcUv.push(uv[0]!, uv[1] ?? 0);
     }

@@ -497,4 +497,22 @@ describe('M38 pre-stage: OBJ/STL model gate', () => {
     expect(gate.ok).toBe(false);
     expect(gate.parseError).toMatch(/invalid OBJ vertex/);
   });
+
+  it('malformed OBJ face indices are rejected instead of being truncated by parseInt', () => {
+    const enc = (s: string) => new TextEncoder().encode(s);
+    const base = 'v 0 0 0\nv 1 0 0\nv 0 1 0\nvt 0 0\nvn 0 0 1\n';
+    // parseInt("1.5") / parseInt("1abc") used to import vertex 1 silently.
+    expect(() => parseObj(enc(`${base}f 1.5 2 3\n`), 'bad')).toThrow(/invalid OBJ index 1\.5/);
+    expect(() => parseObj(enc(`${base}f 1abc 2 3\n`), 'bad')).toThrow(/invalid OBJ index 1abc/);
+    expect(() => parseObj(enc(`${base}f 1/x 2/1 3/1\n`), 'bad')).toThrow(/invalid OBJ index x/);
+    expect(() => parseObj(enc(`${base}f 1//1.0 2//1 3//1\n`), 'bad')).toThrow(/invalid OBJ index 1\.0/);
+    expect(() => parseObj(enc(`${base}f 0 2 3\n`), 'bad')).toThrow(/invalid OBJ index 0/);
+    // Extra slash fields are not a legal face vertex.
+    expect(() => parseObj(enc(`${base}f 1/1/1/1 2/1/1 3/1/1\n`), 'bad')).toThrow(/invalid OBJ face vertex/);
+    // A bare vt (no u) used to push undefined into the uv array.
+    expect(() => parseObj(enc(`${base}vt\nf 1/1 2/1 3/1\n`), 'bad')).toThrow(/invalid OBJ uv/);
+    // Negative (relative) indices stay legal and resolve from the end.
+    const rel = parseObj(enc(`${base}f -3/-1/-1 -2/-1/-1 -1/-1/-1\n`), 'ok');
+    expect([...rel.mesh.positions]).toEqual([0, 0, 0, 1, 0, 0, 0, 1, 0]);
+  });
 });
