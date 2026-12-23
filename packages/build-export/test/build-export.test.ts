@@ -136,6 +136,36 @@ describe('M8 pipeline', () => {
     expect(r.errors.join()).toContain('asset-crate');
   });
 
+  it('M8-T04b duplicate scene ids and scene1 boot-alias collision fail preflight', () => {
+    const dir = tmp('t04b');
+    const opts = { target: 'web' as const, commercial: false, cacheDir: join(dir, 'c'), stateDir: join(dir, 's') };
+    // Two scenes sharing an id would overwrite scenes/<id>.json in staging.
+    const dup = makeProject(dir);
+    dup.scenes.push({ ...makeScene(), name: 'Same Id, Other Scene' });
+    const r1 = buildProject(dup, { ...opts, outputDir: join(dir, 'g1') });
+    expect(r1.ok).toBe(false);
+    expect(r1.stage).toBe('preflight');
+    expect(r1.errors.join()).toContain('duplicate scene id scene-test');
+    expect(existsSync(join(dir, 'g1'))).toBe(false);
+    // Primary scene is aliased to scenes/scene1.json for the player boot;
+    // a different scene literally named scene1 must not be overwritten by it.
+    const alias = makeProject(dir);
+    alias.scenes.push(emptyScene('scene1', 'Literal Scene One'));
+    const r2 = buildProject(alias, { ...opts, outputDir: join(dir, 'g2') });
+    expect(r2.ok).toBe(false);
+    expect(r2.stage).toBe('preflight');
+    expect(r2.errors.join()).toContain('scene1 collides with the player boot alias');
+    expect(existsSync(join(dir, 'g2'))).toBe(false);
+    // A primary scene that IS scene1 (plus another scene) stays legal.
+    const legal = makeProject(dir);
+    legal.scenes[0] = { ...makeScene(), sceneId: 'scene1' };
+    legal.scenes.push(emptyScene('scene-two', 'Second Scene'));
+    const r3 = buildProject(legal, { ...opts, outputDir: join(dir, 'g3') });
+    expect(r3.ok, JSON.stringify(r3.errors)).toBe(true);
+    expect(existsSync(join(dir, 'g3', 'scenes/scene1.json'))).toBe(true);
+    expect(existsSync(join(dir, 'g3', 'scenes/scene-two.json'))).toBe(true);
+  });
+
   it('M8-T05 fault injection: previous good build untouched in every failure mode', () => {
     const dir = tmp('t05');
     const p = makeProject(dir);

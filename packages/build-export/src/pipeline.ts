@@ -198,6 +198,21 @@ export function buildProject(project: BuildProject, opts: BuildOptions): BuildRe
   if (closure.missingAssets.length) errors.push(...closure.missingAssets.map((m) => `missing asset ${m.assetId} (referenced by ${m.referencedBy.join(',')})`));
   if (closure.missingGraphs.length) errors.push(...closure.missingGraphs.map((g) => `missing script graph ${g}`));
   if (closure.missingScenes.length) errors.push(...closure.missingScenes.map((s) => `missing scene ${s}`));
+  // Scene files are written as scenes/<sceneId>.json and the player shell
+  // boots 'scene1' (the primary scene is aliased to scene1.json when its
+  // id differs). Duplicate ids, or a non-primary scene literally named
+  // 'scene1', would silently overwrite each other in staging — the
+  // exported game would load the wrong scene and the manifest would list
+  // the same path twice with different hashes. Reject both up front.
+  const seenSceneIds = new Set<string>();
+  for (const s of project.scenes) {
+    if (seenSceneIds.has(s.sceneId)) errors.push(`duplicate scene id ${s.sceneId}`);
+    seenSceneIds.add(s.sceneId);
+  }
+  const primaryScene = project.scenes[0];
+  if (primaryScene && primaryScene.sceneId !== 'scene1' && seenSceneIds.has('scene1')) {
+    errors.push(`scene id scene1 collides with the player boot alias for primary scene ${primaryScene.sceneId}; rename one of them`);
+  }
   if (!existsSync(join(project.playerBundleDir, 'index.html'))) errors.push('player bundle missing index.html');
   if (errors.length) return fail('preflight', errors);
 
