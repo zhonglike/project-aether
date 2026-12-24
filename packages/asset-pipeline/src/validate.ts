@@ -260,14 +260,28 @@ function validateObj(bytes: Uint8Array): ValidationResult {
       errors.push(`face at line ${lineNo} references ${kind} ${idx} but only ${count} defined so far`);
     }
   };
+  // Coordinate fields mirror parseObj's finiteFields: v/vn need three
+  // finite numbers (a 4th w field is ignored there and here), vt needs
+  // a finite u and, when present, a finite v. Malformed coordinates
+  // used to count as defined here and only fail inside the importer.
+  const checkCoords = (parts: string[], count: number, kind: string, lineNo: number, line: string): void => {
+    const values = parts.slice(1, 1 + count).map(Number);
+    if (values.length < count || !values.every(Number.isFinite)) {
+      errors.push(`${kind} at line ${lineNo} has invalid coordinates "${line}"`);
+    }
+  };
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]!.trim();
     if (!line || line.startsWith('#')) continue;
     const parts = line.split(/\s+/);
     const head = parts[0]!;
-    if (head === 'v') v++;
-    else if (head === 'vn') vn++;
-    else if (head === 'vt') vt++;
+    if (head === 'v') { v++; checkCoords(parts, 3, 'vertex', i + 1, line); }
+    else if (head === 'vn') { vn++; checkCoords(parts, 3, 'normal', i + 1, line); }
+    else if (head === 'vt') {
+      vt++;
+      if (parts.length < 2) errors.push(`uv at line ${i + 1} has invalid coordinates "${line}"`);
+      else checkCoords(parts, Math.min(2, parts.length - 1), 'uv', i + 1, line);
+    }
     else if (head === 'mtllib') deps.push(...parts.slice(1));
     else if (head === 'f') {
       faces++;
@@ -291,13 +305,51 @@ function validateObj(bytes: Uint8Array): ValidationResult {
 // ---- STL -------------------------------------------------------------------
 
 function validateStl(bytes: Uint8Array): ValidationResult {
+  // Binary detection first, mirroring parseStl: a binary STL whose
+  // 80-byte header happens to start with "solid" and contain "facet"
+  // is binary, not ASCII (the classic STL ambiguity).
+  const dvHead = bytes.length >= 84
+    ? new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+    : null;
+  const sizeMatchesBinary = dvHead !== null
+    && 84 + dvHead.getUint32(80, true) * 50 === bytes.length;
   const text = new TextDecoder('utf-8', { fatal: false }).decode(bytes.subarray(0, 512));
-  if (text.trimStart().startsWith('solid') && text.includes('facet')) {
+  if (!sizeMatchesBinary && text.trimStart().startsWith('solid')) {
     const full = new TextDecoder().decode(bytes);
-    const facets = (full.match(/facet\s+normal/g) ?? []).length;
     if (!full.includes('endsolid')) return fail(['ASCII STL missing endsolid']);
+    // Mirror parseStl: every vertex line needs three finite
+    // coordinates, and facets must be complete (exactly three
+    // vertices each). Previously only facet/endsolid presence was
+    // checked, so NaN coordinates and truncated facets passed
+    // validation and only failed (or silently regrouped) at import.
+    const errors: string[] = [];
+    let facets = 0;
+    let vertices = 0;
+    const min = [Infinity, Infinity, Infinity];
+    const max = [-Infinity, -Infinity, -Infinity];
+    const lines = full.split(/\r?\n/);
+    for (let i = 0; i < lines.length; i++) {
+      const parts = lines[i]!.trim().split(/\s+/);
+      if (parts[0] === 'facet') facets++;
+      else if (parts[0] === 'vertex') {
+        vertices++;
+        const values = parts.slice(1, 4).map(Number);
+        if (values.length < 3 || !values.every(Number.isFinite)) {
+          errors.push(`ASCII STL vertex at line ${i + 1} has invalid coordinates "${lines[i]!.trim()}"`);
+          continue;
+        }
+        for (let a = 0; a < 3; a++) {
+          min[a] = Math.min(min[a]!, values[a]!);
+          max[a] = Math.max(max[a]!, values[a]!);
+        }
+      }
+    }
     if (facets === 0) return fail(['ASCII STL contains no facets']);
-    return pass({ triangles: facets, ascii: true });
+    if (vertices !== facets * 3) {
+      errors.push(`ASCII STL has ${facets} facets but ${vertices} vertices (expected ${facets * 3}, three per facet)`);
+    }
+    if (errors.length > 0) return fail(errors.slice(0, 8), { triangles: facets, ascii: true });
+    return pass({ triangles: facets, vertices, ascii: true, bounds: { min, max } });
   }
   if (bytes.length < 84) return fail(['STL too small']);
   const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);

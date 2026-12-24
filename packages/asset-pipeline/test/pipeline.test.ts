@@ -215,6 +215,22 @@ describe('M2 validation', () => {
     expect(tabbed.dependencies).toEqual(['a.mtl', 'b.mtl']);
   });
 
+  it('OBJ validation rejects malformed coordinates the importer rejects', () => {
+    const enc = (s: string) => new TextEncoder().encode(s);
+    const tail = 'v 1 0 0\nv 0 1 0\nf 1 2 3\n';
+    // Malformed/missing/non-finite v, vn, vt fields used to count as
+    // defined and only fail inside parseObj.
+    expect(validateAsset('obj', enc(`v a b c\n${tail}`)).errors.join(' ')).toMatch(/vertex at line 1 has invalid coordinates/);
+    expect(validateAsset('obj', enc(`v 0 0\n${tail}`)).ok).toBe(false);
+    expect(validateAsset('obj', enc(`v 0 0 1e999\n${tail}`)).ok).toBe(false);
+    expect(validateAsset('obj', enc(`v 0 0 0\nvn 0 x 1\n${tail}`)).errors.join(' ')).toMatch(/normal at line 2/);
+    expect(validateAsset('obj', enc(`v 0 0 0\nvt\n${tail}`)).errors.join(' ')).toMatch(/uv at line 2/);
+    expect(validateAsset('obj', enc(`v 0 0 0\nvt 0.5 nope\n${tail}`)).ok).toBe(false);
+    // Legal forms the importer accepts stay legal: single-coordinate
+    // vt (v defaults to 0) and a 4th w field on v (ignored).
+    expect(validateAsset('obj', enc(`v 0 0 0 1\nvt 0.5\n${tail}`)).ok).toBe(true);
+  });
+
   it('PNG: valid passes with dims; CRC corruption rejected', () => {
     const png = buildPng(7, 5);
     const ok = validateAsset('png', png);
@@ -268,6 +284,37 @@ describe('M2 validation', () => {
     const bad = buildStlBinary().subarray(0, 100);
     const r = validateAsset('stl', bad);
     expect(r.ok).toBe(false);
+  });
+
+  it('STL ASCII validation agrees with the importer; binary solid header stays binary', () => {
+    const enc = (s: string) => new TextEncoder().encode(s);
+    const facet = (verts: string) => ` facet normal 0 0 1\n  outer loop\n${verts}  endloop\n endfacet\n`;
+    const tri = facet('   vertex 0 0 0\n   vertex 1 0 0\n   vertex 0 1 0\n');
+    const ok = validateAsset('stl', enc(`solid tri\n${tri}endsolid tri\n`));
+    expect(ok.ok).toBe(true);
+    expect(ok.metadata['triangles']).toBe(1);
+    expect(ok.metadata['vertices']).toBe(3);
+    expect(ok.metadata['bounds']).toEqual({ min: [0, 0, 0], max: [1, 1, 0] });
+    // NaN / missing vertex coordinates passed validation before and
+    // only failed inside parseStl.
+    const nan = validateAsset('stl', enc(`solid x\n${facet('   vertex 0 0 NaN\n   vertex 1 0 0\n   vertex 0 1 0\n')}endsolid x\n`));
+    expect(nan.ok).toBe(false);
+    expect(nan.errors.join(' ')).toMatch(/vertex at line 4 has invalid coordinates/);
+    expect(validateAsset('stl', enc(`solid x\n${facet('   vertex 0 0\n   vertex 1 0 0\n   vertex 0 1 0\n')}endsolid x\n`)).ok).toBe(false);
+    // Truncated facet (2 vertices) and facet/vertex count mismatch:
+    // the importer rejects incomplete facets / silently regroups.
+    const truncated = validateAsset('stl', enc(`solid x\n${facet('   vertex 0 0 0\n   vertex 1 0 0\n')}endsolid x\n`));
+    expect(truncated.ok).toBe(false);
+    expect(truncated.errors.join(' ')).toMatch(/1 facets but 2 vertices/);
+    expect(validateAsset('stl', enc(`solid x\n${tri}${facet('')}endsolid x\n`)).ok).toBe(false);
+    // Classic ambiguity: binary STL whose header starts with "solid"
+    // and contains "facet" must validate as binary (parseStl does).
+    const binary = buildStlBinary();
+    binary.set(enc('solid facet normal trick'), 0);
+    const asBinary = validateAsset('stl', binary);
+    expect(asBinary.ok).toBe(true);
+    expect(asBinary.metadata['ascii']).toBeUndefined();
+    expect(asBinary.metadata['triangles']).toBe(1);
   });
 
   it('garbage rejected as unknown format', () => {
