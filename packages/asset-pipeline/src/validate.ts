@@ -246,20 +246,39 @@ function validateObj(bytes: Uint8Array): ValidationResult {
   let v = 0, vn = 0, vt = 0, faces = 0;
   const deps: string[] = [];
   const errors: string[] = [];
+  // Mirror parseObj (packages/modeling) so validation and import agree:
+  // statements are whitespace-separated (tabs included), every face index
+  // field (position/uv/normal) is a strict integer, and both positive and
+  // negative-relative indices must land inside what is defined so far.
+  const checkIndex = (raw: string, count: number, kind: string, lineNo: number, token: string): void => {
+    if (!/^[+-]?\d+$/.test(raw) || Number(raw) === 0) {
+      errors.push(`face at line ${lineNo} has invalid ${kind} index "${token}"`);
+      return;
+    }
+    const idx = Number(raw);
+    if (Math.abs(idx) > count) {
+      errors.push(`face at line ${lineNo} references ${kind} ${idx} but only ${count} defined so far`);
+    }
+  };
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]!.trim();
-    if (line.startsWith('v ')) v++;
-    else if (line.startsWith('vn ')) vn++;
-    else if (line.startsWith('vt ')) vt++;
-    else if (line.startsWith('mtllib ')) deps.push(line.slice(7).trim());
-    else if (line.startsWith('f ')) {
+    if (!line || line.startsWith('#')) continue;
+    const parts = line.split(/\s+/);
+    const head = parts[0]!;
+    if (head === 'v') v++;
+    else if (head === 'vn') vn++;
+    else if (head === 'vt') vt++;
+    else if (head === 'mtllib') deps.push(...parts.slice(1));
+    else if (head === 'f') {
       faces++;
-      const parts = line.slice(2).trim().split(/\s+/);
-      if (parts.length < 3) { errors.push(`face at line ${i + 1} has fewer than 3 vertices`); continue; }
-      for (const p of parts) {
-        const idx = Number(p.split('/')[0]);
-        if (!Number.isInteger(idx) || idx === 0) errors.push(`face at line ${i + 1} has invalid vertex index "${p}"`);
-        else if (idx > 0 && idx > v) errors.push(`face at line ${i + 1} references vertex ${idx} but only ${v} defined so far`);
+      const verts = parts.slice(1);
+      if (verts.length < 3) { errors.push(`face at line ${i + 1} has fewer than 3 vertices`); continue; }
+      for (const p of verts) {
+        const fields = p.split('/');
+        if (fields.length > 3) { errors.push(`face at line ${i + 1} has invalid vertex "${p}"`); continue; }
+        checkIndex(fields[0]!, v, 'vertex', i + 1, p);
+        if (fields[1]) checkIndex(fields[1], vt, 'uv', i + 1, p);
+        if (fields[2]) checkIndex(fields[2], vn, 'normal', i + 1, p);
       }
     }
   }

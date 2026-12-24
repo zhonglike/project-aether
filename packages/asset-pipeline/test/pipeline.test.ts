@@ -197,6 +197,24 @@ describe('M2 validation', () => {
     expect(bad.errors.join(' ')).toMatch(/references vertex 2/);
   });
 
+  it('OBJ validation agrees with the importer: uv/normal and negative indices checked, tabs legal', () => {
+    const enc = (s: string) => new TextEncoder().encode(s);
+    const base = 'v 0 0 0\nv 1 0 0\nv 0 1 0\nvt 0 0\nvn 0 0 1\n';
+    // uv/normal fields were previously unchecked: these passed validation
+    // and only failed later inside parseObj.
+    expect(validateAsset('obj', enc(`${base}f 1/9/1 2/1/1 3/1/1\n`)).errors.join(' ')).toMatch(/references uv 9/);
+    expect(validateAsset('obj', enc(`${base}f 1/1/9 2/1/1 3/1/1\n`)).errors.join(' ')).toMatch(/references normal 9/);
+    expect(validateAsset('obj', enc(`${base}f 1/x/1 2/1/1 3/1/1\n`)).ok).toBe(false);
+    // Negative relative indices are legal in range, rejected out of range.
+    expect(validateAsset('obj', enc(`${base}f -3/-1/-1 -2/-1/-1 -1/-1/-1\n`)).ok).toBe(true);
+    expect(validateAsset('obj', enc(`${base}f -4 1 2\n`)).errors.join(' ')).toMatch(/references vertex -4/);
+    // Tab-separated statements are legal OBJ; they used to count as no
+    // vertices/faces at all. Multiple mtllib libraries split into deps.
+    const tabbed = validateAsset('obj', enc('mtllib a.mtl b.mtl\nv\t0 0 0\nv\t1 0 0\nv\t0 1 0\nf\t1 2 3\n'));
+    expect(tabbed.ok).toBe(true);
+    expect(tabbed.dependencies).toEqual(['a.mtl', 'b.mtl']);
+  });
+
   it('PNG: valid passes with dims; CRC corruption rejected', () => {
     const png = buildPng(7, 5);
     const ok = validateAsset('png', png);
