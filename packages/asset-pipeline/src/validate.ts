@@ -480,11 +480,18 @@ function validateWav(bytes: Uint8Array): ValidationResult {
   const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let offset = 12;
   let fmt: { channels: number; sampleRate: number; bitsPerSample: number; audioFormat: number } | null = null;
-  let dataBytes = 0;
+  let dataBytes: number | null = null;
   while (offset + 8 <= bytes.length) {
     const id = new TextDecoder().decode(bytes.subarray(offset, offset + 4));
     const size = dv.getUint32(offset + 4, true);
+    // Every chunk must fit in the file: previously only `data` was
+    // bounds-checked, so a truncated `fmt ` threw a DataView RangeError
+    // out of the validator, a short `fmt ` read its fields from the
+    // following chunk's header, and an overrunning unknown chunk
+    // silently hid every chunk after it.
+    if (size > bytes.length - offset - 8) return fail([`WAV chunk '${id}' truncated (declared ${size} bytes, ${bytes.length - offset - 8} remain)`]);
     if (id === 'fmt ') {
+      if (size < 16) return fail([`WAV fmt chunk too small (${size} bytes, need at least 16)`]);
       fmt = {
         audioFormat: dv.getUint16(offset + 8, true),
         channels: dv.getUint16(offset + 10, true),
@@ -492,13 +499,16 @@ function validateWav(bytes: Uint8Array): ValidationResult {
         bitsPerSample: dv.getUint16(offset + 22, true),
       };
     } else if (id === 'data') {
-      dataBytes = Math.min(size, bytes.length - offset - 8);
-      if (size > bytes.length - offset - 8) return fail(['WAV data chunk truncated']);
+      dataBytes = size;
     }
     offset += 8 + size + (size % 2);
   }
   if (!fmt) return fail(['WAV fmt chunk missing']);
-  if (fmt.channels === 0 || fmt.sampleRate === 0) return fail(['WAV has zero channels/sampleRate']);
+  if (fmt.channels === 0 || fmt.sampleRate === 0 || fmt.bitsPerSample === 0) {
+    return fail([`WAV has zero channels/sampleRate/bitsPerSample (${fmt.channels}/${fmt.sampleRate}/${fmt.bitsPerSample})`]);
+  }
+  if (dataBytes === null) return fail(['WAV data chunk missing']);
+  if (dataBytes === 0) return fail(['WAV data chunk is empty (no audio samples)']);
   const bytesPerSec = fmt.sampleRate * fmt.channels * (fmt.bitsPerSample / 8);
   const durationSec = bytesPerSec > 0 ? dataBytes / bytesPerSec : 0;
   return pass({ ...fmt, durationSec: Math.round(durationSec * 1000) / 1000, dataBytes });

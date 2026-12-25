@@ -279,6 +279,53 @@ describe('M2 validation', () => {
     expect(r.metadata['durationSec']).toBeCloseTo(0.5, 2);
   });
 
+  it('WAV structural defects are named rejections, never throws or silent passes', () => {
+    const chunk = (id: string, data: Buffer): Buffer => {
+      const h = Buffer.alloc(8);
+      h.write(id);
+      h.writeUInt32LE(data.length, 4);
+      return Buffer.concat([h, data, ...(data.length % 2 ? [Buffer.alloc(1)] : [])]);
+    };
+    const wav = (...chunks: Buffer[]): Uint8Array => {
+      const body = Buffer.concat([Buffer.from('WAVE'), ...chunks]);
+      const h = Buffer.alloc(8);
+      h.write('RIFF');
+      h.writeUInt32LE(body.length, 4);
+      return new Uint8Array(Buffer.concat([h, body]));
+    };
+    const fmt = (bits = 16): Buffer => {
+      const f = Buffer.alloc(16);
+      f.writeUInt16LE(1, 0);
+      f.writeUInt16LE(1, 2);
+      f.writeUInt32LE(8000, 4);
+      f.writeUInt16LE(bits, 14);
+      return chunk('fmt ', f);
+    };
+    const data = chunk('data', Buffer.alloc(100));
+    expect(validateAsset('wav', wav(fmt(), data)).ok).toBe(true);
+    // No data chunk / empty data / zero bits-per-sample used to pass
+    // with durationSec 0.
+    expect(validateAsset('wav', wav(fmt())).errors.join(' ')).toMatch(/data chunk missing/);
+    expect(validateAsset('wav', wav(fmt(), chunk('data', Buffer.alloc(0)))).errors.join(' ')).toMatch(/data chunk is empty/);
+    expect(validateAsset('wav', wav(fmt(0), data)).errors.join(' ')).toMatch(/bitsPerSample/);
+    // A short fmt chunk used to read sampleRate/bits from the next
+    // chunk's header and pass with garbage metadata.
+    const shortFmt = chunk('fmt ', Buffer.from([1, 0, 1, 0]));
+    expect(validateAsset('wav', wav(shortFmt, data)).errors.join(' ')).toMatch(/fmt chunk too small/);
+    // A truncated fmt chunk used to throw a DataView RangeError out of
+    // the validator instead of returning a rejection.
+    const truncated = wav(fmt(), data).subarray(0, 24);
+    expect(() => validateAsset('wav', truncated)).not.toThrow();
+    expect(validateAsset('wav', truncated).errors.join(' ')).toMatch(/chunk 'fmt ' truncated/);
+    // An overrunning unknown chunk used to silently hide the data
+    // chunk after it and still pass.
+    const junkHeader = Buffer.alloc(8);
+    junkHeader.write('JUNK');
+    junkHeader.writeUInt32LE(999999, 4);
+    const overrun = wav(fmt(), Buffer.concat([junkHeader, Buffer.alloc(4)]), data);
+    expect(validateAsset('wav', overrun).errors.join(' ')).toMatch(/chunk 'JUNK' truncated/);
+  });
+
   it('STL binary: size mismatch rejected', () => {
     expect(validateAsset('stl', buildStlBinary()).ok).toBe(true);
     const bad = buildStlBinary().subarray(0, 100);
