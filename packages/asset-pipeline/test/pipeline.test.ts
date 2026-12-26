@@ -244,6 +244,41 @@ describe('M2 validation', () => {
     expect(r.errors.join(' ')).toMatch(/CRC/);
   });
 
+  it('JPEG: fill bytes and standalone markers legal; short/zero-component SOF and SOS-first rejected', () => {
+    // SOF0 segment for a 16x8 frame; len includes its own 2 bytes.
+    const sof = (len: number, components: number) => [
+      0xff, 0xc0, (len >> 8) & 0xff, len & 0xff, 8, 0, 8, 0, 16, components,
+      ...Array.from({ length: components * 3 }, () => 0x11),
+    ];
+    const valid = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 4, 1, 2, ...sof(17, 3), 0xff, 0xd9]);
+    const ok = validateAsset('jpeg', valid);
+    expect(ok.ok).toBe(true);
+    expect(ok.metadata).toMatchObject({ width: 16, height: 8, components: 3, progressive: false });
+    // 0xFF fill bytes before a marker are legal padding.
+    const fill = new Uint8Array([0xff, 0xd8, 0xff, 0xff, 0xff, ...sof(17, 3).slice(1), 0xff, 0xd9]);
+    expect(validateAsset('jpeg', fill).ok).toBe(true);
+    // TEM / RST0 are standalone markers with no length field.
+    const standalone = new Uint8Array([0xff, 0xd8, 0xff, 0xd0, 0xff, 0x01, ...sof(17, 3), 0xff, 0xd9]);
+    expect(validateAsset('jpeg', standalone).ok).toBe(true);
+    // Short SOF: dimensions would be read from bytes after the segment.
+    const shortSof = new Uint8Array([0xff, 0xd8, 0xff, 0xc0, 0, 4, 8, 0, 8, 0, 16, 3, 0xff, 0xd9]);
+    const short = validateAsset('jpeg', shortSof);
+    expect(short.ok).toBe(false);
+    expect(short.errors.join(' ')).toMatch(/SOF segment too small/);
+    // Zero components, and a length that disagrees with the count.
+    const zeroComp = validateAsset('jpeg', new Uint8Array([0xff, 0xd8, ...sof(8, 0), 0xff, 0xd9]));
+    expect(zeroComp.ok).toBe(false);
+    expect(zeroComp.errors.join(' ')).toMatch(/zero components/);
+    const badLen = validateAsset('jpeg', new Uint8Array([0xff, 0xd8, ...sof(14, 3), 0xff, 0xd9]));
+    expect(badLen.ok).toBe(false);
+    expect(badLen.errors.join(' ')).toMatch(/does not match 3 components/);
+    // SOS before any SOF: marker-like bytes in scan data are not a frame.
+    const sosFirst = new Uint8Array([0xff, 0xd8, 0xff, 0xda, 0, 4, 1, 2, ...sof(17, 3), 0xff, 0xd9]);
+    const sos = validateAsset('jpeg', sosFirst);
+    expect(sos.ok).toBe(false);
+    expect(sos.errors.join(' ')).toMatch(/SOS marker before any SOF/);
+  });
+
   it('G2 sprite sheet: slicing metadata recorded; ill-fitting sheet rejected by name', () => {
     const png = buildPng(64, 32);
     const sheet = {

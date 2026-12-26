@@ -410,20 +410,43 @@ function validatePng(bytes: Uint8Array): ValidationResult {
 function validateJpeg(bytes: Uint8Array): ValidationResult {
   if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return fail(['JPEG SOI marker missing']);
   let offset = 2;
-  while (offset + 4 <= bytes.length) {
+  while (offset + 2 <= bytes.length) {
     if (bytes[offset] !== 0xff) return fail([`JPEG marker expected at offset ${offset}`]);
-    const marker = bytes[offset + 1]!;
+    // Any number of 0xFF fill bytes may precede a marker; they are
+    // padding, not a segment (previously read as a length and the
+    // file was rejected as overrunning).
+    let markerAt = offset + 1;
+    while (markerAt < bytes.length && bytes[markerAt] === 0xff) markerAt++;
+    if (markerAt >= bytes.length) break;
+    const marker = bytes[markerAt]!;
+    if (marker === 0x00) return fail([`JPEG stuffed 0xFF00 outside scan data at offset ${offset}`]);
     if (marker === 0xd9) break; // EOI
-    const len = (bytes[offset + 2]! << 8) | bytes[offset + 3]!;
-    if (len < 2 || offset + 2 + len > bytes.length) return fail([`JPEG segment at ${offset} overruns file`]);
+    // TEM and RST0-7 are standalone markers with no length field.
+    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) { offset = markerAt + 1; continue; }
+    // SOS starts entropy-coded scan data: a frame header must have
+    // appeared by now, and marker-like bytes inside the scan are not
+    // segments (a fake SOF there previously passed validation).
+    if (marker === 0xda) return fail(['JPEG SOS marker before any SOF frame header']);
+    if (markerAt + 3 > bytes.length) return fail([`JPEG segment at ${offset} overruns file`]);
+    const len = (bytes[markerAt + 1]! << 8) | bytes[markerAt + 2]!;
+    if (len < 2 || markerAt + 1 + len > bytes.length) return fail([`JPEG segment at ${offset} overruns file`]);
     if (marker >= 0xc0 && marker <= 0xc3) {
-      const height = (bytes[offset + 5]! << 8) | bytes[offset + 6]!;
-      const width = (bytes[offset + 7]! << 8) | bytes[offset + 8]!;
-      const components = bytes[offset + 9]!;
+      // SOF payload: precision(1) height(2) width(2) components(1),
+      // then 3 bytes per component; len includes its own 2 bytes.
+      // A shorter segment previously read dimensions from the bytes
+      // after it and passed with garbage metadata.
+      if (len < 8) return fail([`JPEG SOF segment too small (${len} bytes, need at least 8)`]);
+      const height = (bytes[markerAt + 4]! << 8) | bytes[markerAt + 5]!;
+      const width = (bytes[markerAt + 6]! << 8) | bytes[markerAt + 7]!;
+      const components = bytes[markerAt + 8]!;
       if (width === 0 || height === 0) return fail(['JPEG has zero dimension']);
+      if (components === 0) return fail(['JPEG SOF declares zero components']);
+      if (len !== 8 + components * 3) {
+        return fail([`JPEG SOF segment length ${len} does not match ${components} components (expected ${8 + components * 3})`]);
+      }
       return pass({ width, height, components, progressive: marker === 0xc2 });
     }
-    offset += 2 + len;
+    offset = markerAt + 1 + len;
   }
   return fail(['JPEG SOF marker not found']);
 }
