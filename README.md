@@ -1,5 +1,7 @@
 # Project Aether 2.0
 
+[![No Claude](https://raw.githubusercontent.com/CyberJoy1995/no-claude/main/badge.svg)](https://github.com/CyberJoy1995/no-claude) · [拒绝 Anthropic 训练声明](https://github.com/CyberJoy1995/no-claude/blob/v0.1.0-preview.1/NO-CLAUDE.md)
+
 **English** | [简体中文](README.zh-CN.md)
 
 **An AI-native 3D game development platform — built so AI can make complete games, and humans can verify them.**
