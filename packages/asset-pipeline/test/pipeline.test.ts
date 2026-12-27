@@ -244,6 +244,51 @@ describe('M2 validation', () => {
     expect(r.errors.join(' ')).toMatch(/CRC/);
   });
 
+  it('PNG: illegal depth/color combos, bad methods, missing IDAT/PLTE and chunk CRC rejected', () => {
+    const sig = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const ihdr = (bitDepth: number, colorType: number, extra: Partial<Record<number, number>> = {}) => {
+      const b = Buffer.alloc(13);
+      b.writeUInt32BE(2, 0);
+      b.writeUInt32BE(2, 4);
+      b[8] = bitDepth;
+      b[9] = colorType;
+      for (const [i, v] of Object.entries(extra)) b[Number(i)] = v!;
+      return pngChunk('IHDR', b);
+    };
+    const idat = pngChunk('IDAT', deflateSync(Buffer.alloc(64)));
+    const iend = pngChunk('IEND', Buffer.alloc(0));
+    const png = (...chunks: Buffer[]) => new Uint8Array(Buffer.concat([sig, ...chunks]));
+    // Legal combos stay legal: grayscale depth 1, palette depth 8 with PLTE.
+    expect(validateAsset('png', png(ihdr(1, 0), idat, iend)).ok).toBe(true);
+    const palette = validateAsset('png', png(ihdr(8, 3), pngChunk('PLTE', Buffer.from([255, 0, 0])), idat, iend));
+    expect(palette.ok).toBe(true);
+    // Truecolor at depth 1 and palette at depth 16 are not legal PNGs.
+    expect(validateAsset('png', png(ihdr(1, 2), idat, iend)).errors.join(' ')).toMatch(/not legal for color type 2/);
+    expect(validateAsset('png', png(ihdr(16, 3), idat, iend)).errors.join(' ')).toMatch(/not legal for color type 3/);
+    // Compression/filter are 0-only; interlace is 0 or 1.
+    expect(validateAsset('png', png(ihdr(8, 6, { 10: 1 }), idat, iend)).errors.join(' ')).toMatch(/compression method/);
+    expect(validateAsset('png', png(ihdr(8, 6, { 11: 1 }), idat, iend)).errors.join(' ')).toMatch(/filter method/);
+    expect(validateAsset('png', png(ihdr(8, 6, { 12: 2 }), idat, iend)).errors.join(' ')).toMatch(/interlace method/);
+    expect(validateAsset('png', png(ihdr(8, 6, { 12: 1 }), idat, iend)).ok).toBe(true);
+    // No image data at all, and palette data with no palette.
+    expect(validateAsset('png', png(ihdr(8, 6), iend)).errors.join(' ')).toMatch(/no IDAT/);
+    expect(validateAsset('png', png(ihdr(8, 3), idat, iend)).errors.join(' ')).toMatch(/before any PLTE/);
+    expect(validateAsset('png', png(ihdr(8, 3), pngChunk('PLTE', Buffer.from([1, 2])), idat, iend)).errors.join(' '))
+      .toMatch(/PLTE length 2/);
+    // A corrupted IDAT CRC is caught, not just IHDR's.
+    const corrupt = png(ihdr(8, 6), idat, iend);
+    corrupt[corrupt.length - 13] = corrupt[corrupt.length - 13]! ^ 0xff; // last IDAT CRC byte
+    expect(validateAsset('png', corrupt).errors.join(' ')).toMatch(/chunk IDAT CRC/);
+    // Second IHDR and non-empty IEND are structural errors.
+    expect(validateAsset('png', png(ihdr(8, 6), ihdr(8, 6), idat, iend)).errors.join(' ')).toMatch(/second IHDR/);
+    expect(validateAsset('png', png(ihdr(8, 6), idat, pngChunk('IEND', Buffer.from([0])))).errors.join(' '))
+      .toMatch(/IEND chunk has non-zero length/);
+    // tRNS counts as alpha for truecolor.
+    const trns = validateAsset('png', png(ihdr(8, 2), pngChunk('tRNS', Buffer.alloc(6)), idat, iend));
+    expect(trns.ok).toBe(true);
+    expect(trns.metadata['hasAlpha']).toBe(true);
+  });
+
   it('JPEG: fill bytes and standalone markers legal; short/zero-component SOF and SOS-first rejected', () => {
     // SOF0 segment for a 16x8 frame; len includes its own 2 bytes.
     const sof = (len: number, components: number) => [

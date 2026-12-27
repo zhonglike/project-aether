@@ -393,18 +393,62 @@ function validatePng(bytes: Uint8Array): ValidationResult {
   if (width === 0 || height === 0) return fail(['PNG has zero dimension']);
   if (![1, 2, 4, 8, 16].includes(bitDepth)) return fail([`PNG invalid bit depth ${bitDepth}`]);
   if (![0, 2, 3, 4, 6].includes(colorType)) return fail([`PNG invalid color type ${colorType}`]);
-  // Walk chunks to IEND
+  // Bit depth legality depends on color type (PNG spec table 11.1):
+  // grayscale takes any depth, palette at most 8, the rest 8 or 16.
+  // Previously e.g. truecolor at depth 1 passed validation and only
+  // failed (or rendered garbage) at decode time.
+  const legalDepths: Record<number, number[]> = {
+    0: [1, 2, 4, 8, 16], 2: [8, 16], 3: [1, 2, 4, 8], 4: [8, 16], 6: [8, 16],
+  };
+  if (!legalDepths[colorType]!.includes(bitDepth)) {
+    return fail([`PNG bit depth ${bitDepth} is not legal for color type ${colorType}`]);
+  }
+  // Compression and filter methods are defined as 0 only; interlace
+  // is 0 (none) or 1 (Adam7). Anything else is not a decodable PNG.
+  if (bytes[26] !== 0) return fail([`PNG invalid compression method ${bytes[26]}`]);
+  if (bytes[27] !== 0) return fail([`PNG invalid filter method ${bytes[27]}`]);
+  if (bytes[28] !== 0 && bytes[28] !== 1) return fail([`PNG invalid interlace method ${bytes[28]}`]);
+  // Walk chunks to IEND, checking every chunk's CRC (previously only
+  // IHDR was checked, so a corrupted IDAT passed) and requiring the
+  // image data to actually be present: an IHDR+IEND file with no
+  // IDAT, or a palette image with no PLTE, previously passed.
   let offset = 8;
   let sawIend = false;
+  let sawIdat = false;
+  let sawPlte = false;
+  let sawTrns = false;
   while (offset + 12 <= bytes.length) {
     const len = dv.getUint32(offset, false);
     const type = new TextDecoder().decode(bytes.subarray(offset + 4, offset + 8));
     if (offset + 12 + len > bytes.length) return fail([`PNG chunk ${type} overruns file`]);
-    if (type === 'IEND') { sawIend = true; break; }
+    const chunkCrc = dv.getUint32(offset + 8 + len, false);
+    if (chunkCrc !== crc32(bytes.subarray(offset + 4, offset + 8 + len))) {
+      return fail([`PNG chunk ${type} CRC mismatch (corrupted)`]);
+    }
+    if (type === 'IHDR' && offset !== 8) return fail(['PNG has a second IHDR chunk']);
+    if (type === 'PLTE') {
+      if (len === 0 || len % 3 !== 0) return fail([`PNG PLTE length ${len} is not a positive multiple of 3`]);
+      sawPlte = true;
+    }
+    if (type === 'tRNS') sawTrns = true;
+    if (type === 'IDAT') {
+      if (colorType === 3 && !sawPlte) return fail(['PNG palette image (color type 3) has IDAT before any PLTE']);
+      sawIdat = true;
+    }
+    if (type === 'IEND') {
+      if (len !== 0) return fail([`PNG IEND chunk has non-zero length ${len}`]);
+      sawIend = true;
+      break;
+    }
     offset += 12 + len;
   }
   if (!sawIend) return fail(['PNG missing IEND (truncated)']);
-  return pass({ width, height, bitDepth, colorType, hasAlpha: colorType === 4 || colorType === 6 });
+  if (!sawIdat) return fail(['PNG has no IDAT chunk (no image data)']);
+  return pass({
+    width, height, bitDepth, colorType,
+    // tRNS gives grayscale/truecolor/palette images an alpha channel too.
+    hasAlpha: colorType === 4 || colorType === 6 || sawTrns,
+  });
 }
 
 function validateJpeg(bytes: Uint8Array): ValidationResult {
