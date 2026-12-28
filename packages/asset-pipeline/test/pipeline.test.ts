@@ -406,6 +406,76 @@ describe('M2 validation', () => {
     expect(validateAsset('wav', overrun).errors.join(' ')).toMatch(/chunk 'JUNK' truncated/);
   });
 
+  it('WebP structural defects are named rejections, not silent passes', () => {
+    const chunk = (id: string, data: Buffer): Buffer => {
+      const h = Buffer.alloc(8);
+      h.write(id);
+      h.writeUInt32LE(data.length, 4);
+      return Buffer.concat([h, data, ...(data.length % 2 ? [Buffer.alloc(1)] : [])]);
+    };
+    const webp = (...chunks: Buffer[]): Uint8Array => {
+      const body = Buffer.concat([Buffer.from('WEBP'), ...chunks]);
+      const h = Buffer.alloc(8);
+      h.write('RIFF');
+      h.writeUInt32LE(body.length, 4);
+      return new Uint8Array(Buffer.concat([h, body]));
+    };
+    const vp8 = (keyFrame = true): Buffer => {
+      const d = Buffer.alloc(10);
+      d[0] = keyFrame ? 0x10 : 0x11; // frame tag: show_frame | frame type
+      d.set([0x9d, 0x01, 0x2a], 3);
+      d.writeUInt16LE(16, 6);
+      d.writeUInt16LE(8, 8);
+      return chunk('VP8 ', d);
+    };
+    const vp8l = (version = 0): Buffer => {
+      const d = Buffer.alloc(5);
+      d[0] = 0x2f;
+      d.writeUInt32LE((15 | (7 << 14) | (1 << 28) | (version << 29)) >>> 0, 1);
+      return chunk('VP8L', d);
+    };
+    const vp8x = (flags = 0): Buffer => {
+      const d = Buffer.alloc(10);
+      d[0] = flags;
+      d.set([15, 0, 0, 7, 0, 0], 4); // 16x8 canvas
+      return chunk('VP8X', d);
+    };
+    // Legal simple lossy / lossless (odd-sized VP8L chunk + pad) and
+    // extended still / animated forms.
+    expect(validateAsset('webp', webp(vp8())).metadata).toMatchObject({ width: 16, height: 8, codec: 'VP8' });
+    expect(validateAsset('webp', webp(vp8l())).metadata).toMatchObject({ width: 16, height: 8, codec: 'VP8L', hasAlpha: true });
+    expect(validateAsset('webp', webp(vp8x(0x10), chunk('ALPH', Buffer.alloc(4)), vp8())).ok).toBe(true);
+    const anim = webp(vp8x(0x02), chunk('ANIM', Buffer.alloc(6)), chunk('ANMF', Buffer.alloc(16)));
+    expect(validateAsset('webp', anim).metadata).toMatchObject({ animated: true });
+    // A VP8X canvas with no image after it used to pass on dimensions
+    // alone; ALPH without a bitstream is not an image either.
+    expect(validateAsset('webp', webp(vp8x())).errors.join(' ')).toMatch(/no VP8\/VP8L image chunk/);
+    expect(validateAsset('webp', webp(vp8x(0x10), chunk('ALPH', Buffer.alloc(4)))).ok).toBe(false);
+    // Animation flag without ANIM/ANMF frame data.
+    expect(validateAsset('webp', webp(vp8x(0x02), vp8())).errors.join(' ')).toMatch(/no ANIM\/ANMF/);
+    // Header fields must live inside their own chunk: a VP8 chunk
+    // declaring 3 bytes used to read its dimensions from the bytes
+    // after the chunk and pass.
+    const shortVp8 = Buffer.concat([Buffer.from('VP8 '), Buffer.from([3, 0, 0, 0]), Buffer.alloc(12)]);
+    expect(validateAsset('webp', webp(shortVp8)).errors.join(' ')).toMatch(/VP8 chunk too small/);
+    const shortVp8l = Buffer.concat([Buffer.from('VP8L'), Buffer.from([1, 0, 0, 0, 0x2f]), Buffer.alloc(9)]);
+    expect(validateAsset('webp', webp(shortVp8l)).errors.join(' ')).toMatch(/VP8L chunk too small/);
+    // Non-key first frame and non-zero VP8L version are undecodable.
+    expect(validateAsset('webp', webp(vp8(false))).errors.join(' ')).toMatch(/not a key frame/);
+    expect(validateAsset('webp', webp(vp8l(1))).errors.join(' ')).toMatch(/VP8L version 1/);
+    // VP8X size must be exactly 10 and reserved flag bits must be 0.
+    expect(validateAsset('webp', webp(chunk('VP8X', Buffer.alloc(11)), vp8())).errors.join(' ')).toMatch(/must be exactly 10/);
+    expect(validateAsset('webp', webp(vp8x(0x40), vp8())).errors.join(' ')).toMatch(/reserved flag bits/);
+    // Chunks are bounded by the RIFF size, not the file length: a
+    // second chunk overrunning the RIFF, and a truncated trailing
+    // chunk header inside the RIFF, are named rejections.
+    const overrunHeader = Buffer.alloc(8);
+    overrunHeader.write('EXIF');
+    overrunHeader.writeUInt32LE(999999, 4);
+    expect(validateAsset('webp', webp(vp8x(), vp8(), overrunHeader)).errors.join(' ')).toMatch(/EXIF chunk overruns RIFF/);
+    expect(validateAsset('webp', webp(vp8(), Buffer.from('EXI'))).errors.join(' ')).toMatch(/truncated chunk header/);
+  });
+
   it('STL binary: size mismatch rejected', () => {
     expect(validateAsset('stl', buildStlBinary()).ok).toBe(true);
     const bad = buildStlBinary().subarray(0, 100);

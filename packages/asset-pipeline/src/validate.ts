@@ -507,33 +507,75 @@ function validateWebp(bytes: Uint8Array): ValidationResult {
   }
   const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const riffSize = dv.getUint32(4, true);
-  if (riffSize + 8 > bytes.length) return fail([`WebP RIFF size ${riffSize + 8} exceeds file length ${bytes.length} (truncated)`]);
-  const fourcc = new TextDecoder().decode(bytes.subarray(12, 16));
-  const chunkSize = dv.getUint32(16, true);
-  if (20 + chunkSize > bytes.length) return fail([`WebP ${fourcc} chunk overruns file`]);
+  const riffEnd = 8 + riffSize;
+  if (riffEnd > bytes.length) return fail([`WebP RIFF size ${riffEnd} exceeds file length ${bytes.length} (truncated)`]);
+  if (riffEnd < 20) return fail(['WebP RIFF chunk too small to hold a first chunk']);
+  // Walk every chunk inside the RIFF bounds (previously only the
+  // first chunk was looked at, checked against the file length
+  // rather than the RIFF size): a chunk overrunning the RIFF, a
+  // truncated trailing chunk header, and a VP8X canvas with no
+  // image data after it all passed validation.
+  const chunks: { fourcc: string; size: number; dataAt: number }[] = [];
+  let offset = 12;
+  while (offset + 8 <= riffEnd) {
+    const fourcc = new TextDecoder().decode(bytes.subarray(offset, offset + 4));
+    const size = dv.getUint32(offset + 4, true);
+    if (size > riffEnd - offset - 8) {
+      return fail([`WebP ${fourcc} chunk overruns RIFF bounds (declared ${size} bytes, ${riffEnd - offset - 8} remain)`]);
+    }
+    chunks.push({ fourcc, size, dataAt: offset + 8 });
+    offset += 8 + size + (size % 2);
+  }
+  if (offset < riffEnd) return fail([`WebP truncated chunk header at offset ${offset} (${riffEnd - offset} bytes left in RIFF)`]);
+  const first = chunks[0]!;
+  const fourcc = first.fourcc;
+  const chunkSize = first.size;
   let width = 0, height = 0, hasAlpha = false, animated = false;
   if (fourcc === 'VP8 ') {
     // Lossy: 3-byte frame tag, 3-byte start code 9d 01 2a, then 14-bit dims.
-    if (bytes.length < 30) return fail(['WebP VP8 frame header truncated']);
+    // The chunk itself must hold that header: previously a chunkSize
+    // smaller than the header still passed by reading the bytes of
+    // whatever followed the chunk.
+    if (chunkSize < 10) return fail([`WebP VP8 chunk too small (${chunkSize} bytes, need at least 10 for the frame header)`]);
+    // Frame tag bit 0: 0 = key frame. A still image whose first
+    // frame is an interframe has nothing to decode from.
+    if ((bytes[20]! & 1) !== 0) return fail(['WebP VP8 first frame is not a key frame']);
     if (!(bytes[23] === 0x9d && bytes[24] === 0x01 && bytes[25] === 0x2a)) return fail(['WebP VP8 start code invalid']);
     width = dv.getUint16(26, true) & 0x3fff;
     height = dv.getUint16(28, true) & 0x3fff;
   } else if (fourcc === 'VP8L') {
     // Lossless: 1-byte signature 0x2f, then 14-bit (width-1),(height-1), alpha+version.
-    if (bytes.length < 25) return fail(['WebP VP8L header truncated']);
+    if (chunkSize < 5) return fail([`WebP VP8L chunk too small (${chunkSize} bytes, need at least 5 for the header)`]);
     if (bytes[20] !== 0x2f) return fail(['WebP VP8L signature invalid']);
     const bits = dv.getUint32(21, true);
     width = (bits & 0x3fff) + 1;
     height = ((bits >> 14) & 0x3fff) + 1;
     hasAlpha = ((bits >> 28) & 1) === 1;
+    // The 3 version bits must be 0; any other value is not a
+    // decodable VP8L stream.
+    const version = (bits >> 29) & 0x7;
+    if (version !== 0) return fail([`WebP VP8L version ${version} unsupported (must be 0)`]);
   } else if (fourcc === 'VP8X') {
     // Extended: flags byte (Rsv|I|L|E|A|R), 3 reserved, 24-bit (w-1),(h-1).
-    if (bytes.length < 30) return fail(['WebP VP8X header truncated']);
+    if (chunkSize !== 10) return fail([`WebP VP8X chunk size ${chunkSize} invalid (must be exactly 10)`]);
     const flags = bytes[20]!;
+    if ((flags & 0xc1) !== 0) return fail([`WebP VP8X reserved flag bits set (flags 0x${flags.toString(16)})`]);
     hasAlpha = (flags & 0x10) !== 0;
     animated = (flags & 0x02) !== 0;
     width = (bytes[24]! | (bytes[25]! << 8) | (bytes[26]! << 16)) + 1;
     height = (bytes[27]! | (bytes[28]! << 8) | (bytes[29]! << 16)) + 1;
+    // VP8X is only a canvas declaration: the actual image must
+    // follow (VP8/VP8L, optionally with ALPH), or, for animated
+    // files, an ANIM chunk plus at least one ANMF frame. A lone
+    // VP8X previously passed with dimensions but no image at all.
+    const rest = chunks.slice(1).map((c) => c.fourcc);
+    if (animated) {
+      if (!rest.includes('ANIM') || !rest.includes('ANMF')) {
+        return fail(['WebP VP8X declares animation but has no ANIM/ANMF frame data']);
+      }
+    } else if (!rest.includes('VP8 ') && !rest.includes('VP8L')) {
+      return fail(['WebP VP8X canvas has no VP8/VP8L image chunk']);
+    }
   } else {
     return fail([`WebP first chunk ${fourcc} is not VP8/VP8L/VP8X`]);
   }

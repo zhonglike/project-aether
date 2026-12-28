@@ -74,7 +74,7 @@ export const FORMAT_SUPPORT: Record<string, { level: 'native' | 'convert' | 'uns
   stl: { level: 'native', note: 'STL binary/ASCII' },
   png: { level: 'native', note: 'PNG' },
   jpeg: { level: 'native', note: 'JPEG' },
-  webp: { level: 'native', note: 'WebP (RIFF/VP8/VP8L/VP8X header + dimension validation; decode by runtime/browser)' },
+  webp: { level: 'native', note: 'WebP (RIFF chunk-walk + VP8/VP8L/VP8X structural validation; decode by runtime/browser)' },
   wav: { level: 'native', note: 'WAV PCM' },
   mp3: { level: 'native', note: 'MP3 (header validation; decode by runtime)' },
   ogg: { level: 'native', note: 'OGG container (header validation)' },
