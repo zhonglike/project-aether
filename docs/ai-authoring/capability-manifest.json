@@ -7471,7 +7471,7 @@
       {
         "format": "mp4",
         "level": "native",
-        "note": "MP4 video (ftyp header validation; decode by runtime/browser)"
+        "note": "MP4 video (top-level box-walk structural validation; decode by runtime/browser)"
       },
       {
         "format": "obj",
@@ -7516,7 +7516,7 @@
       {
         "format": "webp",
         "level": "native",
-        "note": "WebP (RIFF/VP8/VP8L/VP8X header + dimension validation; decode by runtime/browser)"
+        "note": "WebP (RIFF chunk-walk + VP8/VP8L/VP8X structural validation; decode by runtime/browser)"
       }
     ],
     "generators": [

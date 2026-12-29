@@ -152,9 +152,16 @@ describe('M2 format detection', () => {
     mkv.set([0x1a, 0x45, 0xdf, 0xa3], 0);
     mkv.set(new TextEncoder().encode('matroska'), 40);
     expect(detectFormat(mkv, 'movie.mkv')).toBe('unknown');
-    const mp4 = new Uint8Array(64);
-    new DataView(mp4.buffer).setUint32(0, 32);
-    mp4.set(new TextEncoder().encode('ftypisom'), 4);
+    const box = (type: string, payload: number) => {
+      const b = new Uint8Array(8 + payload);
+      new DataView(b.buffer).setUint32(0, 8 + payload);
+      b.set(new TextEncoder().encode(type), 4);
+      return b;
+    };
+    const ftyp = box('ftyp', 16);
+    ftyp.set(new TextEncoder().encode('isom'), 8);
+    ftyp.set(new TextEncoder().encode('isomiso2'), 16);
+    const mp4 = new Uint8Array([...ftyp, ...box('moov', 0), ...box('mdat', 4)]);
     expect(detectFormat(mp4, 'clip.mp4')).toBe('mp4');
     expect(validateAsset('mp4', mp4).ok).toBe(true);
   });
@@ -474,6 +481,53 @@ describe('M2 validation', () => {
     overrunHeader.writeUInt32LE(999999, 4);
     expect(validateAsset('webp', webp(vp8x(), vp8(), overrunHeader)).errors.join(' ')).toMatch(/EXIF chunk overruns RIFF/);
     expect(validateAsset('webp', webp(vp8(), Buffer.from('EXI'))).errors.join(' ')).toMatch(/truncated chunk header/);
+  });
+
+  it('MP4 structural defects are named rejections, not silent passes', () => {
+    const box = (type: string, payload: Buffer = Buffer.alloc(0)): Buffer => {
+      const h = Buffer.alloc(8);
+      h.writeUInt32BE(8 + payload.length, 0);
+      h.write(type, 4, 'latin1');
+      return Buffer.concat([h, payload]);
+    };
+    const ftyp = box('ftyp', Buffer.from('isom\0\0\0\0isomiso2', 'latin1'));
+    const moov = box('moov', Buffer.alloc(8));
+    const mdat = box('mdat', Buffer.alloc(16, 1));
+    const mp4 = (...boxes: Buffer[]): Uint8Array => new Uint8Array(Buffer.concat(boxes));
+    // Legal fast-start (moov first) and moov-last layouts.
+    expect(validateAsset('mp4', mp4(ftyp, moov, mdat)).metadata)
+      .toMatchObject({ brand: 'isom', boxes: 3, fastStart: true });
+    expect(validateAsset('mp4', mp4(ftyp, mdat, moov)).metadata)
+      .toMatchObject({ boxes: 3, fastStart: false });
+    // 64-bit largesize and size-0 (extends to EOF) mdat forms.
+    const large = Buffer.alloc(16 + 4);
+    large.writeUInt32BE(1, 0);
+    large.write('mdat', 4, 'latin1');
+    large.writeBigUInt64BE(20n, 8);
+    expect(validateAsset('mp4', mp4(ftyp, moov, large)).ok).toBe(true);
+    const toEof = Buffer.concat([Buffer.from([0, 0, 0, 0]), Buffer.from('mdat'), Buffer.alloc(4, 1)]);
+    expect(validateAsset('mp4', mp4(ftyp, moov, toEof)).ok).toBe(true);
+    // An ftyp alone (or with zero padding after it) used to pass.
+    expect(validateAsset('mp4', mp4(ftyp)).errors.join(' ')).toMatch(/moov box missing/);
+    expect(validateAsset('mp4', mp4(ftyp, Buffer.alloc(32))).errors.join(' ')).toMatch(/not printable/);
+    // Metadata without media, and an empty mdat, carry no playable data.
+    expect(validateAsset('mp4', mp4(ftyp, moov)).errors.join(' ')).toMatch(/no media data/);
+    expect(validateAsset('mp4', mp4(ftyp, moov, box('mdat'))).errors.join(' ')).toMatch(/no media data/);
+    // A box overrunning the file, a size smaller than its header, and a
+    // truncated trailing header are named rejections.
+    const overrun = Buffer.alloc(8);
+    overrun.writeUInt32BE(999999, 0);
+    overrun.write('free', 4, 'latin1');
+    expect(validateAsset('mp4', mp4(ftyp, moov, mdat, overrun)).errors.join(' ')).toMatch(/free box .* overruns file/);
+    const tiny = Buffer.alloc(8);
+    tiny.writeUInt32BE(4, 0);
+    tiny.write('free', 4, 'latin1');
+    expect(validateAsset('mp4', mp4(ftyp, tiny, moov, mdat)).errors.join(' ')).toMatch(/smaller than its header/);
+    expect(validateAsset('mp4', mp4(ftyp, moov, mdat, Buffer.from('fre'))).errors.join(' '))
+      .toMatch(/truncated box header/);
+    // ftyp must hold whole brands: 18 bytes cuts a compatible brand short.
+    const cutBrand = box('ftyp', Buffer.from('isom\0\0\0\0is', 'latin1'));
+    expect(validateAsset('mp4', mp4(cutBrand, moov, mdat)).errors.join(' ')).toMatch(/whole brands/);
   });
 
   it('STL binary: size mismatch rejected', () => {

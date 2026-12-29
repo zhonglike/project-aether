@@ -671,12 +671,59 @@ function validateWebm(bytes: Uint8Array): ValidationResult {
 
 function validateMp4(bytes: Uint8Array): ValidationResult {
   if (bytes.length < 16) return fail(['MP4 ftyp box truncated']);
-  const text = new TextDecoder('utf-8', { fatal: false }).decode(bytes.subarray(0, 64));
-  if (text.slice(4, 8) !== 'ftyp') return fail(['MP4 ftyp box missing']);
   const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const boxSize = dv.getUint32(0);
-  if (boxSize < 16 || boxSize > bytes.length) return fail([`MP4 ftyp box size ${boxSize} out of range`]);
-  return pass({ container: 'mp4', brand: text.slice(8, 12), bytes: bytes.length });
+  const typeAt = (offset: number) => new TextDecoder('latin1').decode(bytes.subarray(offset + 4, offset + 8));
+  if (typeAt(0) !== 'ftyp') return fail(['MP4 ftyp box missing']);
+  // Walk every top-level box: each declared size (32-bit, 64-bit largesize,
+  // or 0 = extends to EOF) must land exactly on the next box or EOF, so a
+  // truncated download or zero padding cannot pass on the ftyp alone.
+  let offset = 0;
+  let boxes = 0;
+  let moovAt = -1;
+  let mediaAt = -1;
+  let ftypHeaderSize = 8;
+  while (offset < bytes.length) {
+    if (bytes.length - offset < 8) return fail([`MP4 truncated box header at offset ${offset}`]);
+    const type = typeAt(offset);
+    for (let i = 0; i < 4; i++) {
+      const b = bytes[offset + 4 + i]!;
+      if (!((b >= 0x20 && b <= 0x7e) || b === 0xa9)) return fail([`MP4 box type at offset ${offset} is not printable`]);
+    }
+    const size32 = dv.getUint32(offset);
+    let headerSize = 8;
+    let size: number;
+    if (size32 === 1) {
+      headerSize = 16;
+      if (bytes.length - offset < 16) return fail([`MP4 largesize box header truncated at offset ${offset}`]);
+      const large = dv.getBigUint64(offset + 8);
+      if (large > BigInt(bytes.length)) return fail([`MP4 ${type} box at offset ${offset} overruns file`]);
+      size = Number(large);
+    } else if (size32 === 0) {
+      size = bytes.length - offset; // extends to EOF; only valid as the last box
+    } else {
+      size = size32;
+    }
+    if (size < headerSize) return fail([`MP4 ${type} box size ${size} smaller than its header at offset ${offset}`]);
+    if (offset + size > bytes.length) return fail([`MP4 ${type} box at offset ${offset} overruns file`]);
+    if (boxes === 0) {
+      ftypHeaderSize = headerSize;
+      // ftyp payload: major brand (4) + minor version (4) + compatible
+      // brands (4 each); a partial brand means the header was cut short.
+      if (size - headerSize < 8 || (size - headerSize) % 4 !== 0) {
+        return fail([`MP4 ftyp box size ${size} does not hold whole brands`]);
+      }
+    }
+    if (type === 'moov' && moovAt < 0) moovAt = offset;
+    if ((type === 'mdat' && size > headerSize) || type === 'moof') {
+      if (mediaAt < 0) mediaAt = offset;
+    }
+    boxes++;
+    offset += size;
+  }
+  if (moovAt < 0) return fail(['MP4 moov box missing (no movie metadata)']);
+  if (mediaAt < 0) return fail(['MP4 has no media data (non-empty mdat or moof box missing)']);
+  const brand = new TextDecoder('latin1').decode(bytes.subarray(ftypHeaderSize, ftypHeaderSize + 4));
+  return pass({ container: 'mp4', brand, bytes: bytes.length, boxes, fastStart: moovAt < mediaAt });
 }
 
 // ---- data assets (JSON / text tool reports) --------------------------------

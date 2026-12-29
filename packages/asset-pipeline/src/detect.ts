@@ -79,7 +79,7 @@ export const FORMAT_SUPPORT: Record<string, { level: 'native' | 'convert' | 'uns
   mp3: { level: 'native', note: 'MP3 (header validation; decode by runtime)' },
   ogg: { level: 'native', note: 'OGG container (header validation)' },
   webm: { level: 'native', note: 'WebM video (EBML + DocType header validation; decode by runtime/browser)' },
-  mp4: { level: 'native', note: 'MP4 video (ftyp header validation; decode by runtime/browser)' },
+  mp4: { level: 'native', note: 'MP4 video (top-level box-walk structural validation; decode by runtime/browser)' },
   json: { level: 'native', note: 'JSON data asset (parse validation; tool reports)' },
   text: { level: 'native', note: 'UTF-8 text data asset (tool reports/logs)' },
   fbx: { level: 'convert', note: 'FBX requires external converter (Blender path, A6 decision pending)' },
