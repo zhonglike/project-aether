@@ -68,7 +68,7 @@ export function kindOf(format: AssetFormat): AssetKind {
 
 /** Capability tiers for formats needing conversion (honest labeling, M38-style). */
 export const FORMAT_SUPPORT: Record<string, { level: 'native' | 'convert' | 'unsupported'; note: string }> = {
-  glb: { level: 'native', note: 'GLB binary glTF, parsed + validated natively' },
+  glb: { level: 'native', note: 'GLB binary glTF (full chunk-walk structural validation; parsed + validated natively)' },
   gltf: { level: 'native', note: 'glTF JSON + external buffers/images' },
   obj: { level: 'native', note: 'Wavefront OBJ (+MTL dependency tracking)' },
   stl: { level: 'native', note: 'STL binary/ASCII' },

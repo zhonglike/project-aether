@@ -195,6 +195,61 @@ describe('M2 validation', () => {
     expect(r.errors.join(' ')).toMatch(/out of range/);
   });
 
+  it('GLB chunk walk: extension chunk legal; trailing/duplicate/misplaced/missing-BIN rejected', () => {
+    const glb = Buffer.from(buildGlb());
+    const jsonLen = glb.readUInt32LE(12);
+    const jsonChunk = glb.subarray(12, 20 + jsonLen);
+    const binChunk = glb.subarray(20 + jsonLen);
+    const assemble = (...chunks: Buffer[]) => {
+      const total = 12 + chunks.reduce((sum, c) => sum + c.length, 0);
+      const out = Buffer.alloc(total);
+      out.writeUInt32LE(0x46546c67, 0);
+      out.writeUInt32LE(2, 4);
+      out.writeUInt32LE(total, 8);
+      let at = 12;
+      for (const c of chunks) { c.copy(out, at); at += c.length; }
+      return new Uint8Array(out);
+    };
+    const chunk = (type: number, payload: Buffer) => {
+      const out = Buffer.alloc(8 + payload.length);
+      out.writeUInt32LE(payload.length, 0);
+      out.writeUInt32LE(type, 4);
+      payload.copy(out, 8);
+      return out;
+    };
+    const ext = chunk(0x12345678, Buffer.from([1, 2, 3, 4]));
+    // Unknown extension chunk after BIN is ignored per spec.
+    const withExt = validateAsset('glb', assemble(jsonChunk, binChunk, ext));
+    expect(withExt.ok).toBe(true);
+    expect(withExt.metadata['chunks']).toBe(3);
+    // Trailing garbage that is not a whole chunk.
+    expect(validateAsset('glb', assemble(jsonChunk, binChunk, Buffer.from([0, 0, 0, 0]))).errors.join(' '))
+      .toMatch(/truncated chunk header/);
+    // Duplicate JSON / BIN buried after an extension chunk.
+    expect(validateAsset('glb', assemble(jsonChunk, binChunk, jsonChunk)).errors.join(' '))
+      .toMatch(/duplicate JSON/);
+    expect(validateAsset('glb', assemble(jsonChunk, ext, binChunk)).errors.join(' '))
+      .toMatch(/not the second chunk/);
+    // Chunk length not a multiple of 4 (padding included in length).
+    const badLen = Buffer.from(jsonChunk);
+    badLen.writeUInt32LE(jsonLen - 1, 0);
+    expect(validateAsset('glb', assemble(badLen, binChunk)).errors.join(' '))
+      .toMatch(/not a multiple of 4/);
+    // Embedded buffer declared but BIN chunk absent / too short.
+    expect(validateAsset('glb', assemble(jsonChunk)).errors.join(' '))
+      .toMatch(/no BIN chunk/);
+    const shortBin = Buffer.from(binChunk.subarray(0, binChunk.length - 4));
+    shortBin.writeUInt32LE(binChunk.readUInt32LE(0) - 4, 0);
+    expect(validateAsset('glb', assemble(jsonChunk, shortBin)).errors.join(' '))
+      .toMatch(/exceeds BIN chunk/);
+    // JSON without asset.version (same-length corruption).
+    const noVersion = Buffer.from(glb);
+    const vIdx = noVersion.indexOf('"version"');
+    noVersion[vIdx + 7] = 'X'.charCodeAt(0);
+    expect(validateAsset('glb', new Uint8Array(noVersion)).errors.join(' '))
+      .toMatch(/missing asset\.version/);
+  });
+
   it('OBJ reports mtllib dependency; bad face index rejected', () => {
     const ok = validateAsset('obj', new TextEncoder().encode(OBJ_TEXT));
     expect(ok.ok).toBe(true);

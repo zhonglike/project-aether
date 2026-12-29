@@ -7446,7 +7446,7 @@
       {
         "format": "glb",
         "level": "native",
-        "note": "GLB binary glTF, parsed + validated natively"
+        "note": "GLB binary glTF (full chunk-walk structural validation; parsed + validated natively)"
       },
       {
         "format": "gltf",

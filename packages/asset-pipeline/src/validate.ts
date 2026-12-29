@@ -194,32 +194,62 @@ function validateGlb(bytes: Uint8Array): ValidationResult {
   if (version !== 2) return fail([`GLB version ${version} unsupported (expected 2)`]);
   const totalLength = dv.getUint32(8, true);
   if (totalLength !== bytes.length) return fail([`GLB declared length ${totalLength} != actual ${bytes.length} (truncated or padded)`]);
-  const jsonLen = dv.getUint32(12, true);
-  const jsonType = dv.getUint32(16, true);
-  if (jsonType !== 0x4e4f534a) return fail(['GLB first chunk is not JSON']);
-  if (20 + jsonLen > bytes.length) return fail(['GLB JSON chunk overruns file']);
-  let json: GltfJson;
-  try {
-    json = JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + jsonLen))) as GltfJson;
-  } catch {
-    return fail(['GLB JSON chunk is not valid JSON']);
-  }
+  // Walk every chunk: JSON first, BIN second when present, unknown
+  // extension chunks after that (ignored per spec). Each chunk length
+  // includes its 4-byte-alignment padding, so lengths are multiples of
+  // 4 and the walk must land exactly on EOF — trailing garbage, a
+  // duplicate JSON/BIN, or a BIN buried after an unknown chunk (where
+  // loaders will not find the embedded buffer) are named rejections
+  // instead of passing on the JSON chunk alone.
+  let json: GltfJson | null = null;
   let binLength = 0;
-  const binStart = 20 + jsonLen;
-  if (binStart + 8 <= bytes.length) {
-    const binLen = dv.getUint32(binStart, true);
-    const binType = dv.getUint32(binStart + 4, true);
-    if (binType === 0x004e4942) {
-      if (binStart + 8 + binLen > bytes.length) return fail(['GLB BIN chunk overruns file']);
-      binLength = binLen;
+  let hasBin = false;
+  let chunks = 0;
+  let offset = 12;
+  while (offset < bytes.length) {
+    if (bytes.length - offset < 8) return fail([`GLB truncated chunk header at offset ${offset}`]);
+    const chunkLen = dv.getUint32(offset, true);
+    const chunkType = dv.getUint32(offset + 4, true);
+    if (chunkLen % 4 !== 0) return fail([`GLB chunk at offset ${offset} length ${chunkLen} is not a multiple of 4`]);
+    if (offset + 8 + chunkLen > bytes.length) return fail([`GLB chunk at offset ${offset} overruns file`]);
+    if (chunks === 0) {
+      if (chunkType !== 0x4e4f534a) return fail(['GLB first chunk is not JSON']);
+      if (chunkLen === 0) return fail(['GLB JSON chunk is empty']);
+      try {
+        json = JSON.parse(new TextDecoder().decode(bytes.subarray(offset + 8, offset + 8 + chunkLen))) as GltfJson;
+      } catch {
+        return fail(['GLB JSON chunk is not valid JSON']);
+      }
+    } else if (chunkType === 0x4e4f534a) {
+      return fail([`GLB duplicate JSON chunk at offset ${offset}`]);
+    } else if (chunkType === 0x004e4942) {
+      if (hasBin) return fail([`GLB duplicate BIN chunk at offset ${offset}`]);
+      if (chunks !== 1) return fail([`GLB BIN chunk at offset ${offset} is not the second chunk`]);
+      hasBin = true;
+      binLength = chunkLen;
+    }
+    chunks++;
+    offset += 8 + chunkLen;
+  }
+  if (!json) return fail(['GLB JSON chunk missing']);
+  if (!json.asset?.version) return fail(['GLB JSON missing asset.version']);
+  // The embedded buffer is buffers[0] without a uri; it must actually
+  // be carried by the BIN chunk (padding may add up to 3 bytes).
+  const embedded = json.buffers?.[0];
+  if (embedded && !embedded.uri) {
+    if (!hasBin && (embedded.byteLength ?? 0) > 0) {
+      return fail([`GLB declares an embedded buffer of ${embedded.byteLength} bytes but has no BIN chunk`]);
+    }
+    if (hasBin && (embedded.byteLength ?? 0) > binLength) {
+      return fail([`GLB embedded buffer byteLength ${embedded.byteLength} exceeds BIN chunk length ${binLength}`]);
     }
   }
   const { metadata, errors } = gltfMetadata(json, binLength);
   const anim = animationChecks(bytes);
   const allErrors = [...errors, ...anim.errors];
-  const merged = { ...metadata, ...anim.metadata };
+  const merged = { ...metadata, ...anim.metadata, chunks, binLength };
   if (allErrors.length > 0) return fail(allErrors, merged, gltfDeps(json));
-  return pass({ ...merged, gltfVersion: json.asset?.version ?? '2.0' }, gltfDeps(json), anim.warnings);
+  return pass({ ...merged, gltfVersion: json.asset.version }, gltfDeps(json), anim.warnings);
 }
 
 function validateGltf(bytes: Uint8Array): ValidationResult {
