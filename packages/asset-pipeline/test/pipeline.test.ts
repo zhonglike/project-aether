@@ -585,6 +585,58 @@ describe('M2 validation', () => {
     expect(validateAsset('mp4', mp4(cutBrand, moov, mdat)).errors.join(' ')).toMatch(/whole brands/);
   });
 
+  it('OGG page walk: CRC, sequence, bounds and end-of-stream are checked', () => {
+    // Build real Ogg pages (non-reflected CRC, poly 0x04c11db7).
+    const table = new Uint32Array(256);
+    for (let i = 0; i < 256; i++) {
+      let r = i << 24;
+      for (let k = 0; k < 8; k++) r = (r & 0x80000000) !== 0 ? (r << 1) ^ 0x04c11db7 : r << 1;
+      table[i] = r >>> 0;
+    }
+    const page = (headerType: number, sequence: number, payload: Buffer, serial = 7): Buffer => {
+      const segments: number[] = [];
+      let rest = payload.length;
+      while (rest >= 255) { segments.push(255); rest -= 255; }
+      segments.push(rest);
+      const out = Buffer.alloc(27 + segments.length + payload.length);
+      out.write('OggS', 0, 'latin1');
+      out[5] = headerType;
+      out.writeUInt32LE(serial, 14);
+      out.writeUInt32LE(sequence, 18);
+      out[26] = segments.length;
+      segments.forEach((s, i) => { out[27 + i] = s; });
+      payload.copy(out, 27 + segments.length);
+      let crc = 0;
+      for (const b of out) crc = ((crc << 8) ^ table[((crc >>> 24) ^ b) & 0xff]!) >>> 0;
+      out.writeUInt32LE(crc, 22);
+      return out;
+    };
+    const ogg = (...pages: Buffer[]): Uint8Array => new Uint8Array(Buffer.concat(pages));
+    const head = page(0x02, 0, Buffer.from('OpusHead\x01\x01', 'latin1'));
+    const body = page(0x00, 1, Buffer.alloc(300, 3));
+    const tail = page(0x04, 2, Buffer.alloc(10, 4));
+    expect(validateAsset('ogg', ogg(head, body, tail)).metadata)
+      .toMatchObject({ codec: 'opus', pages: 3, streams: 1 });
+    // A lone BOS page (truncated download) used to pass on the
+    // capture pattern alone.
+    expect(validateAsset('ogg', ogg(head)).errors.join(' ')).toMatch(/end-of-stream/);
+    expect(validateAsset('ogg', ogg(head, body)).errors.join(' ')).toMatch(/end-of-stream/);
+    // Corrupted payload byte: page CRC names the defect.
+    const corrupt = Buffer.from(body);
+    corrupt[corrupt.length - 1] ^= 0xff;
+    expect(validateAsset('ogg', ogg(head, corrupt, tail)).errors.join(' ')).toMatch(/CRC mismatch/);
+    // Missing page: sequence gap is a named rejection.
+    expect(validateAsset('ogg', ogg(head, tail)).errors.join(' ')).toMatch(/sequence 2, expected 1/);
+    // Trailing garbage and a truncated final page are not silent passes.
+    expect(validateAsset('ogg', ogg(head, body, tail, Buffer.from('junk'))).errors.join(' '))
+      .toMatch(/truncated page header/);
+    const cut = ogg(head, body, tail).subarray(0, head.length + body.length + 30);
+    expect(validateAsset('ogg', cut).errors.join(' ')).toMatch(/overruns file/);
+    // First page without BOS is not a stream start.
+    expect(validateAsset('ogg', ogg(page(0x04, 0, Buffer.from('OpusHead', 'latin1')))).errors.join(' '))
+      .toMatch(/beginning-of-stream/);
+  });
+
   it('STL binary: size mismatch rejected', () => {
     expect(validateAsset('stl', buildStlBinary()).ok).toBe(true);
     const bad = buildStlBinary().subarray(0, 100);

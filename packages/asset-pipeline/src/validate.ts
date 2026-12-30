@@ -673,12 +673,78 @@ function validateMp3(bytes: Uint8Array): ValidationResult {
   return fail(['MP3 frame sync not found']);
 }
 
+// Ogg page CRC: polynomial 0x04c11db7, non-reflected, init 0 — not
+// the reflected IEEE CRC32 used by PNG/ZIP.
+const OGG_CRC_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let i = 0; i < 256; i++) {
+    let r = i << 24;
+    for (let k = 0; k < 8; k++) r = (r & 0x80000000) !== 0 ? (r << 1) ^ 0x04c11db7 : r << 1;
+    table[i] = r >>> 0;
+  }
+  return table;
+})();
+
 function validateOgg(bytes: Uint8Array): ValidationResult {
-  const text = new TextDecoder('utf-8', { fatal: false }).decode(bytes.subarray(0, 64));
-  if (!text.startsWith('OggS')) return fail(['OGG capture pattern missing']);
-  if (bytes.length < 27) return fail(['OGG page header truncated']);
-  const codec = text.includes('OpusHead') ? 'opus' : text.includes('vorbis') ? 'vorbis' : 'unknown';
-  return pass({ codec });
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  // Walk every page (previously only the first capture pattern was
+  // checked, so a truncated download or a corrupted later page
+  // passed): each page header/segment table/payload must fit, the
+  // page CRC must match, sequence numbers must advance per stream,
+  // and the file must end on an end-of-stream page.
+  let offset = 0;
+  let pages = 0;
+  let codec = 'unknown';
+  let lastHeaderType = 0;
+  const nextSeq = new Map<number, number>();
+  while (offset < bytes.length) {
+    if (bytes.length - offset < 27) return fail([`OGG truncated page header at offset ${offset}`]);
+    if (!(bytes[offset] === 0x4f && bytes[offset + 1] === 0x67 && bytes[offset + 2] === 0x67 && bytes[offset + 3] === 0x53)) {
+      return fail([`OGG capture pattern missing at offset ${offset}`]);
+    }
+    const version = bytes[offset + 4]!;
+    if (version !== 0) return fail([`OGG page at offset ${offset} has unsupported version ${version}`]);
+    const headerType = bytes[offset + 5]!;
+    if ((headerType & ~0x07) !== 0) return fail([`OGG page at offset ${offset} has reserved header-type bits set (0x${headerType.toString(16)})`]);
+    const serial = dv.getUint32(offset + 14, true);
+    const sequence = dv.getUint32(offset + 18, true);
+    const storedCrc = dv.getUint32(offset + 22, true);
+    const segmentCount = bytes[offset + 26]!;
+    if (bytes.length - offset < 27 + segmentCount) {
+      return fail([`OGG page at offset ${offset} segment table overruns file`]);
+    }
+    let payloadLength = 0;
+    for (let i = 0; i < segmentCount; i++) payloadLength += bytes[offset + 27 + i]!;
+    const pageLength = 27 + segmentCount + payloadLength;
+    if (pageLength > bytes.length - offset) {
+      return fail([`OGG page at offset ${offset} overruns file (declared ${pageLength} bytes, ${bytes.length - offset} remain)`]);
+    }
+    let crc = 0;
+    for (let i = 0; i < pageLength; i++) {
+      const b = i >= 22 && i < 26 ? 0 : bytes[offset + i]!;
+      crc = ((crc << 8) ^ OGG_CRC_TABLE[((crc >>> 24) ^ b) & 0xff]!) >>> 0;
+    }
+    if (crc !== storedCrc) return fail([`OGG page ${pages} at offset ${offset} CRC mismatch (corrupted)`]);
+    const expected = nextSeq.get(serial);
+    if (expected === undefined) {
+      if ((headerType & 0x02) === 0) return fail([`OGG stream ${serial} first page lacks beginning-of-stream flag`]);
+    } else if (sequence !== expected) {
+      return fail([`OGG stream ${serial} page sequence ${sequence}, expected ${expected} (missing or reordered page)`]);
+    }
+    nextSeq.set(serial, sequence + 1);
+    if (pages === 0) {
+      const payloadAt = offset + 27 + segmentCount;
+      const head = new TextDecoder('latin1').decode(bytes.subarray(payloadAt, Math.min(payloadAt + 8, offset + pageLength)));
+      if (head.startsWith('OpusHead')) codec = 'opus';
+      else if (head.startsWith('\x01vorbis')) codec = 'vorbis';
+    }
+    lastHeaderType = headerType;
+    pages++;
+    offset += pageLength;
+  }
+  if (pages === 0) return fail(['OGG contains no pages']);
+  if ((lastHeaderType & 0x04) === 0) return fail(['OGG last page lacks end-of-stream flag (truncated)']);
+  return pass({ codec, pages, streams: nextSeq.size });
 }
 
 // ---- video (WebM / MP4): container header validation; decode by runtime ----
