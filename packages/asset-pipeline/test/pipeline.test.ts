@@ -585,6 +585,38 @@ describe('M2 validation', () => {
     expect(validateAsset('mp4', mp4(cutBrand, moov, mdat)).errors.join(' ')).toMatch(/whole brands/);
   });
 
+  it('MP3 frame walk: consecutive frames, truncation and tags are checked', () => {
+    // MPEG-1 Layer III, 128 kbps, 44.1 kHz: frame length 417 bytes.
+    const frame = Buffer.alloc(417);
+    frame.set([0xff, 0xfb, 0x90, 0x00], 0);
+    const mp3 = (...parts: Buffer[]): Uint8Array => new Uint8Array(Buffer.concat(parts));
+    expect(validateAsset('mp3', mp3(frame, frame, frame)).metadata)
+      .toMatchObject({ frames: 3, sampleRate: 44100, channels: 2, bitrateKbps: 128, hasId3: false });
+    // ID3v2 header (synchsafe size 20) and an ID3v1 trailer are legal.
+    const id3 = Buffer.alloc(30);
+    id3.write('ID3', 0, 'latin1');
+    id3[9] = 20;
+    const tag = Buffer.alloc(128);
+    tag.write('TAG', 0, 'latin1');
+    expect(validateAsset('mp3', mp3(id3, frame, frame, tag)).metadata)
+      .toMatchObject({ frames: 2, hasId3: true });
+    // A truncated final frame and junk between frames are named rejections.
+    expect(validateAsset('mp3', mp3(frame, frame.subarray(0, 200))).errors.join(' '))
+      .toMatch(/overruns file \(truncated\)/);
+    expect(validateAsset('mp3', mp3(frame, Buffer.alloc(16, 1), frame)).errors.join(' '))
+      .toMatch(/frame header invalid at offset 417/);
+    // A lone sync in junk (no consecutive frame) does not validate.
+    const junk = Buffer.alloc(512, 1);
+    junk.set([0xff, 0xfb, 0x90, 0x00], 100);
+    expect(validateAsset('mp3', new Uint8Array(junk)).errors.join(' '))
+      .toMatch(/frame sync not found/);
+    // Non-synchsafe ID3 size is rejected.
+    const badId3 = Buffer.from(id3);
+    badId3[9] = 0x80;
+    expect(validateAsset('mp3', mp3(badId3, frame, frame)).errors.join(' '))
+      .toMatch(/not synchsafe/);
+  });
+
   it('OGG page walk: CRC, sequence, bounds and end-of-stream are checked', () => {
     // Build real Ogg pages (non-reflected CRC, poly 0x04c11db7).
     const table = new Uint32Array(256);

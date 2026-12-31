@@ -653,24 +653,96 @@ function validateWav(bytes: Uint8Array): ValidationResult {
   return pass({ ...fmt, durationSec: Math.round(durationSec * 1000) / 1000, dataBytes });
 }
 
+// MPEG audio bitrates (kbps) by version group and layer, index 1..14.
+const MP3_BITRATES: Record<string, number[]> = {
+  '1-1': [32, 64, 96, 128, 160, 192, 224, 256, 288, 320, 352, 384, 416, 448],
+  '1-2': [32, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 384],
+  '1-3': [32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320],
+  '2-1': [32, 48, 56, 64, 80, 96, 112, 128, 144, 160, 176, 192, 224, 256],
+  '2-2': [8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160],
+  '2-3': [8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160],
+};
+const MP3_SAMPLE_RATES: Record<number, number[]> = {
+  3: [44100, 48000, 32000], // MPEG-1
+  2: [22050, 24000, 16000], // MPEG-2
+  0: [11025, 12000, 8000], // MPEG-2.5
+};
+
 function validateMp3(bytes: Uint8Array): ValidationResult {
   let offset = 0;
-  const text = new TextDecoder('utf-8', { fatal: false }).decode(bytes.subarray(0, 16));
-  if (text.startsWith('ID3')) {
+  if (bytes.length >= 3 && bytes[0] === 0x49 && bytes[1] === 0x44 && bytes[2] === 0x33) {
     if (bytes.length < 10) return fail(['MP3 ID3 header truncated']);
-    const size = ((bytes[6]! & 0x7f) << 21) | ((bytes[7]! & 0x7f) << 14) | ((bytes[8]! & 0x7f) << 7) | (bytes[9]! & 0x7f);
-    offset = 10 + size;
-  }
-  // Find first frame sync
-  for (let i = offset; i + 4 <= bytes.length; i++) {
-    if (bytes[i] === 0xff && (bytes[i + 1]! & 0xe0) === 0xe0) {
-      const versionBits = (bytes[i + 1]! >> 3) & 0x3;
-      const layerBits = (bytes[i + 1]! >> 1) & 0x3;
-      if (versionBits === 1 || layerBits === 0) return fail(['MP3 frame header invalid (reserved version/layer)']);
-      return pass({ frameOffset: i, hasId3: offset > 0 });
+    // ID3v2 size is synchsafe: every byte must have its high bit clear.
+    for (let i = 6; i < 10; i++) {
+      if ((bytes[i]! & 0x80) !== 0) return fail(['MP3 ID3 size is not synchsafe']);
     }
+    const size = (bytes[6]! << 21) | (bytes[7]! << 14) | (bytes[8]! << 7) | bytes[9]!;
+    offset = 10 + size + ((bytes[5]! & 0x10) !== 0 ? 10 : 0); // optional footer
+    if (offset > bytes.length) return fail(['MP3 ID3 tag overruns file']);
   }
-  return fail(['MP3 frame sync not found']);
+  // Walk every frame (previously a single sync anywhere passed, so a
+  // truncated download or a stray 0xFFEx in junk data validated): each
+  // header must decode to a real bitrate/sample-rate, each frame must
+  // fit, and frames must run consecutively to EOF (an ID3v1 trailer
+  // is allowed). Frame length follows the MPEG formulas.
+  const parseHeader = (at: number) => {
+    if (at + 4 > bytes.length) return null;
+    if (bytes[at] !== 0xff || (bytes[at + 1]! & 0xe0) !== 0xe0) return null;
+    const versionBits = (bytes[at + 1]! >> 3) & 0x3;
+    const layerBits = (bytes[at + 1]! >> 1) & 0x3;
+    if (versionBits === 1 || layerBits === 0) return null;
+    const layer = 4 - layerBits;
+    const bitrateIndex = (bytes[at + 2]! >> 4) & 0xf;
+    const sampleRateIndex = (bytes[at + 2]! >> 2) & 0x3;
+    if (bitrateIndex === 0 || bitrateIndex === 15 || sampleRateIndex === 3) return null;
+    const bitrateKbps = MP3_BITRATES[`${versionBits === 3 ? 1 : 2}-${layer}`]![bitrateIndex - 1]!;
+    const sampleRate = MP3_SAMPLE_RATES[versionBits]![sampleRateIndex]!;
+    const padding = (bytes[at + 2]! >> 1) & 0x1;
+    const bitrate = bitrateKbps * 1000;
+    const frameLength = layer === 1
+      ? (Math.floor((12 * bitrate) / sampleRate) + padding) * 4
+      : Math.floor(((layer === 3 && versionBits !== 3 ? 72 : 144) * bitrate) / sampleRate) + padding;
+    const samples = layer === 1 ? 384 : layer === 2 || versionBits === 3 ? 1152 : 576;
+    const channels = ((bytes[at + 3]! >> 6) & 0x3) === 3 ? 1 : 2;
+    return { frameLength, samples, sampleRate, bitrateKbps, channels };
+  };
+  // First frame may follow a short run of zero padding after the tag;
+  // a sync buried in non-zero junk is not a frame start.
+  let start = -1;
+  for (let i = offset; i + 4 <= bytes.length && i < offset + 1024; i++) {
+    if (!parseHeader(i)) continue;
+    let paddingOnly = true;
+    for (let j = offset; j < i; j++) if (bytes[j] !== 0) { paddingOnly = false; break; }
+    if (paddingOnly) { start = i; break; }
+  }
+  if (start < 0) return fail(['MP3 frame sync not found']);
+  let frames = 0;
+  let durationSec = 0;
+  let first: ReturnType<typeof parseHeader> = null;
+  let at = start;
+  while (at < bytes.length) {
+    // ID3v1 trailer: 128 bytes starting with "TAG".
+    if (bytes.length - at === 128 && bytes[at] === 0x54 && bytes[at + 1] === 0x41 && bytes[at + 2] === 0x47) break;
+    const header = parseHeader(at);
+    if (!header) return fail([`MP3 frame header invalid at offset ${at} (frame ${frames})`]);
+    if (at + header.frameLength > bytes.length) {
+      return fail([`MP3 frame ${frames} at offset ${at} overruns file (truncated)`]);
+    }
+    first ??= header;
+    durationSec += header.samples / header.sampleRate;
+    frames++;
+    at += header.frameLength;
+  }
+  if (frames === 0) return fail(['MP3 contains no audio frames']);
+  return pass({
+    frameOffset: start,
+    hasId3: offset > 0,
+    frames,
+    durationSec: Math.round(durationSec * 1000) / 1000,
+    sampleRate: first!.sampleRate,
+    channels: first!.channels,
+    bitrateKbps: first!.bitrateKbps,
+  });
 }
 
 // Ogg page CRC: polynomial 0x04c11db7, non-reflected, init 0 — not
