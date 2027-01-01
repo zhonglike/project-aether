@@ -822,19 +822,87 @@ function validateOgg(bytes: Uint8Array): ValidationResult {
 // ---- video (WebM / MP4): container header validation; decode by runtime ----
 
 function validateWebm(bytes: Uint8Array): ValidationResult {
-  if (bytes.length < 64) return fail(['WebM EBML header truncated']);
-  if (!(bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3)) {
-    return fail(['WebM EBML magic missing']);
+  // Walk the EBML structure (previously the magic bytes, the string
+  // "webm" anywhere in the first 512 bytes, and a Segment ID anywhere
+  // in the first 4 KiB passed — a truncated or header-only file
+  // validated): the EBML header must parse and declare DocType
+  // "webm", a Segment must follow it, and the segment's top-level
+  // elements must land exactly, carrying Tracks and at least one
+  // Cluster with media data.
+  const readVint = (at: number, keepMarker: boolean): { value: number; length: number; unknown: boolean } | null => {
+    if (at >= bytes.length) return null;
+    const first = bytes[at]!;
+    if (first === 0) return null;
+    let length = 1;
+    for (let mask = 0x80; (first & mask) === 0; mask >>= 1) length++;
+    if (length > 8 || at + length > bytes.length) return null;
+    let value = keepMarker ? first : first & (0xff >> length);
+    let unknown = !keepMarker && value === (0xff >> length);
+    for (let i = 1; i < length; i++) {
+      value = value * 256 + bytes[at + i]!;
+      if (bytes[at + i] !== 0xff) unknown = false;
+    }
+    return { value, length, unknown };
+  };
+  const readElement = (at: number, limit: number) => {
+    const id = readVint(at, true);
+    if (!id) return null;
+    const size = readVint(at + id.length, false);
+    if (!size) return null;
+    const headerLength = id.length + size.length;
+    return { id: id.value, size: size.value, unknownSize: size.unknown, headerLength, dataAt: at + headerLength, limit };
+  };
+  const header = readElement(0, bytes.length);
+  if (!header || header.id !== 0x1a45dfa3) return fail(['WebM EBML magic missing']);
+  if (header.unknownSize || header.dataAt + header.size > bytes.length) {
+    return fail(['WebM EBML header overruns file']);
   }
-  const headerText = new TextDecoder('utf-8', { fatal: false }).decode(bytes.subarray(0, 512));
-  if (!headerText.includes('webm')) return fail(['EBML DocType is not "webm" (Matroska is not browser-playable)']);
-  // Segment element (18 53 80 67) must appear shortly after the header.
-  let hasSegment = false;
-  for (let i = 4; i < Math.min(bytes.length - 4, 4096); i++) {
-    if (bytes[i] === 0x18 && bytes[i + 1] === 0x53 && bytes[i + 2] === 0x80 && bytes[i + 3] === 0x67) { hasSegment = true; break; }
+  const headerEnd = header.dataAt + header.size;
+  let docType: string | null = null;
+  for (let at = header.dataAt; at < headerEnd;) {
+    const child = readElement(at, headerEnd);
+    if (!child || child.unknownSize || child.dataAt + child.size > headerEnd) {
+      return fail([`WebM EBML header element malformed at offset ${at}`]);
+    }
+    if (child.id === 0x4282) {
+      docType = new TextDecoder('utf-8', { fatal: false })
+        .decode(bytes.subarray(child.dataAt, child.dataAt + child.size));
+    }
+    at = child.dataAt + child.size;
   }
-  if (!hasSegment) return fail(['WebM Segment element not found in first 4 KiB']);
-  return pass({ container: 'webm', bytes: bytes.length });
+  if (docType !== 'webm') {
+    return fail([`EBML DocType is ${docType === null ? 'missing' : `"${docType}"`}, not "webm" (Matroska is not browser-playable)`]);
+  }
+  const segment = readElement(headerEnd, bytes.length);
+  if (!segment || segment.id !== 0x18538067) return fail(['WebM Segment element missing after EBML header']);
+  const segmentEnd = segment.unknownSize ? bytes.length : segment.dataAt + segment.size;
+  if (segmentEnd > bytes.length) return fail(['WebM Segment overruns file (truncated)']);
+  let hasTracks = false;
+  let clusters = 0;
+  let mediaBytes = 0;
+  for (let at = segment.dataAt; at < segmentEnd;) {
+    const child = readElement(at, segmentEnd);
+    if (!child) return fail([`WebM segment element malformed at offset ${at}`]);
+    if (child.id === 0x1654ae6b) hasTracks = true; // Tracks
+    if (child.id === 0x1f43b675) { // Cluster
+      clusters++;
+      mediaBytes += child.unknownSize ? segmentEnd - child.dataAt : child.size;
+    }
+    if (child.unknownSize) {
+      // Only Segment/Cluster may carry unknown size; it runs to the
+      // end of the segment, so nothing may follow it.
+      if (child.id !== 0x1f43b675) return fail([`WebM element at offset ${at} has unknown size`]);
+      at = segmentEnd;
+    } else {
+      if (child.dataAt + child.size > segmentEnd) {
+        return fail([`WebM element at offset ${at} overruns segment (truncated)`]);
+      }
+      at = child.dataAt + child.size;
+    }
+  }
+  if (!hasTracks) return fail(['WebM Tracks element missing']);
+  if (clusters === 0 || mediaBytes === 0) return fail(['WebM has no Cluster media data']);
+  return pass({ container: 'webm', bytes: bytes.length, clusters });
 }
 
 function validateMp4(bytes: Uint8Array): ValidationResult {

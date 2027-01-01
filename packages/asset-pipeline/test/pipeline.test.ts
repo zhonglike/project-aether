@@ -58,6 +58,24 @@ function buildGlb(): Uint8Array {
   return new Uint8Array(out);
 }
 
+// Minimal real EBML/WebM: header with DocType, Segment with Info,
+// Tracks and one Cluster. Sizes use single-byte vint (payload < 127).
+function ebmlElement(id: number[], payload: Buffer): Buffer {
+  return Buffer.concat([Buffer.from(id), Buffer.from([0x80 | payload.length]), payload]);
+}
+function buildWebm(docType = 'webm'): Uint8Array {
+  const header = ebmlElement([0x1a, 0x45, 0xdf, 0xa3], Buffer.concat([
+    ebmlElement([0x42, 0x86], Buffer.from([1])), // DocTypeVersion
+    ebmlElement([0x42, 0x82], Buffer.from(docType, 'ascii')), // DocType
+  ]));
+  const segment = ebmlElement([0x18, 0x53, 0x80, 0x67], Buffer.concat([
+    ebmlElement([0x15, 0x49, 0xa9, 0x66], Buffer.alloc(4)), // Info
+    ebmlElement([0x16, 0x54, 0xae, 0x6b], ebmlElement([0xae], Buffer.alloc(8))), // Tracks > TrackEntry
+    ebmlElement([0x1f, 0x43, 0xb6, 0x75], ebmlElement([0xa3], Buffer.alloc(16, 1))), // Cluster > SimpleBlock
+  ]));
+  return new Uint8Array(Buffer.concat([header, segment]));
+}
+
 function pngChunk(type: string, data: Buffer): Buffer {
   const len = Buffer.alloc(4);
   len.writeUInt32BE(data.length, 0);
@@ -142,10 +160,7 @@ describe('M2 format detection', () => {
   });
 
   it('detects WebM/MP4 video containers; Matroska stays unknown', () => {
-    const webm = new Uint8Array(256);
-    webm.set([0x1a, 0x45, 0xdf, 0xa3], 0);
-    webm.set(new TextEncoder().encode('webm'), 40);
-    webm.set([0x18, 0x53, 0x80, 0x67], 100);
+    const webm = buildWebm();
     expect(detectFormat(webm, 'op.webm')).toBe('webm');
     expect(validateAsset('webm', webm).ok).toBe(true);
     const mkv = new Uint8Array(256);
@@ -615,6 +630,32 @@ describe('M2 validation', () => {
     badId3[9] = 0x80;
     expect(validateAsset('mp3', mp3(badId3, frame, frame)).errors.join(' '))
       .toMatch(/not synchsafe/);
+  });
+
+  it('WebM EBML walk: DocType, segment structure and media are checked', () => {
+    expect(validateAsset('webm', buildWebm()).metadata)
+      .toMatchObject({ container: 'webm', clusters: 1 });
+    // Matroska DocType is a named rejection, not a browser-playable pass.
+    expect(validateAsset('webm', buildWebm('matroska')).errors.join(' '))
+      .toMatch(/DocType is "matroska"/);
+    // Header alone (no Segment) and a truncated segment are rejected;
+    // both used to pass on magic + "webm" string + a stray Segment ID.
+    const headerOnly = buildWebm().subarray(0, 16);
+    expect(validateAsset('webm', headerOnly).errors.join(' '))
+      .toMatch(/Segment element missing/);
+    const truncated = buildWebm().subarray(0, buildWebm().length - 5);
+    expect(validateAsset('webm', truncated).errors.join(' '))
+      .toMatch(/overruns file \(truncated\)/);
+    // Segment without Tracks, and Tracks without any Cluster media.
+    const header = Buffer.from(buildWebm().subarray(0, 16));
+    const noTracks = new Uint8Array(Buffer.concat([header,
+      ebmlElement([0x18, 0x53, 0x80, 0x67],
+        ebmlElement([0x1f, 0x43, 0xb6, 0x75], ebmlElement([0xa3], Buffer.alloc(4, 1))))]));
+    expect(validateAsset('webm', noTracks).errors.join(' ')).toMatch(/Tracks element missing/);
+    const noCluster = new Uint8Array(Buffer.concat([header,
+      ebmlElement([0x18, 0x53, 0x80, 0x67],
+        ebmlElement([0x16, 0x54, 0xae, 0x6b], ebmlElement([0xae], Buffer.alloc(8))))]));
+    expect(validateAsset('webm', noCluster).errors.join(' ')).toMatch(/no Cluster media data/);
   });
 
   it('OGG page walk: CRC, sequence, bounds and end-of-stream are checked', () => {
