@@ -450,11 +450,13 @@ describe('M2 validation', () => {
       h.writeUInt32LE(body.length, 4);
       return new Uint8Array(Buffer.concat([h, body]));
     };
-    const fmt = (bits = 16): Buffer => {
+    const fmt = (bits = 16, blockAlign = 2, byteRate = 16000): Buffer => {
       const f = Buffer.alloc(16);
       f.writeUInt16LE(1, 0);
       f.writeUInt16LE(1, 2);
       f.writeUInt32LE(8000, 4);
+      f.writeUInt32LE(byteRate, 8);
+      f.writeUInt16LE(blockAlign, 12);
       f.writeUInt16LE(bits, 14);
       return chunk('fmt ', f);
     };
@@ -473,7 +475,7 @@ describe('M2 validation', () => {
     // the validator instead of returning a rejection.
     const truncated = wav(fmt(), data).subarray(0, 24);
     expect(() => validateAsset('wav', truncated)).not.toThrow();
-    expect(validateAsset('wav', truncated).errors.join(' ')).toMatch(/chunk 'fmt ' truncated/);
+    expect(validateAsset('wav', truncated).errors.join(' ')).toMatch(/RIFF size .* exceeds file length/);
     // An overrunning unknown chunk used to silently hide the data
     // chunk after it and still pass.
     const junkHeader = Buffer.alloc(8);
@@ -481,6 +483,27 @@ describe('M2 validation', () => {
     junkHeader.writeUInt32LE(999999, 4);
     const overrun = wav(fmt(), Buffer.concat([junkHeader, Buffer.alloc(4)]), data);
     expect(validateAsset('wav', overrun).errors.join(' ')).toMatch(/chunk 'JUNK' truncated/);
+    // The RIFF size used to be ignored entirely: chunks past the
+    // declared RIFF end were read as part of the stream.
+    const riffCut = Buffer.from(wav(fmt(), data));
+    riffCut.writeUInt32LE(4 + 24, 4); // WAVE + fmt chunk only
+    expect(validateAsset('wav', riffCut).errors.join(' ')).toMatch(/data chunk missing/);
+    // Streaming recorders leave the RIFF size as 0xFFFFFFFF; that
+    // placeholder means "to EOF" and stays valid.
+    const streaming = Buffer.from(wav(fmt(), data));
+    streaming.writeUInt32LE(0xffffffff, 4);
+    expect(validateAsset('wav', streaming).ok).toBe(true);
+    // Trailing bytes inside the RIFF that cannot hold a chunk
+    // header used to be silently ignored.
+    expect(validateAsset('wav', wav(fmt(), data, Buffer.from([1, 2, 3]))).errors.join(' ')).toMatch(/truncated chunk header/);
+    // A second fmt/data used to silently overwrite the first.
+    expect(validateAsset('wav', wav(fmt(), fmt(), data)).errors.join(' ')).toMatch(/second fmt chunk/);
+    expect(validateAsset('wav', wav(fmt(), data, data)).errors.join(' ')).toMatch(/second data chunk/);
+    // PCM fmt arithmetic must agree with itself, and the audio
+    // must end on a whole sample frame.
+    expect(validateAsset('wav', wav(fmt(16, 4), data)).errors.join(' ')).toMatch(/blockAlign 4 does not match/);
+    expect(validateAsset('wav', wav(fmt(16, 2, 12345), data)).errors.join(' ')).toMatch(/byteRate 12345 does not match/);
+    expect(validateAsset('wav', wav(fmt(), chunk('data', Buffer.alloc(101)))).errors.join(' ')).toMatch(/not a whole number of 2-byte sample frames/);
   });
 
   it('WebP structural defects are named rejections, not silent passes', () => {

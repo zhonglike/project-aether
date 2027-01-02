@@ -617,37 +617,72 @@ function validateWav(bytes: Uint8Array): ValidationResult {
   const text = new TextDecoder('utf-8', { fatal: false }).decode(bytes.subarray(0, 64));
   if (!text.startsWith('RIFF') || text.slice(8, 12) !== 'WAVE') return fail(['WAV RIFF/WAVE header missing']);
   const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  // The RIFF size bounds the chunk walk (previously it was ignored:
+  // a file truncated relative to its declared RIFF size passed as
+  // long as the chunks present fit, and chunks past the declared
+  // RIFF end were read as if part of the stream). Streaming
+  // recorders leave 0xFFFFFFFF as a placeholder; that means "to EOF".
+  const riffSize = dv.getUint32(4, true);
+  const riffEnd = riffSize === 0xffffffff ? bytes.length : 8 + riffSize;
+  if (riffEnd > bytes.length) {
+    return fail([`WAV RIFF size ${riffEnd} exceeds file length ${bytes.length} (truncated)`]);
+  }
+  if (riffEnd < 12) return fail(['WAV RIFF chunk too small to hold WAVE form type']);
   let offset = 12;
-  let fmt: { channels: number; sampleRate: number; bitsPerSample: number; audioFormat: number } | null = null;
+  let fmt: { channels: number; sampleRate: number; bitsPerSample: number; audioFormat: number; byteRate: number; blockAlign: number } | null = null;
   let dataBytes: number | null = null;
-  while (offset + 8 <= bytes.length) {
+  while (offset + 8 <= riffEnd) {
     const id = new TextDecoder().decode(bytes.subarray(offset, offset + 4));
     const size = dv.getUint32(offset + 4, true);
-    // Every chunk must fit in the file: previously only `data` was
-    // bounds-checked, so a truncated `fmt ` threw a DataView RangeError
-    // out of the validator, a short `fmt ` read its fields from the
-    // following chunk's header, and an overrunning unknown chunk
-    // silently hid every chunk after it.
-    if (size > bytes.length - offset - 8) return fail([`WAV chunk '${id}' truncated (declared ${size} bytes, ${bytes.length - offset - 8} remain)`]);
+    // Every chunk must fit inside the RIFF bounds: previously only
+    // `data` was bounds-checked, so a truncated `fmt ` threw a
+    // DataView RangeError out of the validator, a short `fmt ` read
+    // its fields from the following chunk's header, and an
+    // overrunning unknown chunk silently hid every chunk after it.
+    if (size > riffEnd - offset - 8) return fail([`WAV chunk '${id}' truncated (declared ${size} bytes, ${riffEnd - offset - 8} remain in RIFF)`]);
     if (id === 'fmt ') {
+      // A second fmt/data silently overwrote the first, so the
+      // reported metadata could describe a different stream than
+      // the audio actually present.
+      if (fmt) return fail(['WAV has a second fmt chunk']);
       if (size < 16) return fail([`WAV fmt chunk too small (${size} bytes, need at least 16)`]);
       fmt = {
         audioFormat: dv.getUint16(offset + 8, true),
         channels: dv.getUint16(offset + 10, true),
         sampleRate: dv.getUint32(offset + 12, true),
+        byteRate: dv.getUint32(offset + 16, true),
+        blockAlign: dv.getUint16(offset + 20, true),
         bitsPerSample: dv.getUint16(offset + 22, true),
       };
     } else if (id === 'data') {
+      if (dataBytes !== null) return fail(['WAV has a second data chunk']);
       dataBytes = size;
     }
     offset += 8 + size + (size % 2);
   }
+  if (offset < riffEnd) return fail([`WAV truncated chunk header at offset ${offset} (${riffEnd - offset} bytes left in RIFF)`]);
   if (!fmt) return fail(['WAV fmt chunk missing']);
   if (fmt.channels === 0 || fmt.sampleRate === 0 || fmt.bitsPerSample === 0) {
     return fail([`WAV has zero channels/sampleRate/bitsPerSample (${fmt.channels}/${fmt.sampleRate}/${fmt.bitsPerSample})`]);
   }
   if (dataBytes === null) return fail(['WAV data chunk missing']);
   if (dataBytes === 0) return fail(['WAV data chunk is empty (no audio samples)']);
+  // For uncompressed PCM (1) and IEEE float (3) the fmt arithmetic
+  // is fully determined; a mismatch means players compute a wrong
+  // duration/stride and the data ends mid-frame. Compressed formats
+  // (ADPCM etc.) legitimately differ, so they are not held to this.
+  if (fmt.audioFormat === 1 || fmt.audioFormat === 3) {
+    const expectedBlockAlign = fmt.channels * Math.ceil(fmt.bitsPerSample / 8);
+    if (fmt.blockAlign !== expectedBlockAlign) {
+      return fail([`WAV blockAlign ${fmt.blockAlign} does not match ${fmt.channels} channels x ${fmt.bitsPerSample} bits (expected ${expectedBlockAlign})`]);
+    }
+    if (fmt.byteRate !== fmt.sampleRate * fmt.blockAlign) {
+      return fail([`WAV byteRate ${fmt.byteRate} does not match sampleRate x blockAlign (expected ${fmt.sampleRate * fmt.blockAlign})`]);
+    }
+    if (dataBytes % fmt.blockAlign !== 0) {
+      return fail([`WAV data chunk ${dataBytes} bytes is not a whole number of ${fmt.blockAlign}-byte sample frames`]);
+    }
+  }
   const bytesPerSec = fmt.sampleRate * fmt.channels * (fmt.bitsPerSample / 8);
   const durationSec = bytesPerSec > 0 ? dataBytes / bytesPerSec : 0;
   return pass({ ...fmt, durationSec: Math.round(durationSec * 1000) / 1000, dataBytes });
